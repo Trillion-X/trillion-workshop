@@ -46,6 +46,7 @@ import captions as c  # noqa: E402
 import extraction as x  # noqa: E402
 import model_replies as mr  # noqa: E402
 import extraction_phase as ep  # noqa: E402
+import part_receipts as pr  # noqa: E402
 import registry  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "settings", "read-data"))
@@ -552,8 +553,9 @@ class Model:
     def binding_profile(self):
         return {**self.spec, "site_cli": self.site_cli()} if self.transport == "workshop" else self.spec
 
-    def ask(self, system, user, schema=None):
-        evidence, content = {"transport": self.transport}, None
+    def ask(self, system, user, schema=None, request_key=None):
+        evidence, content, response_text = {"transport": self.transport}, None, None
+        outcome_unknown = False
         try:
             validator = mr.prepare_schema(schema)  # Before dispatch, including reference resolution.
             if self.transport == "workshop":
@@ -562,7 +564,11 @@ class Model:
                 body = {"job": self.spec["job"], "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                         "max_tokens": self.spec["max_tokens"], "temperature": 0, **(self.spec.get("body") or {})}
                 try:
-                    answer = subprocess.run([self.site_cli(), "call", "tool:ask-a-model", "-"], input=json.dumps(body, allow_nan=False).encode("utf-8"),
+                    argv = [self.site_cli(), "call", "tool:ask-a-model", "-"]
+                    if request_key is not None:
+                        argv.extend(["--request-key", request_key])
+                    outcome_unknown = True
+                    answer = subprocess.run(argv, input=json.dumps(body, allow_nan=False).encode("utf-8"),
                                             capture_output=True, timeout=self.timeout, check=False)
                 except subprocess.TimeoutExpired as error:
                     evidence["cli_timed_out"] = True
@@ -570,6 +576,7 @@ class Model:
                         evidence.update(mr.diagnostic_claims(error.stdout, workshop=True))
                     raise OSError("Workshop model owner call timed out; no completed reply admitted.") from error
                 evidence["cli_exit_code"] = answer.returncode
+                response_text = answer.stdout.decode("utf-8", errors="replace") if isinstance(answer.stdout, bytes) else answer.stdout
                 try:
                     wrapper = mr.strict_json(answer.stdout)
                 except ValueError:
@@ -594,7 +601,16 @@ class Model:
                     raise ValueError("Workshop extraction needs a successful whole tool:ask-a-model receipt.")
                 if "replayed" in wrapper and type(wrapper["replayed"]) is not bool:
                     raise ValueError("Workshop model owner returned invalid replay evidence.")
+                # A process exit or owner envelope alone is not a completed
+                # provider reply. Preserve unknown dispatches under their key.
+                choices = reply.get("choices") if isinstance(reply, dict) else None
+                reason = choices[0].get("finish_reason") if isinstance(choices, list) and len(choices) == 1 and isinstance(choices[0], dict) else None
+                if (isinstance(reply, dict) and reply.get("error") is None
+                        and ("isError" not in reply or reply["isError"] is False)
+                        and reason in ("length", "tool_calls", "function_call", "content_filter")):
+                    outcome_unknown = False
                 content, used, provenance = self.completed_reply(reply)
+                outcome_unknown = False
                 value = mr.value_of(content, validator, require_object=True)
             else:
                 body = {"model": self.spec["model"], "temperature": 0,
@@ -609,9 +625,11 @@ class Model:
                 request = urllib.request.Request(self.spec["url"].rstrip("/") + "/chat/completions",
                                                  json.dumps(body, allow_nan=False).encode(), headers)
                 try:
+                    outcome_unknown = True
                     with urllib.request.urlopen(request, timeout=self.timeout) as answer:
                         try:
                             raw_reply = answer.read()
+                            response_text = raw_reply.decode("utf-8", errors="replace") if isinstance(raw_reply, bytes) else raw_reply
                             try:
                                 reply = mr.strict_json(raw_reply)
                             except ValueError:
@@ -629,12 +647,16 @@ class Model:
                     if isinstance(message, dict) and isinstance(message.get("content"), str):
                         content = message["content"]
                 content, used, provenance = self.completed_reply(reply, requested_model=body["model"])
+                outcome_unknown = False
                 value = mr.value_of(content, validator)
             provenance = {**evidence, **provenance, "schema_enforcement": "local-jsonschema" if validator is not None else "none"}
-            return mr.Answer(content, used, provenance, value)
+            answer = mr.Answer(content, used, provenance, value)
+            answer.response_text = response_text
+            return answer
         except (ValueError, OSError) as error:
             # Rejected identity/status claims remain evidence, never an admitted row or completion.
-            error.evidence, error.content = dict(evidence), content
+            error.evidence, error.content, error.response_text = dict(evidence), content, response_text
+            error.outcome_unknown = outcome_unknown and not isinstance(error, urllib.error.HTTPError)
             raise
 
     def completed_reply(self, reply, requested_model=None):
@@ -662,6 +684,8 @@ def read_done(path, expected_phase=None):
 
 
 def command_extract(args):
+    if bool(getattr(args, "recover_parts", None)) != bool(getattr(args, "recover_only", False)):
+        raise ValueError("--recover-parts and --recover-only are required together; recovery never starts model calls.")
     asks = read_json(args.asks, strict=True)
     if "reply_schema" in asks and asks["reply_schema"] is None:
         raise ValueError("An explicitly configured reply_schema cannot be null; omit it to run without a schema.")
@@ -679,7 +703,8 @@ def command_extract(args):
         with open(args.videos, encoding="utf-8") as handle:
             listed = [line.strip() for line in handle if line.strip()]
     mr.prepare_schema(asks.get("reply_schema"))
-    protected = [args.corpus, args.asks, args.model, args.videos, args.out]
+    protected = [args.corpus, args.asks, args.model, args.videos, args.out, getattr(args, "recover_parts", None)]
+    protected += [os.path.join(args.out, ".part-state")]
     protected += [os.path.join(args.out, name) for name in ("extraction-phase.json", "done.jsonl", "failed.jsonl", "dropped.jsonl")]
     protected += [os.path.join(args.out, file_name(video["channel"]) + ".jsonl") for video in corpus.values()]
     protected += [os.path.join(args.out, file_name(video["channel"]) + ".nxn.json") for video in corpus.values()]
@@ -709,19 +734,49 @@ def extract_bound(args, asks, model, corpus, listed, phase_id, protected):
     wanted = set(args.channels or [])
     rank = {channel: i for i, channel in enumerate(args.channels or [])}
     order = listed if listed is not None else sorted(corpus, key=lambda v: (rank.get(corpus[v]["channel"], 0), corpus[v]["channel"], v))
-    todo = [corpus[v] for v in order if v in corpus and (not wanted or corpus[v]["channel"] in wanted)
-            and (v not in done or done[v].get("failed_parts"))]
+    selected = [corpus[v] for v in order if v in corpus and (not wanted or corpus[v]["channel"] in wanted)]
+    todo = [video for video in selected if video["id"] not in done or done[video["id"]].get("failed_parts")]
     if args.limit:
         todo = todo[:args.limit]
     by_channel = defaultdict(list)
-    for video in todo:
+    for video in selected if phase_id is not None else todo:
         by_channel[video["channel"]].append(video)
     most_words = args.chunk_words or asks.get("chunk_words", 1500)
     chunks = [chunk for videos in by_channel.values() for chunk in x.parts_of(videos, most_words)]
+    parts = pr.Parts(args.out, phase_id, chunks) if phase_id is not None else None
+    profile = model.binding_profile()
+
+    def request_of(chunk):
+        return {"phase": phase_id, "profile": profile, "chunk": chunk, "system": asks["system"],
+                "user": x.prompt_of(asks, chunk, corpus), "schema": asks.get("reply_schema"), "rows_key": asks["rows_key"]}
+
+    if getattr(args, "recover_only", False):
+        if parts is None or not getattr(args, "recover_parts", None):
+            raise ValueError("--recover-only needs --recover-parts and a bound phase.")
+        requests = {slot: request_of(chunk) for slot, chunk in zip(parts.slots, chunks)}
+        return parts.recover(read_json(args.recover_parts, strict=True), requests, done)
+    if parts:
+        parts.legacy_guard(done)
+        # Validate every retained request/output before dispatching even the first slot.
+        for slot, chunk in zip(parts.slots, chunks):
+            if slot in parts.states:
+                parts.bind(slot, request_of(chunk))
+                parts.cached(slot)
+        parts.initialize()
+        parts.reconcile_publications(args.out)
+        done = read_done(done_path, expected_phase=phase_id)
+        todo = [video for video in selected if video["id"] not in done or done[video["id"]].get("failed_parts")]
+        if args.limit:
+            todo = todo[:args.limit]
+    todo_ids = {video["id"] for video in todo}
+    jobs = [(parts.slots[i] if parts else None, chunk) for i, chunk in enumerate(chunks)
+            if any(part["video"] in todo_ids for part in chunk)]
+    chunks = [chunk for _, chunk in jobs]
     remaining = defaultdict(int)
     for chunk in chunks:
         for part in chunk:
-            remaining[part["video"]] += 1
+            if part["video"] in todo_ids:
+                remaining[part["video"]] += 1
     captions = {}
 
     def captions_of(video_id):
@@ -729,18 +784,18 @@ def extract_bound(args, asks, model, corpus, listed, phase_id, protected):
             captions[video_id] = x.Captions(corpus[video_id]["segs"], corpus[video_id].get("duration"))
         return captions[video_id]
 
-    def ask(system, user, schema, usage):
+    def ask(system, user, schema, usage, request_key=None):
         """One answer from the model. While the server cannot be reached (it is starting, or was restarted), wait for it, up to
         --wait-for-model seconds in all; an answer the server gives, even an error status, is returned or raised at once."""
         waited = 0
         while True:
             wait_for_load(args.max_load)
             try:
-                answer = model.ask(system, user, schema)
+                answer = model.ask(system, user, schema, request_key=request_key)
                 content, used, provenance = answer
                 for key in ("prompt_tokens", "completion_tokens"):
                     usage[key] = usage.get(key, 0) + used.get(key, 0)
-                return content, provenance, answer.value
+                return answer
             except urllib.error.HTTPError:
                 raise
             except (urllib.error.URLError, ConnectionError) as error:
@@ -754,19 +809,38 @@ def extract_bound(args, asks, model, corpus, listed, phase_id, protected):
                 time.sleep(30)
                 waited += 30
 
-    def work(chunk):
+    def work(job):
+        slot, chunk = job
         user = x.prompt_of(asks, chunk, corpus)
         failures = []
+        cached = parts.cached(slot) if parts else None
         for attempt in range(args.attempts):
             started, content, usage, provenance = time.time(), None, {}, None
+            dispatched = False
             try:
-                content, provenance, value = ask(asks["system"], user, asks.get("reply_schema"), usage)
-                if model.transport == "http":
-                    reply_rows = x.rows_from_values(value if isinstance(value, mr.ManyValues) else [value], asks["rows_key"])
-                elif isinstance(value, dict) and isinstance(value.get(asks["rows_key"]), list):
-                    reply_rows = value[asks["rows_key"]]
+                if cached is not None:
+                    answer = cached
+                    usage = dict(answer[1])
                 else:
-                    raise ValueError("Model answer needs the extraction rows array before completing a part.")
+                    request_key = parts.begin(slot, request_of(chunk)) if parts else None
+                    dispatched = True
+                    answer = ask(asks["system"], user, asks.get("reply_schema"), usage, request_key)
+                content, _, provenance = answer
+                value = answer.value
+                try:
+                    if model.transport == "http":
+                        reply_rows = x.rows_from_values(value if isinstance(value, mr.ManyValues) else [value], asks["rows_key"])
+                    elif isinstance(value, dict) and isinstance(value.get(asks["rows_key"]), list):
+                        reply_rows = value[asks["rows_key"]]
+                    else:
+                        raise ValueError("Model answer needs the extraction rows array before completing a part.")
+                except ValueError as error:
+                    error.content, error.evidence, error.response_text = content, provenance, answer.response_text
+                    raise
+                if cached is None:
+                    if parts:
+                        parts.accept(slot, answer)
+                    cached = answer
                 base = {"extracted_by": provenance["model"], "asks": asks.get("name"), "extraction_model": provenance,
                         "extraction_models": [provenance], "extraction_phase": phase_id}
                 kept, dropped = x.rows_of_reply(asks, chunk, corpus, captions_of, reply_rows, base)
@@ -774,12 +848,25 @@ def extract_bound(args, asks, model, corpus, listed, phase_id, protected):
                     row["extraction_models"] = [provenance]
                 json.dumps({"kept": kept, "dropped": dropped}, ensure_ascii=False, allow_nan=False).encode("utf-8")
                 content_keys = [mr.row_content(row) for row in kept]
+                if parts:
+                    parts.consumed(slot)
                 return dict(kept=kept, content_keys=content_keys, dropped=dropped, usage=usage, provenance=provenance, seconds=time.time() - started, failures=failures)
             except (urllib.error.URLError, OSError, ValueError, KeyError) as error:
+                # An admitted response belongs to local consumption from here.
+                # Keep its received payload/key even when local processing fails.
+                consumer_failure = parts is not None and cached is not None
+                if parts and dispatched and not consumer_failure:
+                    parts.reject(slot, error)
                 failures.append({"videos": [part["video"] for part in chunk], "attempt": attempt + 1, "error": str(error),
                                  "answer": (content or getattr(error, "content", None) or "")[:4000],
-                                 "model_evidence": getattr(error, "evidence", None) or provenance or {}, "admitted": False})
+                                 "model_evidence": getattr(error, "evidence", None) or provenance or {}, "admitted": False,
+                                 **({"part_slot": slot, "request_key": parts.states[slot]["attempts"][-1]["request_key"]} if parts else {})})
                 print(f"part of {chunk[0]['video']} failed ({error}); attempt {attempt + 1} of {args.attempts}", file=sys.stderr, flush=True)
+                # Unknown dispatches require receipt recovery; accepted replies with
+                # consumer errors stay retained and never trigger replacement calls.
+                if parts and (consumer_failure or getattr(error, "outcome_unknown", False)
+                              or isinstance(error, OSError) and not isinstance(error, urllib.error.HTTPError)):
+                    break
                 if attempt + 1 < args.attempts:
                     time.sleep(args.retry_seconds * (attempt + 1))
         return dict(kept=[], content_keys=[], dropped=[], usage={}, seconds=0, failures=failures, failed=True)
@@ -805,7 +892,7 @@ def extract_bound(args, asks, model, corpus, listed, phase_id, protected):
                 for k, row in enumerate(sorted(entry.pop("rows"), key=lambda r: r["sources"][0]["t"]), 1)]
         video = corpus[video_id]
         if entry["failed_parts"]:
-            rows = []  # a video is written whole or not at all, so the next run asks for all of it again without repeating rows
+            rows = []  # Whole-video admission; successful part receipts remain durable.
         models = list(dict.fromkeys(reply["model"] for reply in entry["model_replies"]))
         line = dict(video=video_id, channel=video["channel"], words=video.get("words"), rows=len(rows), **entry,
                     model=models[0] if len(models) == 1 else models or model.spec.get("model"),
@@ -814,10 +901,14 @@ def extract_bound(args, asks, model, corpus, listed, phase_id, protected):
         # not a filesystem transaction, but bad metadata cannot leave orphan rows.
         row_text = "".join(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n" for row in rows)
         checkpoint_text = json.dumps(line, ensure_ascii=False, allow_nan=False) + "\n"
-        with open(os.path.join(args.out, file_name(video["channel"]) + ".jsonl"), "a", encoding="utf-8") as handle:
-            handle.write(row_text)
-        with open(done_path, "a", encoding="utf-8") as handle:
-            handle.write(checkpoint_text)
+        if parts:
+            parts.publish(args.out, {"channel_file": file_name(video["channel"]) + ".jsonl",
+                                     "rows": rows, "checkpoint": line, "committed": False})
+        else:
+            with open(os.path.join(args.out, file_name(video["channel"]) + ".jsonl"), "a", encoding="utf-8") as handle:
+                handle.write(row_text)
+            with open(done_path, "a", encoding="utf-8") as handle:
+                handle.write(checkpoint_text)
         totals["videos"] += 1
         totals["rows"] += len(rows)
         if totals["videos"] % args.report_every == 0:
@@ -829,7 +920,7 @@ def extract_bound(args, asks, model, corpus, listed, phase_id, protected):
     with ThreadPoolExecutor(max_workers=args.concurrency) as pool, \
             open(os.path.join(args.out, "dropped.jsonl"), "a", encoding="utf-8") as dropped_file, \
             open(os.path.join(args.out, "failed.jsonl"), "a", encoding="utf-8") as failed_file:
-        for chunk, result in zip(chunks, pool.map(work, chunks)):
+        for chunk, result in zip(chunks, pool.map(work, jobs)):
             result["failed"] = int(result.get("failed", False))
             with lock:
                 for drop in result["dropped"]:
@@ -844,6 +935,8 @@ def extract_bound(args, asks, model, corpus, listed, phase_id, protected):
                 totals["completion_tokens"] += result["usage"].get("completion_tokens", 0)
                 seen_videos = set()
                 for part_number, part in enumerate(chunk):
+                    if part["video"] not in todo_ids:
+                        continue
                     entry = held[part["video"]]
                     if part["video"] not in seen_videos:
                         seen_videos.add(part["video"])
@@ -908,6 +1001,8 @@ def build_parser():
     s.add_argument("--out", required=True, help="the folder for <channel>.jsonl rows, done.jsonl (one line per finished video) and dropped.jsonl")
     s.add_argument("--legacy-unbound-http", action="store_true",
                    help="explicitly continue an old unbound HTTP directory without claiming a phase binding; never permits Workshop adoption")
+    s.add_argument("--recover-parts", help="explicit source-qualified native accepted-reply bundle; requires --recover-only")
+    s.add_argument("--recover-only", action="store_true", help="validate and retain recovered accepted parts without model calls or row publication")
     s.add_argument("--channels", nargs="*", help="only these channels, in this order")
     s.add_argument("--videos", help="a file of video ids, one per line, in the order to read them")
     s.add_argument("--limit", type=int, help="at most this many videos this run")
