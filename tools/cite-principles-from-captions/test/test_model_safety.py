@@ -16,6 +16,11 @@ command = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(command)
 
 
+def snapshot(folder):
+    folder = Path(folder)
+    return {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob('*') if p.is_file()}
+
+
 def receipt(content='{"rows": []}', route="route-a"):
     return {"exit_code": 0, "tool": "tool:ask-a-model", "replayed": False, "result": {
         "model": "reported", "served_by": route, "choices": [{"finish_reason": "stop", "message": {
@@ -304,24 +309,24 @@ class PhaseTest(unittest.TestCase):
         values = [{'transport': 'workshop'}, {'name': 'asks'}, {'video': 'words'}, {'videos': ['v']}]
         with tempfile.TemporaryDirectory() as folder:
             with command.ep.run(folder, *values): pass
-            target = Path(folder); before = {p.name: p.read_bytes() for p in target.iterdir()}
+            target = Path(folder); before = snapshot(target)
             for index in range(4):
                 changed = copy.deepcopy(values); changed[index]['changed'] = True
                 with self.subTest(index=index), self.assertRaises(ValueError):
                     with command.ep.run(folder, *changed): pass
-                self.assertEqual(before, {p.name: p.read_bytes() for p in target.iterdir()})
+                self.assertEqual(before, snapshot(target))
 
     def test_unbound_workshop_never_adopts_legacy_even_with_legacy_flag(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder); (target / 'done.jsonl').write_text('{"video":"old","rows":1}\n')
-            before = {p.name: p.read_bytes() for p in target.iterdir()}
+            before = snapshot(target)
             for flag in (False, True):
                 with self.subTest(flag=flag), self.assertRaises(ValueError):
                     with command.ep.run(folder, {'transport': 'workshop'}, {}, {}, {}, flag): pass
-            self.assertEqual(before, {p.name: p.read_bytes() for p in target.iterdir()})
+            self.assertEqual(before, snapshot(target))
             with command.ep.run(folder, {'url': 'http://example.invalid', 'model': 'legacy'}, {}, {}, {}, True) as phase:
                 self.assertIsNone(phase)
-            self.assertEqual(before, {p.name: p.read_bytes() for p in target.iterdir()})
+            self.assertEqual(before, snapshot(target))
 
     def test_second_writer_is_refused_and_lock_releases(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -336,10 +341,10 @@ class PhaseTest(unittest.TestCase):
         changed = {'drop_when':{'second':['y'], 'first':['x']}}
         with tempfile.TemporaryDirectory() as folder:
             with command.ep.run(folder, {}, first, {}, {}): pass
-            before = {p.name:p.read_bytes() for p in Path(folder).iterdir()}
+            before = snapshot(Path(folder))
             with self.assertRaisesRegex(ValueError, 'Extraction phase differs'):
                 with command.ep.run(folder, {}, changed, {}, {}): pass
-            self.assertEqual(before, {p.name:p.read_bytes() for p in Path(folder).iterdir()})
+            self.assertEqual(before, snapshot(Path(folder)))
 
 
 class WholeVideoTest(unittest.TestCase):
@@ -389,7 +394,7 @@ class WholeVideoTest(unittest.TestCase):
         self.assertEqual(len(done['model_replies']), 2)
         self.assertEqual(rows[0]['id'], 'v@0#1')
 
-    def test_bad_unicode_overflowing_number_and_oversized_usage_fail_then_retry(self):
+    def test_unrecognized_native_envelopes_hold_but_completed_content_can_retry(self):
         bad_values = []
         bad = self.good(); bad['result']['model'] = '\ud800'; bad['result']['choices'][0]['finish_reason'] = 'length'; bad_values.append(bad)
         bad = receipt('{"rows": [], "number": 1e400}'); bad_values.append(bad)
@@ -397,14 +402,15 @@ class WholeVideoTest(unittest.TestCase):
         for index, bad in enumerate(bad_values):
             with self.subTest(index=index):
                 args = self.args(); args.out = str(self.folder / ('case-' + str(index)))
-                with patch.object(command.subprocess, 'run', side_effect=[self.completed(bad), self.completed(self.good())]):
+                with patch.object(command.subprocess, 'run', side_effect=[self.completed(bad), self.completed(self.good())]) as cli:
                     command.command_extract(args)
                 target = Path(args.out)
                 failures = [json.loads(line) for line in (target/'failed.jsonl').read_text(encoding='utf-8').splitlines()]
                 self.assertEqual(len(failures), 1)
                 self.assertFalse(failures[0]['admitted'])
                 done = json.loads((target/'done.jsonl').read_text())
-                self.assertEqual((done['rows'], done['failed_parts']), (1, 0))
+                self.assertEqual((done['rows'], done['failed_parts']), (1, 0) if index == 1 else (0, 1))
+                self.assertEqual(cli.call_count, 2 if index == 1 else 1)
 
     def test_coverage_aliases_refused_without_call_or_state_change(self):
         out = self.folder/'out'; out.mkdir()
@@ -474,16 +480,17 @@ class WholeVideoTest(unittest.TestCase):
             command.ep.write_report(destination, {'report': True}, [state])
         self.assertEqual(state.read_text(), 'kept failure evidence\n')
 
-    def test_bad_row_container_and_consumed_fields_fail_then_retry(self):
+    def test_container_rejections_retry_before_accept_but_consumer_errors_hold(self):
         values = [receipt('{"rows": null}'), receipt('{"rows": false}'), receipt('{"rows": 4}'),
                   receipt('{"rows": [{"part": 1,"quote": 1,"statement": "bad"}]}')]
         for index, bad in enumerate(values):
             args = self.args(); args.out = str(self.folder/('bad-row-' + str(index)))
-            with self.subTest(index=index), patch.object(command.subprocess, 'run', side_effect=[self.completed(bad), self.completed(self.good())]):
+            with self.subTest(index=index), patch.object(command.subprocess, 'run', side_effect=[self.completed(bad), self.completed(self.good())]) as cli:
                 command.command_extract(args)
             failed = [json.loads(line) for _, _, line in command.read_lines(str(Path(args.out)/'failed.jsonl'))]
             self.assertEqual(len(failed), 1); self.assertFalse(failed[0]['admitted'])
-            self.assertEqual(command.read_done(str(Path(args.out)/'done.jsonl'))['v']['rows'], 1)
+            self.assertEqual(command.read_done(str(Path(args.out)/'done.jsonl'))['v']['rows'], 0 if index == 3 else 1)
+            self.assertEqual(cli.call_count, 1 if index == 3 else 2)
 
 
     def test_literal_checkpoint_and_internal_coverage_paths_with_glob_characters(self):
@@ -491,11 +498,11 @@ class WholeVideoTest(unittest.TestCase):
         sibling = self.folder/'run1'; sibling.mkdir(); (sibling/'done.jsonl').write_text('{"video":"other"}\n')
         with patch.object(command.subprocess, 'run', return_value=self.completed(self.good())):
             command.command_extract(args)
-        before = {p.name:p.read_bytes() for p in Path(args.out).iterdir()}
+        before = snapshot(Path(args.out))
         with patch.object(command.subprocess, 'run') as no_call:
             result = command.command_extract(args)
         no_call.assert_not_called(); self.assertEqual(result['videos'], 0)
-        self.assertEqual(before, {p.name:p.read_bytes() for p in Path(args.out).iterdir()})
+        self.assertEqual(before, snapshot(Path(args.out)))
         self.assertEqual(json.loads((self.folder/'coverage.json').read_text())['totals']['rows'], 1)
 
     def test_coverage_cannot_overwrite_channel_sidecars(self):
@@ -603,14 +610,14 @@ class WholeVideoTest(unittest.TestCase):
         (out/'done.jsonl').write_text('{"video":"retained-other-channel","rows":1}\n')
         retained = out/'Other-Channel.jsonl'; retained.write_text('{"id":"retained","sources":[{"video":"retained-other-channel"}]}\n')
         sidecar = out/'Other-Channel.nxn.json'; sidecar.write_text('{"kept":"original source metadata"}\n')
-        before = {p.name:p.read_bytes() for p in out.iterdir()}
+        before = snapshot(out)
         for destination in (retained, sidecar):
             args.coverage_out = str(destination)
             with patch.object(command.subprocess, 'run') as cli, patch.object(command.urllib.request, 'urlopen') as http, \
                     self.assertRaisesRegex(ValueError, 'Coverage destination'):
                 command.command_extract(args)
             cli.assert_not_called(); http.assert_not_called()
-            self.assertEqual(before, {p.name:p.read_bytes() for p in out.iterdir()})
+            self.assertEqual(before, snapshot(out))
 
 
     def test_future_reserved_report_suffixes_refused_before_dispatch(self):
@@ -624,13 +631,13 @@ class WholeVideoTest(unittest.TestCase):
         out = self.folder/'out'; out.mkdir()
         row = out/'Other-Channel.JsOnL'; row.write_text('{"id":"retained"}\n')
         sidecar = out/'Other-Channel.NxN.JsOn'; sidecar.write_text('{"kept":"metadata"}\n')
-        before = {p.name:p.read_bytes() for p in out.iterdir()}
+        before = snapshot(out)
         for destination in (self.folder/'report-row', self.folder/'report-sidecar'):
             destination.hardlink_to(row if destination.name.endswith('row') else sidecar)
             args = self.args(); args.coverage_out = str(destination)
             with patch.object(command.subprocess, 'run') as no_call, self.assertRaisesRegex(ValueError, 'Coverage destination'):
                 command.command_extract(args)
-            no_call.assert_not_called(); self.assertEqual(before, {p.name:p.read_bytes() for p in out.iterdir()})
+            no_call.assert_not_called(); self.assertEqual(before, snapshot(out))
 
     def test_missing_report_parents_not_created_by_output_setup_refuse_before_dispatch(self):
         for destination in (self.folder/'reports/coverage.json', self.folder/'out/reports/coverage.json'):
@@ -650,15 +657,15 @@ class WholeVideoTest(unittest.TestCase):
 
     def test_mixed_case_nonempty_rows_refuse_workshop_unbound_adoption(self):
         out = self.folder/'out'; out.mkdir(); (out/'old.JsOnL').write_text('{"id":"retained"}\n')
-        before = {p.name:p.read_bytes() for p in out.iterdir()}
+        before = snapshot(out)
         for legacy_flag in (False, True):
             args = self.args(); args.legacy_unbound_http = legacy_flag
             with patch.object(command.subprocess, 'run') as no_call, self.assertRaisesRegex(ValueError, 'Unbound extraction data'):
                 command.command_extract(args)
-            no_call.assert_not_called(); self.assertEqual(before, {p.name:p.read_bytes() for p in out.iterdir()})
+            no_call.assert_not_called(); self.assertEqual(before, snapshot(out))
         with command.ep.run(out, {'transport':'http'}, {}, {}, {}, legacy_unbound_http=True) as phase:
             self.assertIsNone(phase)
-        self.assertEqual(before, {p.name:p.read_bytes() for p in out.iterdir()})
+        self.assertEqual(before, snapshot(out))
 
 
     def test_reserved_suffix_uses_named_parent_and_preserves_outside_alias_target(self):
@@ -691,10 +698,10 @@ class WholeVideoTest(unittest.TestCase):
 
     def test_sidecar_only_unbound_directory_is_not_adopted_by_workshop(self):
         out = self.folder/'out'; out.mkdir(); (out/'old.NxN.JsOn').write_text('{"retained":"source metadata"}\n')
-        before = {p.name:p.read_bytes() for p in out.iterdir()}
+        before = snapshot(out)
         with patch.object(command.subprocess, 'run') as no_call, self.assertRaisesRegex(ValueError, 'Unbound extraction data'):
             command.command_extract(self.args())
-        no_call.assert_not_called(); self.assertEqual(before, {p.name:p.read_bytes() for p in out.iterdir()})
+        no_call.assert_not_called(); self.assertEqual(before, snapshot(out))
 
 
     def test_reference_visit_under_root_dialect_cannot_hide_embedded_dynamic_reference(self):
@@ -720,14 +727,14 @@ class WholeVideoTest(unittest.TestCase):
                 command.command_extract(self.args())
             cli.assert_not_called(); http.assert_not_called(); self.assertFalse((self.folder/'out').exists())
 
-    def test_http_incomplete_read_is_recorded_then_complete_reply_retries(self):
+    def test_http_incomplete_read_is_retained_unknown_without_replacement(self):
         class BrokenBody(io.BytesIO):
             def read(self, *args): raise command.http.client.IncompleteRead(b'partial', 10)
         (self.folder/'model.json').write_text(json.dumps({'url':'http://example.invalid/v1','model':'requested'}))
         complete = io.BytesIO(json.dumps(self.good()['result']).encode())
         with patch.object(command.urllib.request, 'urlopen', side_effect=[BrokenBody(),complete]) as http:
             result = command.command_extract(self.args())
-        self.assertEqual(http.call_count, 2); self.assertEqual(result['rows'], 1)
+        self.assertEqual(http.call_count, 1); self.assertEqual(result['rows'], 0)
         failed = [json.loads(line) for _,_,line in command.read_lines(str(self.folder/'out/failed.jsonl'))]
         self.assertEqual(len(failed),1); self.assertFalse(failed[0]['admitted'])
         self.assertEqual(failed[0]['model_evidence']['requested_model'], 'requested')
@@ -743,9 +750,9 @@ class WholeVideoTest(unittest.TestCase):
             with patch.object(command.urllib.request, 'urlopen', side_effect=[ResetBody(),complete]) as http, \
                     patch.object(command.time, 'sleep') as sleep:
                 result = command.command_extract(args)
-            self.assertEqual(http.call_count, attempts)
-            self.assertEqual([inv.args for inv in sleep.call_args_list], [] if attempts == 1 else [(0,)])
-            self.assertEqual(result['rows'], 1 if attempts == 2 else 0)
+            self.assertEqual(http.call_count, 1)
+            self.assertEqual([inv.args for inv in sleep.call_args_list], [])
+            self.assertEqual(result['rows'], 0)
             failed = [json.loads(line) for _,_,line in command.read_lines(str(Path(args.out)/'failed.jsonl'))]
             self.assertEqual(len(failed), 1); self.assertFalse(failed[0]['admitted'])
             self.assertEqual(failed[0]['model_evidence']['requested_model'], 'requested')
@@ -759,10 +766,10 @@ class WholeVideoTest(unittest.TestCase):
             complete = io.BytesIO(json.dumps(self.good()['result']).encode())
             with patch.object(command.urllib.request, 'urlopen', side_effect=[error,complete]) as http, patch.object(command.time,'sleep') as sleep:
                 result = command.command_extract(args)
-            self.assertEqual(http.call_count,2); self.assertEqual(result['rows'],1)
+            self.assertEqual(http.call_count, 2 if index == 2 else 1); self.assertEqual(result['rows'], 1 if index == 2 else 0)
             failed = [json.loads(line) for _,_,line in command.read_lines(str(Path(args.out)/'failed.jsonl'))]
             self.assertEqual(len(failed), 0 if index == 2 else 1)
-            self.assertEqual([inv.args for inv in sleep.call_args_list], [(30,)] if index == 2 else [(0,)])
+            self.assertEqual([inv.args for inv in sleep.call_args_list], [(30,)] if index == 2 else [])
             if failed: self.assertEqual(failed[0]['model_evidence']['requested_model'], 'requested')
 
     def test_existing_state_targets_cannot_alias_by_inode_or_symlink(self):
@@ -790,10 +797,10 @@ class WholeVideoTest(unittest.TestCase):
         for value in ('other-phase',None):
             row = {**original,'extraction_phase':value}
             if value is None:del row['extraction_phase']
-            path.write_text(json.dumps(row)+'\n'); before={p.name:p.read_bytes() for p in path.parent.iterdir()}
+            path.write_text(json.dumps(row)+'\n'); before=snapshot(path.parent)
             with patch.object(command.subprocess,'run') as call,self.assertRaisesRegex(ValueError,'Retained row phase'):
                 command.command_extract(args)
-            call.assert_not_called();self.assertEqual(before,{p.name:p.read_bytes() for p in path.parent.iterdir()})
+            call.assert_not_called();self.assertEqual(before,snapshot(path.parent))
             coverage = argparse.Namespace(corpus=args.corpus, rows=[str(path)],done=str(path.parent/'done.jsonl'),out=None,
                                           literal_rows=True, kept_rows=True, expected_phase=phase)
             with self.assertRaisesRegex(ValueError,'Retained row phase'):command.command_coverage(coverage)
@@ -814,10 +821,10 @@ class WholeVideoTest(unittest.TestCase):
         args=self.args();args.coverage_out=str(self.folder/'coverage.json')
         with patch.object(command.subprocess,'run',return_value=self.completed(self.good())):command.command_extract(args)
         out=self.folder/'out';sidecar=out/'Test.nxn.json';sidecar.symlink_to(out/'done.jsonl')
-        before={p.name:p.read_bytes() for p in out.iterdir()};report_before=(self.folder/'coverage.json').read_bytes()
+        before=snapshot(out);report_before=(self.folder/'coverage.json').read_bytes()
         with patch.object(command.subprocess,'run') as call,self.assertRaisesRegex(ValueError,'Extraction state target'):
             command.command_extract(args)
-        call.assert_not_called();self.assertEqual(before,{p.name:p.read_bytes() for p in out.iterdir()})
+        call.assert_not_called();self.assertEqual(before,snapshot(out))
         self.assertEqual(report_before,(self.folder/'coverage.json').read_bytes())
         sidecar.unlink();sidecar.write_text('{"kept":"source metadata"}')
         with patch.object(command.subprocess,'run') as call:command.command_extract(args)
@@ -867,9 +874,9 @@ class WholeVideoTest(unittest.TestCase):
         (folder/'extraction-phase.json').write_text(json.dumps({'version':1,'binding':old_binding,'phase_id':old_phase}))
         row=json.loads((folder/'Test.jsonl').read_text());row['extraction_phase']=old_phase;row['sources'][0]['guest']='Bob'
         (folder/'Test.jsonl').write_text(json.dumps(row)+'\n');done=json.loads((folder/'done.jsonl').read_text());done['extraction_phase']=old_phase
-        (folder/'done.jsonl').write_text(json.dumps(done)+'\n');before={p.name:p.read_bytes() for p in folder.iterdir()};args.limit=None
+        (folder/'done.jsonl').write_text(json.dumps(done)+'\n');before=snapshot(folder);args.limit=None
         with patch.object(command.subprocess,'run') as cli,self.assertRaisesRegex(ValueError,'Extraction phase differs'):command.command_extract(args)
-        cli.assert_not_called();self.assertEqual(before,{p.name:p.read_bytes() for p in folder.iterdir()})
+        cli.assert_not_called();self.assertEqual(before,snapshot(folder))
 
     def test_nested_rejected_receipt_claims_cannot_replace_dispatch_identity(self):
         for index, kind in enumerate(('timeout','strict-reject')):
@@ -902,11 +909,11 @@ class WholeVideoTest(unittest.TestCase):
         args=self.args()
         with patch.object(command.subprocess,'run',return_value=self.completed(self.good())):
             command.command_extract(args)
-        folder=self.folder/'out';before={p.name:p.read_bytes() for p in folder.iterdir()}
+        folder=self.folder/'out';before=snapshot(folder)
         with patch.object(command,'installed_model_cli',return_value='other-site'),patch.object(command.subprocess,'run') as model_call, \
                 self.assertRaisesRegex(ValueError,'Extraction phase differs'):
             command.command_extract(args)
-        model_call.assert_not_called();self.assertEqual(before,{p.name:p.read_bytes() for p in folder.iterdir()})
+        model_call.assert_not_called();self.assertEqual(before,snapshot(folder))
 
     def test_channel_files_cannot_alias_ledgers_or_each_other(self):
         source = json.loads((self.folder/'corpus.jsonl').read_text())
@@ -928,10 +935,10 @@ class WholeVideoTest(unittest.TestCase):
             entry = {**original,'extraction_phase':phase}
             if phase is None: del entry['extraction_phase']
             done.write_text(json.dumps(entry)+'\n')
-            before = {p.name:p.read_bytes() for p in done.parent.iterdir()}
+            before = snapshot(done.parent)
             with patch.object(command.subprocess, 'run') as call, self.assertRaisesRegex(ValueError, 'Checkpoint phase'):
                 command.command_extract(self.args())
-            call.assert_not_called(); self.assertEqual(before,{p.name:p.read_bytes() for p in done.parent.iterdir()})
+            call.assert_not_called(); self.assertEqual(before,snapshot(done.parent))
 
     def test_internal_coverage_uses_bound_corpus_after_live_file_refresh(self):
         args = self.args(); args.coverage_out = str(self.folder/'coverage.json'); args.report_every = 1
