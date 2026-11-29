@@ -58,7 +58,8 @@ export async function filesReader(cli, invoked) {
           let code;
           try {
             const reply = shell.repliesOf(body)[0];
-            code = reply?.result?.structuredContent?.code ?? reply?.error?.code;
+            const answer = reply?.result?.structuredContent;
+            code = answer?.code ?? answer?.result?.code ?? reply?.error?.code;
           } catch { /* Only expose the response status on a malformed reply. */ }
           const label = typeof code === 'string' && /^[a-z0-9_]{1,80}$/i.test(code) ? code : response.status;
           const transient = response.status >= 500 || response.status === 429 ||
@@ -110,6 +111,17 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
   }));
   const route = '/' + randomUUID() + '/';
   const cache = new Map(), inFlight = new Map();
+  async function sizeOf(record) {
+    if (record.total !== null) return;
+    if (!record.sizeRequest) {
+      record.sizeRequest = read(record.identity, 0, 1, waitSeconds).then(result => {
+        record.total = result.total;
+        record.read += result.bytes.length;
+      }).finally(() => { record.sizeRequest = null; });
+    }
+    await record.sizeRequest;
+  }
+
   async function block(record, offset) {
     const key = record.identity + ':' + offset;
     if (cache.has(key)) {
@@ -120,7 +132,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
     }
     if (inFlight.has(key)) return inFlight.get(key);
     const fetching = (async () => {
-      const result = await read(record.identity, offset, blockBytes, waitSeconds);
+      const length = Math.min(blockBytes, record.total - offset);
+      const result = await read(record.identity, offset, length, waitSeconds);
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.total = result.total;
       record.read += result.bytes.length;
@@ -158,7 +171,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
       return;
     }
     try {
-      if (record.total === null) await block(record, 0);
+      await sizeOf(record);
       const range = requestedRange(request.headers.range, record.total);
       if (!range) {
         response.writeHead(416, { 'content-range': 'bytes */' + record.total }).end();

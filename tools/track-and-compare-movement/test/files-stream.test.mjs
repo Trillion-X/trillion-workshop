@@ -21,7 +21,8 @@ test('serves only the requested range and reuses each verified block', async t =
   const calls = [], size = chunk * 4 + 19;
   const root = await opened(t, async (id, offset, length) => {
     calls.push([id, offset, length]);
-    return { total: size, bytes: Buffer.alloc(Math.min(length, size - offset), offset === 0 ? 1 : 2) };
+    assert.ok(offset + length <= size, 'The real range reader refuses a read past EOF');
+    return { total: size, bytes: Buffer.alloc(length, offset === 0 ? 1 : 2) };
   });
   const suffix = await fetch(root + identity, { headers: { range: 'bytes=-12' } });
   assert.equal(suffix.status, 206);
@@ -31,9 +32,9 @@ test('serves only the requested range and reuses each verified block', async t =
     const first = await fetch(root + identity, { headers: { range: 'bytes=' + offset + '-' + offset } });
     assert.deepEqual(Buffer.from(await first.arrayBuffer()), Buffer.from([1]));
   }));
-  assert.deepEqual(calls, [[identity, 0, chunk], [identity, chunk * 4, chunk]]);
+  assert.deepEqual(calls, [[identity, 0, 1], [identity, chunk * 4, 19], [identity, 0, chunk]]);
   const status = await (await fetch(root + 'status')).json();
-  assert.deepEqual(status, { recordings: 1, failed: 0, source_bytes: size, read_bytes: chunk + 19 });
+  assert.deepEqual(status, { recordings: 1, failed: 0, source_bytes: size, read_bytes: chunk + 20 });
   const head = await fetch(root + identity, { method: 'HEAD' });
   assert.equal(head.headers.get('content-length'), String(size));
   assert.equal((await head.arrayBuffer()).byteLength, 0);
@@ -43,12 +44,21 @@ test('serves only the requested range and reuses each verified block', async t =
 });
 
 test('exhausted range aborts the response and records a retryable source failure', async t => {
-  const root = await opened(t, async (id, offset) => {
+  const root = await opened(t, async (id, offset, length) => {
     if (offset !== 0) throw new Error('Files range retries exhausted');
-    return { total: chunk + 10, bytes: Buffer.alloc(chunk) };
+    return { total: chunk + 10, bytes: Buffer.alloc(length) };
   });
   const response = await fetch(root + identity);
   await assert.rejects(response.arrayBuffer());
   const status = await (await fetch(root + 'status/' + identity)).json();
   assert.equal(status.error, 'Files range retries exhausted');
+});
+
+test('reads a recording smaller than a block without asking past its end', async t => {
+  const root = await opened(t, async (id, offset, length) => {
+    assert.ok(offset + length <= 31);
+    return { total: 31, bytes: Buffer.alloc(length, 7) };
+  });
+  const response = await fetch(root + identity);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.alloc(31, 7));
 });
