@@ -66,7 +66,7 @@
 
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { GroupBoardPanel } from './GroupBoardPanel.tsx';
+import { GroupBoardPanel, type GroupBoardPanelProps } from './GroupBoardPanel.tsx';
 import type { BoardFrameMedia } from '../do-work/board-frame-media.ts';
 import { boardIndexRef, boardRootRef, itemRef, patchItems, placeItems, readBoards, readItems, removeItems, type PlaceItemArgs } from '../read-data/group-board-model.ts';
 import { createGroupBoardStore } from '../read-data/read-group-board.ts';
@@ -554,6 +554,7 @@ type SourcePalette = string | ((words: string) => SourceRow[] | Promise<SourceRo
 type SourceRow = { id: string; label: string; icon?: string; detail?: string; section?: string };
 type FollowedSource = {
   key: string; read: SourceRead; write?: SourceSend; act?: SourceSend; changes?: (notify: () => void) => () => void;
+  inspector?: GroupBoardPanelProps['consoleDrilldown'];
   /** What the source can add from the board: the rows to choose from (an address answering `{ rows }` for `?q=<words>`,
    *  or a function of the words), `add` (sent `{ kind, at, words? }`, answering `{ id }` of the record it added), and the
    *  button's words. */
@@ -561,6 +562,12 @@ type FollowedSource = {
 };
 const ownAddress = (value: unknown): value is string => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
 const sendOf = (value: unknown): SourceSend | null => (ownAddress(value) || typeof value === 'function' ? value as SourceSend : null);
+const sourceInspectorOf = (value: unknown): GroupBoardPanelProps['consoleDrilldown'] => {
+  if (!isObject(value) || !isObject(value.surface) || !Array.isArray(value.tabs) || !value.tabs.every(isObject)) return undefined;
+  const { packageName, entryName } = value.surface;
+  if (typeof packageName !== 'string' || !packageName || typeof entryName !== 'string' || !entryName) return undefined;
+  return { surface: { packageName, entryName }, tabs: value.tabs };
+};
 const followedSourceOf = (value: unknown): FollowedSource | null => {
   if (!isObject(value) || typeof value.key !== 'string' || !value.key) return null;
   const key = value.key;
@@ -571,7 +578,7 @@ const followedSourceOf = (value: unknown): FollowedSource | null => {
   const add = sendOf(value.add);
   const palette = ownAddress(value.palette) || typeof value.palette === 'function' ? value.palette as SourcePalette : null;
   return {
-    key, read, ...(write ? { write } : {}), ...(act ? { act } : {}), ...(typeof value.changes === 'function' ? { changes: value.changes as FollowedSource['changes'] } : {}),
+    key, read, inspector: sourceInspectorOf(value.inspector), ...(write ? { write } : {}), ...(act ? { act } : {}), ...(typeof value.changes === 'function' ? { changes: value.changes as FollowedSource['changes'] } : {}),
     ...(palette && add ? { palette, add, add_label: typeof value.add_label === 'string' && value.add_label ? value.add_label : settings.words.add_from_source, ...(typeof value.add_placeholder === 'string' ? { add_placeholder: value.add_placeholder } : {}) } : {}),
   };
 };
@@ -659,7 +666,7 @@ function OwnBoard({ boardId, title, tool, surface, source }: { boardId: string; 
   }, [source]);
   return (
     <Container layout="vertical" flex="1" minHeight="0">
-      <GroupBoardPanel shareText={shareText} isShareLink={isShareLink} readSharedText={readSharedText} partitionLabel={readTrustedRuntimePartitionIfPresent()} boardId={boardId} title={title} {...(makeStore ? { makeStore } : {})} {...(reloadSignal !== undefined ? { reloadSignal } : {})} {...(source?.act ? { onSourceAction } : {})} {...(sourceAdds ? { sourceAdds } : {})} fitOnOpen={source ? { leastZoom: settings.source_layout.open_least_zoom } : null} openAsDocument={openAsDocument(address => address)} publishFrameMedia={frames => publishBoardFrames(boardId, frames)} {...(tool ? { initialToolId: tool } : {})} />
+      <GroupBoardPanel shareText={shareText} isShareLink={isShareLink} readSharedText={readSharedText} partitionLabel={readTrustedRuntimePartitionIfPresent()} boardId={boardId} title={title} consoleDrilldown={source?.inspector} {...(makeStore ? { makeStore } : {})} {...(reloadSignal !== undefined ? { reloadSignal } : {})} {...(source?.act ? { onSourceAction } : {})} {...(sourceAdds ? { sourceAdds } : {})} fitOnOpen={source ? { leastZoom: settings.source_layout.open_least_zoom } : null} openAsDocument={openAsDocument(address => address)} publishFrameMedia={frames => publishBoardFrames(boardId, frames)} {...(tool ? { initialToolId: tool } : {})} />
     </Container>
   );
 }

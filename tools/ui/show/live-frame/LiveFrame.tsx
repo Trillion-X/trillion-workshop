@@ -11,7 +11,7 @@
 //
 // NON-NEGOTIABLE INVARIANTS
 // 1. The raw <iframe> lives only here (ui/ layer rule); callers pass DATA (address, title, sizes, poster).
-// 2. Only an https address is framed; anything else draws nothing.
+// 2. Standalone frames take HTTPS. A pane can also frame its own document on an HTTP loopback origin.
 // 3. The look (border, radius, shadow) comes from the caller's className and the screen look's variables.
 // 4. With a poster, the live page is shown only after a ready message from that page's own window and origin.
 //
@@ -41,6 +41,8 @@ export interface LiveFrameProps {
   /** What the framed page may use, as the iframe `allow` list (e.g. "clipboard-write"). */
   readonly allow?: string;
   readonly className?: string;
+  /** Fill a workspace pane with a page from the workspace's own origin. */
+  readonly fit?: 'pane';
   /** A real picture of the same page, shown at once and kept until the live page is ready. */
   readonly poster?: LiveFramePoster;
 }
@@ -48,30 +50,36 @@ export interface LiveFrameProps {
 // Picture and live page sit in the same box; only which one is seen changes.
 const LAYER: React.CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, transition: 'opacity 400ms ease' };
 
-export function LiveFrame({ src, title, height = 720, phoneHeight = 640, allow, className, poster }: LiveFrameProps) {
+export function LiveFrame({ src, title, height = 720, phoneHeight = 640, allow, className, poster, fit }: LiveFrameProps) {
   const frame = React.useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = React.useState(false);
-  const framable = /^https:\/\//.test(src);
+  const pane = fit === 'pane';
+  const page = pane && URL.canParse(src) ? new URL(src) : null;
+  const framable = pane
+    ? page !== null && page.origin === globalThis.location?.origin && (page.protocol === 'https:' ||
+      (page.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(page.hostname)))
+    : /^https:\/\//.test(src);
   React.useEffect(() => {
-    if (!poster || !framable) return undefined;
+    if (pane || !poster || !framable) return undefined;
     const origin = new URL(src).origin;
     const heard = (event: MessageEvent) => {
       if (event.origin === origin && event.source === frame.current?.contentWindow && event.data?.type === LIVE_FRAME_READY) setReady(true);
     };
     window.addEventListener('message', heard);
     return () => window.removeEventListener('message', heard);
-  }, [src, poster, framable]);
+  }, [src, poster, framable, pane]);
   if (!framable) return null;
   const sizes = { '--live-frame-height': `${height}px`, '--live-frame-phone-height': `${phoneHeight}px` } as React.CSSProperties;
-  if (!poster) {
+  if (!poster || pane) {
     return (
       <iframe
-        className={cn('live-now-frame', className)}
+        className={cn(pane ? 'block h-full min-h-0 w-full border-0' : 'live-now-frame', className)}
         src={src}
         title={title}
-        loading="lazy"
+        loading={pane ? 'eager' : 'lazy'}
         allow={allow}
-        style={sizes}
+        style={pane ? undefined : sizes}
+        referrerPolicy={pane ? 'no-referrer' : undefined}
         data-live-frame=""
       />
     );

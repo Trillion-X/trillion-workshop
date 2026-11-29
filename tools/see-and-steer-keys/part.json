@@ -1,0 +1,19 @@
+{
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-steer-keys",
+      "label": "Keys",
+      "job": "See the key names held on one of your computers and change which hosts a key can reach.",
+      "status": "active",
+      "maker": "maker:see-and-steer-keys",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "module",
+        "module": { "package": "see-and-steer-keys", "entry": "show/mount-keys.tsx" },
+        "icon": "KeyRound",
+        "surface": { "listed": false, "sidebar_collection": "settings", "route_paths": ["/keys"] }
+      }
+    }
+  ]
+}

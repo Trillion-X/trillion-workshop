@@ -86,7 +86,9 @@
       "tools:*",
       "tools:list",
       "sharing.*",
-      "secrets:*"
+      "secrets:*",
+      "secrets:names",
+      "secrets:hosts"
     ],
     "resource_scopes": [
       "offline_access",
@@ -94,7 +96,9 @@
       "tools:*",
       "tools:list",
       "sharing.*",
-      "secrets:*"
+      "secrets:*",
+      "secrets:names",
+      "secrets:hosts"
     ],
     "access_token_seconds": 3600
   },

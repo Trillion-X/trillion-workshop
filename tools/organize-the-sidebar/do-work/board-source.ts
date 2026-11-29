@@ -11,8 +11,8 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. Blind: a source is cards and lines; nothing here names a kind of record, a screen or a product.
 //   2. The record is the truth for its words and state; the board is the truth for where its card sits. A card the
-//      person moved, resized or recoloured stays as they left it; only `text`, `extra.sourceState` and
-//      `extra.sourceActions` follow the record.
+//      person moved, resized or recoloured stays as they left it. The words, state, actions, ports and any live
+//      surface the source declares follow the record.
 //   3. Only cards and connectors this source placed (their `extra.source.key` is the source's key) are ever changed
 //      or removed; everything the person drew, wrote or placed is never touched.
 //   4. Recompute from truth: the same source read twice plans nothing the second time.
@@ -21,7 +21,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import type { BoardItem, PlaceItemArgs } from '../read-data/group-board-model.ts';
+import type { BoardItem, PlaceableSurfaceRef, PlaceItemArgs } from '../read-data/group-board-model.ts';
 import { itemRef } from '../read-data/group-board-model.ts';
 import { itemIsConnector } from '../read-data/group-board-model.ts';
 
@@ -29,10 +29,18 @@ import { itemIsConnector } from '../read-data/group-board-model.ts';
 export type SourceState = { readonly label: string; readonly tone?: string; readonly pulse?: boolean };
 /** Something the person can do to the record from its card (try again, ask my AI): the source decides what it does. */
 export type SourceAction = { readonly id: string; readonly label: string };
-export type SourceCard = { readonly id: string; readonly text: string; readonly state?: SourceState | null; readonly actions?: readonly SourceAction[] | null; readonly group?: string | null };
+export type SourceCard = {
+  readonly id: string;
+  readonly text: string;
+  readonly state?: SourceState | null;
+  readonly actions?: readonly SourceAction[] | null;
+  readonly group?: string | null;
+  /** The existing board renderer resolves this address for the viewer. Null clears it, and omission leaves it alone. */
+  readonly placeableSurface?: PlaceableSurfaceRef | null;
+};
 /** A line between two records: what flows along it (`label`) and what kind of thing it carries (`kind`, any word the
  *  source chooses), which picks its colour and the port it leaves from and arrives at. */
-export type SourceLine = { readonly from: string; readonly to: string; readonly label?: string | null; readonly kind?: string | null };
+export type SourceLine = { readonly from: string; readonly to: string; readonly label?: string | null; readonly kind?: string | null; readonly routing?: string | null };
 export type BoardSource = { readonly key: string; readonly cards: readonly SourceCard[]; readonly lines: readonly SourceLine[] };
 
 export type SourceLayout = {
@@ -208,6 +216,9 @@ export function planBoardSource(items: readonly BoardItem[], source: BoardSource
       if (!sameState(kept.extra?.sourceState, card.state)) changes.sourceState = card.state ?? undefined;
       if (!sameState(kept.extra?.sourceActions, card.actions?.length ? card.actions : null)) changes.sourceActions = card.actions?.length ? card.actions : undefined;
       if (!sameState(kept.extra?.sourcePorts, ports)) changes.sourcePorts = ports ?? undefined;
+      if (card.placeableSurface !== undefined && !sameState(kept.extra?.placeableSurface, card.placeableSurface)) {
+        changes.placeableSurface = card.placeableSurface ?? undefined;
+      }
       if (Object.keys(changes).length) patch.push({ memberId, patch: changes });
       continue;
     }
@@ -215,7 +226,8 @@ export function planBoardSource(items: readonly BoardItem[], source: BoardSource
     const asked = placed?.get(card.id);
     const at = asked ? { x: asked.x - layout.card.w / 2, y: asked.y - layout.card.h / 2 } : spots.get(card.id) ?? layout.origin;
     place.push({ memberId, nodeRef: itemRef(boardId, memberId), kind: 'note', x: at.x, y: at.y, w: layout.card.w, h: layout.card.h, text: card.text,
-      extra: { source: mark('card', card.id), ...(card.state ? { sourceState: card.state } : {}), ...(card.actions?.length ? { sourceActions: card.actions } : {}), ...(ports ? { sourcePorts: ports } : {}) } });
+      extra: { source: mark('card', card.id), ...(card.state ? { sourceState: card.state } : {}), ...(card.actions?.length ? { sourceActions: card.actions } : {}), ...(ports ? { sourcePorts: ports } : {}),
+        ...(card.placeableSurface ? { placeableSurface: card.placeableSurface } : {}) } });
   }
   for (const line of lines) {
     const lineId = line.kind ? `${line.from}>${line.to}:${line.kind}` : `${line.from}>${line.to}`;
@@ -231,12 +243,14 @@ export function planBoardSource(items: readonly BoardItem[], source: BoardSource
       if ((kept.extra?.label ?? undefined) !== label) changes.label = label;
       if (!sameState(kept.extra?.fromAnchor, fromAnchor)) changes.fromAnchor = fromAnchor;
       if (!sameState(kept.extra?.toAnchor, toAnchor)) changes.toAnchor = toAnchor;
+      if (line.routing !== undefined && !sameState(kept.extra?.routing, line.routing)) changes.routing = line.routing ?? undefined;
       if (Object.keys(changes).length) patch.push({ memberId, patch: changes });
       continue;
     }
+    const routing = line.routing === undefined ? layout.routing : line.routing;
     place.push({ memberId, nodeRef: itemRef(boardId, memberId), kind: 'connector', x: 0, y: 0, w: 0, h: 0,
       extra: { fromMemberId: memberIdOf(source.key, 'card', line.from), toMemberId: memberIdOf(source.key, 'card', line.to), fromAnchor, toAnchor,
-        ...(label ? { label } : {}), ...(color ? { color } : {}), ...(layout.routing ? { routing: layout.routing } : {}), ...(line.kind ? { lineKind: line.kind } : {}), source: mark('line', lineId) } });
+        ...(label ? { label } : {}), ...(color ? { color } : {}), ...(routing ? { routing } : {}), ...(line.kind ? { lineKind: line.kind } : {}), source: mark('line', lineId) } });
   }
   const remove = [...mine.keys()].filter(memberId => !keep.has(memberId));
   return { place, patch, remove };

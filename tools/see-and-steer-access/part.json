@@ -1,0 +1,19 @@
+{
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-steer-access",
+      "label": "Access",
+      "job": "See who can use the tools on one of your computers and stop their access.",
+      "status": "active",
+      "maker": "maker:see-and-steer-access",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "module",
+        "module": { "package": "see-and-steer-access", "entry": "show/mount-access.ts" },
+        "icon": "ShieldCheck",
+        "surface": { "listed": false, "sidebar_collection": "settings", "route_paths": ["/access"] }
+      }
+    }
+  ]
+}

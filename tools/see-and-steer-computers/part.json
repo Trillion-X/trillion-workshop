@@ -1,0 +1,19 @@
+{
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-steer-computers",
+      "label": "Computers",
+      "job": "See the computers recorded for this project and edit the notes that say what each is for.",
+      "status": "active",
+      "maker": "maker:see-and-steer-computers",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "module",
+        "module": { "package": "see-and-steer-computers", "entry": "show/mount-computers.tsx" },
+        "icon": "Computer",
+        "surface": { "listed": false, "sidebar_collection": "settings", "route_paths": ["/computers"] }
+      }
+    }
+  ]
+}

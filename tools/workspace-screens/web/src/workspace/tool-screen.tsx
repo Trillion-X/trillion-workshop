@@ -10,7 +10,7 @@
 //
 //   How a screen is shown is `SHOWS`, keyed by `screen.kind`; a new kind is one entry here (`web-address` is drawn by the
 //   shared guide, in web-address-screen.tsx, fetched when one first opens):
-//     web-address  the tool's own hosted frontend (`url`), opened from here.
+//     web-address  the tool's hosted frontend (`url`). A shipped offer can choose `presentation: 'project-pane'`.
 //     app-entry    an existing Trillion screen that already does the job (`entry`, with `input`).
 //     module       saved { bundle, file } code runs in the shared isolated-module-surface host with named request
 //                  capabilities; shipped { package, entry } modules stay in the page and are resolved by its import
@@ -59,7 +59,7 @@ import type { PartsScreenHandle, PartsSpec } from './parts-screen';
 import failureWords from './failure-words.json' with { type: 'json' };
 
 type ModuleSpec = { bundle?: string; file?: string; package?: string; entry?: string };
-export type Screen = { kind: string; spec?: PartsSpec; runtime?: string; label?: string; about?: string; icon?: string; url?: string; entry?: string; input?: Record<string, unknown>; module?: ModuleSpec; requests?: Record<string, unknown>; resource_binding?: ResourcePresentationBinding };
+export type Screen = { kind: string; spec?: PartsSpec; runtime?: string; label?: string; about?: string; icon?: string; url?: string; presentation?: 'project-pane'; entry?: string; input?: Record<string, unknown>; module?: ModuleSpec; requests?: Record<string, unknown>; resource_binding?: ResourcePresentationBinding };
 export type Descriptor = { id: string; label?: string; job?: string; description?: string; input_schema?: ToolInputSchema; output_schema?: JsonSchema; screen?: Screen };
 type Mount = (element: HTMLElement, props: { surfaceInput?: Record<string, unknown> }) => Unmount;
 type Props = ScreenProps;
@@ -87,7 +87,11 @@ const webAddressShow: Show = (element, tool, screen, props, screens) => {
       module => {
         if (gone) return;
         releaseScreenState(element);
-        shown = module.webAddress(slotOf(element, 'screen'), tool, screen, latest, screens);
+        const slot = slotOf(element, 'screen');
+        const registered = offeredRow(tool.id)?.screen === screen || SCREEN_TOOL_ROWS.some(row => row.id === tool.id && row.screen === screen);
+        shown = registered && screen.presentation === 'project-pane'
+          ? module.projectPage(slot, tool, screen, latest)
+          : module.webAddress(slot, tool, screen, latest, screens);
       },
       error => { if (!gone) mountScreenState(element, codeFailedState(error, open)); },
     );
