@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:derive-the-useful-outcome-of-a-mechanism: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:52.950Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:derive-the-useful-outcome-of-a-mechanism",
+        "label": "Derive the useful outcome of a mechanism",
+        "job": "Names a mechanism in plain words, asks what it enables at every level, climbs to the highest valuable and observable outcome and tests it against the strongest alternative. For anyone explaining why something matters.",
+        "produces": "A written chain of effects with a reason on every arrow, the chosen level justified, a tested outcome with no invented numbers, and the ladder kept with its weakest arrow named.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-the-mechanism-without-marketing-words",
+              "kind": "always",
+              "to": "ask-what-that-enables-next-at-every-level"
+            },
+            {
+              "from": "ask-what-that-enables-next-at-every-level",
+              "kind": "always",
+              "to": "climb-to-the-highest-level-that-is-valuable-and-observable"
+            },
+            {
+              "from": "climb-to-the-highest-level-that-is-valuable-and-observable",
+              "kind": "always",
+              "to": "turn-reuse-into-countable-multiplicity-and-keep-the-artifact-the-subject"
+            },
+            {
+              "from": "turn-reuse-into-countable-multiplicity-and-keep-the-artifact-the-subject",
+              "kind": "always",
+              "to": "hold-it-to-the-strongest-alternative-and-keep-it-grounded"
+            },
+            {
+              "from": "hold-it-to-the-strongest-alternative-and-keep-it-grounded",
+              "kind": "always",
+              "to": "carry-the-outcome-through-every-downstream-proof"
+            },
+            {
+              "from": "carry-the-outcome-through-every-downstream-proof",
+              "kind": "always",
+              "to": "record-the-ladder-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='nth-order-outcome-ladder'"
+                  ],
+                  "checks": [],
+                  "do": "Start with the known mechanism or intervention, stated without marketing language. Example: \"each capability is a separately editable component.\" This is order zero. The method applies to benefits, strategy, product copy, decisions, workflows, plans, systems, research, health, learning, operations, hiring, pricing, interfaces and technical architecture.",
+                  "done_when": "The mechanism is written as one plain sentence with no adjectives of praise.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Mechanism: each capability can be edited on its own.",
+                  "if_missing": "If the mechanism is not known or verified, find out what it truly is first.",
+                  "part_of": [
+                    "workflow:derive-the-useful-outcome-of-a-mechanism"
+                  ],
+                  "step_id": "name-the-mechanism-without-marketing-words",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the real mechanism in plain words",
+                  "when": "A mechanism needs its useful consequence found: for a benefit, copy, strategy, decision, plan or system.",
+                  "why": "Everything above order zero is only as sound as order zero."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Start with the known mechanism or intervention, stated without marketing language. Example: \"each capability is a separately editable component.\" This is order zero. The method applies to benefits, strategy, product copy, decisions, workflows, plans, systems, research, health, learning, operations, hiring, pricing, interfaces and technical architecture.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-the-mechanism-without-marketing-words",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='nth-order-outcome-ladder'"
+                  ],
+                  "checks": [],
+                  "do": "At every arrow ask the same question and require a defensible causal connection. Build the whole chain: mechanism, first-order effect, second-order effect, third-order effect, and onward to a useful end result. Do not stop merely because one effect sounds marketable. Example: editable component; the responsible behaviour can change without replacing the whole system; a change needs less time, cost and coordination; the organization can test or adopt an improvement sooner; useful improvements start producing results sooner. Intermediate effects such as faster, cheaper, safer, fewer steps, less coordination, lower error rate and higher throughput matter but are often not the final outcome; keep asking what they enable. Show or privately construct the complete chain.",
+                  "done_when": "A written chain of effects where every arrow has a stated reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Clearer error message; user sees the failed step; fixes it without reading documents; task resumes sooner; fewer abandoned attempts.",
+                  "if_missing": "If an arrow has no defensible reason, stop the chain at the step before it.",
+                  "part_of": [
+                    "workflow:derive-the-useful-outcome-of-a-mechanism"
+                  ],
+                  "step_id": "ask-what-that-enables-next-at-every-level",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask \"what does that enable or cause next?\" at every level, with a defensible link",
+                  "when": "Order zero is named.",
+                  "why": "A chain that skips levels yields a claim nobody can check."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "At every arrow ask the same question and require a defensible causal connection. Build the whole chain: mechanism, first-order effect, second-order effect, third-order effect, and onward to a useful end result. Do not stop merely because one effect sounds marketable. Example: editable component; the responsible behaviour can change without replacing the whole system; a change needs less time, cost and coordination; the organization can test or adopt an improvement sooner; useful improvements start producing results sooner. Intermediate effects such as faster, cheaper, safer, fewer steps, less coordination, lower error rate and higher throughput matter but are often not the final outcome; keep asking what they enable. Show or privately construct the complete chain.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-what-that-enables-next-at-every-level",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='nth-order-outcome-ladder'"
+                  ],
+                  "checks": [],
+                  "do": "Stop at the highest tactile level, not before and not after. Too low: \"changes are faster\". Useful and tactile: \"when someone finds a better way for the process to work, the team can put that change into use sooner and with less disruption\". Too high: \"the organization can realize its limitless potential\". Tactile means the consequence lands in the real world: a scene you can see, or a hard quantity (money earned or saved, hours saved, headcount avoided, throughput, errors reduced, days removed). A concrete-looking process is not a tactile outcome if it stops before what the audience wants. Ask: what does the audience ultimately get; can it be seen, counted, timed or measured; am I stopping at a process improvement because it sounds safer; am I inventing a number the mechanism does not establish. Do not invent numbers: exact quantities are measured, supplied or defensibly estimated; if unknown use the most concrete truthful category (\"save employee hours\", \"cut software spend\") rather than retreating to abstraction. Prefer plain nouns the audience knows (code, software, capability, feature, system, product) over internal terms, and explain the internal term later as the mechanism.",
+                  "done_when": "The chosen level is justified against each of the four questions and carries no invented number.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Chosen: \"put useful improvements into operation sooner\"; no quantity supplied, so none stated.",
+                  "if_missing": "If the chain climbs into abstraction, step back to the last concrete level.",
+                  "part_of": [
+                    "workflow:derive-the-useful-outcome-of-a-mechanism"
+                  ],
+                  "step_id": "climb-to-the-highest-level-that-is-valuable-and-observable",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Climb to the highest level that is both valuable and observable",
+                  "when": "The chain is built.",
+                  "why": "Abstraction lets the reader nod and feel nothing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Stop at the highest tactile level, not before and not after. Too low: \"changes are faster\". Useful and tactile: \"when someone finds a better way for the process to work, the team can put that change into use sooner and with less disruption\". Too high: \"the organization can realize its limitless potential\". Tactile means the consequence lands in the real world: a scene you can see, or a hard quantity (money earned or saved, hours saved, headcount avoided, throughput, errors reduced, days removed). A concrete-looking process is not a tactile outcome if it stops before what the audience wants. Ask: what does the audience ultimately get; can it be seen, counted, timed or measured; am I stopping at a process improvement because it sounds safer; am I inventing a number the mechanism does not establish. Do not invent numbers: exact quantities are measured, supplied or defensibly estimated; if unknown use the most concrete truthful category (\"save employee hours\", \"cut software spend\") rather than retreating to abstraction. Prefer plain nouns the audience knows (code, software, capability, feature, system, product) over internal terms, and explain the internal term later as the mechanism.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "climb-to-the-highest-level-that-is-valuable-and-observable",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='nth-order-outcome-ladder'"
+                  ],
+                  "checks": [],
+                  "do": "When the same asset, code or capability produces many distinct outputs, do not stop at \"reuse\", \"compounding\" or \"leverage\"; translate it into the multiplicity the audience can picture: \"pay to create the code once and use it to create new products\". Use a number only when it is measured, supplied, defensibly estimated or explicitly hypothetical; without evidence keep the structure without false precision (\"keep using it to create new products\"). Useful measures: how many new products shipped with zero new capability code; the share of a new system composed from existing capabilities; how many times a capability is reused across distinct products; new code needed per new product; time or money avoided by recomposing instead of recreating. A strong north-star question is how many new products or systems shipped without creating a new capability, since it measures the mechanism directly. Do not smuggle in an organization (team size, headcount) when the verified mechanism is only that the same code can be recomposed. Keep the thesis (\"the more software already built, the less new software needs building\") separate from its tactile showing (\"this product shipped using code already built\").",
+                  "done_when": "The reuse is stated as a countable or pictureable multiplicity without invented numbers or invented organizations.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Ship new products from software you already built.\"",
+                  "if_missing": "If no count exists, keep the structure and say the count is not measured.",
+                  "part_of": [
+                    "workflow:derive-the-useful-outcome-of-a-mechanism"
+                  ],
+                  "step_id": "turn-reuse-into-countable-multiplicity-and-keep-the-artifact-the-subject",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "When reuse is the mechanism, say how many, and keep the subject the artifact",
+                  "when": "The mechanism is about reuse.",
+                  "why": "A thesis explains; only the showing convinces."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the same asset, code or capability produces many distinct outputs, do not stop at \"reuse\", \"compounding\" or \"leverage\"; translate it into the multiplicity the audience can picture: \"pay to create the code once and use it to create new products\". Use a number only when it is measured, supplied, defensibly estimated or explicitly hypothetical; without evidence keep the structure without false precision (\"keep using it to create new products\"). Useful measures: how many new products shipped with zero new capability code; the share of a new system composed from existing capabilities; how many times a capability is reused across distinct products; new code needed per new product; time or money avoided by recomposing instead of recreating. A strong north-star question is how many new products or systems shipped without creating a new capability, since it measures the mechanism directly. Do not smuggle in an organization (team size, headcount) when the verified mechanism is only that the same code can be recomposed. Keep the thesis (\"the more software already built, the less new software needs building\") separate from its tactile showing (\"this product shipped using code already built\").",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "turn-reuse-into-countable-multiplicity-and-keep-the-artifact-the-subject",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='nth-order-outcome-ladder'"
+                  ],
+                  "checks": [],
+                  "do": "Do not calculate value only against failure, incompetence or doing nothing. Assume the customer and the best credible alternative already do the obvious thing correctly and ask: what changes in the customer's trajectory because this mechanism exists that would not happen, or would happen more slowly, through that alternative? Bad: \"other coaches diagnose the wrong problem\". Good: \"even a correct diagnosis can waste months when the right problems are handled in the wrong order or the plan keeps running after the player changes.\" Keep every step causally plausible, supported by the mechanism, qualified when conditional, and free of invented people, workflows, features or guaranteed business results; use \"can\" for enabled possibilities and \"will\" only for established outcomes. Aspiration and guarantee are different claims: aspirational direction is allowed, but never an unqualified guarantee of a result controlled by markets, customers, competitors, law, timing or others. Never stop at an unnamed state change (\"reality changes\"); name the finished result (the page is live, the books are current, the meetings happened, the new employee started, the measure changed). Do not sell one causal object as two separate pieces when a behaviour emerges from the mechanism.",
+                  "done_when": "The chosen outcome survives the strongest alternative, uses can and will correctly, and names a finished result.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Outcome: \"even perfectly categorized spending can leave you short if bills arrive before income\".",
+                  "if_missing": "If the outcome only beats doing nothing, redo the ladder against the real alternative.",
+                  "part_of": [
+                    "workflow:derive-the-useful-outcome-of-a-mechanism"
+                  ],
+                  "step_id": "hold-it-to-the-strongest-alternative-and-keep-it-grounded",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test it against the strongest alternative, and keep every step grounded",
+                  "when": "A level is chosen.",
+                  "why": "A claim that beats only a weak rival is weak."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do not calculate value only against failure, incompetence or doing nothing. Assume the customer and the best credible alternative already do the obvious thing correctly and ask: what changes in the customer's trajectory because this mechanism exists that would not happen, or would happen more slowly, through that alternative? Bad: \"other coaches diagnose the wrong problem\". Good: \"even a correct diagnosis can waste months when the right problems are handled in the wrong order or the plan keeps running after the player changes.\" Keep every step causally plausible, supported by the mechanism, qualified when conditional, and free of invented people, workflows, features or guaranteed business results; use \"can\" for enabled possibilities and \"will\" only for established outcomes. Aspiration and guarantee are different claims: aspirational direction is allowed, but never an unqualified guarantee of a result controlled by markets, customers, competitors, law, timing or others. Never stop at an unnamed state change (\"reality changes\"); name the finished result (the page is live, the books are current, the meetings happened, the new employee started, the measure changed). Do not sell one causal object as two separate pieces when a behaviour emerges from the mechanism.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "hold-it-to-the-strongest-alternative-and-keep-it-grounded",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='nth-order-outcome-ladder'"
+                  ],
+                  "checks": [],
+                  "do": "Choosing the end result does not finish the reasoning. Every later comparison, chart, market number, price, projection and ask must either prove the same chain or quantify one of its consequences; do not open with a high-order outcome and fall back to disconnected feature comparisons or market counts. For example, in repeated product testing the chain is: slower or more constrained changes; fewer affordable tests before time or money runs out; lower chance of finding a winning product; fewer paying customers and surviving businesses; revenue, jobs and impact never created. When a count appears (businesses reached), ask what the bottleneck costs those businesses (attempts never made, winners never found, revenue never created), and show the causal dependency even when the rate is unknown; never invent a failure rate, probability or amount. Acceptance test: remove the opening problem statement and read only the comparison, market, financial and ask sections; a reader should still reconstruct the same chain from them. When the chain ends at a conventionally impressive but soft outcome, also ask what stronger bar would make that bar look soft, expose both bars side by side, and rerun the chain against the stronger standard; a bigger adjective is not enough, the stronger standard must change the mechanism, plan, comparison set, proof burden or next action.",
+                  "done_when": "Each downstream section proves or quantifies the chain, and the acceptance test passes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Market slide now shows what the bottleneck costs the 75,000 businesses, not only how many exist.",
+                  "if_missing": "If a section does not connect to the chain, rewrite or remove it.",
+                  "part_of": [
+                    "workflow:derive-the-useful-outcome-of-a-mechanism"
+                  ],
+                  "step_id": "carry-the-outcome-through-every-downstream-proof",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Carry the chosen outcome through every later comparison, number and ask",
+                  "when": "The outcome is chosen and a larger artifact is being written.",
+                  "why": "A chain dropped halfway leaves a document that argues two things."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choosing the end result does not finish the reasoning. Every later comparison, chart, market number, price, projection and ask must either prove the same chain or quantify one of its consequences; do not open with a high-order outcome and fall back to disconnected feature comparisons or market counts. For example, in repeated product testing the chain is: slower or more constrained changes; fewer affordable tests before time or money runs out; lower chance of finding a winning product; fewer paying customers and surviving businesses; revenue, jobs and impact never created. When a count appears (businesses reached), ask what the bottleneck costs those businesses (attempts never made, winners never found, revenue never created), and show the causal dependency even when the rate is unknown; never invent a failure rate, probability or amount. Acceptance test: remove the opening problem statement and read only the comparison, market, financial and ask sections; a reader should still reconstruct the same chain from them. When the chain ends at a conventionally impressive but soft outcome, also ask what stronger bar would make that bar look soft, expose both bars side by side, and rerun the chain against the stronger standard; a bigger adjective is not enough, the stronger standard must change the mechanism, plan, comparison set, proof burden or next action.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "carry-the-outcome-through-every-downstream-proof",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='nth-order-outcome-ladder'"
+                  ],
+                  "checks": [],
+                  "do": "Keep the chain, the chosen level and the reasons wherever the person keeps this pursuit's rows, in that store's own way, with the date, and say which arrow in the chain is the weakest evidence and what would strengthen it.",
+                  "done_when": "The ladder is kept, with its weakest arrow named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Weakest arrow: \"fewer tests lowers the chance of a winner\"; evidence needed: test counts per product.",
+                  "if_missing": "If every arrow is well-supported, say so.",
+                  "part_of": [
+                    "workflow:derive-the-useful-outcome-of-a-mechanism"
+                  ],
+                  "step_id": "record-the-ladder-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the ladder and name the level that matters most",
+                  "when": "The ladder is done.",
+                  "why": "The weakest arrow decides how strongly the claim may be stated."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the chain, the chosen level and the reasons wherever the person keeps this pursuit's rows, in that store's own way, with the date, and say which arrow in the chain is the weakest evidence and what would strengthen it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-ladder-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "idea-to-explain",
+                        "value-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to derive the useful outcome of a mechanism",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-derive-the-useful-outcome-of-a-mechanism",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:derive-the-useful-outcome-of-a-mechanism",
+                  "condition": "a part asks to derive the useful outcome of a mechanism"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-the-mechanism-without-marketing-words"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

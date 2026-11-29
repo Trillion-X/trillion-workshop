@@ -1,0 +1,934 @@
+{
+  "about": "workflow:measure-a-sport-technique-from-footage: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:38.594Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:measure-a-sport-technique-from-footage",
+        "label": "Measure a sport technique from footage",
+        "job": "Names the technique and its measures, reads the footage, detects and tracks objects, measures each attempt with its error, annotates the video, and keeps one metrics row per attempt. For an athlete or coach.",
+        "produces": "A finished run hands back an annotated video, a metrics row per attempt with method and error, the change since the last session, and the most important next question.",
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:measure-a-sport-technique-from-footage, workflow_step recipe like '%\"measure-a-sport-technique-from-footage\"%' (5, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-the-technique-and-its-measures",
+              "kind": "always",
+              "to": "read-the-persons-footage"
+            },
+            {
+              "from": "read-the-persons-footage",
+              "kind": "always",
+              "to": "detect-and-track-the-objects"
+            },
+            {
+              "from": "detect-and-track-the-objects",
+              "kind": "always",
+              "to": "measure-each-attempt-and-annotate-the-video"
+            },
+            {
+              "from": "measure-each-attempt-and-annotate-the-video",
+              "kind": "always",
+              "to": "keep-one-metrics-row-per-attempt"
+            },
+            {
+              "from": "keep-one-metrics-row-per-attempt",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:measure-a-sport-technique-from-footage, workflow_step recipe like '%\"measure-a-sport-technique-from-footage\"%' (5 rows; the second row's fields are shifted in the old rows and were realigned here)"
+                  ],
+                  "checks": [],
+                  "do": "Write the sport, the technique, the objects the model must find in each frame (for example the ball, the target and the player) and the measures to take (for example speed, distance to the target, body angles at the moment of contact). Ask the person what counts as a good attempt, and write it as a number or a yes-or-no test per measure.",
+                  "done_when": "Sport, technique, objects, measures and the good-attempt test are written and the person has seen them.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Soccer shot; find ball, goal, player; measure ball speed, distance to goal, knee angle at strike; good = on target and speed over 80 km/h.' Fails: 'Track the shots.'",
+                  "if_missing": "If the person has not said what counts as good, ask once and hold the run.",
+                  "part_of": [
+                    "workflow:measure-a-sport-technique-from-footage"
+                  ],
+                  "step_id": "name-the-technique-and-its-measures",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the technique and its measures",
+                  "when": "The request names a sport or technique to measure from video.",
+                  "why": "A measure without a stated good value cannot show progress."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the sport, the technique, the objects the model must find in each frame (for example the ball, the target and the player) and the measures to take (for example speed, distance to the target, body angles at the moment of contact). Ask the person what counts as a good attempt, and write it as a number or a yes-or-no test per measure.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-the-technique-and-its-measures",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:measure-a-sport-technique-from-footage, workflow_step recipe like '%\"measure-a-sport-technique-from-footage\"%' (5 rows; the second row's fields are shifted in the old rows and were realigned here)"
+                  ],
+                  "checks": [],
+                  "do": "Read the recordings named in the request, or list the person's recordings of this sport and show them to the person to pick from. Read the footage by its id in the place the person keeps it, and do not copy it elsewhere. Note for each recording its length, its frame rate and whether the camera moved, because a moving camera changes how distance is read.",
+                  "done_when": "Each recording to analyse is named with its length, frame rate and camera note.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '3 recordings, 4 to 9 minutes, 60 fps, fixed camera.' Fails: 'Some videos.'",
+                  "if_missing": "If no recording of this sport can be found, say so and stop.",
+                  "part_of": [
+                    "workflow:measure-a-sport-technique-from-footage"
+                  ],
+                  "step_id": "read-the-persons-footage",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the persons footage",
+                  "when": "The measures are named.",
+                  "why": "Speed and distance depend on the frame rate and the camera, so they are read first."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the recordings named in the request, or list the person's recordings of this sport and show them to the person to pick from. Read the footage by its id in the place the person keeps it, and do not copy it elsewhere. Note for each recording its length, its frame rate and whether the camera moved, because a moving camera changes how distance is read.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-persons-footage",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:measure-a-sport-technique-from-footage, workflow_step recipe like '%\"measure-a-sport-technique-from-footage\"%' (5 rows; the second row's fields are shifted in the old rows and were realigned here)"
+                  ],
+                  "checks": [],
+                  "do": "Run a vision model over each recording to find each named object in each frame and follow it from frame to frame, and add a body-pose model for the player's joint angles. Use a model already trained for these objects if one exists; train one on a few labelled frames of the person's footage if not. Cut each attempt from the first movement to the end of the ball's path. Check ten random frames by eye against the detections and write how many were right.",
+                  "done_when": "Each recording has the objects found and followed, attempts cut, and ten frames checked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'model trained on 120 labelled frames; 14 attempts cut; 10 of 10 checked frames right.' Fails: 'Detected the ball.'",
+                  "if_missing": "If the model misses the ball in more than two of ten checked frames, label more frames and run again before measuring.",
+                  "part_of": [
+                    "workflow:measure-a-sport-technique-from-footage"
+                  ],
+                  "step_id": "detect-and-track-the-objects",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Detect and track the objects",
+                  "when": "The footage is read.",
+                  "why": "A tracker that follows the wrong object makes every number wrong."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run a vision model over each recording to find each named object in each frame and follow it from frame to frame, and add a body-pose model for the player's joint angles. Use a model already trained for these objects if one exists; train one on a few labelled frames of the person's footage if not. Cut each attempt from the first movement to the end of the ball's path. Check ten random frames by eye against the detections and write how many were right.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "detect-and-track-the-objects",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:measure-a-sport-technique-from-footage, workflow_step recipe like '%\"measure-a-sport-technique-from-footage\"%' (5 rows; the second row's fields are shifted in the old rows and were realigned here)"
+                  ],
+                  "checks": [],
+                  "do": "For each attempt compute each measure from the tracks, with the frame rate and a known length in the picture to turn pixels into metres (a goal width or a pitch line). Say how each number was computed and its likely error. Draw the tracks, the numbers and the angles on a copy of the video and keep the copy with the person's files.",
+                  "done_when": "Each attempt has each measure with its method and error, and an annotated video exists.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Attempt 4: ball speed 83 km/h plus or minus 5, from 2.2 m of goal width as scale; annotated video attempt-4.' Fails: 'Speed 83.'",
+                  "if_missing": "If no known length is in the picture, give the numbers in pixels and frames and say so.",
+                  "part_of": [
+                    "workflow:measure-a-sport-technique-from-footage"
+                  ],
+                  "step_id": "measure-each-attempt-and-annotate-the-video",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure each attempt and annotate the video",
+                  "when": "The objects are tracked.",
+                  "why": "A number without its method and error is a guess, and an annotated video lets the person see what the model saw."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each attempt compute each measure from the tracks, with the frame rate and a known length in the picture to turn pixels into metres (a goal width or a pitch line). Say how each number was computed and its likely error. Draw the tracks, the numbers and the angles on a copy of the video and keep the copy with the person's files.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-each-attempt-and-annotate-the-video",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:measure-a-sport-technique-from-footage, workflow_step recipe like '%\"measure-a-sport-technique-from-footage\"%' (5 rows; the second row's fields are shifted in the old rows and were realigned here)"
+                  ],
+                  "checks": [],
+                  "do": "Write one row per attempt wherever the person keeps their rows: recording id, attempt number, each measure, whether it met the good-attempt test, and the annotated video's address. Read the rows back and show the person the change since the last session: which measure moved and by how much. The person decides what to work on next.",
+                  "done_when": "Rows are written, read back, and the change since the last session is shown.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '14 rows written and read back; on-target rate 5 of 14 up from 3 of 14.' Fails: 'Saved.'",
+                  "if_missing": "If the rows cannot be written, hand back the measures in the answer and say the write failed.",
+                  "part_of": [
+                    "workflow:measure-a-sport-technique-from-footage"
+                  ],
+                  "step_id": "keep-one-metrics-row-per-attempt",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep one metrics row per attempt",
+                  "when": "The attempts are measured.",
+                  "why": "Rows kept across sessions are what show progress."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write one row per attempt wherever the person keeps their rows: recording id, attempt number, each measure, whether it met the good-attempt test, and the annotated video's address. Read the rows back and show the person the change since the last session: which measure moved and by how much. The person decides what to work on next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-one-metrics-row-per-attempt",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:measure-a-sport-technique-from-footage, workflow_step recipe like '%\"measure-a-sport-technique-from-footage\"%' (5 rows; the second row's fields are shifted in the old rows and were realigned here)"
+                  ],
+                  "checks": [],
+                  "do": "Record the sport, the technique, the measures, the model's checked accuracy, the change since last time and what now matters most (the measure that moved least toward the good-attempt test). Keep it wherever the person keeps what they have found. Do not choose what runs next.",
+                  "done_when": "One record holds the measures, their accuracy and the most important next question.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '14 attempts; tracker 10 of 10 checked; on target 5 of 14 up from 3; most important: knee angle at strike is outside the target in 11 of 14'. Fails: 'measured'.",
+                  "if_missing": "If the place for the record is not known, ask the person once.",
+                  "part_of": [
+                    "workflow:measure-a-sport-technique-from-footage"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found",
+                  "when": "The rows are kept.",
+                  "why": "A session's findings that are not kept cannot be compared with the next."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the sport, the technique, the measures, the model's checked accuracy, the change since last time and what now matters most (the measure that moved least toward the good-attempt test). Keep it wherever the person keeps what they have found. Do not choose what runs next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "long-recording",
+                        "objective-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to measure a sport technique from footage",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-measure-a-sport-technique-from-footage",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:measure-a-sport-technique-from-footage",
+                  "condition": "a part asks to measure a sport technique from footage"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-the-technique-and-its-measures"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

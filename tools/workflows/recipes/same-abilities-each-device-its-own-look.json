@@ -1,0 +1,1703 @@
+{
+  "about": "workflow:same-abilities-each-device-its-own-look: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:20.653Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:same-abilities-each-device-its-own-look",
+        "label": "Same abilities on every device, each in its own look",
+        "job": "When a person asks for something to be the same everywhere (phone, browser, computer, share sheet), make every device offer the same abilities in the same order, each drawn in that device's own native way, instead of putting one device's page inside another.",
+        "produces": "The same abilities in the same order on every device, each drawn in that device's own native controls.",
+        "source": {
+          "from": "a person's request"
+        },
+        "input_schema": {
+          "properties": {
+            "feature": {
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          "required": [
+            "feature"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "abilities",
+              "kind": "always",
+              "to": "devices"
+            },
+            {
+              "from": "devices",
+              "kind": "always",
+              "to": "devices#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "devices#checks",
+              "kind": "on_result",
+              "to": "devices#wrong"
+            },
+            {
+              "from": "devices#wrong",
+              "kind": "always",
+              "to": "devices#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "devices#checks",
+              "kind": "on_result",
+              "to": "devices#answer"
+            },
+            {
+              "from": "devices#answer",
+              "kind": "always",
+              "to": "match"
+            },
+            {
+              "from": "devices#refused",
+              "kind": "on_failure",
+              "to": "devices#again"
+            },
+            {
+              "from": "devices#again",
+              "kind": "always",
+              "to": "devices#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "devices#again#checks",
+              "kind": "on_result",
+              "to": "devices#again#wrong"
+            },
+            {
+              "from": "devices#again#wrong",
+              "kind": "always",
+              "to": "devices#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "devices#again#checks",
+              "kind": "on_result",
+              "to": "devices#answer"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "List every ability the feature offers on the device where it works best, in the order a person meets them.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "abilities",
+                  "submit": {
+                    "properties": {
+                      "abilities": {
+                        "items": {
+                          "properties": {
+                            "id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 5,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "what"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "abilities"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List the abilities"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List every ability the feature offers on the device where it works best, in the order a person meets them.",
+                  "submit": {
+                    "properties": {
+                      "abilities": {
+                        "items": {
+                          "properties": {
+                            "id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 5,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "what"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "abilities"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "abilities",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "subset-of",
+                      "of": [
+                        "steps",
+                        "abilities",
+                        "abilities",
+                        "*",
+                        "id"
+                      ],
+                      "path": [
+                        "this",
+                        "devices",
+                        "*",
+                        "offers",
+                        "*"
+                      ],
+                      "says": "Devices offer only listed abilities"
+                    }
+                  ],
+                  "do": "For each device, say which abilities it offers and whether each is drawn in that device's own controls or borrowed from another device's page.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "devices",
+                  "submit": {
+                    "properties": {
+                      "devices": {
+                        "items": {
+                          "properties": {
+                            "device": {
+                              "minLength": 2,
+                              "type": "string"
+                            },
+                            "native": {
+                              "type": "boolean"
+                            },
+                            "offers": {
+                              "items": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "minItems": 0,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "device",
+                            "offers",
+                            "native"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "devices"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check each device"
+                },
+                "input": {
+                  "checks": [
+                    "Devices offer only listed abilities"
+                  ],
+                  "do": "For each device, say which abilities it offers and whether each is drawn in that device's own controls or borrowed from another device's page.",
+                  "submit": {
+                    "properties": {
+                      "devices": {
+                        "items": {
+                          "properties": {
+                            "device": {
+                              "minLength": 2,
+                              "type": "string"
+                            },
+                            "native": {
+                              "type": "boolean"
+                            },
+                            "offers": {
+                              "items": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "minItems": 0,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "device",
+                            "offers",
+                            "native"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "devices"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "devices",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "value": {
+                              "$kind": "binding",
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "args": {
+                                            "value": "string"
+                                          },
+                                          "op": "op:core.equals"
+                                        },
+                                        {
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.if"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.map_to_nodes"
+                                }
+                              ],
+                              "values": [
+                                "steps",
+                                "abilities",
+                                "abilities",
+                                "*",
+                                "id"
+                              ]
+                            }
+                          },
+                          "op": "op:core.concat_arrays"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": {
+                              "$kind": "binding",
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "args": {
+                                            "value": "string"
+                                          },
+                                          "op": "op:core.equals"
+                                        },
+                                        {
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.if"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.map_to_nodes"
+                                },
+                                {
+                                  "op": "op:core.array_unique"
+                                },
+                                {
+                                  "op": "op:core.array_length"
+                                }
+                              ],
+                              "values": [
+                                "steps",
+                                "abilities",
+                                "abilities",
+                                "*",
+                                "id"
+                              ]
+                            }
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "devices",
+                        "devices",
+                        "*",
+                        "offers",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "devices#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "devices#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Devices offer only listed abilities",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": {
+                                      "$kind": "binding",
+                                      "take": "all",
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$v",
+                                            "template": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.type_of"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": "string"
+                                                  },
+                                                  "op": "op:core.equals"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "else": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$v"
+                                                      }
+                                                    },
+                                                    "then": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$v"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.trim"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.if"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.map_to_nodes"
+                                        }
+                                      ],
+                                      "values": [
+                                        "steps",
+                                        "abilities",
+                                        "abilities",
+                                        "*",
+                                        "id"
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.in_list"
+                                },
+                                {
+                                  "op": "op:core.not"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "devices",
+                          "devices",
+                          "*",
+                          "offers",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "devices#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "devices#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "devices#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "subset-of",
+                      "of": [
+                        "steps",
+                        "abilities",
+                        "abilities",
+                        "*",
+                        "id"
+                      ],
+                      "path": [
+                        "this",
+                        "devices",
+                        "*",
+                        "offers",
+                        "*"
+                      ],
+                      "says": "Devices offer only listed abilities"
+                    }
+                  ],
+                  "corrects": "devices",
+                  "do": "For each device, say which abilities it offers and whether each is drawn in that device's own controls or borrowed from another device's page.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "devices#again",
+                  "submit": {
+                    "properties": {
+                      "devices": {
+                        "items": {
+                          "properties": {
+                            "device": {
+                              "minLength": 2,
+                              "type": "string"
+                            },
+                            "native": {
+                              "type": "boolean"
+                            },
+                            "offers": {
+                              "items": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "minItems": 0,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "device",
+                            "offers",
+                            "native"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "devices"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check each device: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "Devices offer only listed abilities"
+                  ],
+                  "do": "For each device, say which abilities it offers and whether each is drawn in that device's own controls or borrowed from another device's page.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "devices#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "devices": {
+                        "items": {
+                          "properties": {
+                            "device": {
+                              "minLength": 2,
+                              "type": "string"
+                            },
+                            "native": {
+                              "type": "boolean"
+                            },
+                            "offers": {
+                              "items": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "minItems": 0,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "device",
+                            "offers",
+                            "native"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "devices"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "devices#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "value": {
+                              "$kind": "binding",
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "args": {
+                                            "value": "string"
+                                          },
+                                          "op": "op:core.equals"
+                                        },
+                                        {
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.if"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.map_to_nodes"
+                                }
+                              ],
+                              "values": [
+                                "steps",
+                                "abilities",
+                                "abilities",
+                                "*",
+                                "id"
+                              ]
+                            }
+                          },
+                          "op": "op:core.concat_arrays"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": {
+                              "$kind": "binding",
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "args": {
+                                            "value": "string"
+                                          },
+                                          "op": "op:core.equals"
+                                        },
+                                        {
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.if"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.map_to_nodes"
+                                },
+                                {
+                                  "op": "op:core.array_unique"
+                                },
+                                {
+                                  "op": "op:core.array_length"
+                                }
+                              ],
+                              "values": [
+                                "steps",
+                                "abilities",
+                                "abilities",
+                                "*",
+                                "id"
+                              ]
+                            }
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "devices#again",
+                        "devices",
+                        "*",
+                        "offers",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "devices#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "devices#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Devices offer only listed abilities",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": {
+                                      "$kind": "binding",
+                                      "take": "all",
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$v",
+                                            "template": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.type_of"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": "string"
+                                                  },
+                                                  "op": "op:core.equals"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "else": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$v"
+                                                      }
+                                                    },
+                                                    "then": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$v"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.trim"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.if"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.map_to_nodes"
+                                        }
+                                      ],
+                                      "values": [
+                                        "steps",
+                                        "abilities",
+                                        "abilities",
+                                        "*",
+                                        "id"
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.in_list"
+                                },
+                                {
+                                  "op": "op:core.not"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "devices#again",
+                          "devices",
+                          "*",
+                          "offers",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "devices#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "devices#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "devices#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "devices#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "devices",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "devices#answer",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Add each missing ability to each device in its own native controls, in the same order, and replace any borrowed page with native screens. Show each device's result.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "match",
+                  "submit": {
+                    "properties": {
+                      "changed": {
+                        "items": {
+                          "properties": {
+                            "ability": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "device": {
+                              "minLength": 2,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "device",
+                            "ability"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "pictures": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "changed",
+                      "pictures"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make every device match"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add each missing ability to each device in its own native controls, in the same order, and replace any borrowed page with native screens. Show each device's result.",
+                  "submit": {
+                    "properties": {
+                      "changed": {
+                        "items": {
+                          "properties": {
+                            "ability": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "device": {
+                              "minLength": 2,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "device",
+                            "ability"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "pictures": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "changed",
+                      "pictures"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "match",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "feature-request",
+                        "design-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "someone wants a feature to work the same on phone, browser and computer",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-wants-a-feature-to-work-the-same-on-phone-browser-and-computer",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:same-abilities-each-device-its-own-look",
+                  "condition": "someone wants a feature to work the same on phone, browser and computer"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "abilities"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

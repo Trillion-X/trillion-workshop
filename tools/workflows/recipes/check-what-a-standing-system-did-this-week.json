@@ -1,0 +1,514 @@
+{
+  "about": "workflow:check-what-a-standing-system-did-this-week: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.589Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:check-what-a-standing-system-did-this-week",
+        "label": "Check what a standing system did this week",
+        "job": "Reads the week's runs of a standing system, scores the fit of each, measures how many ended in a real result and lists every stopped item. For an owner who wants to know what the system truly did.",
+        "produces": "A status paragraph with counts and every stopped item, the real-result share per workflow and overall, the time since the last real result, and the one item that matters most.",
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:check-the-one-tree-week, workflow_step recipe like '%\"check-the-one-tree-week\"%' (2, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-week-and-score-the-fit",
+              "kind": "always",
+              "to": "measure-how-many-runs-ended-in-a-real-result"
+            },
+            {
+              "from": "measure-how-many-runs-ended-in-a-real-result",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:check-the-one-tree-week, workflow_step recipe like '%\"check-the-one-tree-week\"%' (2 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Read what the person's standing automated system did on its own from the stated start (else seven days before now) to now: every job it started with its answer rows, every broad-condition row it wrote, every record of an override it made, every wake that fired. Name what stopped: a day whose daily run wrote no job; a broad-condition row still waiting after the run that wrote it ended; a day with an AI-review swap on a child task but no override record; a branch job started by fan-out still waiting after 24 hours. Measure fit: take the seed parts of those runs that matched several workflows (at most 20, newest first); give each part's words, its first-ranked workflow and the workflow actually started (label and job of each) to a second AI with fresh context and ask, for each, whether it does what the words ask. Count fit for the started one and for the first-ranked alone, out of parts read; fewer than 20 parts read is recorded as unclear, never as a pass. Write the counts and the stopped items as one dated status paragraph where the person keeps that system's status (read it, append, write, read back). For each stopped item, and when the started workflow fit fewer than 13 of 20 or no better than the first-ranked, write one finding with a label, a body (what stopped, with row and run ids and local times), a claim, where it came from, and the state New; read every written row back.",
+                  "done_when": "The status paragraph holds the counts and every stopped item, and each finding is written and read back.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'parts read 20; started fit 15; first-ranked fit 12; stopped: Tuesday daily run wrote no job (wake fired 8:00 AM, no job)'; finding written and read back. Fails: 'system looks fine'.",
+                  "if_missing": "If fewer than 20 parts exist, record the counts as unclear. If a row cannot be read, name it and go on.",
+                  "part_of": [
+                    "workflow:check-what-a-standing-system-did-this-week"
+                  ],
+                  "step_id": "read-the-week-and-score-the-fit",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the week and score the fit",
+                  "when": "A week has passed since the last check.",
+                  "why": "A system that runs on its own is trusted only as far as someone reads what it did."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read what the person's standing automated system did on its own from the stated start (else seven days before now) to now: every job it started with its answer rows, every broad-condition row it wrote, every record of an override it made, every wake that fired. Name what stopped: a day whose daily run wrote no job; a broad-condition row still waiting after the run that wrote it ended; a day with an AI-review swap on a child task but no override record; a branch job started by fan-out still waiting after 24 hours. Measure fit: take the seed parts of those runs that matched several workflows (at most 20, newest first); give each part's words, its first-ranked workflow and the workflow actually started (label and job of each) to a second AI with fresh context and ask, for each, whether it does what the words ask. Count fit for the started one and for the first-ranked alone, out of parts read; fewer than 20 parts read is recorded as unclear, never as a pass. Write the counts and the stopped items as one dated status paragraph where the person keeps that system's status (read it, append, write, read back). For each stopped item, and when the started workflow fit fewer than 13 of 20 or no better than the first-ranked, write one finding with a label, a body (what stopped, with row and run ids and local times), a claim, where it came from, and the state New; read every written row back.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-week-and-score-the-fit",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:check-the-one-tree-week, workflow_step recipe like '%\"check-the-one-tree-week\"%' (2 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Over the same window count started: every job and every run the system's branches started. Count real: those whose result names a row that shows something happened in the outside world and was read back from there: a sent message (with a delivery or a reply), a booked call, a taken payment read back from the payment service, or any other kind the person records as a real outside result (a new kind is a row the person adds, not code). A run that only made a plan, a draft, a note or a test does not count. Write the share of runs that were real per workflow and for the whole system, and the time since the last real result for the whole system and per channel the rows name. Read last week's two numbers from the status paragraph written then. A fall means the share is lower than last week's, or the time since the last real result is longer. Add both numbers and the fall (or no fall) to the dated status paragraph. For each workflow whose share fell, or whose started runs in the window were all not real, write one finding (label, body with both numbers and the run ids, claim, where it came from, state New). A workflow with three measured runs and none real is named as a candidate to turn off; the measuring never turns anything off itself. Read every written row back.",
+                  "done_when": "The share and the time since the last real result are written for the whole system and each workflow that started a run, the fall is stated, and each fall has a finding read back.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'started 31, real 4, share 0.13 (last week 0.21), since last real 6 days (last week 2); one workflow share 0.00 over 5 runs, finding written'. Fails: 'system is active, many runs'.",
+                  "if_missing": "If last week's numbers do not exist, write this week's as the first and say there is nothing to compare.",
+                  "part_of": [
+                    "workflow:check-what-a-standing-system-did-this-week"
+                  ],
+                  "step_id": "measure-how-many-runs-ended-in-a-real-result",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure how many runs ended in a real result",
+                  "when": "The week is read and scored.",
+                  "why": "Many runs that never reach the outside world are motion, not results."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Over the same window count started: every job and every run the system's branches started. Count real: those whose result names a row that shows something happened in the outside world and was read back from there: a sent message (with a delivery or a reply), a booked call, a taken payment read back from the payment service, or any other kind the person records as a real outside result (a new kind is a row the person adds, not code). A run that only made a plan, a draft, a note or a test does not count. Write the share of runs that were real per workflow and for the whole system, and the time since the last real result for the whole system and per channel the rows name. Read last week's two numbers from the status paragraph written then. A fall means the share is lower than last week's, or the time since the last real result is longer. Add both numbers and the fall (or no fall) to the dated status paragraph. For each workflow whose share fell, or whose started runs in the window were all not real, write one finding (label, body with both numbers and the run ids, claim, where it came from, state New). A workflow with three measured runs and none real is named as a candidate to turn off; the measuring never turns anything off itself. Read every written row back.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-how-many-runs-ended-in-a-real-result",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:check-the-one-tree-week, workflow_step recipe like '%\"check-the-one-tree-week\"%' (2 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Record what stopped, the fit counts, the real-result shares and the falls, and what now matters most (the one workflow or channel whose share is lowest, or the stopped item that cost the most). Keep the record wherever the person keeps what they have found. Do not choose what runs next and do not turn anything off.",
+                  "done_when": "One record holds the week's findings and the most important next question.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'stopped 2; fit 15 of 20 vs 12; share 0.13 vs 0.21; most important: one workflow ran 5 times with no real result'. Fails: 'week checked'.",
+                  "if_missing": "If the place for the record is not known, ask the person once.",
+                  "part_of": [
+                    "workflow:check-what-a-standing-system-did-this-week"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found",
+                  "when": "Both measures are written.",
+                  "why": "A check whose findings are not kept cannot be compared with the next week."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record what stopped, the fit counts, the real-result shares and the falls, and what now matters most (the one workflow or channel whose share is lowest, or the stopped item that cost the most). Keep the record wherever the person keeps what they have found. Do not choose what runs next and do not turn anything off.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "week-ended",
+                        "system-review"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to check what a standing system did this week",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-check-what-a-standing-system-did-this-week",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:check-what-a-standing-system-did-this-week",
+                  "condition": "a part asks to check what a standing system did this week"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-week-and-score-the-fit"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

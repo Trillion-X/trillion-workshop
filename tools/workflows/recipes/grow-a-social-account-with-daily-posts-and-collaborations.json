@@ -1,0 +1,799 @@
+{
+  "about": "workflow:grow-a-social-account-with-daily-posts-and-collaborations: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:34.013Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:grow-a-social-account-with-daily-posts-and-collaborations",
+        "label": "Grow a social account with daily posts and collaborations",
+        "job": "Grows a brand's social account by posting every day in a mix of formats, copying what works in the same niche, using each platform's newest feature, and getting other accounts to share and tag you. For anyone growing an audience from a few thousand followers up.",
+        "produces": "A posting plan with a daily minimum, a mix of formats, a list of accounts to learn from, a collaboration list with outreach sent, and a weekly count of new followers by source.",
+        "source": {
+          "from": "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (10K followers every week; gain followers organically; 25 growth hacks), https://www.youtube.com/watch?v=lZZ6NA2HORE, https://www.youtube.com/watch?v=J3U78q7Zf2o, https://www.youtube.com/watch?v=NyGkq5_5w8w, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "set-a-daily-minimum-and-never-skip",
+              "kind": "always",
+              "to": "study-the-top-accounts-in-your-niche"
+            },
+            {
+              "from": "study-the-top-accounts-in-your-niche",
+              "kind": "always",
+              "to": "mix-formats-and-use-the-newest-feature"
+            },
+            {
+              "from": "mix-formats-and-use-the-newest-feature",
+              "kind": "always",
+              "to": "get-other-accounts-to-share-and-tag-you"
+            },
+            {
+              "from": "get-other-accounts-to-share-and-tag-you",
+              "kind": "always",
+              "to": "count-new-followers-by-source-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (10K followers every week; gain followers organically; 25 growth hacks), https://www.youtube.com/watch?v=lZZ6NA2HORE, https://www.youtube.com/watch?v=J3U78q7Zf2o, https://www.youtube.com/watch?v=NyGkq5_5w8w"
+                  ],
+                  "checks": [],
+                  "do": "Pick a daily floor you can hold (at least one feed post per day to start; larger teams reach several posts and many stories a day). Write the floor down and keep it without missing days, because gaps cost followers and months to recover. Keep the content on one subject for one clear audience.",
+                  "done_when": "A written daily minimum, a calendar of the next 14 days with a post planned for each day, and one sentence naming who the account speaks to.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"1 post a day, 14 days planned, speaks to home bakers\". Fails: \"post when inspired\" or a feed that mixes unrelated subjects.",
+                  "handoff": "work",
+                  "if_missing": "If a day is missed, post the next day at the same floor and note the miss and its effect on follower growth.",
+                  "part_of": [
+                    "workflow:grow-a-social-account-with-daily-posts-and-collaborations"
+                  ],
+                  "step_id": "set-a-daily-minimum-and-never-skip",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set a minimum number of posts per day and keep it every day",
+                  "when": "A person starts or restarts growing an account.",
+                  "why": "Platforms reward steady posting, and the growth compounds."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pick a daily floor you can hold (at least one feed post per day to start; larger teams reach several posts and many stories a day). Write the floor down and keep it without missing days, because gaps cost followers and months to recover. Keep the content on one subject for one clear audience.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-a-daily-minimum-and-never-skip",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (10K followers every week; gain followers organically; 25 growth hacks), https://www.youtube.com/watch?v=lZZ6NA2HORE, https://www.youtube.com/watch?v=J3U78q7Zf2o, https://www.youtube.com/watch?v=NyGkq5_5w8w"
+                  ],
+                  "checks": [],
+                  "do": "List 10 to 20 accounts that speak to your audience. For each, note the formats they post and which posts get the most saves, shares and comments. Define a top post for your own account (a number of views or likes it should reach) so you know when a post is unusually good.",
+                  "done_when": "A list of 10 to 20 accounts with their best formats, and a stated number that makes a post count as a top post for you.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 12 accounts, 3 formats noted for each, top post defined as 20,000 views. Fails: a list of names with no notes.",
+                  "handoff": "work",
+                  "if_missing": "If you know few accounts, search the topic and the hashtags of your competitors.",
+                  "part_of": [
+                    "workflow:grow-a-social-account-with-daily-posts-and-collaborations"
+                  ],
+                  "step_id": "study-the-top-accounts-in-your-niche",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List the top accounts speaking to your audience and note which posts do best",
+                  "when": "The daily minimum is set.",
+                  "why": "Success leaves clues; copying a format that already works saves guesswork."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List 10 to 20 accounts that speak to your audience. For each, note the formats they post and which posts get the most saves, shares and comments. Define a top post for your own account (a number of views or likes it should reach) so you know when a post is unusually good.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "study-the-top-accounts-in-your-niche",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (10K followers every week; gain followers organically; 25 growth hacks), https://www.youtube.com/watch?v=lZZ6NA2HORE, https://www.youtube.com/watch?v=J3U78q7Zf2o, https://www.youtube.com/watch?v=NyGkq5_5w8w"
+                  ],
+                  "checks": [],
+                  "do": "Rotate between multi-image posts, short videos, single images, stories and long videos. Give the newest feature of the platform a place every week, because platforms push their own new features. Reuse a headline that worked in one format as another format (for example a video headline as a multi-image post). Run a giveaway whose prize suits your own audience and ask for follow plus tag, so people who join are people who will stay. Switch to a business-type account so you can read insights on posts and tags.",
+                  "done_when": "A week of posts using at least three formats including the newest feature, plus the insights view turned on.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 7 posts: 2 multi-image, 2 short videos, 2 images, 1 story set. Fails: only one format all week.",
+                  "handoff": "work",
+                  "if_missing": "If you lack video skills, start with multi-image posts and add one short video per week.",
+                  "part_of": [
+                    "workflow:grow-a-social-account-with-daily-posts-and-collaborations"
+                  ],
+                  "step_id": "mix-formats-and-use-the-newest-feature",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Post in a mix of formats and use the platform newest feature first",
+                  "when": "Study notes exist.",
+                  "why": "Different formats reach different people, and the newest feature gets extra reach."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Rotate between multi-image posts, short videos, single images, stories and long videos. Give the newest feature of the platform a place every week, because platforms push their own new features. Reuse a headline that worked in one format as another format (for example a video headline as a multi-image post). Run a giveaway whose prize suits your own audience and ask for follow plus tag, so people who join are people who will stay. Switch to a business-type account so you can read insights on posts and tags.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "mix-formats-and-use-the-newest-feature",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (10K followers every week; gain followers organically; 25 growth hacks), https://www.youtube.com/watch?v=lZZ6NA2HORE, https://www.youtube.com/watch?v=J3U78q7Zf2o, https://www.youtube.com/watch?v=NyGkq5_5w8w"
+                  ],
+                  "checks": [],
+                  "do": "List accounts with an audience about the size of yours or larger. Offer one of: shout-out for shout-out, product for a post, or a share of a good post with a tag. Send a short message to each. Engage naturally with posts under a hashtag and competitor posts every day, within the limits of the platform so the account is not blocked.",
+                  "done_when": "A list of at least 10 accounts with the offer sent to each and replies recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 10 accounts, each with the offer and a status of sent, replied or posted. Fails: a general \"please share us\" posted publicly.",
+                  "handoff": "work",
+                  "if_missing": "If nobody replies, offer a product and shorten the message.",
+                  "part_of": [
+                    "workflow:grow-a-social-account-with-daily-posts-and-collaborations"
+                  ],
+                  "step_id": "get-other-accounts-to-share-and-tag-you",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Get other accounts to share your posts and tag you",
+                  "when": "The account has posts to share.",
+                  "why": "Being tagged by many accounts is the quickest way to new followers, and the platform sees the pattern."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List accounts with an audience about the size of yours or larger. Offer one of: shout-out for shout-out, product for a post, or a share of a good post with a tag. Send a short message to each. Engage naturally with posts under a hashtag and competitor posts every day, within the limits of the platform so the account is not blocked.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "get-other-accounts-to-share-and-tag-you",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (10K followers every week; gain followers organically; 25 growth hacks), https://www.youtube.com/watch?v=lZZ6NA2HORE, https://www.youtube.com/watch?v=J3U78q7Zf2o, https://www.youtube.com/watch?v=NyGkq5_5w8w"
+                  ],
+                  "checks": [],
+                  "do": "Each week read the new followers and the posts or tags that brought the most. Record the best three, what to do more of, and what to drop.",
+                  "done_when": "A weekly record with follower change, the top three posts or tags, and one thing to do more of.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"+410, top: carousel on pricing, tag from partner account; do more: pricing posts\". Fails: the total number only.",
+                  "handoff": "work",
+                  "if_missing": "If the numbers are not visible, switch the account type and wait one week.",
+                  "part_of": [
+                    "workflow:grow-a-social-account-with-daily-posts-and-collaborations"
+                  ],
+                  "step_id": "count-new-followers-by-source-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Count new followers each week by what brought them and record what to do more of",
+                  "when": "A week of the plan has passed.",
+                  "why": "Growth you can trace to a post or a tag can be repeated; the record shows what matters most next."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Each week read the new followers and the posts or tags that brought the most. Record the best three, what to do more of, and what to drop.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "count-new-followers-by-source-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "audience-to-grow",
+                        "request-to-plan"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to grow a social account with daily posts and collaborations",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-grow-a-social-account-with-daily-posts-and-collaborations",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:grow-a-social-account-with-daily-posts-and-collaborations",
+                  "condition": "a part asks to grow a social account with daily posts and collaborations"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "set-a-daily-minimum-and-never-skip"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

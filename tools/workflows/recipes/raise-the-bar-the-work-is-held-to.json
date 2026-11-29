@@ -1,0 +1,420 @@
+{
+  "about": "workflow:raise-the-bar-the-work-is-held-to: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:raise-the-bar-the-work-is-held-to",
+        "label": "Raise the bar the work is held to",
+        "job": "Describes the work without its inherited ambition, keeps claims, evidence and unknowns apart, builds a ladder of bars, and pushes the governing bar through the work so it visibly changes what is built or proven. For anyone whose work stalls at good enough.",
+        "produces": "A finished run hands back the baseline, a ladder table of bars, the governing bar and its effects, the recorded standard, and a next test that can be run.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to raise the bar the work is held to",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "objective-request",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "break-the-anchor",
+            "title": "Describe the work without its inherited ambition",
+            "do": "Describe the current artifact, plan or baseline as it is, without inheriting its ambition. Ask whether its weakness already limited the improvement being proposed. Name the claim words in play (good, done, best, higher standard) and what currently sets the ceiling.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Work is being written, audited or planned and 'good', 'done' or 'a higher standard' may be set by weak current work.",
+            "done_when": "The baseline is described plainly and the thing that sets the ceiling is named.",
+            "if_missing": "If the baseline cannot be seen, get it before going on.",
+            "why": "A standard anchored on weak work lets the weakness cap the result.",
+            "good_answer": "Passes: 'the ceiling is the current page copy, which promises only speed'. Fails: improving the work against the bar already present.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='redefine-the-standard'"
+            ],
+            "part_of": [
+              "workflow:raise-the-bar-the-work-is-held-to"
+            ]
+          },
+          {
+            "id": "separate-three-axes",
+            "title": "Keep three things apart",
+            "do": "Write separately: the ambition of the person or organisation being served; the standard the builder, writer, coach or institution holds for how strongly it serves that ambition (it must not just mirror the person's current imagination); and the status of each claim (current fact, forecast, commitment, hypothesis or aspiration). A modest brief does not cap the standard; a bold standard does not permit a false fact.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The baseline is described.",
+            "done_when": "The three are written in separate lines, and every sentence of claim carries its status.",
+            "if_missing": "If the person's ambition is unknown, ask or read what they keep; do not invent it.",
+            "why": "Using one axis to erase another either shrinks the ambition or makes a false claim.",
+            "good_answer": "Passes: aspiration is labelled as aspiration. Fails: an aspiration written in the present tense as proof.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='redefine-the-standard'"
+            ],
+            "part_of": [
+              "workflow:raise-the-bar-the-work-is-held-to"
+            ]
+          },
+          {
+            "id": "build-the-ladder",
+            "title": "Build the ladder of bars",
+            "do": "Derive the rungs for this work, not a fixed set. Normally include the inherited bar, the bar most capable people already call ambitious, the top of the known game, a bar that changes how the game is played or judged, a bar that changes what people believe or can do, and a north star that may be unreachable. Keep the ordinary high bar and the bar that redefines reality side by side. For each rung write the visible outcome, why the one before is still soft, what it changes in the work, what proof shows progress, and its claim status.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The three axes are written.",
+            "done_when": "A table: level, standard, why the prior bar is soft, what this changes, status; it continues until the bar changes the category or reality, not only the score inside it.",
+            "if_missing": "If a rung cannot be stated visibly for this domain, say what is missing rather than use cosmic vagueness.",
+            "why": "The contrast between the ordinary bar and the bar that reorganises the work is part of the reasoning.",
+            "good_answer": "Passes: rungs change the mechanism, horizon, comparison and proof asked. Fails: a louder sentence.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='redefine-the-standard'"
+            ],
+            "part_of": [
+              "workflow:raise-the-bar-the-work-is-held-to"
+            ]
+          },
+          {
+            "id": "choose-and-propagate",
+            "title": "Choose the governing bar and push it through the work",
+            "do": "Choose the strongest aspiration that materially reorganises the work and keep the proof reality already gives next to it. Rewrite the copy, decisions, plan, structure, comparison set, measurement and proof burden against it. Reject and redo the output if it anchors on weak copy or capability, shows aspiration as present proof, lowers an aspiration only because it is not built yet, stops at an impressive but category-keeping result, or lets the person's current ambition cap the standard.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The ladder is built.",
+            "done_when": "The stronger bar visibly changes what is built, tried, rejected, measured or proven; the old plan could not stay unchanged.",
+            "if_missing": "If nothing changed downstream, the bar was not redefined; return to the ladder.",
+            "why": "A standard that changes nothing downstream is only a sentence.",
+            "good_answer": "Passes: a downstream decision that changed. Fails: the old plan with grander words.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='redefine-the-standard'"
+            ],
+            "part_of": [
+              "workflow:raise-the-bar-the-work-is-held-to"
+            ]
+          },
+          {
+            "id": "record-and-test",
+            "title": "Record the standard and the next contact with reality",
+            "do": "Name the governing standard, the current proof, the first downstream decision that changes and the smallest safe test that shows whether the stronger path works. Record what was found and what matters most now.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The governing bar is chosen.",
+            "done_when": "The four items are written, with a next test that can be run.",
+            "if_missing": "If no safe test exists, name the smallest step toward one.",
+            "why": "Aspiration typed honestly still needs a way to meet reality.",
+            "good_answer": "Passes: a test with a result that could say no. Fails: 'keep aiming high'.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='redefine-the-standard'"
+            ],
+            "part_of": [
+              "workflow:raise-the-bar-the-work-is-held-to"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-raise-the-bar-the-work-is-held-to",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:raise-the-bar-the-work-is-held-to",
+                  "condition": "a part asks to raise the bar the work is held to"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "break-the-anchor"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

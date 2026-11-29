@@ -1,0 +1,303 @@
+{
+  "about": "workflow:hire-help-for-a-step: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.208Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:hire-help-for-a-step",
+        "label": "Hire help for a step",
+        "job": "Hire a person nearby (TaskRabbit and services like it, or an employee by email) to do a step that needs someone physically there, after one tap with the price, then make sure they did it",
+        "produces": "One booking with a nearby person or employee after the person's tap, with its price, and a check that they did the step.",
+        "source": {
+          "from": "the product's own behaviour",
+          "note": "Hiring goes through real accounts in the person's name; the AI never pretends to be a person and shows the cost first. Names tools that no tool in the Workshop offers yet: tool:hold-to-it, tool:send-an-email."
+        },
+        "input_schema": {
+          "properties": {
+            "proof_wanted": {
+              "description": "What shows it was done: photos, counts, a signed sheet",
+              "type": "string"
+            },
+            "step": {
+              "type": "string"
+            },
+            "when": {
+              "type": "string"
+            },
+            "where": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "step"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "task",
+              "kind": "always",
+              "to": "ask"
+            },
+            {
+              "from": "ask",
+              "kind": "always",
+              "to": "book"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Write the task as a tasker reads it: where, when, how long, exactly what to do, and what proof to send back. Find who can do it near `where` (a task marketplace's category and its hourly rate, or a store employee or manager reachable by email) and the total price.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "task",
+                  "submit": {
+                    "properties": {
+                      "booking_page": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "string"
+                      },
+                      "task": {
+                        "minLength": 20,
+                        "type": "string"
+                      },
+                      "who": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "task",
+                      "who",
+                      "price"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the task and the price"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the task as a tasker reads it: where, when, how long, exactly what to do, and what proof to send back. Find who can do it near `where` (a task marketplace's category and its hourly rate, or a store employee or manager reachable by email) and the total price.",
+                  "submit": {
+                    "properties": {
+                      "booking_page": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "string"
+                      },
+                      "task": {
+                        "minLength": 20,
+                        "type": "string"
+                      },
+                      "who": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "task",
+                      "who",
+                      "price"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "task",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Put one row on the person's Waiting on you list with the task, who and the price, whose press books it. Never book or email before that tap the first time.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "ask",
+                  "submit": {
+                    "properties": {
+                      "asked": {
+                        "type": "boolean"
+                      },
+                      "waiting_row": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "asked"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "One tap with the price"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put one row on the person's Waiting on you list with the task, who and the price, whose press books it. Never book or email before that tap the first time.",
+                  "submit": {
+                    "properties": {
+                      "asked": {
+                        "type": "boolean"
+                      },
+                      "waiting_row": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "asked"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "After the tap, book through the person's own account on the service (or send the email with tool:send-an-email with the provider the person's connection is), record that it was sent, put the time on the calendar (tool:hold-to-it), and after it check the proof arrived; if it did not, follow up and tell the person.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "book",
+                  "submit": {
+                    "properties": {
+                      "booked": {
+                        "type": "boolean"
+                      },
+                      "booking_id": {
+                        "type": "string"
+                      },
+                      "wall": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "booked"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Book it and hold them to it"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After the tap, book through the person's own account on the service (or send the email with tool:send-an-email with the provider the person's connection is), record that it was sent, put the time on the calendar (tool:hold-to-it), and after it check the proof arrived; if it did not, follow up and tell the person.",
+                  "submit": {
+                    "properties": {
+                      "booked": {
+                        "type": "boolean"
+                      },
+                      "booking_id": {
+                        "type": "string"
+                      },
+                      "wall": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "booked"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "book",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "purchase-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a step needs someone physically present, such as an errand or task",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-step-needs-someone-physically-present-such-as-an-errand-or-task",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:hire-help-for-a-step",
+                  "condition": "a step needs someone physically present, such as an errand or task"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "task"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

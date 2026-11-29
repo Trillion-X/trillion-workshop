@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:check-a-change-for-security-holes: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:49.773Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:check-a-change-for-security-holes",
+        "label": "Check a change for security holes",
+        "job": "Reads what a change touches, then checks input shapes, injection, server requests to supplied addresses, stray secrets and access control on each route and query. For a developer about to ship.",
+        "produces": "Findings with priority, the top one named, each input point and private-data point listed, and the unchecked parts named.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-change",
+              "kind": "always",
+              "to": "validate-every-input"
+            },
+            {
+              "from": "validate-every-input",
+              "kind": "always",
+              "to": "check-queries-and-output"
+            },
+            {
+              "from": "check-queries-and-output",
+              "kind": "always",
+              "to": "check-outbound-requests"
+            },
+            {
+              "from": "check-outbound-requests",
+              "kind": "always",
+              "to": "check-secrets"
+            },
+            {
+              "from": "check-secrets",
+              "kind": "always",
+              "to": "check-who-can-reach-it"
+            },
+            {
+              "from": "check-who-can-reach-it",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsecurity%2FSKILL.md (parts 1-3)"
+                  ],
+                  "checks": [],
+                  "do": "List every place the change takes input from outside (a person, an AI, a file, a web address, a message) and every place it reads or writes data that belongs to someone. Mark each as in scope for the checks that follow.",
+                  "done_when": "Every outside-input point and every private-data point in the change is listed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"3 inputs (form field, uploaded file, web address a person pastes); 2 reads and 1 delete of someone's records\". Fails: \"looks fine\".",
+                  "if_missing": "If the change list is unknown, read the diff in full before going on.",
+                  "part_of": [
+                    "workflow:check-a-change-for-security-holes"
+                  ],
+                  "step_id": "read-the-change",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what the change touches",
+                  "when": "Any action, route, screen or script is added or changed.",
+                  "why": "A hole sits where outside input meets private data; the list shows where to look."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List every place the change takes input from outside (a person, an AI, a file, a web address, a message) and every place it reads or writes data that belongs to someone. Mark each as in scope for the checks that follow.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-change",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsecurity%2FSKILL.md (parts 1-3)"
+                  ],
+                  "checks": [],
+                  "do": "For each input, find the declared shape (type, range, allowed values, length) that the system checks before the code runs. A new input with no declared shape, or one that uses a shape the system does not enforce, is a finding. Prefer the platform's own validation to hand-written checks.",
+                  "done_when": "Each input has a declared, enforced shape, or a finding is written for it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"email, role and limit each have a declared shape; bad input returns a clear error\". Fails: \"the code trusts the caller\".",
+                  "if_missing": "If the platform has no enforced validation, say so as a finding and name the smallest check that fits.",
+                  "part_of": [
+                    "workflow:check-a-change-for-security-holes"
+                  ],
+                  "step_id": "validate-every-input",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check every input is validated by a declared shape",
+                  "when": "The change has at least one input.",
+                  "why": "Unvalidated input is the start of most injection and crash problems."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each input, find the declared shape (type, range, allowed values, length) that the system checks before the code runs. A new input with no declared shape, or one that uses a shape the system does not enforce, is a finding. Prefer the platform's own validation to hand-written checks.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "validate-every-input",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsecurity%2FSKILL.md (parts 1-3)"
+                  ],
+                  "checks": [],
+                  "do": "Look for outside input joined into a query string, a command, an evaluated expression or markup written straight into a page. Each must instead pass as a separate parameter or go through the platform's safe rendering. Rich text and formatted text go through a vetted component.",
+                  "done_when": "No input is joined into a query, command, evaluated code or raw markup, or each case is a finding with the safe form written next to it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"the lookup passes the id as a parameter; the page renders text through the safe component\". Fails: \"the id is placed in the query text\".",
+                  "if_missing": "If a raw form is truly needed, write why and what limits the input before it.",
+                  "part_of": [
+                    "workflow:check-a-change-for-security-holes"
+                  ],
+                  "step_id": "check-queries-and-output",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check that outside input never becomes code, a query or markup",
+                  "when": "Any input reaches a query, a command or a page.",
+                  "why": "Joining input into code lets a stranger run their own code."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Look for outside input joined into a query string, a command, an evaluated expression or markup written straight into a page. Each must instead pass as a separate parameter or go through the platform's safe rendering. Rich text and formatted text go through a vetted component.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-queries-and-output",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsecurity%2FSKILL.md (parts 1-3)"
+                  ],
+                  "checks": [],
+                  "do": "For each place the server fetches an address that a person or an AI gave, confirm it goes through a guard that blocks private and internal targets, re-checks the address at connect time, and re-checks every redirect. A bare fetch is a finding.",
+                  "done_when": "Each such fetch goes through the guard, or is written up as a finding.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"the import fetch uses the guarded fetch with a limit of 3 redirects\". Fails: \"plain fetch of the pasted link\".",
+                  "if_missing": "If no guard exists, say so and name who owns adding one.",
+                  "part_of": [
+                    "workflow:check-a-change-for-security-holes"
+                  ],
+                  "step_id": "check-outbound-requests",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check every request the server makes to an address someone supplied",
+                  "when": "The change fetches any address it did not write itself.",
+                  "why": "A server can be steered at internal services and cloud metadata."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each place the server fetches an address that a person or an AI gave, confirm it goes through a guard that blocks private and internal targets, re-checks the address at connect time, and re-checks every redirect. A bare fetch is a finding.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-outbound-requests",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsecurity%2FSKILL.md (parts 1-3)"
+                  ],
+                  "checks": [],
+                  "do": "Search the change, docs, tests, fixtures, prompts, screenshots, sample data and page text for key-like, token-like, signing-secret-like or webhook-like strings and for private or customer data. Examples use obvious fake placeholders that cannot be mistaken for working ones. A person's own keys are stored encrypted per person (or per organisation) and read with that person's identity, never from the shared deployment environment. Name the key, never show the value.",
+                  "done_when": "No real secret or private data appears anywhere in the change; each credential is stored and read through the encrypted per-owner place.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"keys read with the caller's identity; fixtures use example placeholders\". Fails: \"a working-looking key in a test\".",
+                  "if_missing": "If a secret value is found, treat it as leaked: remove it, say which key must be replaced, and do not print the value in the report.",
+                  "part_of": [
+                    "workflow:check-a-change-for-security-holes"
+                  ],
+                  "step_id": "check-secrets",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check that no secret value is in the change and each one lives in the sanctioned place",
+                  "when": "The change touches any credential, token, key, address with a secret in it, or fixture data.",
+                  "why": "A leaked or shared credential gives every user the same rights."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Search the change, docs, tests, fixtures, prompts, screenshots, sample data and page text for key-like, token-like, signing-secret-like or webhook-like strings and for private or customer data. Examples use obvious fake placeholders that cannot be mistaken for working ones. A person's own keys are stored encrypted per person (or per organisation) and read with that person's identity, never from the shared deployment environment. Name the key, never show the value.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-secrets",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsecurity%2FSKILL.md (parts 1-3)"
+                  ],
+                  "checks": [],
+                  "do": "Confirm every route or query that reads or changes data (1) identifies the caller and rejects an anonymous one, (2) filters rows to what that caller may see, and (3) returns \"not found\" rather than \"forbidden\" for something the caller cannot see, so existence is not leaked. Hand-made routes get none of this for free and need all three. Every table holding a person's data names the owner (and the organisation, where there are several) so scoping can work. Do not add per-action confirmation steps that the person's standing approval already covers; make the action safe by identity, access checks, exact targets, safe repeat, recovery and a read-back after the act.",
+                  "done_when": "Each route and query has identity, row filtering and a not-found answer, and each data table names its owner.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"list route filters by access; read-by-id returns not found without access; new table has owner column\". Fails: \"returns all rows of the table\".",
+                  "if_missing": "If a table has no owner column, add one before the change goes out.",
+                  "part_of": [
+                    "workflow:check-a-change-for-security-holes"
+                  ],
+                  "step_id": "check-who-can-reach-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check each route and data query applies access control itself",
+                  "when": "The change reads or changes stored data.",
+                  "why": "Missing row filtering is how one person's data reached everyone."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Confirm every route or query that reads or changes data (1) identifies the caller and rejects an anonymous one, (2) filters rows to what that caller may see, and (3) returns \"not found\" rather than \"forbidden\" for something the caller cannot see, so existence is not leaked. Hand-made routes get none of this for free and need all three. Every table holding a person's data names the owner (and the organisation, where there are several) so scoping can work. Do not add per-action confirmation steps that the person's standing approval already covers; make the action safe by identity, access checks, exact targets, safe repeat, recovery and a read-back after the act.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-who-can-reach-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsecurity%2FSKILL.md (parts 1-3)"
+                  ],
+                  "checks": [],
+                  "do": "Write each finding with what is wrong, why it matters, the fix, and a priority. Name the single finding that must be fixed before anything else goes out, and what was not checked.",
+                  "done_when": "The findings are written with priority, the top one is named, and the unchecked parts are named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"1 high (unfiltered list), 2 medium, 0 secrets; not checked: file upload size\". Fails: \"no issues\" with no list of what was checked.",
+                  "if_missing": "If nothing was found, say which checks ran and what each looked at.",
+                  "part_of": [
+                    "workflow:check-a-change-for-security-holes"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "All checks above are done.",
+                  "why": "A finding list with a top item turns into a fix; a general statement does not."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write each finding with what is wrong, why it matters, the fix, and a priority. Name the single finding that must be fixed before anything else goes out, and what was not checked.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "change-to-review",
+                        "security-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to check a change for security holes",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-check-a-change-for-security-holes",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:check-a-change-for-security-holes",
+                  "condition": "a part asks to check a change for security holes"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-change"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

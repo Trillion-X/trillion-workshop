@@ -1,0 +1,934 @@
+{
+  "about": "workflow:design-a-recurring-marketing-check: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:10.911Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:design-a-recurring-marketing-check",
+        "label": "Design a recurring marketing check",
+        "job": "Picks the one outcome a recurring job protects, sets how often it looks, fills all nine parts, decides what runs alone and schedules it with a watched first run. For a marketer who wants steady monitoring.",
+        "produces": "A recorded job with its nine parts, cadence and action condition, caps, a kill switch and stop instructions, and an observed first run.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "clarify-the-outcome-to-protect-or-grow",
+              "kind": "always",
+              "to": "set-the-cadence-by-how-fast-the-signal-moves"
+            },
+            {
+              "from": "set-the-cadence-by-how-fast-the-signal-moves",
+              "kind": "always",
+              "to": "write-the-nine-parts"
+            },
+            {
+              "from": "write-the-nine-parts",
+              "kind": "always",
+              "to": "set-the-human-checkpoint-and-guardrails"
+            },
+            {
+              "from": "set-the-human-checkpoint-and-guardrails",
+              "kind": "always",
+              "to": "schedule-and-watch-the-first-run"
+            },
+            {
+              "from": "schedule-and-watch-the-first-run",
+              "kind": "always",
+              "to": "record-and-name-what-to-watch"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='marketing-loops'"
+                  ],
+                  "checks": [],
+                  "do": "Read any product-marketing notes first. Ask what outcome this job should protect or grow (rankings, ad efficiency, activation, retention, revenue, referrals) and pick the closest existing job to adapt, or write a new one. Start with one job, prove it earns its keep, then add the next; if several or a whole system is wanted, build the tracking and a weekly review first and do not build all at once. Skip the job when strategy or creative direction is the real work (jobs maintain and optimize; they do not set positioning or invent campaigns), when the signal is too sparse to be significant (a weekly conversion check on 40 visitors is noise), or when nobody would act on the output (then do not build it).",
+                  "done_when": "One outcome is written, and a reason it deserves a recurring job.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Outcome: protect rankings of the five money pages.",
+                  "if_missing": "If nobody would act on the output, say so and do not build it.",
+                  "part_of": [
+                    "workflow:design-a-recurring-marketing-check"
+                  ],
+                  "step_id": "clarify-the-outcome-to-protect-or-grow",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Clarify the one outcome the recurring job protects or grows",
+                  "when": "Someone wants a recurring marketing job an AI agent runs on a cadence or trigger, or asks what a weekly or daily automated check should do, remember and when it should stop.",
+                  "why": "A recurring job nobody reads is worse than none."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read any product-marketing notes first. Ask what outcome this job should protect or grow (rankings, ad efficiency, activation, retention, revenue, referrals) and pick the closest existing job to adapt, or write a new one. Start with one job, prove it earns its keep, then add the next; if several or a whole system is wanted, build the tracking and a weekly review first and do not build all at once. Skip the job when strategy or creative direction is the real work (jobs maintain and optimize; they do not set positioning or invent campaigns), when the signal is too sparse to be significant (a weekly conversion check on 40 visitors is noise), or when nobody would act on the output (then do not build it).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "clarify-the-outcome-to-protect-or-grow",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='marketing-loops'"
+                  ],
+                  "checks": [],
+                  "do": "Match the check cadence to how quickly the underlying signal changes, not to how often an update would be nice. Slow signals (rankings, backlinks, authority) weekly; ad creative fatigue and cost drift every two or three days; onboarding and activation weekly once there are enough sign-ups to be significant; churn signals daily or on trigger because the early window is short; content decay monthly; competitor changes weekly; mentions daily because engagement windows close fast. Over-frequent jobs are the most common failure: they create busywork, burn budget and train people to ignore output. Separate when it looks from when it acts: most runs of a good job are \"checked, nothing to do\".",
+                  "done_when": "A check cadence and an action condition are written separately, with the reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Looks daily; acts only when an account crosses the risk line and was not contacted in the last 14 days.",
+                  "if_missing": "If the signal speed is unknown, measure how often it changed over the last month first.",
+                  "part_of": [
+                    "workflow:design-a-recurring-marketing-check"
+                  ],
+                  "step_id": "set-the-cadence-by-how-fast-the-signal-moves",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set how often it looks by how fast the signal changes",
+                  "when": "The outcome is set.",
+                  "why": "Looking too often only creates noise."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Match the check cadence to how quickly the underlying signal changes, not to how often an update would be nice. Slow signals (rankings, backlinks, authority) weekly; ad creative fatigue and cost drift every two or three days; onboarding and activation weekly once there are enough sign-ups to be significant; churn signals daily or on trigger because the early window is short; content decay monthly; competitor changes weekly; mentions daily because engagement windows close fast. Over-frequent jobs are the most common failure: they create busywork, burn budget and train people to ignore output. Separate when it looks from when it acts: most runs of a good job are \"checked, nothing to do\".",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-the-cadence-by-how-fast-the-signal-moves",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='marketing-loops'"
+                  ],
+                  "checks": [],
+                  "do": "Write: the check cadence; the action condition; the purpose (the one outcome it moves); the skills or methods it uses each pass; the body (ordered steps each pass); the self-check done before acting, so it does not act on noise, seasonality or a tracking bug; the state it keeps between runs (last-run marker, dedupe key, cooldown, an already-handled set; without it jobs double-act, re-nag the same people and re-alert the same thing); the stop or bail-out (when it skips, halts, escalates to a person or disables itself, and what it does on error; every job needs one, including heartbeat jobs, whose stop is manual disable plus halt on error, never \"not applicable\"); and the output (a file, staged draft, notification or report). If the self-check, state or stop cannot be written concretely, the job is not ready to run.",
+                  "done_when": "All nine parts are written concretely.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Self-check: compare against the same week last year. State: handled-account list. Stop: halt after 3 failed runs.",
+                  "if_missing": "If a part is vague, resolve it before scheduling.",
+                  "part_of": [
+                    "workflow:design-a-recurring-marketing-check"
+                  ],
+                  "step_id": "write-the-nine-parts",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Fill all nine parts of the job",
+                  "when": "The cadence is set.",
+                  "why": "A job missing its stop or self-check is a liability."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write: the check cadence; the action condition; the purpose (the one outcome it moves); the skills or methods it uses each pass; the body (ordered steps each pass); the self-check done before acting, so it does not act on noise, seasonality or a tracking bug; the state it keeps between runs (last-run marker, dedupe key, cooldown, an already-handled set; without it jobs double-act, re-nag the same people and re-alert the same thing); the stop or bail-out (when it skips, halts, escalates to a person or disables itself, and what it does on error; every job needs one, including heartbeat jobs, whose stop is manual disable plus halt on error, never \"not applicable\"); and the output (a file, staged draft, notification or report). If the self-check, state or stop cannot be written concretely, the job is not ready to run.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-nine-parts",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='marketing-loops'"
+                  ],
+                  "checks": [],
+                  "do": "Drafting an ad, email or post can run alone; publishing or shifting budget needs a person unless the person explicitly authorized autonomous action and set guardrails (caps, allowlists). For any job that sends, spends, publishes or touches personal data, use two tiers of action (safe to do alone and gated), set spend and send caps, follow the rules for email, privacy, advertising disclosure and each platform's terms, keep a list of actions that always escalate, and require a kill switch. Describe the job honestly as a disciplined system with checkpoints, not magic (\"fully autonomous marketing\" and \"set and forget\" are not allowed descriptions).",
+                  "done_when": "Each action is marked as alone or gated, caps are written and a kill switch exists.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Alone: draft and stage. Gated: publish and spend; cap 100 a week; kill switch: disable the schedule.",
+                  "if_missing": "If authorization is unclear, gate the action.",
+                  "part_of": [
+                    "workflow:design-a-recurring-marketing-check"
+                  ],
+                  "step_id": "set-the-human-checkpoint-and-guardrails",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide what runs alone and what waits for a person",
+                  "when": "The nine parts are written.",
+                  "why": "Unreviewed spending and publishing are the costly mistakes."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Drafting an ad, email or post can run alone; publishing or shifting budget needs a person unless the person explicitly authorized autonomous action and set guardrails (caps, allowlists). For any job that sends, spends, publishes or touches personal data, use two tiers of action (safe to do alone and gated), set spend and send caps, follow the rules for email, privacy, advertising disclosure and each platform's terms, keep a list of actions that always escalate, and require a kill switch. Describe the job honestly as a disciplined system with checkpoints, not magic (\"fully autonomous marketing\" and \"set and forget\" are not allowed descriptions).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-the-human-checkpoint-and-guardrails",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='marketing-loops'"
+                  ],
+                  "checks": [],
+                  "do": "The body is independent of the scheduler. Use a time-of-day schedule for review-style jobs (weekly review, ranking watch) and self-paced waking for monitor-until-threshold jobs (churn watch, launch-day tracking); where no scheduler exists, a person running the method on a fixed day is a valid job, since the value is the repeatable body. Run the first pass, confirm output landed where expected, the repeat check makes a second run do nothing, and the stop rule fires when triggered.",
+                  "done_when": "The first run is observed and the three confirmations hold.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "First run staged 3 drafts; second run did nothing; fake failure halted it.",
+                  "if_missing": "If a confirmation fails, fix before leaving it running.",
+                  "part_of": [
+                    "workflow:design-a-recurring-marketing-check"
+                  ],
+                  "step_id": "schedule-and-watch-the-first-run",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Schedule it the way the environment allows and watch the first run",
+                  "when": "The guardrails are set.",
+                  "why": "An unwatched recurring job may be silently wrong for weeks."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "The body is independent of the scheduler. Use a time-of-day schedule for review-style jobs (weekly review, ranking watch) and self-paced waking for monitor-until-threshold jobs (churn watch, launch-day tracking); where no scheduler exists, a person running the method on a fixed day is a valid job, since the value is the repeatable body. Run the first pass, confirm output landed where expected, the repeat check makes a second run do nothing, and the stop rule fires when triggered.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "schedule-and-watch-the-first-run",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='marketing-loops'"
+                  ],
+                  "checks": [],
+                  "do": "Keep the nine parts, the guardrails, the schedule identifier and how to stop the job wherever the person keeps recurring work, in that store's own way, with the date, and say which risk or signal matters most to watch.",
+                  "done_when": "The record exists with its stop instructions.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Kept: ranking watch, weekly, stop by disabling the schedule.",
+                  "if_missing": "If the person keeps no place for this, keep it with the report.",
+                  "part_of": [
+                    "workflow:design-a-recurring-marketing-check"
+                  ],
+                  "step_id": "record-and-name-what-to-watch",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the job and name what matters most to watch",
+                  "when": "The first run is verified.",
+                  "why": "Anyone should be able to stop or change the job later."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the nine parts, the guardrails, the schedule identifier and how to stop the job wherever the person keeps recurring work, in that store's own way, with the date, and say which risk or signal matters most to watch.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-and-name-what-to-watch",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "recurring-task",
+                        "marketing-plan"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to design a recurring marketing check",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-design-a-recurring-marketing-check",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:design-a-recurring-marketing-check",
+                  "condition": "a part asks to design a recurring marketing check"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "clarify-the-outcome-to-protect-or-grow"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "drafted_from": "tools/workflows/recipes/workflows.json (the workflow:run-a-linkedin-content-system row: input_schema and step buyer-questions with its submit shape); no test names it",
+  "drafted_from": "its workflow_recipes row (the workflow:run-a-linkedin-content-system row: input_schema and step buyer-questions with its submit shape); no test names it",
   "start_here": "Say to your AI: \"Run workflow:run-a-linkedin-content-system for my bakery consultancy: my posts are in posts/2026-q3.md, my talks in talks/podcast-1.txt, and my sales calls in calls/call-1.txt and calls/call-2.txt.\"",
   "lists": [],
   "no_lists_because": "The workflow keeps its voice profile, research desk rows and drafts through tools (tool:keep-a-profile, tool:keep-a-prospect, tool:draft-a-post) and names no list of its own in its words, input or steps.",
@@ -60,7 +60,7 @@
       },
       "workflow": "workflow:run-a-linkedin-content-system",
       "step": "buyer-questions",
-      "given": "Read from the step in tools/workflows/recipes/workflows.json: tool:read-an-export-of-my-conversations reads both calls; the buyer asks \"How long until we see results?\" in call-1 and again in call-2, and \"Do you work with a single-shop bakery?\" in call-2 (seller questions are left out). Same-meaning questions are grouped under the most common wording; the posts are written against the profile \"profile:sam-voice\".",
+      "given": "Read from the step in its workflow_recipes row: tool:read-an-export-of-my-conversations reads both calls; the buyer asks \"How long until we see results?\" in call-1 and again in call-2, and \"Do you work with a single-shop bakery?\" in call-2 (seller questions are left out). Same-meaning questions are grouped under the most common wording; the posts are written against the profile \"profile:sam-voice\".",
       "hands_back": "{\"tool\":\"tool:read-an-export-of-my-conversations\",\"voice_profile_ref\":\"profile:sam-voice\",\"calls_read\":[\"calls/call-1.txt\",\"calls/call-2.txt\"],\"questions\":[{\"question\":\"How long until we see results?\",\"quote\":\"How long until we see results?\",\"call\":\"calls/call-1.txt\",\"times_asked\":2},{\"question\":\"Do you work with a single-shop bakery?\",\"quote\":\"Do you work with a single-shop bakery?\",\"call\":\"calls/call-2.txt\",\"times_asked\":1}]}"
     }
   ]

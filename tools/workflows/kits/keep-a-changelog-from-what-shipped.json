@@ -2,7 +2,7 @@
  "start_here": "Say to your AI: \"Run workflow:keep-a-changelog-from-what-shipped for my bakery site repository: read the newest release from the git ref refs/heads/released and add one row for it to my changelog list, leaving rows I edited alone.\"",
  "lists": [],
  "no_lists_because": "The list the rows go into is the person's own, named by their mapping and door config, so the workflow itself names no list.",
- "drafted_from": "the workflow row in tools/workflows/recipes/workflows.json, tools/export-records-as-list-rows/read-data/what_shipped.py and test/test_what_shipped.py",
+ "drafted_from": "the workflow row in its workflow_recipes row, tools/export-records-as-list-rows/read-data/what_shipped.py and test/test_what_shipped.py",
  "workflows": [
   "workflow:keep-a-changelog-from-what-shipped"
  ],

@@ -1,0 +1,940 @@
+{
+  "about": "workflow:brief-a-creator-with-one-full-brief: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:36.521Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:brief-a-creator-with-one-full-brief",
+        "label": "Brief a creator with one complete brief",
+        "job": "Writes one brief that holds everything a creator and an editor need, matches the creator to the buyer, and gives a shot list and script variations. For anyone who hires people to film ads.",
+        "produces": "One brief with the buyer, message, format, concept, tone, reasoning, examples and shot list, a creator matched to the buyer, and the raw footage requested.",
+        "source": {
+          "from": "Fraser Cottrell's method, from 33 videos (53, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "brief",
+              "kind": "always",
+              "to": "script"
+            },
+            {
+              "from": "script",
+              "kind": "always",
+              "to": "cast"
+            },
+            {
+              "from": "cast",
+              "kind": "always",
+              "to": "shotlist"
+            },
+            {
+              "from": "shotlist",
+              "kind": "always",
+              "to": "footage"
+            },
+            {
+              "from": "footage",
+              "kind": "always",
+              "to": "record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 33 videos (53 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=20QsbmSTst8 https://www.youtube.com/watch?v=9doooeCjmTU"
+                  ],
+                  "checks": [],
+                  "do": "Write a single brief for both the creator and the editor so there is one document: the target buyer, the core message, the video format, an overview of the concept, the tone, the reasoning for the concept, example ads, and a full shot list. The strategist writes the script, picks the talent and sets the visual direction, and does not film or edit.",
+                  "done_when": "One brief holds all eight parts and a reader could film from it without asking.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: brief with buyer, message, format, concept, tone, why, two example ads and 14 shots. Fails: brief with only a concept.",
+                  "handoff": "work",
+                  "if_missing": "If a part is unknown, write unknown and ask the person.",
+                  "part_of": [
+                    "workflow:brief-a-creator-with-one-full-brief"
+                  ],
+                  "step_id": "brief",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write one brief that holds everything",
+                  "when": "A creator will film an ad.",
+                  "why": "Fraser Cottrell's method, from 33 videos: Ambiguity in a brief shows up as an off-target video."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write a single brief for both the creator and the editor so there is one document: the target buyer, the core message, the video format, an overview of the concept, the tone, the reasoning for the concept, example ads, and a full shot list. The strategist writes the script, picks the talent and sets the visual direction, and does not film or edit.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "brief",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 33 videos (53 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=20QsbmSTst8 https://www.youtube.com/watch?v=9doooeCjmTU"
+                  ],
+                  "checks": [],
+                  "do": "Write the script and a few script variations or opening variations. Write it for the actual person being cast, because mismatched casting destroys authenticity. Keep the language natural and conversational. Include a storyboard of scenes and key moments if the concept is complex.",
+                  "done_when": "The script and variations are written, and the cast person is named beside it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: script with 3 openings, written for a 28-year-old runner who plays tennis. Fails: script with no person.",
+                  "handoff": "work",
+                  "if_missing": "If no person is cast yet, write the traits to cast.",
+                  "part_of": [
+                    "workflow:brief-a-creator-with-one-full-brief"
+                  ],
+                  "step_id": "script",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the script and variations with the cast person in mind",
+                  "when": "The brief is written.",
+                  "why": "Fraser Cottrell's method, from 33 videos: Words that do not fit the speaker sound false."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the script and a few script variations or opening variations. Write it for the actual person being cast, because mismatched casting destroys authenticity. Keep the language natural and conversational. Include a storyboard of scenes and key moments if the concept is complex.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "script",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 33 videos (53 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=20QsbmSTst8 https://www.youtube.com/watch?v=9doooeCjmTU"
+                  ],
+                  "checks": [],
+                  "do": "Prefer a creator who matches the buyer's demographics, energy and ability to film, and who has real life context with the product, such as someone who really uses it. Decide up front whether the creator follows your hooks, script and edit exactly or delivers everything end to end, and use clear repeatable instructions. A good creator follows the brief even when it takes extra effort. Use a casting platform over a general freelance one.",
+                  "done_when": "A creator is chosen with the reason they match the buyer and the control level written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Mother of two who uses it at breakfast; follows script exactly'. Fails: 'good on camera'.",
+                  "handoff": "work",
+                  "if_missing": "If none match, widen the search and say how.",
+                  "part_of": [
+                    "workflow:brief-a-creator-with-one-full-brief"
+                  ],
+                  "step_id": "cast",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Cast a creator who matches the buyer",
+                  "when": "The script is written.",
+                  "why": "Fraser Cottrell's method, from 33 videos: Casting decides authenticity more than the script does."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Prefer a creator who matches the buyer's demographics, energy and ability to film, and who has real life context with the product, such as someone who really uses it. Decide up front whether the creator follows your hooks, script and edit exactly or delivers everything end to end, and use clear repeatable instructions. A good creator follows the brief even when it takes extra effort. Use a casting platform over a general freelance one.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "cast",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 33 videos (53 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=20QsbmSTst8 https://www.youtube.com/watch?v=9doooeCjmTU"
+                  ],
+                  "checks": [],
+                  "do": "Send the creator the full shot list, visual examples, and a guide for how to use and show the product so the content comes back consistent. Always give shots and script variations to the creator because you are the expert on the ad, not them. Where it fits, ask for unscripted reactions as well as scripted takes.",
+                  "done_when": "The creator has the brief, shots, examples, guide, and confirmed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Creator confirmed receipt of 14 shots and 3 openings'. Fails: 'sent the idea'.",
+                  "handoff": "work",
+                  "if_missing": "If the creator cannot do a shot, replace it with a similar one in writing.",
+                  "part_of": [
+                    "workflow:brief-a-creator-with-one-full-brief"
+                  ],
+                  "step_id": "shotlist",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send the shot list, examples and usage guide",
+                  "when": "A creator is chosen.",
+                  "why": "Fraser Cottrell's method, from 33 videos: Detailed instructions give footage that edits together."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send the creator the full shot list, visual examples, and a guide for how to use and show the product so the content comes back consistent. Always give shots and script variations to the creator because you are the expert on the ad, not them. Where it fits, ask for unscripted reactions as well as scripted takes.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "shotlist",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 33 videos (53 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=20QsbmSTst8 https://www.youtube.com/watch?v=9doooeCjmTU"
+                  ],
+                  "checks": [],
+                  "do": "Ask for all raw, unedited footage from the creator or agency without paying extra, since the content is paid for, and keep it in an archive to cut new ads, take out messaging and reuse as extra shots.",
+                  "done_when": "The raw footage is received and its location written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Raw files received, 40 clips, filed under the ad name'. Fails: 'only the final cut'.",
+                  "handoff": "work",
+                  "if_missing": "If refused, write that and the rights stated in the agreement.",
+                  "part_of": [
+                    "workflow:brief-a-creator-with-one-full-brief"
+                  ],
+                  "step_id": "footage",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask for the raw footage and keep it",
+                  "when": "Footage has been filmed.",
+                  "why": "Fraser Cottrell's method, from 33 videos: Raw footage is the cheapest source for new ads."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask for all raw, unedited footage from the creator or agency without paying extra, since the content is paid for, and keep it in an archive to cut new ads, take out messaging and reuse as extra shots.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "footage",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 33 videos (53 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=20QsbmSTst8 https://www.youtube.com/watch?v=9doooeCjmTU"
+                  ],
+                  "checks": [],
+                  "do": "Write the brief, the creator, what came back against the brief and the one change to the brief next time. Keep it where the person keeps their briefs, in that store's own way.",
+                  "done_when": "The record holds the brief and the one change for next time.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Creator missed 3 shots; add reference clips next brief'. Fails: 'went well'.",
+                  "handoff": "work",
+                  "if_missing": "If nothing came back, write what blocked it.",
+                  "part_of": [
+                    "workflow:brief-a-creator-with-one-full-brief"
+                  ],
+                  "step_id": "record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was briefed and what matters most",
+                  "when": "The footage is received.",
+                  "why": "Fraser Cottrell's method, from 33 videos: Each brief improves the next."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the brief, the creator, what came back against the brief and the one change to the brief next time. Keep it where the person keeps their briefs, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "piece-to-make",
+                        "person-to-brief"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to brief a creator with one complete brief",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-brief-a-creator-with-one-complete-brief",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:brief-a-creator-with-one-full-brief",
+                  "condition": "a part asks to brief a creator with one complete brief"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "brief"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

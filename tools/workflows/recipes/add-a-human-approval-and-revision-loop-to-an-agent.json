@@ -1,0 +1,941 @@
+{
+  "about": "workflow:add-a-human-approval-and-revision-loop-to-an-agent: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:39.113Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:add-a-human-approval-and-revision-loop-to-an-agent",
+        "label": "Add a human approval and revision loop to an agent",
+        "job": "Helps a builder keep an agent from acting unchecked. It pauses before the action, asks a person to approve or give feedback, loops revisions, and adds input and output checks.",
+        "produces": "A flow that stops before the action, performs it only after approval, runs feedback back through a revising agent, ends on refusal, and has tested checks plus one change to the first agent.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=CdnR-fNVPKI, https://www.youtube.com/watch?v=FcAAlOw6KZ8, https://www.youtube.com/watch?v=oWdJMJp2HgM\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find-the-moment-before-anything-leaves-the-building",
+              "kind": "always",
+              "to": "pause-the-flow-and-ask-the-person-to-approve-or-give-feedback"
+            },
+            {
+              "from": "pause-the-flow-and-ask-the-person-to-approve-or-give-feedback",
+              "kind": "always",
+              "to": "send-approvals-forward-and-feedback-to-a-revising-agent"
+            },
+            {
+              "from": "send-approvals-forward-and-feedback-to-a-revising-agent",
+              "kind": "always",
+              "to": "loop-the-revision-back-to-the-person-until-approved"
+            },
+            {
+              "from": "loop-the-revision-back-to-the-person-until-approved",
+              "kind": "always",
+              "to": "add-automatic-checks-on-what-goes-in-and-out"
+            },
+            {
+              "from": "add-automatic-checks-on-what-goes-in-and-out",
+              "kind": "always",
+              "to": "record-what-the-loop-showed-and-what-matters-most-to-change"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=CdnR-fNVPKI, https://www.youtube.com/watch?v=FcAAlOw6KZ8, https://www.youtube.com/watch?v=oWdJMJp2HgM"
+                  ],
+                  "checks": [],
+                  "do": "Look at the flow from the agent's work to the thing it does in the world. Choose the place just before the action. List what the person needs to see there to decide: the proposed content, who it goes to and why.",
+                  "done_when": "One place before the action is named and the information shown there is listed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'before the email sends, show draft, recipient and the lead's budget'. Fails: approval after sending.",
+                  "handoff": "work",
+                  "if_missing": "If there is no clear place before the action, add a step that holds the output before it goes.",
+                  "part_of": [
+                    "workflow:add-a-human-approval-and-revision-loop-to-an-agent"
+                  ],
+                  "step_id": "find-the-moment-before-anything-leaves-the-building",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the moment before anything leaves the building",
+                  "when": "An agent will send something to a client, post publicly or change something real.",
+                  "why": "Nate Herk's method for approval and revision loops, taught in 7 videos. The steps after this one rest on it, so it is checked before moving on: one place before the action is named and the information shown there is listed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Look at the flow from the agent's work to the thing it does in the world. Choose the place just before the action. List what the person needs to see there to decide: the proposed content, who it goes to and why.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-the-moment-before-anything-leaves-the-building",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=CdnR-fNVPKI, https://www.youtube.com/watch?v=FcAAlOw6KZ8, https://www.youtube.com/watch?v=oWdJMJp2HgM"
+                  ],
+                  "checks": [],
+                  "do": "Add a step that pauses the flow, sends the person a message in a channel they read with the proposed output, and waits. Offer two answers: approve, or respond with text feedback. The flow must not continue until an answer arrives.",
+                  "done_when": "A test run stops at the step, the person receives the message, and the run continues only after an answer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the post is shown in the person's messages and the run waits. Fails: the flow carries on after a timeout with nothing approved.",
+                  "handoff": "work",
+                  "if_missing": "If the message does not arrive, test the channel connection by itself.",
+                  "part_of": [
+                    "workflow:add-a-human-approval-and-revision-loop-to-an-agent"
+                  ],
+                  "step_id": "pause-the-flow-and-ask-the-person-to-approve-or-give-feedback",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pause the flow and ask the person to approve or give feedback",
+                  "when": "The place is chosen.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: a test run stops at the step, the person receives the message, and the run continues only after an answer."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add a step that pauses the flow, sends the person a message in a channel they read with the proposed output, and waits. Offer two answers: approve, or respond with text feedback. The flow must not continue until an answer arrives.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pause-the-flow-and-ask-the-person-to-approve-or-give-feedback",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=CdnR-fNVPKI, https://www.youtube.com/watch?v=FcAAlOw6KZ8, https://www.youtube.com/watch?v=oWdJMJp2HgM"
+                  ],
+                  "checks": [],
+                  "do": "Add a decision after the pause. If approved, perform the action. If feedback was given, send the original output and the feedback to a revising agent that changes only what was asked and returns a new version.",
+                  "done_when": "An approved run performs the action, and a feedback run reaches the revising agent with both inputs.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: feedback 'add unless it is decaf' leads to a new version with that change. Fails: the revision ignores the feedback.",
+                  "handoff": "work",
+                  "if_missing": "If revisions drift, instruct the revising agent to change only what the feedback names.",
+                  "part_of": [
+                    "workflow:add-a-human-approval-and-revision-loop-to-an-agent"
+                  ],
+                  "step_id": "send-approvals-forward-and-feedback-to-a-revising-agent",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send approvals forward and feedback to a revising agent",
+                  "when": "The pause works.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: an approved run performs the action, and a feedback run reaches the revising agent with both inputs."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add a decision after the pause. If approved, perform the action. If feedback was given, send the original output and the feedback to a revising agent that changes only what was asked and returns a new version.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-approvals-forward-and-feedback-to-a-revising-agent",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=CdnR-fNVPKI, https://www.youtube.com/watch?v=FcAAlOw6KZ8, https://www.youtube.com/watch?v=oWdJMJp2HgM"
+                  ],
+                  "checks": [],
+                  "do": "Send each revised version back to the same pause step so the person can approve or comment again, with no limit on rounds. Keep a plain refusal route for 'do not do this', which ends the run with a note.",
+                  "done_when": "A test run shows at least two rounds of feedback before approval, and a refusal ends the run without acting.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: round 1 feedback, round 2 approved, action performed once. Fails: action performed on every round.",
+                  "handoff": "work",
+                  "if_missing": "If the loop acts more than once, move the action after the approval route only.",
+                  "part_of": [
+                    "workflow:add-a-human-approval-and-revision-loop-to-an-agent"
+                  ],
+                  "step_id": "loop-the-revision-back-to-the-person-until-approved",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Loop the revision back to the person until approved",
+                  "when": "Revision works.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: a test run shows at least two rounds of feedback before approval, and a refusal ends the run without acting."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send each revised version back to the same pause step so the person can approve or comment again, with no limit on rounds. Keep a plain refusal route for 'do not do this', which ends the run with a note.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "loop-the-revision-back-to-the-person-until-approved",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=CdnR-fNVPKI, https://www.youtube.com/watch?v=FcAAlOw6KZ8, https://www.youtube.com/watch?v=oWdJMJp2HgM"
+                  ],
+                  "checks": [],
+                  "do": "Add checks before the agent's text leaves: block banned words, detect attempts to hijack the agent, find personal details and secret keys, keep the topic within scope, and allow or block certain links. Decide for each check whether to block, flag or clean. Test each with an example it should catch.",
+                  "done_when": "Each check has a test example that it catches and a normal example that it lets pass.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a message containing a card number is blocked, a normal message passes. Fails: checks never tested.",
+                  "handoff": "work",
+                  "if_missing": "If a check blocks normal text, loosen it and test again.",
+                  "part_of": [
+                    "workflow:add-a-human-approval-and-revision-loop-to-an-agent"
+                  ],
+                  "step_id": "add-automatic-checks-on-what-goes-in-and-out",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add automatic checks on what goes in and out",
+                  "when": "The loop works and the content could include sensitive or off-topic text.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: each check has a test example that it catches and a normal example that it lets pass."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add checks before the agent's text leaves: block banned words, detect attempts to hijack the agent, find personal details and secret keys, keep the topic within scope, and allow or block certain links. Decide for each check whether to block, flag or clean. Test each with an example it should catch.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-automatic-checks-on-what-goes-in-and-out",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=CdnR-fNVPKI, https://www.youtube.com/watch?v=FcAAlOw6KZ8, https://www.youtube.com/watch?v=oWdJMJp2HgM"
+                  ],
+                  "checks": [],
+                  "do": "Read the feedback people gave. Write which kinds of feedback repeat, which should become standing instructions for the first agent so they stop appearing, and which single change matters most.",
+                  "done_when": "A note lists repeated feedback and names one change to the first agent.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'feedback always asks for shorter; add a length rule'. Fails: nothing written.",
+                  "handoff": "work",
+                  "if_missing": "If feedback never repeats, record that and leave the agent unchanged.",
+                  "part_of": [
+                    "workflow:add-a-human-approval-and-revision-loop-to-an-agent"
+                  ],
+                  "step_id": "record-what-the-loop-showed-and-what-matters-most-to-change",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what the loop showed and what matters most to change",
+                  "when": "Several real items have gone through.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: a note lists repeated feedback and names one change to the first agent."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the feedback people gave. Write which kinds of feedback repeat, which should become standing instructions for the first agent so they stop appearing, and which single change matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-the-loop-showed-and-what-matters-most-to-change",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "capability-gap",
+                        "rule-to-enforce",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to add a human approval and revision loop to an agent",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-add-a-human-approval-and-revision-loop-to-an-agent",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:add-a-human-approval-and-revision-loop-to-an-agent",
+                  "condition": "a part asks to add a human approval and revision loop to an agent"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find-the-moment-before-anything-leaves-the-building"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

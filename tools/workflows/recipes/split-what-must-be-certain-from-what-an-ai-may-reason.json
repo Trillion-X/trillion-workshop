@@ -1,0 +1,934 @@
+{
+  "about": "workflow:split-what-must-be-certain-from-what-an-ai-may-reason: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:23.833Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:split-what-must-be-certain-from-what-an-ai-may-reason",
+        "label": "Split what must be certain from what an AI may reason",
+        "job": "Sorts every duty into fixed rules or AI reasoning, separates capture from interpretation, inventories existing owners and gates every effect. For a team designing an AI product.",
+        "produces": "Two duty lists with reasons, a capture and interpretation split, a named owner per part, an agent profile with banned measures, gated effects and the people-facing objects.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "sort-every-duty-into-certain-or-reasoned",
+              "kind": "always",
+              "to": "keep-raw-capture-separate-from-ai-interpretation"
+            },
+            {
+              "from": "keep-raw-capture-separate-from-ai-interpretation",
+              "kind": "always",
+              "to": "inventory-what-already-owns-each-part-before-designing"
+            },
+            {
+              "from": "inventory-what-already-owns-each-part-before-designing",
+              "kind": "always",
+              "to": "define-the-agent-its-goal-and-its-forbidden-measures"
+            },
+            {
+              "from": "define-the-agent-its-goal-and-its-forbidden-measures",
+              "kind": "always",
+              "to": "gate-effects-then-verify-and-feed-back"
+            },
+            {
+              "from": "gate-effects-then-verify-and-feed-back",
+              "kind": "always",
+              "to": "present-useful-objects-and-record-the-design"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of deterministic-substrate-ai-coordinator (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Make two lists. Must be certain (decided by fixed rules, never by an AI): identity, consent, profiles, preferences, availability, source evidence, permissions, budgets, commitments, payments, safety, reporting and blocking, audit history, once-only effects, matching effects against what really happened, and the line between private and public. May be reasoned: recommendations, planning, ordering by importance, explanations, coaching suggestions, conversation prompts, handling exceptions and choosing the next best action. Move an item to the reasoned list only when a wrong answer is bounded, reviewable, reversible and linked to its source.",
+                  "done_when": "Every duty of the product is in exactly one list with the reason it is there.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A two-column split with a reason per row.",
+                  "if_missing": "If you cannot show that a wrong answer is bounded and reversible, keep it in the certain list.",
+                  "part_of": [
+                    "workflow:split-what-must-be-certain-from-what-an-ai-may-reason"
+                  ],
+                  "step_id": "sort-every-duty-into-certain-or-reasoned",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Sort every duty into must be certain or may be reasoned",
+                  "when": "A product could replace many fixed recommendation, planning, coaching or coordination flows with an AI.",
+                  "why": "Fixed software holds the truth and the limits; an AI works inside them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make two lists. Must be certain (decided by fixed rules, never by an AI): identity, consent, profiles, preferences, availability, source evidence, permissions, budgets, commitments, payments, safety, reporting and blocking, audit history, once-only effects, matching effects against what really happened, and the line between private and public. May be reasoned: recommendations, planning, ordering by importance, explanations, coaching suggestions, conversation prompts, handling exceptions and choosing the next best action. Move an item to the reasoned list only when a wrong answer is bounded, reviewable, reversible and linked to its source.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "sort-every-duty-into-certain-or-reasoned",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of deterministic-substrate-ai-coordinator (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Treat capture and interpretation as two separate steps. First preserve the literal source, add-only, with its identity, privacy, duplicate check and processing state. Only later may an AI split and interpret it; its output never replaces the source, and if the AI step fails the source stays ready to be processed again. Label every material claim a decision rests on as fact, inference, belief, aspiration, hypothesis, contradiction or unknown, and carry that label and the source with the item; a confident sentence cannot turn a claim into a fact.",
+                  "done_when": "Capture and interpretation are separate steps, and every claim has a type and a source.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A description of the two steps and the label each claim carries.",
+                  "if_missing": "If a claim has no source, label it unknown.",
+                  "part_of": [
+                    "workflow:split-what-must-be-certain-from-what-an-ai-may-reason"
+                  ],
+                  "step_id": "keep-raw-capture-separate-from-ai-interpretation",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep raw capture separate from AI interpretation",
+                  "when": "The split is drawn.",
+                  "why": "Interpretations change; the original must not."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Treat capture and interpretation as two separate steps. First preserve the literal source, add-only, with its identity, privacy, duplicate check and processing state. Only later may an AI split and interpret it; its output never replaces the source, and if the AI step fails the source stays ready to be processed again. Label every material claim a decision rests on as fact, inference, belief, aspiration, hypothesis, contradiction or unknown, and carry that label and the source with the item; a confident sentence cannot turn a claim into a fact.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-raw-capture-separate-from-ai-interpretation",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of deterministic-substrate-ai-coordinator (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Before designing, list the parts that already exist for each of: agent profiles, instruction blocks, models, tools, memory, relationships, guards, budgets and leases, work control, an autonomous worker, schedules and triggers, execution history, record production and process sessions. Scan all the current sources for newly added owners of AI or autonomy, because any list of known owners is a starting count, not a closed one. Create a new part only after a full search proves the operation is absent.",
+                  "done_when": "Every part has a named existing owner, or a documented search proving none exists.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Memory: existing owner found at <place>. Budget: none found after searching <places>.\"",
+                  "if_missing": "If you cannot search the sources, say so and do not create anything new.",
+                  "part_of": [
+                    "workflow:split-what-must-be-certain-from-what-an-ai-may-reason"
+                  ],
+                  "step_id": "inventory-what-already-owns-each-part-before-designing",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Inventory what already owns each part before designing",
+                  "when": "The split is done.",
+                  "why": "Reusing the owner keeps one source of truth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before designing, list the parts that already exist for each of: agent profiles, instruction blocks, models, tools, memory, relationships, guards, budgets and leases, work control, an autonomous worker, schedules and triggers, execution history, record production and process sessions. Scan all the current sources for newly added owners of AI or autonomy, because any list of known owners is a starting count, not a closed one. Create a new part only after a full search proves the operation is absent.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "inventory-what-already-owns-each-part-before-designing",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of deterministic-substrate-ai-coordinator (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Define one agent profile by ordered instruction references, model references, tool references, memory references, a guard reference and a launch rule. Write its governing objective and the proxy measures it must not optimise. Give it tools only through the owners of those abilities; never put provider calls or real-world effects inside the agent. Have it write candidate decisions or ordinary product objects through the domain owner.",
+                  "done_when": "The profile, the objective and the banned proxies are written, and tools come only from owners.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "An agent profile, an objective sentence and a banned-proxy list.",
+                  "if_missing": "If the objective cannot be said in one sentence, it is not yet defined.",
+                  "part_of": [
+                    "workflow:split-what-must-be-certain-from-what-an-ai-may-reason"
+                  ],
+                  "step_id": "define-the-agent-its-goal-and-its-forbidden-measures",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Define the agent, its goal and its forbidden measures",
+                  "when": "Owners are known.",
+                  "why": "An unbounded agent optimises whatever is easiest to count."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Define one agent profile by ordered instruction references, model references, tool references, memory references, a guard reference and a launch rule. Write its governing objective and the proxy measures it must not optimise. Give it tools only through the owners of those abilities; never put provider calls or real-world effects inside the agent. Have it write candidate decisions or ordinary product objects through the domain owner.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "define-the-agent-its-goal-and-its-forbidden-measures",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of deterministic-substrate-ai-coordinator (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Pass every consequential effect through permissions, budgets, review rules and once-only execution. Verify real-world effects afterwards and feed the outcomes back into memory and evidence without rewriting history. Compile a resolved result into reusable capability only when it changes an owned rule, data, sensor, environment, relationship or habit, and record where the lesson does not carry over. Do not call a manually started loop autonomous.",
+                  "done_when": "Each effect has a gate, a check that it really happened and a record of the outcome.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A loop: sense, guard, decide, act, verify, with failure, human review and shutdown paths.",
+                  "if_missing": "If an effect cannot be verified, it is not allowed to run unattended.",
+                  "part_of": [
+                    "workflow:split-what-must-be-certain-from-what-an-ai-may-reason"
+                  ],
+                  "step_id": "gate-effects-then-verify-and-feed-back",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Gate effects, then verify and feed back",
+                  "when": "The agent is defined.",
+                  "why": "Verified outcomes, not the agent's say-so, are what it learns from."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pass every consequential effect through permissions, budgets, review rules and once-only execution. Verify real-world effects afterwards and feed the outcomes back into memory and evidence without rewriting history. Compile a resolved result into reusable capability only when it changes an owned rule, data, sensor, environment, relationship or habit, and record where the lesson does not carry over. Do not call a manually started loop autonomous.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "gate-effects-then-verify-and-feed-back",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of deterministic-substrate-ai-coordinator (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Show people purpose-built objects (plan cards, reminders, recommendations, progress states, task items, calendar proposals, evidence comparisons, alerts) rather than only a chat, and do not expose internal records as the experience; a chat may exist but must not be the only way to reach state. Hide neither uncertainty nor source. Hand back the boundary list, the owner composition, the agent profile, the tool-permission-budget grid, the loop and the failure, review and shutdown paths. End by recording what was found and what matters most next.",
+                  "done_when": "All six parts are handed back and the people-facing objects are named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A short design document with the six parts.",
+                  "if_missing": "If a part cannot be written, say what blocks it.",
+                  "part_of": [
+                    "workflow:split-what-must-be-certain-from-what-an-ai-may-reason"
+                  ],
+                  "step_id": "present-useful-objects-and-record-the-design",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Present useful objects and record the design",
+                  "when": "The loop is designed.",
+                  "why": "The design is only useful if someone else can build from it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Show people purpose-built objects (plan cards, reminders, recommendations, progress states, task items, calendar proposals, evidence comparisons, alerts) rather than only a chat, and do not expose internal records as the experience; a chat may exist but must not be the only way to reach state. Hide neither uncertainty nor source. Hand back the boundary list, the owner composition, the agent profile, the tool-permission-budget grid, the loop and the failure, review and shutdown paths. End by recording what was found and what matters most next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "present-useful-objects-and-record-the-design",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "architecture-question",
+                        "product-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to split what must be certain from what an AI may reason",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-split-what-must-be-certain-from-what-an-ai-may-reason",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:split-what-must-be-certain-from-what-an-ai-may-reason",
+                  "condition": "a part asks to split what must be certain from what an AI may reason"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "sort-every-duty-into-certain-or-reasoned"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

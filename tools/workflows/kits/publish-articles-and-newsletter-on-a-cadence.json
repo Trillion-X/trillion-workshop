@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow row in tools/workflows/recipes/workflows.json (steps, submit shapes), the shipped list rows in tools/workflows/kit-lists.json; values synthetic",
+  "drafted_from": "workflow row in its workflow_recipes row (steps, submit shapes), the shipped list rows in tools/workflows/kit-lists.json; values synthetic",
   "start_here": "Say to your AI: \"Run workflow:publish-articles-and-newsletter-on-a-cadence for Sunrise Bakery: one article a day for the next 7 days on my Substack newsletter, checked against my word rules, and wait for my yes before anything is set to go.\"",
   "lists": [
     {
@@ -312,7 +312,7 @@
       },
       "workflow": "workflow:publish-articles-and-newsletter-on-a-cadence",
       "step": "write-the-articles",
-      "given": "Read from tools/workflows/recipes/workflows.json (step write-the-articles): the facts row holds posts_per_day 1, so the step writes 7 days x 1 slot = 7 articles with ids article-<day>-<slot>, each with one useful point and one link to the person's own page, no two titles alike.",
+      "given": "Read from its workflow_recipes row (step write-the-articles): the facts row holds posts_per_day 1, so the step writes 7 days x 1 slot = 7 articles with ids article-<day>-<slot>, each with one useful point and one link to the person's own page, no two titles alike.",
       "hands_back": "{\"articles\":[{\"id\":\"article-1-1\",\"title\":\"Why we let the dough rest overnight\",\"body\":\"A slow rise is the whole secret of a good crust. Here is how we do it at home too. More at https://example.com/bread\",\"scheduled_for\":\"2026-11-14T07:00:00-06:00\"},{\"id\":\"article-2-1\",\"title\":\"Three ways to use day-old bread\",\"body\":\"...\",\"scheduled_for\":\"2026-11-15T07:00:00-06:00\"}, ... through article-7-1], 7 articles in all}"
     }
   ],

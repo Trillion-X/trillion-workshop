@@ -1,0 +1,3059 @@
+{
+  "about": "workflow:possibility-to-proof: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:57.658Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:possibility-to-proof",
+        "label": "Turn a possibility into reality evidence",
+        "job": "Convert any person's idea, observed unmet need, recombined tool capability, business or service concept into a hypothesis, an independently executable minimal real-world experiment, observed customer behavior or cost, and a revised next action; iterate without treating a draft or demo as market validation. Predictions are written down before anything is observed, outcomes are counted in tiers from first exposure to repeat and economics against a fixed baseline, and an early signal only counts once it has predicted a later outcome it was not fitted to.",
+        "produces": "A hypothesis, a minimal real-world experiment run, and the opportunity updated from what customers actually did.",
+        "source": {
+          "from": "a method a person repeated across their work",
+          "note": "Test against real data and real outcomes, with test cost driven toward zero and depth kept. Nothing here names a subject, field or person."
+        },
+        "input_schema": {
+          "properties": {
+            "authority": {
+              "type": "string"
+            },
+            "context": {
+              "type": "string"
+            },
+            "idea": {
+              "minLength": 3,
+              "type": "string"
+            },
+            "pursuit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "idea"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "first-principles",
+              "kind": "always",
+              "to": "combinatorics"
+            },
+            {
+              "from": "combinatorics",
+              "kind": "always",
+              "to": "choose-the-seed-audience"
+            },
+            {
+              "from": "test",
+              "kind": "always",
+              "to": "test#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "test#checks",
+              "kind": "on_result",
+              "to": "test#wrong"
+            },
+            {
+              "from": "test#wrong",
+              "kind": "always",
+              "to": "test#refused"
+            },
+            {
+              "from": "execute",
+              "kind": "always",
+              "to": "learn-and-repeat"
+            },
+            {
+              "from": "learn-and-repeat",
+              "kind": "always",
+              "to": "learn-and-repeat#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "learn-and-repeat#checks",
+              "kind": "on_result",
+              "to": "learn-and-repeat#wrong"
+            },
+            {
+              "from": "learn-and-repeat#wrong",
+              "kind": "always",
+              "to": "learn-and-repeat#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "test#checks",
+              "kind": "on_result",
+              "to": "test#answer"
+            },
+            {
+              "from": "test#answer",
+              "kind": "always",
+              "to": "execute"
+            },
+            {
+              "from": "test#refused",
+              "kind": "on_failure",
+              "to": "test#again"
+            },
+            {
+              "from": "test#again",
+              "kind": "always",
+              "to": "test#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "test#again#checks",
+              "kind": "on_result",
+              "to": "test#again#wrong"
+            },
+            {
+              "from": "test#again#wrong",
+              "kind": "always",
+              "to": "test#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "test#again#checks",
+              "kind": "on_result",
+              "to": "test#answer"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "learn-and-repeat#checks",
+              "kind": "on_result",
+              "to": "learn-and-repeat#answer"
+            },
+            {
+              "from": "learn-and-repeat#refused",
+              "kind": "on_failure",
+              "to": "learn-and-repeat#again"
+            },
+            {
+              "from": "learn-and-repeat#again",
+              "kind": "always",
+              "to": "learn-and-repeat#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "learn-and-repeat#again#checks",
+              "kind": "on_result",
+              "to": "learn-and-repeat#again#wrong"
+            },
+            {
+              "from": "learn-and-repeat#again#wrong",
+              "kind": "always",
+              "to": "learn-and-repeat#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "learn-and-repeat#again#checks",
+              "kind": "on_result",
+              "to": "learn-and-repeat#answer"
+            },
+            {
+              "from": "pick-a-market-worth-learning",
+              "kind": "always",
+              "to": "first-principles"
+            },
+            {
+              "from": "choose-the-seed-audience",
+              "kind": "always",
+              "to": "show-customers-options"
+            },
+            {
+              "from": "show-customers-options",
+              "kind": "always",
+              "to": "test"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Pick a vertical market for the idea only when three things hold: the work repeats often enough to learn from, judgment matters in it, and an expert can quickly evaluate the output and say what to fix. Name the market, the repeated work, the judgment it needs and the expert who would review the output. If any of the three fails, name a different market or say the idea has none yet.",
+                  "step_id": "pick-a-market-worth-learning",
+                  "submit": {
+                    "properties": {
+                      "expert_reviewer": {
+                        "description": "Who would quickly evaluate the output",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "judgment": {
+                        "description": "The judgment the work needs",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "market": {
+                        "description": "The market",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "repeated_work": {
+                        "description": "The work that repeats and how often",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "market",
+                      "repeated_work",
+                      "judgment",
+                      "expert_reviewer"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick a market worth learning in"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pick a vertical market for the idea only when three things hold: the work repeats often enough to learn from, judgment matters in it, and an expert can quickly evaluate the output and say what to fix. Name the market, the repeated work, the judgment it needs and the expert who would review the output. If any of the three fails, name a different market or say the idea has none yet.",
+                  "submit": {
+                    "properties": {
+                      "expert_reviewer": {
+                        "description": "Who would quickly evaluate the output",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "judgment": {
+                        "description": "The judgment the work needs",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "market": {
+                        "description": "The market",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "repeated_work": {
+                        "description": "The work that repeats and how often",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "market",
+                      "repeated_work",
+                      "judgment",
+                      "expert_reviewer"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-a-market-worth-learning",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Read the original request, associated pursuit and existing attempts. Do not take an application boundary, named product or proposed mechanism as a requirement. Identify the decision this test would change, the chooser (the people who actually use or buy, and whether the people you can reach represent them), their unmet need, the claimed improvement for society, the present state, and a falsifiable before/after change. Reject poor alignment.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "first-principles",
+                  "submit": {
+                    "properties": {
+                      "chooser": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "type": "string"
+                      },
+                      "desired_change": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "string"
+                      },
+                      "falsifier": {
+                        "type": "string"
+                      },
+                      "need": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "decision",
+                      "desired_change",
+                      "chooser",
+                      "need",
+                      "evidence",
+                      "falsifier"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Define the actual desired reality change"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the original request, associated pursuit and existing attempts. Do not take an application boundary, named product or proposed mechanism as a requirement. Identify the decision this test would change, the chooser (the people who actually use or buy, and whether the people you can reach represent them), their unmet need, the claimed improvement for society, the present state, and a falsifiable before/after change. Reject poor alignment.",
+                  "submit": {
+                    "properties": {
+                      "chooser": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "type": "string"
+                      },
+                      "desired_change": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "string"
+                      },
+                      "falsifier": {
+                        "type": "string"
+                      },
+                      "need": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "decision",
+                      "desired_change",
+                      "chooser",
+                      "need",
+                      "evidence",
+                      "falsifier"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "first-principles",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Check existing products, services, marketplace tools, connected systems, public workflows, manual concierge approaches, and past tests. Separate capability from vendor and product. Delete avoidable work; note integration, authorization, security, quality and IP constraints. Find the smallest mechanism that can test the hypothesis.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "combinatorics",
+                  "submit": {
+                    "properties": {
+                      "cost_and_risk": {
+                        "type": "string"
+                      },
+                      "existing_capabilities": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "missing_capability": {
+                        "type": "string"
+                      },
+                      "smallest_mechanism": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "existing_capabilities",
+                      "missing_capability",
+                      "smallest_mechanism",
+                      "cost_and_risk"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the smallest available capability combination"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check existing products, services, marketplace tools, connected systems, public workflows, manual concierge approaches, and past tests. Separate capability from vendor and product. Delete avoidable work; note integration, authorization, security, quality and IP constraints. Find the smallest mechanism that can test the hypothesis.",
+                  "submit": {
+                    "properties": {
+                      "cost_and_risk": {
+                        "type": "string"
+                      },
+                      "existing_capabilities": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "missing_capability": {
+                        "type": "string"
+                      },
+                      "smallest_mechanism": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "existing_capabilities",
+                      "missing_capability",
+                      "smallest_mechanism",
+                      "cost_and_risk"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "combinatorics",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Choose the first seed audience deliberately, because the first users set the direction of everything that follows. Optimise the choice for learning first: pick the people who will teach you the most about the real need in the shortest time, and who can say plainly what is wrong. Still write down how this audience earns: what they would pay, and whether people like them exist in numbers.",
+                  "step_id": "choose-the-seed-audience",
+                  "submit": {
+                    "properties": {
+                      "audience": {
+                        "description": "The seed audience",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "how_it_earns": {
+                        "description": "What they would pay and how many like them exist",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "why_it_teaches": {
+                        "description": "Why this audience teaches the most",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "audience",
+                      "why_it_teaches",
+                      "how_it_earns"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose the seed audience on purpose"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose the first seed audience deliberately, because the first users set the direction of everything that follows. Optimise the choice for learning first: pick the people who will teach you the most about the real need in the shortest time, and who can say plainly what is wrong. Still write down how this audience earns: what they would pay, and whether people like them exist in numbers.",
+                  "submit": {
+                    "properties": {
+                      "audience": {
+                        "description": "The seed audience",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "how_it_earns": {
+                        "description": "What they would pay and how many like them exist",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "why_it_teaches": {
+                        "description": "Why this audience teaches the most",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "audience",
+                      "why_it_teaches",
+                      "how_it_earns"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-seed-audience",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Before the test, build two or three prototypes of different ways to solve the same problem and show them to the customer. Let the customer pick the one that fits, and write what they said about each. The founder's own solution may not be the one the customer understands, so do not show only that one.",
+                  "step_id": "show-customers-options",
+                  "submit": {
+                    "properties": {
+                      "picked": {
+                        "description": "Which one each picked and what they said",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "prototypes": {
+                        "description": "The two or three ways shown, in one line each",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "shown_to": {
+                        "description": "Who saw them",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "prototypes",
+                      "shown_to",
+                      "picked"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show the customer different ways to solve it"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before the test, build two or three prototypes of different ways to solve the same problem and show them to the customer. Let the customer pick the one that fits, and write what they said about each. The founder's own solution may not be the one the customer understands, so do not show only that one.",
+                  "submit": {
+                    "properties": {
+                      "picked": {
+                        "description": "Which one each picked and what they said",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "prototypes": {
+                        "description": "The two or three ways shown, in one line each",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "shown_to": {
+                        "description": "Who saw them",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "prototypes",
+                      "shown_to",
+                      "picked"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "show-customers-options",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "count": 2,
+                      "kind": "distinct-at-least",
+                      "path": [
+                        "this",
+                        "tiers",
+                        "*"
+                      ],
+                      "says": "Outcomes are counted in at least two tiers, not one number"
+                    },
+                    {
+                      "count": 1,
+                      "kind": "distinct-at-least",
+                      "path": [
+                        "this",
+                        "predictions",
+                        "*"
+                      ],
+                      "says": "Predictions are written down before the test runs"
+                    }
+                  ],
+                  "do": "Design the cheapest, fastest, high-quality external behavior test consistent with safety and law. Prefer real purchasing, deposits with honest fulfillment terms, booked calls, repeated use, authenticated user behavior or signed purchase intent over opinions, clicks and mockups. Count outcomes in tiers: exposure, first action, repeat (only after the real buying or use cycle has passed) and economics, keeping full-price, discounted and free separate, and what was sent to a seller separate from what reached a person. Fix the baseline (how it is done today) and the comparison, randomized where you can. Write your predictions for each tier now, before anything is observed. State exact success/fail thresholds, known resource ceiling, consent, and where proof will live. Do not spend or publish without adequate authority.\n\nAdded option. The minimal real-world test may be a pre-sale: present the idea in about 7 slides and ask people to pay at the end, before the product exists. Count who pays, and write the count's threshold before the pitch.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "test",
+                  "submit": {
+                    "properties": {
+                      "baseline": {
+                        "type": "string"
+                      },
+                      "failure": {
+                        "type": "string"
+                      },
+                      "permission": {
+                        "type": "string"
+                      },
+                      "predictions": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "proof_location": {
+                        "type": "string"
+                      },
+                      "real_world_contact": {
+                        "type": "string"
+                      },
+                      "resource_ceiling": {
+                        "type": "string"
+                      },
+                      "success": {
+                        "type": "string"
+                      },
+                      "test": {
+                        "type": "string"
+                      },
+                      "tiers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "test",
+                      "real_world_contact",
+                      "tiers",
+                      "baseline",
+                      "predictions",
+                      "success",
+                      "failure",
+                      "resource_ceiling",
+                      "permission",
+                      "proof_location"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose a real-world falsification test"
+                },
+                "input": {
+                  "checks": [
+                    "Outcomes are counted in at least two tiers, not one number",
+                    "Predictions are written down before the test runs"
+                  ],
+                  "do": "Design the cheapest, fastest, high-quality external behavior test consistent with safety and law. Prefer real purchasing, deposits with honest fulfillment terms, booked calls, repeated use, authenticated user behavior or signed purchase intent over opinions, clicks and mockups. Count outcomes in tiers: exposure, first action, repeat (only after the real buying or use cycle has passed) and economics, keeping full-price, discounted and free separate, and what was sent to a seller separate from what reached a person. Fix the baseline (how it is done today) and the comparison, randomized where you can. Write your predictions for each tier now, before anything is observed. State exact success/fail thresholds, known resource ceiling, consent, and where proof will live. Do not spend or publish without adequate authority.\n\nAdded option. The minimal real-world test may be a pre-sale: present the idea in about 7 slides and ask people to pay at the end, before the product exists. Count who pays, and write the count's threshold before the pitch.",
+                  "submit": {
+                    "properties": {
+                      "baseline": {
+                        "type": "string"
+                      },
+                      "failure": {
+                        "type": "string"
+                      },
+                      "permission": {
+                        "type": "string"
+                      },
+                      "predictions": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "proof_location": {
+                        "type": "string"
+                      },
+                      "real_world_contact": {
+                        "type": "string"
+                      },
+                      "resource_ceiling": {
+                        "type": "string"
+                      },
+                      "success": {
+                        "type": "string"
+                      },
+                      "test": {
+                        "type": "string"
+                      },
+                      "tiers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "test",
+                      "real_world_contact",
+                      "tiers",
+                      "baseline",
+                      "predictions",
+                      "success",
+                      "failure",
+                      "resource_ceiling",
+                      "permission",
+                      "proof_location"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 2
+                          },
+                          "op": "op:core.ge"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "test",
+                        "tiers",
+                        "*"
+                      ]
+                    },
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 1
+                          },
+                          "op": "op:core.ge"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "test",
+                        "predictions",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "test#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "test#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Outcomes are counted in at least two tiers, not one number",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "test",
+                          "tiers",
+                          "*"
+                        ]
+                      }
+                    },
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "test#checks",
+                          "path": "output.held.1"
+                        }
+                      },
+                      "says": "Predictions are written down before the test runs",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "test",
+                          "predictions",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "test#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "test#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "test#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "count": 2,
+                      "kind": "distinct-at-least",
+                      "path": [
+                        "this",
+                        "tiers",
+                        "*"
+                      ],
+                      "says": "Outcomes are counted in at least two tiers, not one number"
+                    },
+                    {
+                      "count": 1,
+                      "kind": "distinct-at-least",
+                      "path": [
+                        "this",
+                        "predictions",
+                        "*"
+                      ],
+                      "says": "Predictions are written down before the test runs"
+                    }
+                  ],
+                  "corrects": "test",
+                  "do": "Design the cheapest, fastest, high-quality external behavior test consistent with safety and law. Prefer real purchasing, deposits with honest fulfillment terms, booked calls, repeated use, authenticated user behavior or signed purchase intent over opinions, clicks and mockups. Count outcomes in tiers: exposure, first action, repeat (only after the real buying or use cycle has passed) and economics, keeping full-price, discounted and free separate, and what was sent to a seller separate from what reached a person. Fix the baseline (how it is done today) and the comparison, randomized where you can. Write your predictions for each tier now, before anything is observed. State exact success/fail thresholds, known resource ceiling, consent, and where proof will live. Do not spend or publish without adequate authority.\n\nAdded option. The minimal real-world test may be a pre-sale: present the idea in about 7 slides and ask people to pay at the end, before the product exists. Count who pays, and write the count's threshold before the pitch.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "test#again",
+                  "submit": {
+                    "properties": {
+                      "baseline": {
+                        "type": "string"
+                      },
+                      "failure": {
+                        "type": "string"
+                      },
+                      "permission": {
+                        "type": "string"
+                      },
+                      "predictions": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "proof_location": {
+                        "type": "string"
+                      },
+                      "real_world_contact": {
+                        "type": "string"
+                      },
+                      "resource_ceiling": {
+                        "type": "string"
+                      },
+                      "success": {
+                        "type": "string"
+                      },
+                      "test": {
+                        "type": "string"
+                      },
+                      "tiers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "test",
+                      "real_world_contact",
+                      "tiers",
+                      "baseline",
+                      "predictions",
+                      "success",
+                      "failure",
+                      "resource_ceiling",
+                      "permission",
+                      "proof_location"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose a real-world falsification test: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "Outcomes are counted in at least two tiers, not one number",
+                    "Predictions are written down before the test runs"
+                  ],
+                  "do": "Design the cheapest, fastest, high-quality external behavior test consistent with safety and law. Prefer real purchasing, deposits with honest fulfillment terms, booked calls, repeated use, authenticated user behavior or signed purchase intent over opinions, clicks and mockups. Count outcomes in tiers: exposure, first action, repeat (only after the real buying or use cycle has passed) and economics, keeping full-price, discounted and free separate, and what was sent to a seller separate from what reached a person. Fix the baseline (how it is done today) and the comparison, randomized where you can. Write your predictions for each tier now, before anything is observed. State exact success/fail thresholds, known resource ceiling, consent, and where proof will live. Do not spend or publish without adequate authority.\n\nAdded option. The minimal real-world test may be a pre-sale: present the idea in about 7 slides and ask people to pay at the end, before the product exists. Count who pays, and write the count's threshold before the pitch.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "test#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "baseline": {
+                        "type": "string"
+                      },
+                      "failure": {
+                        "type": "string"
+                      },
+                      "permission": {
+                        "type": "string"
+                      },
+                      "predictions": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "proof_location": {
+                        "type": "string"
+                      },
+                      "real_world_contact": {
+                        "type": "string"
+                      },
+                      "resource_ceiling": {
+                        "type": "string"
+                      },
+                      "success": {
+                        "type": "string"
+                      },
+                      "test": {
+                        "type": "string"
+                      },
+                      "tiers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "test",
+                      "real_world_contact",
+                      "tiers",
+                      "baseline",
+                      "predictions",
+                      "success",
+                      "failure",
+                      "resource_ceiling",
+                      "permission",
+                      "proof_location"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 2
+                          },
+                          "op": "op:core.ge"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "test#again",
+                        "tiers",
+                        "*"
+                      ]
+                    },
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 1
+                          },
+                          "op": "op:core.ge"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "test#again",
+                        "predictions",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "test#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "test#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Outcomes are counted in at least two tiers, not one number",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "test#again",
+                          "tiers",
+                          "*"
+                        ]
+                      }
+                    },
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "test#again#checks",
+                          "path": "output.held.1"
+                        }
+                      },
+                      "says": "Predictions are written down before the test runs",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "test#again",
+                          "predictions",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "test#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "test#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "test#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "test#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "test",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "test#answer",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Use tools and agents to actually run the test; verify every created artifact on its destination. If access or authorization is genuinely missing, leave precise executable work with owner and evidence; do other independent work. Never call a queued or sent job a successful test.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "execute",
+                  "submit": {
+                    "properties": {
+                      "blockers": {
+                        "type": "string"
+                      },
+                      "proof": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "what_was_done": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "what_was_done",
+                      "proof",
+                      "blockers"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Carry out the authorized external test"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use tools and agents to actually run the test; verify every created artifact on its destination. If access or authorization is genuinely missing, leave precise executable work with owner and evidence; do other independent work. Never call a queued or sent job a successful test.",
+                  "submit": {
+                    "properties": {
+                      "blockers": {
+                        "type": "string"
+                      },
+                      "proof": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "what_was_done": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "what_was_done",
+                      "proof",
+                      "blockers"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "execute",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "in": [
+                        "this",
+                        "prediction_vs_result"
+                      ],
+                      "kind": "mentioned-in",
+                      "path": [
+                        "steps",
+                        "test#answer",
+                        "predictions",
+                        "*"
+                      ],
+                      "says": "The predictions written before the test are compared with what happened"
+                    }
+                  ],
+                  "do": "Separate artifact built, live test launched, customer observed, and economic result proven. Compare what happened in each tier with the predictions written before the test and with the baseline. Say whether any early signal predicted a later outcome it was not fitted to; until it has, it is not evidence. Label the strength of the result: nothing changed, something was changed, a named outcome moved, or a fair comparison showed it. Decide to keep, change or stop; update the relevant venture record and reusable method, and prioritize the next experiment by expected worthwhile change / scarce resource with uncertainty made explicit.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "learn-and-repeat",
+                  "submit": {
+                    "properties": {
+                      "decision": {
+                        "type": "string"
+                      },
+                      "evidence_strength": {
+                        "type": "string"
+                      },
+                      "observations": {
+                        "type": "string"
+                      },
+                      "prediction_vs_result": {
+                        "type": "string"
+                      },
+                      "record_link": {
+                        "type": "string"
+                      },
+                      "updated_next_test": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "observations",
+                      "prediction_vs_result",
+                      "evidence_strength",
+                      "decision",
+                      "updated_next_test",
+                      "record_link"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Update the opportunity from actual observed results"
+                },
+                "input": {
+                  "checks": [
+                    "The predictions written before the test are compared with what happened"
+                  ],
+                  "do": "Separate artifact built, live test launched, customer observed, and economic result proven. Compare what happened in each tier with the predictions written before the test and with the baseline. Say whether any early signal predicted a later outcome it was not fitted to; until it has, it is not evidence. Label the strength of the result: nothing changed, something was changed, a named outcome moved, or a fair comparison showed it. Decide to keep, change or stop; update the relevant venture record and reusable method, and prioritize the next experiment by expected worthwhile change / scarce resource with uncertainty made explicit.",
+                  "submit": {
+                    "properties": {
+                      "decision": {
+                        "type": "string"
+                      },
+                      "evidence_strength": {
+                        "type": "string"
+                      },
+                      "observations": {
+                        "type": "string"
+                      },
+                      "prediction_vs_result": {
+                        "type": "string"
+                      },
+                      "record_link": {
+                        "type": "string"
+                      },
+                      "updated_next_test": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "observations",
+                      "prediction_vs_result",
+                      "evidence_strength",
+                      "decision",
+                      "updated_next_test",
+                      "record_link"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "learn-and-repeat",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": {
+                                          "$kind": "binding",
+                                          "take": "all",
+                                          "values": [
+                                            "steps",
+                                            "learn-and-repeat",
+                                            "prediction_vs_result"
+                                          ]
+                                        }
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$text",
+                                            "where": [
+                                              {
+                                                "op": "op:core.to_string"
+                                              },
+                                              {
+                                                "op": "op:core.lower"
+                                              },
+                                              {
+                                                "args": {
+                                                  "value": {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$item"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.to_string"
+                                                      },
+                                                      {
+                                                        "op": "op:core.trim"
+                                                      },
+                                                      {
+                                                        "op": "op:core.lower"
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                "op": "op:core.contains"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              },
+                              {
+                                "op": "op:core.not"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "test#answer",
+                        "predictions",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "learn-and-repeat#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "learn-and-repeat#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "The predictions written before the test are compared with what happened",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": {
+                                            "$kind": "binding",
+                                            "take": "all",
+                                            "values": [
+                                              "steps",
+                                              "learn-and-repeat",
+                                              "prediction_vs_result"
+                                            ]
+                                          }
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$text",
+                                              "where": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.lower"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.trim"
+                                                        },
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                },
+                                {
+                                  "op": "op:core.not"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "test#answer",
+                          "predictions",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "learn-and-repeat#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "learn-and-repeat#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "learn-and-repeat#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "in": [
+                        "this",
+                        "prediction_vs_result"
+                      ],
+                      "kind": "mentioned-in",
+                      "path": [
+                        "steps",
+                        "test#answer",
+                        "predictions",
+                        "*"
+                      ],
+                      "says": "The predictions written before the test are compared with what happened"
+                    }
+                  ],
+                  "corrects": "learn-and-repeat",
+                  "do": "Separate artifact built, live test launched, customer observed, and economic result proven. Compare what happened in each tier with the predictions written before the test and with the baseline. Say whether any early signal predicted a later outcome it was not fitted to; until it has, it is not evidence. Label the strength of the result: nothing changed, something was changed, a named outcome moved, or a fair comparison showed it. Decide to keep, change or stop; update the relevant venture record and reusable method, and prioritize the next experiment by expected worthwhile change / scarce resource with uncertainty made explicit.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "learn-and-repeat#again",
+                  "submit": {
+                    "properties": {
+                      "decision": {
+                        "type": "string"
+                      },
+                      "evidence_strength": {
+                        "type": "string"
+                      },
+                      "observations": {
+                        "type": "string"
+                      },
+                      "prediction_vs_result": {
+                        "type": "string"
+                      },
+                      "record_link": {
+                        "type": "string"
+                      },
+                      "updated_next_test": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "observations",
+                      "prediction_vs_result",
+                      "evidence_strength",
+                      "decision",
+                      "updated_next_test",
+                      "record_link"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Update the opportunity from actual observed results: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "The predictions written before the test are compared with what happened"
+                  ],
+                  "do": "Separate artifact built, live test launched, customer observed, and economic result proven. Compare what happened in each tier with the predictions written before the test and with the baseline. Say whether any early signal predicted a later outcome it was not fitted to; until it has, it is not evidence. Label the strength of the result: nothing changed, something was changed, a named outcome moved, or a fair comparison showed it. Decide to keep, change or stop; update the relevant venture record and reusable method, and prioritize the next experiment by expected worthwhile change / scarce resource with uncertainty made explicit.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "learn-and-repeat#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "decision": {
+                        "type": "string"
+                      },
+                      "evidence_strength": {
+                        "type": "string"
+                      },
+                      "observations": {
+                        "type": "string"
+                      },
+                      "prediction_vs_result": {
+                        "type": "string"
+                      },
+                      "record_link": {
+                        "type": "string"
+                      },
+                      "updated_next_test": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "observations",
+                      "prediction_vs_result",
+                      "evidence_strength",
+                      "decision",
+                      "updated_next_test",
+                      "record_link"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "learn-and-repeat#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": {
+                                          "$kind": "binding",
+                                          "take": "all",
+                                          "values": [
+                                            "steps",
+                                            "learn-and-repeat#again",
+                                            "prediction_vs_result"
+                                          ]
+                                        }
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$text",
+                                            "where": [
+                                              {
+                                                "op": "op:core.to_string"
+                                              },
+                                              {
+                                                "op": "op:core.lower"
+                                              },
+                                              {
+                                                "args": {
+                                                  "value": {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$item"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.to_string"
+                                                      },
+                                                      {
+                                                        "op": "op:core.trim"
+                                                      },
+                                                      {
+                                                        "op": "op:core.lower"
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                "op": "op:core.contains"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              },
+                              {
+                                "op": "op:core.not"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "test#answer",
+                        "predictions",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "learn-and-repeat#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "learn-and-repeat#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "The predictions written before the test are compared with what happened",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": {
+                                            "$kind": "binding",
+                                            "take": "all",
+                                            "values": [
+                                              "steps",
+                                              "learn-and-repeat#again",
+                                              "prediction_vs_result"
+                                            ]
+                                          }
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$text",
+                                              "where": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.lower"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.trim"
+                                                        },
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                },
+                                {
+                                  "op": "op:core.not"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "test#answer",
+                          "predictions",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "learn-and-repeat#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "learn-and-repeat#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "learn-and-repeat#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "learn-and-repeat#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "learn-and-repeat",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "learn-and-repeat#answer",
+              "kind": "return"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "tool-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a finding describes a tool, app or service worth making",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-finding-describes-a-tool-app-or-service-worth-making",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:possibility-to-proof",
+                  "condition": "a finding describes a tool, app or service worth making"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "pick-a-market-worth-learning"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:plan-a-free-tool-that-earns-leads: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:55.910Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:plan-a-free-tool-that-earns-leads",
+        "label": "Plan a free tool that earns leads",
+        "job": "Reads what is known, starts from a pain the audience searches, validates each idea for demand, uniqueness, lead quality and feasibility, scores on eight factors, and decides capture, build route and smallest version. For a marketer.",
+        "produces": "A finished run hands back the audience and goal, validated candidates with scores and reasons, a chosen idea or all set aside, pitfall answers, measures, and the first thing to do.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "know-the-business-and-the-goal",
+              "kind": "always",
+              "to": "find-pain-the-audience-searches-for"
+            },
+            {
+              "from": "find-pain-the-audience-searches-for",
+              "kind": "always",
+              "to": "validate-each-idea"
+            },
+            {
+              "from": "validate-each-idea",
+              "kind": "always",
+              "to": "score-and-choose"
+            },
+            {
+              "from": "score-and-choose",
+              "kind": "always",
+              "to": "decide-gating-build-route-and-scope"
+            },
+            {
+              "from": "decide-gating-build-route-and-scope",
+              "kind": "always",
+              "to": "check-the-pitfalls-and-set-the-measure"
+            },
+            {
+              "from": "check-the-pitfalls-and-set-the-measure",
+              "kind": "always",
+              "to": "record-the-decision-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='free-tools'"
+                  ],
+                  "checks": [],
+                  "do": "Before designing, read any product-marketing notes the person already keeps and ask only for what they do not cover. Settle: what the core product is, who the audience is and which problems they have; the goal (leads, organic traffic, brand awareness or product education); and the resources (technical capacity to build, bandwidth to maintain, budget to promote). Also ask: what workarounds the audience uses today, how leads come in now, and the timeline and budget.",
+                  "done_when": "The product, audience, goal and resources are written down, each marked as read from existing notes or asked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Goal: leads for a payroll product; owner can build for two weeks; no promotion budget.",
+                  "if_missing": "If an answer is unknown, write it as unknown and carry that into the score.",
+                  "part_of": [
+                    "workflow:plan-a-free-tool-that-earns-leads"
+                  ],
+                  "step_id": "know-the-business-and-the-goal",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what is known, then ask only what is missing about the business and the goal",
+                  "when": "The person wants to plan or build a free tool as marketing, or asks whether a tool idea is worth building or which to pick.",
+                  "why": "A tool tuned to the wrong goal earns traffic that does not pay."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before designing, read any product-marketing notes the person already keeps and ask only for what they do not cover. Settle: what the core product is, who the audience is and which problems they have; the goal (leads, organic traffic, brand awareness or product education); and the resources (technical capacity to build, bandwidth to maintain, budget to promote). Also ask: what workarounds the audience uses today, how leads come in now, and the timeline and budget.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "know-the-business-and-the-goal",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='free-tools'"
+                  ],
+                  "checks": [],
+                  "do": "List what the audience asks a search engine, what manual work is tedious for them (spreadsheet tasks, repeated calculations), what they need before buying (assessments, plans, comparisons) and what information they wish they had and cannot easily get (benchmarks). The tool must solve a real problem, be useful even without the main product, sit next to the core product so there is a natural path from tool to product, do one thing well with low friction, and give immediate value.",
+                  "done_when": "A list of candidate ideas, each tied to a real pain with evidence of where it was seen.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Idea: pricing estimator. Pain: 40 forum threads asking how to price a service by hour.",
+                  "if_missing": "If no pain with evidence is found, say there is no candidate yet instead of inventing one.",
+                  "part_of": [
+                    "workflow:plan-a-free-tool-that-earns-leads"
+                  ],
+                  "step_id": "find-pain-the-audience-searches-for",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Start from the pain the audience already searches for",
+                  "when": "The goal and audience are known.",
+                  "why": "The tool has to earn use before it can earn leads."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List what the audience asks a search engine, what manual work is tedious for them (spreadsheet tasks, repeated calculations), what they need before buying (assessments, plans, comparisons) and what information they wish they had and cannot easily get (benchmarks). The tool must solve a real problem, be useful even without the main product, sit next to the core product so there is a natural path from tool to product, do one thing well with low friction, and give immediate value.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-pain-the-audience-searches-for",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='free-tools'"
+                  ],
+                  "checks": [],
+                  "do": "For each candidate check: search demand and how competitive it is; what already exists and how this can be clearly better; whether this audience matches buyers; and how complex it is and whether an MVP can be scoped. Also check that the value of the leads times the expected number of leads beats the build cost plus upkeep.",
+                  "done_when": "Each candidate has the four checks written with the numbers or sources used.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Search demand 2,400 a month; two weak existing tools; audience equals buyers; MVP is one form and one result.",
+                  "if_missing": "If a check cannot be measured, mark it unmeasured; do not fill it with a guess.",
+                  "part_of": [
+                    "workflow:plan-a-free-tool-that-earns-leads"
+                  ],
+                  "step_id": "validate-each-idea",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Validate each idea against demand, uniqueness, lead quality and feasibility",
+                  "when": "Candidates exist.",
+                  "why": "Demand and fit decide whether a tool pays."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each candidate check: search demand and how competitive it is; what already exists and how this can be clearly better; whether this audience matches buyers; and how complex it is and whether an MVP can be scoped. Also check that the value of the leads times the expected number of leads beats the build cost plus upkeep.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "validate-each-idea",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='free-tools'"
+                  ],
+                  "checks": [],
+                  "do": "Score each candidate 1 to 5 on: search demand exists; audience matches buyers; uniqueness against what exists; natural path to the product; build feasibility; maintenance burden (inverse); link-building potential; share-worthiness. Total them. 25 or more is a strong candidate, 15 to 24 is promising, under 15 is reconsider. Keep the scores with the reason for each.",
+                  "done_when": "Every candidate has eight scored factors with reasons and one is chosen or all are set aside.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Estimator scores 29: demand 4, buyer match 5, path to product 5 ... Chosen.",
+                  "if_missing": "If every candidate scores under 15, report that and stop; do not build the best of a weak set.",
+                  "part_of": [
+                    "workflow:plan-a-free-tool-that-earns-leads"
+                  ],
+                  "step_id": "score-and-choose",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Score each candidate on the scorecard and choose",
+                  "when": "Ideas are validated.",
+                  "why": "A number with a reason makes the choice checkable."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Score each candidate 1 to 5 on: search demand exists; audience matches buyers; uniqueness against what exists; natural path to the product; build feasibility; maintenance burden (inverse); link-building potential; share-worthiness. Total them. 25 or more is a strong candidate, 15 to 24 is promising, under 15 is reconsider. Keep the scores with the reason for each.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "score-and-choose",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='free-tools'"
+                  ],
+                  "checks": [],
+                  "do": "Choose how much sits behind an email: fully gated gives the most capture and lower use; partly gated balances; ungated with an optional ask gives reach; fully ungated gives pure search and brand value with no direct leads. State the value exchange (\"get your full report\"), ask for email only, show a preview, and optionally ask one qualifying question. Choose to build custom (unique, core to the brand, strategic, with capacity), use a no-code builder (speed, little dev time, testing the concept) or embed something that exists (good one exists, can be white-labelled, not a differentiator). Scope the smallest tool: the one core function working reliably; clear input, obvious output, works on a phone; basic email capture where leads go somewhere useful. Skip for now: accounts, saved results, advanced features, perfect design, every edge case. Plan search too: a landing page for \"[thing] calculator\", \"free [tool type]\", and supporting pages for \"how to [use case]\" and \"what is [concept]\".",
+                  "done_when": "Gating, build route, minimal scope and search plan are each decided with the reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Partly gated: result free, full report for an email. No-code builder for the first two weeks.",
+                  "if_missing": "If there is no place for leads to go, decide that first; do not capture emails with nowhere to send them.",
+                  "part_of": [
+                    "workflow:plan-a-free-tool-that-earns-leads"
+                  ],
+                  "step_id": "decide-gating-build-route-and-scope",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide lead capture, how to build it and the smallest version",
+                  "when": "One idea is chosen.",
+                  "why": "A small tool that ships beats a large tool that does not."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose how much sits behind an email: fully gated gives the most capture and lower use; partly gated balances; ungated with an optional ask gives reach; fully ungated gives pure search and brand value with no direct leads. State the value exchange (\"get your full report\"), ask for email only, show a preview, and optionally ask one qualifying question. Choose to build custom (unique, core to the brand, strategic, with capacity), use a no-code builder (speed, little dev time, testing the concept) or embed something that exists (good one exists, can be white-labelled, not a differentiator). Scope the smallest tool: the one core function working reliably; clear input, obvious output, works on a phone; basic email capture where leads go somewhere useful. Skip for now: accounts, saved results, advanced features, perfect design, every edge case. Plan search too: a landing page for \"[thing] calculator\", \"free [tool type]\", and supporting pages for \"how to [use case]\" and \"what is [concept]\".",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-gating-build-route-and-scope",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='free-tools'"
+                  ],
+                  "checks": [],
+                  "do": "Check four pitfalls. Over-building before demand is shown: scope to one useful job and test it. A tool with no natural path to the product: it earns traffic but not pipeline, so the tool should demonstrate the problem the paid product solves. Maintenance and security debt: tools that scrape, call services or take user input rot and become attack surfaces, so budget for upkeep first. Vanity numbers: measure leads, how many qualify, and trial or signup conversion in the person's own funnel, not visits.",
+                  "done_when": "Each pitfall has a written answer and the measures are named with where they will be read.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Measure: leads per week, share who match buyers, signups from leads, read from the signup records.",
+                  "if_missing": "If upkeep cannot be paid for, say so and drop the tool.",
+                  "part_of": [
+                    "workflow:plan-a-free-tool-that-earns-leads"
+                  ],
+                  "step_id": "check-the-pitfalls-and-set-the-measure",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the known pitfalls and set what will be measured",
+                  "when": "The scope is set.",
+                  "why": "Pitfalls are cheaper to avoid than to repair."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check four pitfalls. Over-building before demand is shown: scope to one useful job and test it. A tool with no natural path to the product: it earns traffic but not pipeline, so the tool should demonstrate the problem the paid product solves. Maintenance and security debt: tools that scrape, call services or take user input rot and become attack surfaces, so budget for upkeep first. Vanity numbers: measure leads, how many qualify, and trial or signup conversion in the person's own funnel, not visits.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-pitfalls-and-set-the-measure",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='free-tools'"
+                  ],
+                  "checks": [],
+                  "do": "Keep the chosen idea, the scores and reasons, the decisions and the measures wherever the person keeps this pursuit's rows, in that store's own way. Say which single thing matters most to do first and the date this was judged.",
+                  "done_when": "The decision, scores, measures and the first thing to do are kept with their dates.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Kept: chosen estimator, score 29, measures set, first: build the one-form version.",
+                  "if_missing": "If the person decides not to build, keep the reasons so the same idea is not re-judged from nothing.",
+                  "part_of": [
+                    "workflow:plan-a-free-tool-that-earns-leads"
+                  ],
+                  "step_id": "record-the-decision-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The pitfalls are checked.",
+                  "why": "A kept decision stops the same analysis being redone."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the chosen idea, the scores and reasons, the decisions and the measures wherever the person keeps this pursuit's rows, in that store's own way. Say which single thing matters most to do first and the date this was judged.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-decision-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "lead-generation",
+                        "business-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to plan a free tool that earns leads",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-plan-a-free-tool-that-earns-leads",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:plan-a-free-tool-that-earns-leads",
+                  "condition": "a part asks to plan a free tool that earns leads"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "know-the-business-and-the-goal"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1294 @@
+{
+  "about": "workflow:keep-what-was-learned-usable-by-others: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:34.341Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:keep-what-was-learned-usable-by-others",
+        "label": "Keep what was learned usable by others",
+        "job": "How can what has been discovered or developed remain useful beyond the original person and moment? For a business: How can the method, expertise, instructions, knowledge, or experience become a reusable product, resource, or capability? Every step is a plain checklist answered with evidence.",
+        "produces": "Each checklist line answered with its evidence or left open with what would answer it, kept wherever the person keeps the pursuit's rows, and what matters most next.",
+        "source": {
+          "from": "the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'",
+          "note": "Every leaf is a line of the conversation's own checklists, kept in its words; nothing here names a field, product or person, so tennis lessons, a software tool and a bakery run the same steps."
+        },
+        "input_schema": {
+          "properties": {
+            "known": {
+              "description": "What is already known, decided or tested, so the run starts from it instead of asking again.",
+              "type": "string"
+            },
+            "pursuit": {
+              "description": "The pursuit or business this run is for, in the person's words (for example: teaching people to hit a Federer-style forehand).",
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "determine-what-should-be-preserved",
+              "kind": "always",
+              "to": "identify-who-will-use-it"
+            },
+            {
+              "from": "identify-who-will-use-it",
+              "kind": "always",
+              "to": "determine-what-the-recipient-needs"
+            },
+            {
+              "from": "determine-what-the-recipient-needs",
+              "kind": "always",
+              "to": "choose-the-most-useful-form"
+            },
+            {
+              "from": "choose-the-most-useful-form",
+              "kind": "always",
+              "to": "construct-the-resource"
+            },
+            {
+              "from": "construct-the-resource",
+              "kind": "always",
+              "to": "verify-the-contents"
+            },
+            {
+              "from": "verify-the-contents",
+              "kind": "always",
+              "to": "make-it-genuinely-reusable"
+            },
+            {
+              "from": "make-it-genuinely-reusable",
+              "kind": "always",
+              "to": "check-it-is-done-and-keep-it"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 8 (Preserve understanding and capability in forms other people can use), Determine what should be preserved, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Discoveries.\n- Verified explanations.\n- Methods that work.\n- Instructions.\n- Examples.\n- Demonstrations.\n- Exercises.\n- Reusable tools.\n- Decisions and their supporting reasons.\n- Failed approaches and why they failed.\n- Important questions that remain unanswered.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:keep-what-was-learned-usable-by-others"
+                  ],
+                  "step_id": "determine-what-should-be-preserved",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Determine what should be preserved",
+                  "when": "When the run starts.",
+                  "why": "Fundamental question: How can what has been discovered or developed remain useful beyond the original person and moment? Business question: How can the method, expertise, instructions, knowledge, or experience become a reusable product, resource, or capability?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Discoveries.\n- Verified explanations.\n- Methods that work.\n- Instructions.\n- Examples.\n- Demonstrations.\n- Exercises.\n- Reusable tools.\n- Decisions and their supporting reasons.\n- Failed approaches and why they failed.\n- Important questions that remain unanswered.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "determine-what-should-be-preserved",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 8 (Preserve understanding and capability in forms other people can use), Identify who will use it, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Yourself later.\n- Someone learning the subject.\n- A customer.\n- A collaborator.\n- A teacher or coach.\n- A team.\n- Another AI.\n- Someone extending the method into a different field.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:keep-what-was-learned-usable-by-others"
+                  ],
+                  "step_id": "identify-who-will-use-it",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Identify who will use it",
+                  "when": "After 'Determine what should be preserved', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can what has been discovered or developed remain useful beyond the original person and moment? Business question: How can the method, expertise, instructions, knowledge, or experience become a reusable product, resource, or capability?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Yourself later.\n- Someone learning the subject.\n- A customer.\n- A collaborator.\n- A teacher or coach.\n- A team.\n- Another AI.\n- Someone extending the method into a different field.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "identify-who-will-use-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 8 (Preserve understanding and capability in forms other people can use), Determine what the recipient needs, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- What are they trying to accomplish?\n- What must they understand first?\n- What must they be able to do afterward?\n- What prior knowledge do they need?\n- What examples would clarify the subject?\n- What mistakes are they likely to make?\n- What help or tools will they need?\n- How will they know whether they performed the method correctly?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:keep-what-was-learned-usable-by-others"
+                  ],
+                  "step_id": "determine-what-the-recipient-needs",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Determine what the recipient needs",
+                  "when": "After 'Identify who will use it', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can what has been discovered or developed remain useful beyond the original person and moment? Business question: How can the method, expertise, instructions, knowledge, or experience become a reusable product, resource, or capability?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- What are they trying to accomplish?\n- What must they understand first?\n- What must they be able to do afterward?\n- What prior knowledge do they need?\n- What examples would clarify the subject?\n- What mistakes are they likely to make?\n- What help or tools will they need?\n- How will they know whether they performed the method correctly?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "determine-what-the-recipient-needs",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 8 (Preserve understanding and capability in forms other people can use), Choose the most useful form, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- A short written explanation.\n- A detailed guide.\n- A book.\n- A video.\n- A recording.\n- A course or lesson.\n- A collection of examples.\n- A practice exercise.\n- A reference document.\n- A software tool.\n- An interactive demonstration.\n- A set of instructions another person or AI can follow.\n- A combination of forms.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:keep-what-was-learned-usable-by-others"
+                  ],
+                  "step_id": "choose-the-most-useful-form",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose the most useful form",
+                  "when": "After 'Determine what the recipient needs', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can what has been discovered or developed remain useful beyond the original person and moment? Business question: How can the method, expertise, instructions, knowledge, or experience become a reusable product, resource, or capability?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- A short written explanation.\n- A detailed guide.\n- A book.\n- A video.\n- A recording.\n- A course or lesson.\n- A collection of examples.\n- A practice exercise.\n- A reference document.\n- A software tool.\n- An interactive demonstration.\n- A set of instructions another person or AI can follow.\n- A combination of forms.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-most-useful-form",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 8 (Preserve understanding and capability in forms other people can use), Construct the resource, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Define what the recipient should accomplish.\n- Identify the necessary information.\n- Put the information in a useful order.\n- Explain each action concretely.\n- Include examples where they improve understanding.\n- Include necessary tools and materials.\n- Include common mistakes.\n- Explain how to recognize successful performance.\n- Make the resource easy to find and use.\n- Remove unnecessary material.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:keep-what-was-learned-usable-by-others"
+                  ],
+                  "step_id": "construct-the-resource",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Construct the resource",
+                  "when": "After 'Choose the most useful form', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can what has been discovered or developed remain useful beyond the original person and moment? Business question: How can the method, expertise, instructions, knowledge, or experience become a reusable product, resource, or capability?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Define what the recipient should accomplish.\n- Identify the necessary information.\n- Put the information in a useful order.\n- Explain each action concretely.\n- Include examples where they improve understanding.\n- Include necessary tools and materials.\n- Include common mistakes.\n- Explain how to recognize successful performance.\n- Make the resource easy to find and use.\n- Remove unnecessary material.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "construct-the-resource",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 8 (Preserve understanding and capability in forms other people can use), Verify the contents, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Check the important claims.\n- Check examples against reality.\n- Check that instructions produce the intended result.\n- Distinguish established facts from interpretation.\n- Identify conditions under which the method works.\n- Identify relevant limitations.\n- Test the resource with suitable users.\n- Correct anything misleading or unusable.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:keep-what-was-learned-usable-by-others"
+                  ],
+                  "step_id": "verify-the-contents",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Verify the contents",
+                  "when": "After 'Construct the resource', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can what has been discovered or developed remain useful beyond the original person and moment? Business question: How can the method, expertise, instructions, knowledge, or experience become a reusable product, resource, or capability?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Check the important claims.\n- Check examples against reality.\n- Check that instructions produce the intended result.\n- Distinguish established facts from interpretation.\n- Identify conditions under which the method works.\n- Identify relevant limitations.\n- Test the resource with suitable users.\n- Correct anything misleading or unusable.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "verify-the-contents",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 8 (Preserve understanding and capability in forms other people can use), Make it genuinely reusable, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Store it somewhere accessible to its intended users.\n- Make the title and purpose understandable.\n- Record when it was created or last updated.\n- Identify where important information came from.\n- Make related resources findable.\n- Identify who can update it.\n- Establish how future corrections will be incorporated.\n- Check that recipients can use it without repeatedly needing the original creator.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:keep-what-was-learned-usable-by-others"
+                  ],
+                  "step_id": "make-it-genuinely-reusable",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make it genuinely reusable",
+                  "when": "After 'Verify the contents', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can what has been discovered or developed remain useful beyond the original person and moment? Business question: How can the method, expertise, instructions, knowledge, or experience become a reusable product, resource, or capability?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Store it somewhere accessible to its intended users.\n- Make the title and purpose understandable.\n- Record when it was created or last updated.\n- Identify where important information came from.\n- Make related resources findable.\n- Identify who can update it.\n- Establish how future corrections will be incorporated.\n- Check that recipients can use it without repeatedly needing the original creator.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-it-genuinely-reusable",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 8 completion check, and the Needle Mover rule, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "Completion check: Other people or tools can obtain and use the preserved knowledge or capability to accomplish something worthwhile.\nKeep each answered line, its answer, its evidence and when it was asked wherever the person keeps this pursuit's rows, in that store's own way, so the next run starts from it.\nSay what the evidence now says matters most next, and why.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:keep-what-was-learned-usable-by-others"
+                  ],
+                  "step_id": "check-it-is-done-and-keep-it",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check it is done, keep what was found, and choose what is next",
+                  "when": "After every other step, or when the person stops this run.",
+                  "why": "One rule governs every part: what is the most important thing worth accomplishing next, and what is the best way to accomplish it? Do it. Check what actually happened. Use what you learned to decide what matters next. This is an area to account for, not a waiting room in a line: run it whenever it deserves attention."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Completion check: Other people or tools can obtain and use the preserved knowledge or capability to accomplish something worthwhile.\nKeep each answered line, its answer, its evidence and when it was asked wherever the person keeps this pursuit's rows, in that store's own way, so the next run starts from it.\nSay what the evidence now says matters most next, and why.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-it-is-done-and-keep-it",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "process-to-document",
+                        "framework-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to keep what was learned usable by others",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-keep-what-was-learned-usable-by-others",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:keep-what-was-learned-usable-by-others",
+                  "condition": "a part asks to keep what was learned usable by others"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "determine-what-should-be-preserved"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

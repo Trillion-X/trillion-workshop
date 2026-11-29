@@ -1,0 +1,363 @@
+{
+  "about": "workflow:find-unexplored-ground: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:find-unexplored-ground",
+        "label": "Find unexplored ground that fits you",
+        "job": "Find many things nobody has explored, researched or talked about enough (unusual combinations of fields, overlooked everyday things, questions without good answers) and match each to what one person is good at, is aiming for, values and keeps coming back to, so they see where they would be a strong explorer; then ask them about the best few and keep the list for them.",
+        "produces": "Rows of unexplored areas in the person's list, each matched to what they are in a position to explore.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 1000,
+              "description": "How many areas to find (100 when left out)"
+            },
+            "near": {
+              "type": "string",
+              "description": "A field, pursuit or interest to start near, when the person named one"
+            },
+            "list_id": {
+              "type": "string",
+              "description": "The list to keep them in (unexplored-ground when left out)"
+            }
+          }
+        },
+        "source": {
+          "from": "a method a person repeated across their work",
+          "note": "Nothing here names a subject, field or person: a bakery, a clinic, a coaching method and a book run the same steps."
+        },
+        "fires_when": [
+          {
+            "label": "a seed names a niche, or a gap in a market worth exploring",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "niche",
+                        "market-gap"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "rewritten",
+            "state": "On",
+            "evidence": "Rewritten on 2026-11-13 (lane every-workflow-is-a-branch): the earlier condition kept 13 or 14 of 14 parts of four ordinary seeds no one aimed, so it said nothing about which work a part is; the condition now requires the one situation this workflow is for."
+          },
+          {
+            "label": "a seed names a field or niche",
+            "condition": {
+              "fields": [
+                {
+                  "id": "niches",
+                  "kind": "tags",
+                  "path": [
+                    "niches"
+                  ]
+                },
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "or",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "niches",
+                    "operator": "is_not_empty"
+                  },
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "niche"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "Off",
+            "evidence": "Moved onto this workflow's own row from list tree-branches row record:tree-branches:find-unexplored-ground and list tree-branch-conditions row record:tree-branch-conditions:find-unexplored-ground--from-fires-when (lane one-tree-any-input), 2026-11-13, when every workflow became a candidate branch (lane every-workflow-is-a-branch). Retired 2026-11-13: it kept most parts of four ordinary seeds no one aimed (rewritten in place by lane every-workflow-is-a-branch)."
+          }
+        ],
+        "steps": [
+          {
+            "id": "person",
+            "title": "Read who the person is",
+            "do": "Read what is already known about the person before searching: their pursuits, their About me list, recent messages. Name their skills, aims, values and what they keep returning to, each with the source it came from. When something important cannot be found, keep it as a question for the ask step.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "skills",
+                "aims",
+                "sources"
+              ],
+              "properties": {
+                "skills": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 2
+                  }
+                },
+                "aims": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 2
+                  }
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 2
+                  }
+                },
+                "draws_them": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 2
+                  }
+                },
+                "sources": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 3
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "areas",
+            "title": "Find little-explored areas",
+            "do": "Find the requested number of areas that have barely been explored. Look for combinations of fields nobody has joined, everyday things nobody has looked at closely, questions people keep asking without good answers, and places, groups or methods that were studied once and dropped. For each, keep the search that shows how little exists on it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "areas"
+              ],
+              "properties": {
+                "areas": {
+                  "type": "array",
+                  "minItems": 10,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "area",
+                      "evidence_it_is_unexplored"
+                    ],
+                    "properties": {
+                      "area": {
+                        "type": "string",
+                        "minLength": 5
+                      },
+                      "evidence_it_is_unexplored": {
+                        "type": "string",
+                        "minLength": 10
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "distinct-at-least",
+                "path": [
+                  "this",
+                  "areas",
+                  "*",
+                  "area"
+                ],
+                "count": 10,
+                "says": "At least ten different areas"
+              }
+            ]
+          },
+          {
+            "id": "match",
+            "title": "Match each area to the person",
+            "do": "For each area, say how well it fits the person (strong, some, weak) and why, naming the skill, aim, value or interest from the person step it matches, and what they would bring to it that others would not. Rank the areas by fit.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "matches"
+              ],
+              "properties": {
+                "matches": {
+                  "type": "array",
+                  "minItems": 10,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "area",
+                      "fit",
+                      "because"
+                    ],
+                    "properties": {
+                      "area": {
+                        "type": "string",
+                        "minLength": 5
+                      },
+                      "fit": {
+                        "enum": [
+                          "strong",
+                          "some",
+                          "weak"
+                        ]
+                      },
+                      "because": {
+                        "type": "string",
+                        "minLength": 10
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "matches",
+                  "*",
+                  "area"
+                ],
+                "of": [
+                  [
+                    "steps",
+                    "areas",
+                    "areas",
+                    "*",
+                    "area"
+                  ]
+                ],
+                "says": "Every match is one of the areas found"
+              }
+            ]
+          },
+          {
+            "id": "ask",
+            "title": "Ask the person about the best few",
+            "do": "Show the person the strongest few matches and ask, one question at a time, which pulls at them and why, and what you could not find about them in the person step. Keep their answers word for word; leave a question open when they do not answer.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "questions"
+              ],
+              "properties": {
+                "questions": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "question"
+                    ],
+                    "properties": {
+                      "question": {
+                        "type": "string",
+                        "minLength": 10
+                      },
+                      "answer": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "keep",
+            "title": "Keep the list",
+            "do": "Keep every area as a row of the person's list (make the list once as {\"label\": \"Unexplored ground\", \"icon\": \"Compass\"} with fields area, fit, because, evidence and their answer), and show it to them.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "list_id",
+                "rows_kept"
+              ],
+              "properties": {
+                "list_id": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "rows_kept": {
+                  "type": "integer",
+                  "minimum": 10
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-seed-names-a-niche-or-a-gap-in-a-market-worth-exploring",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-unexplored-ground",
+                  "condition": "a seed names a niche, or a gap in a market worth exploring"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "person"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

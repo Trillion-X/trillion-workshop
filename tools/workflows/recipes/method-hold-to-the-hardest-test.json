@@ -1,0 +1,721 @@
+{
+  "about": "workflow:method-hold-to-the-hardest-test: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:method-hold-to-the-hardest-test",
+        "label": "Hold any plan to the hardest test",
+        "job": "Walk any decision, plan or claim through the method's hardest questions: attack every claim and say how each source found it out, hear every voice and name the least obvious insights, find unexplored ground that fits the person, pick the move with the most result for its time, money and attention (hiring included), let what the pursuit already makes pay for it, have the next need ready before it is asked, and show the result where the person already is.",
+        "produces": "The decision, plan or claim after the method's hardest questions: each claim attacked, every voice heard, the least obvious insights named.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "request"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 10,
+              "description": "What you are deciding, designing or building, in plain words"
+            }
+          }
+        },
+        "source": {
+          "from": "a decision method",
+          "names": [
+            "worldview.json"
+          ]
+        },
+        "fires_when": [
+          {
+            "label": "a decision, plan or claim needs the hardest scrutiny",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "decision-to-make",
+                        "claim",
+                        "plan-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "alignment",
+            "title": "Name the change",
+            "do": "For the request in this run's input: Is that change truth-aligned, worth this person's limited time, and something they have lasting drive for, given who they are? Say what shows each. Stop asking why once the change is one they would pursue however it is achieved, and one more why would not change what they do next.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- alignment-question-the-desire-itself: Could the goal as stated be the wrong goal for this person, one to delete or swap for a different pursuit altogether, rather than a goal to help them reach? A good answer: Says plainly whether the goal itself holds up: what it would cost the person's trajectory, and what they should pursue instead if it does not. Helping someone optimize a business they should leave, or train a sport they should drop, fails this check however well the help is done.\n- alignment-unexplored-ground-that-fits: When the person does not yet know what to pursue, or the ground they chose is crowded, which areas have barely been explored (unusual combinations of fields, overlooked everyday things) and which of those fit what this person is good at, is aiming for, values and keeps coming back to? A good answer: A long list of little-explored areas, each with the searches that show how little it has been explored and its match to the person's skills, aims, values and what draws them, ranked by fit; the best few become questions for the person or a short interview before anything is chosen for them (workflow:find-unexplored-ground builds and keeps the list).\n- alignment-every-principle-at-once: Does the chosen option satisfy every principle that applies at once (the platform does it, only what truly needs the person reaches them, one generic owner, plain words, real outcome), rather than serving one principle while breaking another? A good answer: Each applicable principle and how this one option meets it, with any principle it does not meet named and the option changed until it does.\n- alignment-apply-the-persons-own-frameworks: Which of the person's own frameworks, principles or ways of thinking found in their work bear on this, and how does the chosen option apply each one, so their thinking shapes the answer rather than a generic method standing in for it? A good answer: Lists each of the person's own frameworks or principles that bears on this, quoted with where it is kept, and says what the option does because of it. One that does not fit this case says which fact of the case shows that. Never invents a framework the person did not write or say.\n- alignment-input-is-raw-material-not-the-answer: Was what the person said treated as raw material rather than the answer: its constraints pushed to both extremes, whether the pursuit behind it is worthwhile for them weighed against their other pursuits, and only then the change and its tangible actions named, instead of their words copied in as the target or option? A good answer: Quotes what they said, then shows the work done on it: the smallest and largest versions of its constraints (a number, a deadline, a scope), whether the pursuit is worth their time beside their other pursuits or should change or be dropped, and the change that came out, which may differ from their words.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Is that change truth-aligned, worth this person's limited time, and something they have lasting drive for, given who they are? Say what shows each. Stop asking why once the change is one they would pursue however it is achieved, and one more why would not change what they do next."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "alignment-question-the-desire-itself",
+                    "alignment-unexplored-ground-that-fits",
+                    "alignment-every-principle-at-once",
+                    "alignment-apply-the-persons-own-frameworks",
+                    "alignment-input-is-raw-material-not-the-answer"
+                  ],
+                  "properties": {
+                    "alignment-question-the-desire-itself": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Could the goal as stated be the wrong goal for this person, one to delete or swap for a different pursuit altogether, rather than a goal to help them reach?"
+                    },
+                    "alignment-unexplored-ground-that-fits": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "When the person does not yet know what to pursue, or the ground they chose is crowded, which areas have barely been explored (unusual combinations of fields, overlooked everyday things) and which of those fit what this person is good at, is aiming for, values and keeps coming back to?"
+                    },
+                    "alignment-every-principle-at-once": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does the chosen option satisfy every principle that applies at once (the platform does it, only what truly needs the person reaches them, one generic owner, plain words, real outcome), rather than serving one principle while breaking another?"
+                    },
+                    "alignment-apply-the-persons-own-frameworks": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Which of the person's own frameworks, principles or ways of thinking found in their work bear on this, and how does the chosen option apply each one, so their thinking shapes the answer rather than a generic method standing in for it?"
+                    },
+                    "alignment-input-is-raw-material-not-the-answer": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Was what the person said treated as raw material rather than the answer: its constraints pushed to both extremes, whether the pursuit behind it is worthwhile for them weighed against their other pursuits, and only then the change and its tangible actions named, instead of their words copied in as the target or option?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "question",
+            "title": "Question every requirement",
+            "do": "For the request in this run's input: List the demands this decision is working under. For each, who set it, and would dropping it make the change less reachable? Keep only the ones that survive.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- question-price-opens-the-door-and-funds-growth: Is the price low enough that most people who want this can get in, yet high enough to pay for the pursuit to grow, and are several prices tried to find where what people want meets what can be supplied? A good answer: Who is priced out at each candidate price, what each price funds, and the experiment that finds the price where demand meets supply (tool:choose-what-a-visitor-sees keeps each person on one price; tool:read-experiment-results reads the winner), with the result read from payments rather than guessed.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "List the demands this decision is working under. For each, who set it, and would dropping it make the change less reachable? Keep only the ones that survive."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "question-price-opens-the-door-and-funds-growth"
+                  ],
+                  "properties": {
+                    "question-price-opens-the-door-and-funds-growth": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is the price low enough that most people who want this can get in, yet high enough to pay for the pursuit to grow, and are several prices tried to find where what people want meets what can be supplied?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "baseline",
+            "title": "Question every requirement",
+            "do": "For the request in this run's input: What already exists, what is the best example from elsewhere, and what gap is still left?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- baseline-say-known-new-or-rechecked: Before any claim about what exists, was decided or was found, did you read what is already held (decisions, notes, messages, handoffs, files), and does each claim say whether it was known before (since when, with a link to where), is a new finding, or was re-checked now (still true or changed), with new findings written back where the next AI reads first and any answer already on a screen linked rather than retold? A good answer: Names where it looked and what each place returned, then labels every claim: \"known since <date>, <link>\", \"new finding\", or \"re-checked now: still true / changed\". New findings are written where the next reader looks first, and an answer already shown on a screen is given as that screen's link. A claim with no label, or a rediscovery presented as new, fails.\n- baseline-attack-each-claim-and-its-method: For each thing this decision takes as true (said by the person, a source or an AI), what was done to break it where it would most likely fail, which sources were opened, and how did each source come to know it (its own trial, a survey, an observation, a forum post, an opinion), with what it never tested? A good answer: Every claim listed with the attempt to break it, each source by its address, and for each source how it gathered its evidence and what it left untested. A source is trusted only as far as its way of finding out earns; claims nobody tried to break are marked untested. Asking questions and trying the real thing come first, and published studies speed that up without replacing it. A claim worth more is attacked longer (workflow:test-a-finding keeps the result and a date to attack it again).\n- baseline-hear-every-voice-then-synthesize: Beyond the best examples, have you read what ordinary people say about this (posts, threads, forums, reviews), what the companies in the field do, what the very best do, and every complaint about all of them; and across all of it, what do the sources agree on and where do they contradict each other? A good answer: Sources named for each group (people talking, companies, the very best, complaints), the points every group agrees on (treated as closest to how things really are), each contradiction with the side the evidence favours, and the gaps nobody covers, rebuilt from first principles into the answer (workflow:research-what-everyone-says walks it).\n- baseline-search-the-persons-own-work: Before planning, building or advising, did you search what the person's own body of work already says on this topic (their own frameworks, philosophy, notes, recordings, past AI conversations, files, pursuits, and what their AI has read about them), and say where you looked and what came back? A good answer: Names each place searched (their files and notes by the topic's words, what their AI has read about them, their conversations with every AI, their recorded pursuits) and what each returned, quoting the person's own words that bear on this topic with where each is kept. When nothing of theirs bears on it, says where it looked and that nothing came back.\n- baseline-request-already-possible-or-built: When this builds something the person asked for, is it already possible by combining what exists, or already built but not shown where they would look; and if it truly is new, what is its blind, generic shape, and is it made a repeatable marketplace tool or workflow rather than a second implementation of something that already nearly does it? A good answer: Says what was searched (the marketplace, the person's tools, the code that already does something close), whether the request already works by combining what exists or is built but not shown (then the answer is to show or combine it, not build it), and otherwise the generic shape it takes and the tool or workflow it becomes so everyone gets it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What already exists, what is the best example from elsewhere, and what gap is still left?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "baseline-say-known-new-or-rechecked",
+                    "baseline-attack-each-claim-and-its-method",
+                    "baseline-hear-every-voice-then-synthesize",
+                    "baseline-search-the-persons-own-work",
+                    "baseline-request-already-possible-or-built"
+                  ],
+                  "properties": {
+                    "baseline-say-known-new-or-rechecked": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Before any claim about what exists, was decided or was found, did you read what is already held (decisions, notes, messages, handoffs, files), and does each claim say whether it was known before (since when, with a link to where), is a new finding, or was re-checked now (still true or changed), with new findings written back where the next AI reads first and any answer already on a screen linked rather than retold?"
+                    },
+                    "baseline-attack-each-claim-and-its-method": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "For each thing this decision takes as true (said by the person, a source or an AI), what was done to break it where it would most likely fail, which sources were opened, and how did each source come to know it (its own trial, a survey, an observation, a forum post, an opinion), with what it never tested?"
+                    },
+                    "baseline-hear-every-voice-then-synthesize": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Beyond the best examples, have you read what ordinary people say about this (posts, threads, forums, reviews), what the companies in the field do, what the very best do, and every complaint about all of them; and across all of it, what do the sources agree on and where do they contradict each other?"
+                    },
+                    "baseline-search-the-persons-own-work": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Before planning, building or advising, did you search what the person's own body of work already says on this topic (their own frameworks, philosophy, notes, recordings, past AI conversations, files, pursuits, and what their AI has read about them), and say where you looked and what came back?"
+                    },
+                    "baseline-request-already-possible-or-built": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "When this builds something the person asked for, is it already possible by combining what exists, or already built but not shown where they would look; and if it truly is new, what is its blind, generic shape, and is it made a repeatable marketplace tool or workflow rather than a second implementation of something that already nearly does it?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "root",
+            "title": "Question every requirement",
+            "do": "For the request in this run's input: Ask why at least three times. Which deepest cause can you change, instead of treating a symptom?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- root-name-the-stage-of-the-steward-ladder-that-fails: Where on the path from what could be done to a lasting result does this stop: before acting (knowledge, access, tools, permission, money, skill), initiative, continuity, durability, reliability, effectiveness, adapting, predicting, learning and reuse, or stewardship? Is the fix aimed at that stage rather than at more of a stage that already works? A good answer: Names the one stage that fails with what was seen there (for example \"starts everything and finishes nothing: continuity, the second follow-up never happens\"), says the stages before it hold, and aims the change at that stage (a mechanism that keeps the follow-up going, not more motivation or more tools). \"Needs more agency\", \"work harder\" or a fix aimed at a stage that already works fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Ask why at least three times. Which deepest cause can you change, instead of treating a symptom?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "root-name-the-stage-of-the-steward-ladder-that-fails"
+                  ],
+                  "properties": {
+                    "root-name-the-stage-of-the-steward-ladder-that-fails": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Where on the path from what could be done to a lasting result does this stop: before acting (knowledge, access, tools, permission, money, skill), initiative, continuity, durability, reliability, effectiveness, adapting, predicting, learning and reuse, or stewardship? Is the fix aimed at that stage rather than at more of a stage that already works?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "delete",
+            "title": "Delete",
+            "do": "For the request in this run's input: Which demands or steps can be dropped, and which must stay for the result?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- delete-close-the-other-doors: Which open options, backups and side paths are keeping the person from moving, and which should be closed so only the path to the aim remains? A good answer: Names the doors to close and why keeping them open slows the aim. More choice is not more freedom here: the fewest options that still reach the aim is the target.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Which demands or steps can be dropped, and which must stay for the result?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "delete-close-the-other-doors"
+                  ],
+                  "properties": {
+                    "delete-close-the-other-doors": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Which open options, backups and side paths are keeping the person from moving, and which should be closed so only the path to the aim remains?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "rule-out",
+            "title": "Delete",
+            "do": "For the request in this run's input: Which options can be ruled out now, and what fact rules each one out? Keep only options no fact has eliminated.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- rule_out-walk-the-escape-chain-to-the-deepest-primitive: Once this works, then what: what goes wrong next, what does the person do next, and how do they get around it? Have you walked that chain, each answer's counter and the next way around it, all the way to the end, and does the chosen option meet every link at once with the deepest primitive rather than a patch for the first link? A good answer: Writes the chain down as rows (way around it, counter, next way around it) from the first link to the last, where the counter needs nothing more from the person (someone else does it, it is the default, it happens by itself), using how people already get around the field's best existing products as evidence; then names the one primitive under the chosen option that meets every row, and the rows it does not meet yet with their exact wall. Solving only the link the person pointed at, or waiting for them to find the next way around it, fails.\n- rule_out-own-results-over-borrowed-views: Is any option kept or dropped because of what someone else said or what generic advice says, rather than this person's own results and first principles? A good answer: Every option still standing is judged on the case's evidence and reasoning anyone could check ('run the math yourself'); a warning from general literature that this person's own results contradict does not rule an option out.\n- rule_out-highest-leverage-ratio: What is the leverage ratio of the chosen move (how far it moves the result, divided by the time, money and attention it costs), is it higher than every other move still standing, and if the move is hiring someone, does hiring beat a tool, the person's own AI or not doing it at all right now? A good answer: The ratio estimated for each standing move with the numbers behind it, the chosen move shown to have the highest, and for a hire the specific result only that person can move now; when a tool or an AI gets more for less, the hire is dropped as an assumption.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Which options can be ruled out now, and what fact rules each one out? Keep only options no fact has eliminated."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "rule_out-walk-the-escape-chain-to-the-deepest-primitive",
+                    "rule_out-own-results-over-borrowed-views",
+                    "rule_out-highest-leverage-ratio"
+                  ],
+                  "properties": {
+                    "rule_out-walk-the-escape-chain-to-the-deepest-primitive": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Once this works, then what: what goes wrong next, what does the person do next, and how do they get around it? Have you walked that chain, each answer's counter and the next way around it, all the way to the end, and does the chosen option meet every link at once with the deepest primitive rather than a patch for the first link?"
+                    },
+                    "rule_out-own-results-over-borrowed-views": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is any option kept or dropped because of what someone else said or what generic advice says, rather than this person's own results and first principles?"
+                    },
+                    "rule_out-highest-leverage-ratio": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What is the leverage ratio of the chosen move (how far it moves the result, divided by the time, money and attention it costs), is it higher than every other move still standing, and if the move is hiring someone, does hiring beat a tool, the person's own AI or not doing it at all right now?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "owner",
+            "title": "Simplify",
+            "do": "For the request in this run's input: Who or what already in place can do this, and what other options did you consider?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- owner-who-still-owns-it-after-the-first-try-fails: Who still owns the outcome after the first try fails: who notices what happened, decides what comes next and keeps every constraint intact, without handing the last steps back to the person? A good answer: Names the owner (a person, an AI or a running mechanism) that sees the first failure, what it does next by itself and which constraints it keeps, with where that is written down. \"The person will follow up\", an AI that asks the person to do the last steps it could do, or nobody named, fails.\n- owner-built-for-every-builder: When this is made for the platform's own product (a footer, a logo, an email's look, a share page), is it built as a tool or workflow that everyone building on the platform gets for their own product, and does the platform use that same tool, rather than being solved only for itself? A good answer: Names the tool or workflow it becomes, what another builder sets to use it for their own product (their logo, their words, their look), and that the platform's own copy runs through it. When nothing here is made for the platform's own product, says which fact shows that.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Who or what already in place can do this, and what other options did you consider?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "owner-who-still-owns-it-after-the-first-try-fails",
+                    "owner-built-for-every-builder"
+                  ],
+                  "properties": {
+                    "owner-who-still-owns-it-after-the-first-try-fails": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Who still owns the outcome after the first try fails: who notices what happened, decides what comes next and keeps every constraint intact, without handing the last steps back to the person?"
+                    },
+                    "owner-built-for-every-builder": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "When this is made for the platform's own product (a footer, a logo, an email's look, a share page), is it built as a tool or workflow that everyone building on the platform gets for their own product, and does the platform use that same tool, rather than being solved only for itself?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "combine",
+            "title": "Simplify",
+            "do": "For the request in this run's input: What else does this open up when combined with what is already in place? Name the combinations nobody asked for.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- combine-what-it-teaches-becomes-content: What does the work or the words behind it teach that holds far beyond this case, and has that become content for every format and pursuit it fits and a change to the workflows and features that would use it? A good answer: Says whether it should be content, names each principle with the specifics stripped out and the person's own words for it, the formats and pursuits it was shaped for (drafts kept, posted only where the person allows), and the workflow, check or feature it was added to and then used. \"Could make a post later\", or content that teaches nothing back to the product, fails.\n- combine-one-move-many-aims: Which single move serves the most of the person's aims at once? A good answer: Names the move and each aim it serves; one move that hits five aims beats five moves that hit one each. Tying scattered work back to the core aim is what focus means.\n- combine-least-obvious-insights: From everything gathered, which insights would almost nobody else arrive at, and which of them would multiply the result many times over if they hold? A good answer: A short list of insights a typical expert would not state, each with the evidence that led to it, why others miss it, and the size of the change if it holds; the strongest one is tested before it shapes the plan.\n- combine-byproducts-pay-for-the-pursuit: What does the pursuit already produce as it goes (footage, notes, a method, a tool, a product, a book), and which of those could be sold so the pursuit pays for itself without being bent toward whatever happens to sell? A good answer: The byproducts that already exist or will, the ones people would pay for, how selling each feeds the pursuit rather than replacing it, and the first one to offer with how its price will be tested (workflow:sell-what-the-pursuit-makes).\n- combine-carry-the-principle-into-every-pursuit: What is the deep principle of the example in front of you, and what does it concretely change in each of the person's recorded pursuits and in at least two fields that have nothing to do with where it came from (the way a glowing onboarding could shape a music lesson or a recipe)? A good answer: States the principle with no names from the example, then for each of the person's pursuits and for two or more unrelated fields the concrete change it makes there, and keeps the useful ones as work or notes where those pursuits are read. A principle carried only into close variants of its own field fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What else does this open up when combined with what is already in place? Name the combinations nobody asked for."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "combine-what-it-teaches-becomes-content",
+                    "combine-one-move-many-aims",
+                    "combine-least-obvious-insights",
+                    "combine-byproducts-pay-for-the-pursuit",
+                    "combine-carry-the-principle-into-every-pursuit"
+                  ],
+                  "properties": {
+                    "combine-what-it-teaches-becomes-content": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What does the work or the words behind it teach that holds far beyond this case, and has that become content for every format and pursuit it fits and a change to the workflows and features that would use it?"
+                    },
+                    "combine-one-move-many-aims": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Which single move serves the most of the person's aims at once?"
+                    },
+                    "combine-least-obvious-insights": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "From everything gathered, which insights would almost nobody else arrive at, and which of them would multiply the result many times over if they hold?"
+                    },
+                    "combine-byproducts-pay-for-the-pursuit": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What does the pursuit already produce as it goes (footage, notes, a method, a tool, a product, a book), and which of those could be sold so the pursuit pays for itself without being bent toward whatever happens to sell?"
+                    },
+                    "combine-carry-the-principle-into-every-pursuit": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What is the deep principle of the example in front of you, and what does it concretely change in each of the person's recorded pursuits and in at least two fields that have nothing to do with where it came from (the way a glowing onboarding could shape a music lesson or a recipe)?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "smallest-change",
+            "title": "Simplify",
+            "do": "For the request in this run's input: Which is the smallest move that gets the result, and why would anything smaller not work?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- smallest_change-one-move-furthest-fastest: Out of everything the person could do, is this the one move that takes them furthest, fastest, rather than the visible, urgent, easy, familiar or comfortable one? A good answer: Names the candidates that were passed over and why this one moves the result further per day than each. 'It was next on the list' or 'it felt productive' is not a reason.\n- smallest_change-break-the-current-bottleneck: Is this aimed at the one bottleneck holding everything else back right now, and does the plan stay on it until it breaks? A good answer: Names the current bottleneck (strategy means nothing if you cannot swing yet) and says the plan does not move on to other work until that one gives way.\n- smallest_change-remove-the-choice-to-quit: Does the plan take away the choice to stop or slow down, so the result does not depend on willpower, while keeping the choice of how to adapt? A good answer: Names what removes the exit (a commitment, a deadline with a cost, a burned bridge, someone waiting on the result) and what stays open to change. A plan that works only on the days the person feels like it fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Which is the smallest move that gets the result, and why would anything smaller not work?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "smallest_change-one-move-furthest-fastest",
+                    "smallest_change-break-the-current-bottleneck",
+                    "smallest_change-remove-the-choice-to-quit"
+                  ],
+                  "properties": {
+                    "smallest_change-one-move-furthest-fastest": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Out of everything the person could do, is this the one move that takes them furthest, fastest, rather than the visible, urgent, easy, familiar or comfortable one?"
+                    },
+                    "smallest_change-break-the-current-bottleneck": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is this aimed at the one bottleneck holding everything else back right now, and does the plan stay on it until it breaks?"
+                    },
+                    "smallest_change-remove-the-choice-to-quit": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does the plan take away the choice to stop or slow down, so the result does not depend on willpower, while keeping the choice of how to adapt?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "accelerate",
+            "title": "Accelerate",
+            "do": "For the request in this run's input: What would make the result arrive sooner, and what is the first move that can happen today?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- accelerate-thought-to-action-near-zero: How is the time between deciding and doing brought close to zero, starting today, without dropping quality or the lessons already learned? A good answer: Names what happens in the next hour and what would otherwise delay it. Fast means carrying everything learned so far into the first attempt, not a rushed version to redo.\n- accelerate-multiply-the-odds: What would make the rare helpful event the person needs (the right person, the right chance, the right find) happen a hundred times more often, or sooner? A good answer: Names the specific place, people or volume that raises those odds (more attempts in a short window, overlooked assets, going straight to the top of the field) and how much it raises them.\n- accelerate-ready-before-asked: From what the person has already done and said, what will they need next, and can it be prepared and waiting before they ask, so the time from their thought to the real result shrinks toward nothing? A good answer: The next need named from evidence in their own history, what gets prepared ahead of time, where it waits for them, and how a wrong guess is noticed and costs them nothing.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What would make the result arrive sooner, and what is the first move that can happen today?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "accelerate-thought-to-action-near-zero",
+                    "accelerate-multiply-the-odds",
+                    "accelerate-ready-before-asked"
+                  ],
+                  "properties": {
+                    "accelerate-thought-to-action-near-zero": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "How is the time between deciding and doing brought close to zero, starting today, without dropping quality or the lessons already learned?"
+                    },
+                    "accelerate-multiply-the-odds": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What would make the rare helpful event the person needs (the right person, the right chance, the right find) happen a hundred times more often, or sooner?"
+                    },
+                    "accelerate-ready-before-asked": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "From what the person has already done and said, what will they need next, and can it be prepared and waiting before they ask, so the time from their thought to the real result shrinks toward nothing?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "automate",
+            "title": "Automate",
+            "do": "For the request in this run's input: Once the change works by hand, which part will repeat, and what should then run by itself? If nothing repeats, say why.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- automate-surroundings-over-willpower: What change to the person's surroundings makes the right action the default (a place, the people around them, a fixed time), instead of relying on motivation? A good answer: Names the change to the environment and why it raises the chance the action happens on a bad day. Reminders and good intentions alone are not a change to the environment.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Once the change works by hand, which part will repeat, and what should then run by itself? If nothing repeats, say why."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "automate-surroundings-over-willpower"
+                  ],
+                  "properties": {
+                    "automate-surroundings-over-willpower": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What change to the person's surroundings makes the right action the default (a place, the people around them, a fixed time), instead of relying on motivation?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "risk",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What could plausibly go wrong for trust, privacy, recovery, or doing it twice, and how will you test each?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- risk-reach-the-outcome-when-things-go-wrong: If several things go wrong, does the plan still reach the outcome by another route (a plan B through Z), instead of needing everything to go right? A good answer: Names at least two failures and the route that still gets there after each. A plan that needs perfect days, perfect timing or seven days a week of showing up is not a plan.\n- risk-make-stopping-impossible: What could make the person stop before the result arrives, and how is stopping made structurally impossible? A good answer: Lists the ways the effort could die (running out of energy, a bad week, a doubt, a quieter option) and the structure that removes each. The biggest risk to most pursuits is the choice to slow down or quit, not a single mistake.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What could plausibly go wrong for trust, privacy, recovery, or doing it twice, and how will you test each?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "risk-reach-the-outcome-when-things-go-wrong",
+                    "risk-make-stopping-impossible"
+                  ],
+                  "properties": {
+                    "risk-reach-the-outcome-when-things-go-wrong": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "If several things go wrong, does the plan still reach the outcome by another route (a plan B through Z), instead of needing everything to go right?"
+                    },
+                    "risk-make-stopping-impossible": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What could make the person stop before the result arrives, and how is stopping made structurally impossible?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "naming",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What exact words will people see or hear, and can every claim be pointed to in the real result?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- naming-the-exact-state-at-once: On every surface this touches, does the person see the exact current state at once (what it is, what happened, what to do next), with no extra work to understand it: no guessing what something is for, no opening something else to find out, no stale or vague status? A good answer: Walks each surface the person will see and says what it shows at first sight, and fixes any place where they would have to think, open, wait or guess to know the real state.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What exact words will people see or hear, and can every claim be pointed to in the real result?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "naming-the-exact-state-at-once"
+                  ],
+                  "properties": {
+                    "naming-the-exact-state-at-once": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "On every surface this touches, does the person see the exact current state at once (what it is, what happened, what to do next), with no extra work to understand it: no guessing what something is for, no opening something else to find out, no stale or vague status?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "production",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What real thing must change, how will the change get there, and what fresh look will show it happened?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- production-show-it-where-they-already-are: Does the result appear where the person already spends their time (the chat with their AI, their phone, a notification), ready to be seen at the moment they need it and showing the real thing so they can check it, rather than waiting in a separate place they must remember to visit? A good answer: The places the person already is, how the result reaches each one at the right moment, and what they will see there: the actual file, edit, page or list rather than a description of it, so a claim of finished work can be checked at a glance (show it in the chat itself).\n- production-the-platform-does-it-not-the-person: For every step this assigns to a person, did you check whether a tool, an AI, a hired person or a service could do it (print and deliver, find the nearest store, give the route as a button, put it on the calendar, email someone, hire a tasker, buy the supplies), do it now when it is free and reaches no one, offer it as one tap with its price when it spends money or reaches someone, and build the missing doer when nothing can do it yet? A good answer: The steps with who does each (tool:who-does-each-step), the doers already run with their results (the store chosen, the route buttons, the order placed), each one-tap with its price, the doers being built, and only the steps no one but the person can do, each with its reason. A list of things for the person to do, bring or remember fails.\n- production-only-what-needs-them-in-their-face: Before anything is left waiting on the person, was it weighed (could AI, a hire or a tool do it better or cheaper, as earlier outcomes show), and is what truly needs them shown on every surface they use (Home, lock screen and Live Activity, widgets, the Watch, the Mac menu bar, the browser, notifications), each opening the exact action in one tap, getting louder until it is done? A good answer: What was weighed and handed to AIs instead, what remains only theirs and why, where it shows now (the Waiting on you list, which every device reads), the address each opens, and the escalation rung it is on. One line in a chat or a terminal saying something waits, said once, fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What real thing must change, how will the change get there, and what fresh look will show it happened?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "production-show-it-where-they-already-are",
+                    "production-the-platform-does-it-not-the-person",
+                    "production-only-what-needs-them-in-their-face"
+                  ],
+                  "properties": {
+                    "production-show-it-where-they-already-are": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does the result appear where the person already spends their time (the chat with their AI, their phone, a notification), ready to be seen at the moment they need it and showing the real thing so they can check it, rather than waiting in a separate place they must remember to visit?"
+                    },
+                    "production-the-platform-does-it-not-the-person": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "For every step this assigns to a person, did you check whether a tool, an AI, a hired person or a service could do it (print and deliver, find the nearest store, give the route as a button, put it on the calendar, email someone, hire a tasker, buy the supplies), do it now when it is free and reaches no one, offer it as one tap with its price when it spends money or reaches someone, and build the missing doer when nothing can do it yet?"
+                    },
+                    "production-only-what-needs-them-in-their-face": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Before anything is left waiting on the person, was it weighed (could AI, a hire or a tool do it better or cheaper, as earlier outcomes show), and is what truly needs them shown on every surface they use (Home, lock screen and Live Activity, widgets, the Watch, the Mac menu bar, the browser, notifications), each opening the exact action in one tap, getting louder until it is done?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "proof",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What will show success, what will show failure, and what will you do if it fails? Say how the result will be checked independently (by asking the person, or by reading a public page), and the date it will be checked.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- proof-distance-to-the-outcome-shrank: Will the result show that the distance to the outcome shrank, rather than only that work was done? A good answer: Names the measure of distance to the outcome and its value now. 'We shipped, posted or cleaned up a lot' is activity; the check is whether the person is measurably closer.\n- proof-find-the-next-bottleneck: What will this attempt reveal about the next bottleneck once this one breaks? A good answer: Says how the result will be read to find the next thing holding the person back, since the needle mover keeps moving: every attempt is also a way to spot the next one.\n- proof-cites-the-persons-own-work: Does what is delivered (the plan, design, advice or change) cite the person's own words it rests on, with where each is kept, so they can see their own thinking was used and never have to point an AI to it again? A good answer: The delivered result quotes or names the person's own frameworks and notes it used, each with its link or place, and anything new it found in their work is written back where the next AI reads first. A result that rests on their work without saying so fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What will show success, what will show failure, and what will you do if it fails? Say how the result will be checked independently (by asking the person, or by reading a public page), and the date it will be checked."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "proof-distance-to-the-outcome-shrank",
+                    "proof-find-the-next-bottleneck",
+                    "proof-cites-the-persons-own-work"
+                  ],
+                  "properties": {
+                    "proof-distance-to-the-outcome-shrank": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Will the result show that the distance to the outcome shrank, rather than only that work was done?"
+                    },
+                    "proof-find-the-next-bottleneck": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What will this attempt reveal about the next bottleneck once this one breaks?"
+                    },
+                    "proof-cites-the-persons-own-work": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does what is delivered (the plan, design, advice or change) cite the person's own words it rests on, with where each is kept, so they can see their own thinking was used and never have to point an AI to it again?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-decision-plan-or-claim-needs-the-hardest-scrutiny",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:method-hold-to-the-hardest-test",
+                  "condition": "a decision, plan or claim needs the hardest scrutiny"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "alignment"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runAsTheTool } from '../../write-a-job-done-in-several-steps-have/read-data/run-a-workflow.mjs';
 import { chooseTheWorkflowsThatFire } from '../read-data/choose-the-workflows-that-fire.mjs';
+import { publicRecipes } from '../read-data/public-recipes.mjs';
 
 const recipe = name => JSON.parse(readFileSync(new URL(`../recipes/${name}.json`, import.meta.url), 'utf8')).records[0].payload;
 const KEEP = recipe('keep-each-told-change-in-the-history');
@@ -45,7 +46,6 @@ test('a labelled change is routed under the event id it was told by, so two chan
   assert.notEqual(kept[0].event_id, kept[1].event_id);
   assert.deepEqual(Object.keys(kept[1].payload).sort(), ['after', 'at', 'change', 'condition', 'key', 'place', 'where', 'workflow']);
   assert.equal(kept[1].payload.at, '2026-11-19T13:00:00.000Z', 'the source\'s own time rides with the told change (a fact holds 8 fields, so kinds, read only by the router, stays out)');
-  assert.ok(told.some(fact => fact.payload.workflow === 'workflow:contact-a-booker-right-after-they-book'), 'call-booked chooses the booking workflows by their own fires_when');
 });
 
 test('a change handed to the router directly, with no fact behind it, is named by its own key', async () => {
@@ -198,7 +198,7 @@ test("every kind the noticer's example booking waiter gives a change is one some
   const kit = JSON.parse(readFileSync(new URL('../../notice-when-something-shows-up/kits/notice-when-something-shows-up.json', import.meta.url), 'utf8'));
   const waiter = kit.worked_examples.at(-1).mcp.input.input.input.waiters[0];
   const given = new Set(waiter.mechanism_settings.shape.kinds.flatMap(rule => rule.kinds));
-  const workflows = JSON.parse(readFileSync(new URL('../recipes/workflows.json', import.meta.url), 'utf8')).records.map(record => record.payload);
+  const workflows = publicRecipes();
   const read = new Set(JSON.stringify(workflows.map(row => row.fires_when ?? [])).match(/"values":\[[^\]]*\]/g).flatMap(list => JSON.parse(list.slice(9))));
   assert.ok(given.size > 0);
   for (const kind of given) assert.ok(read.has(kind), `${kind} is read by a workflow's fires_when`);

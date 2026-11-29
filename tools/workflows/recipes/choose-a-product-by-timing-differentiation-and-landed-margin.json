@@ -1,0 +1,799 @@
+{
+  "about": "workflow:choose-a-product-by-timing-differentiation-and-landed-margin: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:30.406Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:choose-a-product-by-timing-differentiation-and-landed-margin",
+        "label": "Choose a product by timing, difference and margin",
+        "job": "Judges whether the market is early, late or on time, finds what a large seller cannot copy fast, and works out landed cost and margin before any stock is ordered.",
+        "produces": "A record with the verdict, the difference, the per-unit numbers and the next question that matters most.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YXlcn9ZeyGI https://www.youtube.com/watch?v=hFAeGn3Nu9Q https://www.youtube.com/watch?v=cXiJSppvaRw, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "place-the-market-in-time",
+              "kind": "always",
+              "to": "find-what-others-cannot-copy-fast"
+            },
+            {
+              "from": "find-what-others-cannot-copy-fast",
+              "kind": "always",
+              "to": "check-the-landed-numbers"
+            },
+            {
+              "from": "check-the-landed-numbers",
+              "kind": "always",
+              "to": "improve-the-product-from-customers"
+            },
+            {
+              "from": "improve-the-product-from-customers",
+              "kind": "always",
+              "to": "record-the-product-choice"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YXlcn9ZeyGI https://www.youtube.com/watch?v=hFAeGn3Nu9Q https://www.youtube.com/watch?v=cXiJSppvaRw"
+                  ],
+                  "checks": [],
+                  "do": "Judge whether the market is too early (people say 'cool' but do not ask where to buy), too late (mainstream media, family and a thousand tutorials already talk about it, margins competed away) or on time (the problem is visible, demand is real and people are hacking together bad solutions). Look for demand shown by people making their own versions or asking where to buy. Treat an idea explained in one obvious sentence as probably late.",
+                  "done_when": "A written verdict of early, late or on time with the evidence for it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'On time: parents sew their own versions; comments ask where to buy; no brand yet'. Not: 'it is trending'.",
+                  "handoff": "work",
+                  "if_missing": "If there is no evidence, collect posts and questions from buyers first.",
+                  "part_of": [
+                    "workflow:choose-a-product-by-timing-differentiation-and-landed-margin"
+                  ],
+                  "step_id": "place-the-market-in-time",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Place the product's market in time before spending on it",
+                  "when": "A product or market is being considered.",
+                  "why": "Timing is a large share of the difference between companies that work and companies that fail; a great product launched early burns money on education. This is Davie Fogarty Mentors's method, taught in 3 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Judge whether the market is too early (people say 'cool' but do not ask where to buy), too late (mainstream media, family and a thousand tutorials already talk about it, margins competed away) or on time (the problem is visible, demand is real and people are hacking together bad solutions). Look for demand shown by people making their own versions or asking where to buy. Treat an idea explained in one obvious sentence as probably late.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "place-the-market-in-time",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YXlcn9ZeyGI https://www.youtube.com/watch?v=hFAeGn3Nu9Q https://www.youtube.com/watch?v=cXiJSppvaRw"
+                  ],
+                  "checks": [],
+                  "do": "Ask how the product can be different: design, service, price, or the first to advertise it in this place or channel. Treat price as a game you will lose to large retailers. Write what a big seller who buys in bulk and does no design could not copy, and how brand protects it.",
+                  "done_when": "A written difference with the reason a larger seller cannot copy it fast.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Design with licensed characters on a soft wearable: retailers cannot copy quickly'. Not: 'better quality'.",
+                  "handoff": "work",
+                  "if_missing": "If there is no difference, change the product or leave the idea.",
+                  "part_of": [
+                    "workflow:choose-a-product-by-timing-differentiation-and-landed-margin"
+                  ],
+                  "step_id": "find-what-others-cannot-copy-fast",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find what a large seller cannot copy quickly",
+                  "when": "The market is placed in time.",
+                  "why": "Early advantage gets a business in; difference protected by brand keeps it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask how the product can be different: design, service, price, or the first to advertise it in this place or channel. Treat price as a game you will lose to large retailers. Write what a big seller who buys in bulk and does no design could not copy, and how brand protects it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-what-others-cannot-copy-fast",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YXlcn9ZeyGI https://www.youtube.com/watch?v=hFAeGn3Nu9Q https://www.youtube.com/watch?v=cXiJSppvaRw"
+                  ],
+                  "checks": [],
+                  "do": "Add the factory price, freight, courier and any special handling (such as batteries or size), taxes and the cost to win a customer. Aim for a gross margin above about 70 percent once landed, especially at the start. Order only after the sums are written.",
+                  "done_when": "A cost build-up per unit with margin, and a go or stop decision.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Unit 3, freight 4, duty 1, ads 12, price 30: margin too low, stop'. Not: 'supplier price is 3 and we sell for 30'.",
+                  "handoff": "work",
+                  "if_missing": "If a cost is unknown, get a written quote for freight and handling before deciding.",
+                  "part_of": [
+                    "workflow:choose-a-product-by-timing-differentiation-and-landed-margin"
+                  ],
+                  "step_id": "check-the-landed-numbers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Work out landed cost and margin before ordering stock",
+                  "when": "A difference is found.",
+                  "why": "Founders order stock after seeing factory price only and then lose to hidden freight and ad costs."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add the factory price, freight, courier and any special handling (such as batteries or size), taxes and the cost to win a customer. Aim for a gross margin above about 70 percent once landed, especially at the start. Order only after the sums are written.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-landed-numbers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YXlcn9ZeyGI https://www.youtube.com/watch?v=hFAeGn3Nu9Q https://www.youtube.com/watch?v=cXiJSppvaRw"
+                  ],
+                  "checks": [],
+                  "do": "After first sales, read what customers want and dislike, then improve the product, positioning, packaging, unboxing and how it is used so the buying experience is good enough to bring people back. Ask what would turn an impulse purchase into a customer for life.",
+                  "done_when": "A list of customer-driven improvements with the evidence for each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'12 reviews mention slipping; add grip; unboxing card explains use'. Not: 'new logo'.",
+                  "handoff": "work",
+                  "if_missing": "If there are no customers yet, write what you will ask the first ten.",
+                  "part_of": [
+                    "workflow:choose-a-product-by-timing-differentiation-and-landed-margin"
+                  ],
+                  "step_id": "improve-the-product-from-customers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Improve the product from what customers say",
+                  "when": "The product is selling to some customers.",
+                  "why": "Beyond the first winning ad, the product is the one thing that does not change, so improving it compounds."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After first sales, read what customers want and dislike, then improve the product, positioning, packaging, unboxing and how it is used so the buying experience is good enough to bring people back. Ask what would turn an impulse purchase into a customer for life.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "improve-the-product-from-customers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YXlcn9ZeyGI https://www.youtube.com/watch?v=hFAeGn3Nu9Q https://www.youtube.com/watch?v=cXiJSppvaRw"
+                  ],
+                  "checks": [],
+                  "do": "Write the verdict, the difference, the landed numbers, and the single risk or question that matters most next. Name no other process.",
+                  "done_when": "A short record with verdict, difference, numbers and next question.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Go: on-time window, design difference, margin 72%; next: sample quality'. Not: 'good product'.",
+                  "handoff": "work",
+                  "if_missing": "If the verdict is stop, record why and what would change it.",
+                  "part_of": [
+                    "workflow:choose-a-product-by-timing-differentiation-and-landed-margin"
+                  ],
+                  "step_id": "record-the-product-choice",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the choice and what matters most next",
+                  "when": "The checks are complete.",
+                  "why": "A record stops the same idea being re-judged from scratch."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the verdict, the difference, the landed numbers, and the single risk or question that matters most next. Name no other process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-product-choice",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "product-idea",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to choose a product by timing, difference and margin",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-choose-a-product-by-timing-difference-and-margin",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:choose-a-product-by-timing-differentiation-and-landed-margin",
+                  "condition": "a part asks to choose a product by timing, difference and margin"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "place-the-market-in-time"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

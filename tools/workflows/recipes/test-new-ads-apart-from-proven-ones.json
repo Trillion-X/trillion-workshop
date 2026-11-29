@@ -1,0 +1,799 @@
+{
+  "about": "workflow:test-new-ads-apart-from-proven-ones: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:37.294Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:test-new-ads-apart-from-proven-ones",
+        "label": "Test new ads apart from proven ones, then move winners",
+        "job": "Puts new ads in their own test space with a set share of budget, so they get spend, then moves only proven winners into the main space. For anyone whose new ads get no spend beside old ones.",
+        "produces": "A test space with its share of budget, one test per ad group, a decision rule for winners, and the winners moved with their results.",
+        "source": {
+          "from": "Fraser Cottrell's method, from 8 videos (14, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "why",
+              "kind": "always",
+              "to": "share"
+            },
+            {
+              "from": "share",
+              "kind": "always",
+              "to": "judge"
+            },
+            {
+              "from": "judge",
+              "kind": "always",
+              "to": "move"
+            },
+            {
+              "from": "move",
+              "kind": "always",
+              "to": "record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 8 videos (14 rows). Quotes at: https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=HXox1I6QQvQ https://www.youtube.com/watch?v=NRPwaxRAJ9k https://www.youtube.com/watch?v=QoGFOGEqijw https://www.youtube.com/watch?v=RSa4wUuw_2k"
+                  ],
+                  "checks": [],
+                  "do": "Check the budget. When all ads run together, the platform favours old proven ads and new ads get no spend. On small budgets, test directly in the main space and watch over time. With enough budget, use a separate test space.",
+                  "done_when": "The choice (separate or direct) is written with the budget.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Budget 200 a day: separate test'. Fails: no reason.",
+                  "handoff": "work",
+                  "if_missing": "If budget is unknown, ask.",
+                  "part_of": [
+                    "workflow:test-new-ads-apart-from-proven-ones"
+                  ],
+                  "step_id": "why",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check whether a separate test space is needed",
+                  "when": "New ads are ready to launch.",
+                  "why": "Fraser Cottrell's method, from 8 videos: The space decides if new ads get data."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check the budget. When all ads run together, the platform favours old proven ads and new ads get no spend. On small budgets, test directly in the main space and watch over time. With enough budget, use a separate test space.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "why",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 8 videos (14 rows). Quotes at: https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=HXox1I6QQvQ https://www.youtube.com/watch?v=NRPwaxRAJ9k https://www.youtube.com/watch?v=QoGFOGEqijw https://www.youtube.com/watch?v=RSa4wUuw_2k"
+                  ],
+                  "checks": [],
+                  "do": "Give the test space a small share (about five to ten percent) and run several concepts with different problem statements and visuals to find what resonates quickest. Use one ad group per test so the results are not mixed, and keep everything except the tested element identical, including copy, call and headlines.",
+                  "done_when": "The share and the ad groups are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '10 percent; 3 ad groups, one per opening'. Fails: all ads in one group.",
+                  "handoff": "work",
+                  "if_missing": "If the person sets another share, use theirs.",
+                  "part_of": [
+                    "workflow:test-new-ads-apart-from-proven-ones"
+                  ],
+                  "step_id": "share",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give the test space a set share of budget",
+                  "when": "A separate space is chosen.",
+                  "why": "Fraser Cottrell's method, from 8 videos: A guaranteed small spend gets data quickly."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Give the test space a small share (about five to ten percent) and run several concepts with different problem statements and visuals to find what resonates quickest. Use one ad group per test so the results are not mixed, and keep everything except the tested element identical, including copy, call and headlines.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "share",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 8 videos (14 rows). Quotes at: https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=HXox1I6QQvQ https://www.youtube.com/watch?v=NRPwaxRAJ9k https://www.youtube.com/watch?v=QoGFOGEqijw https://www.youtube.com/watch?v=RSa4wUuw_2k"
+                  ],
+                  "checks": [],
+                  "do": "Write the numbers that decide a winner before launch (cost per customer or click rate) and read the opening, hold and outbound click rates too. A creative that wins in the test is kept running for a week before it moves, to confirm it holds.",
+                  "done_when": "The winner rule is written before results and applied after.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Winner: cost per customer below 15 for 7 days'. Fails: chosen by feel.",
+                  "handoff": "work",
+                  "if_missing": "If no ad meets the rule, say none won.",
+                  "part_of": [
+                    "workflow:test-new-ads-apart-from-proven-ones"
+                  ],
+                  "step_id": "judge",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide winners with numbers set beforehand",
+                  "when": "The test is running.",
+                  "why": "Fraser Cottrell's method, from 8 videos: A rule set in advance prevents picking a lucky day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the numbers that decide a winner before launch (cost per customer or click rate) and read the opening, hold and outbound click rates too. A creative that wins in the test is kept running for a week before it moves, to confirm it holds.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "judge",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 8 videos (14 rows). Quotes at: https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=HXox1I6QQvQ https://www.youtube.com/watch?v=NRPwaxRAJ9k https://www.youtube.com/watch?v=QoGFOGEqijw https://www.youtube.com/watch?v=RSa4wUuw_2k"
+                  ],
+                  "checks": [],
+                  "do": "Duplicate the winners from the test space into the main space, to scale with full audience data and history. Put only proven winners there; about seventy to eighty percent of budget there. Keep the test space running with new ads.",
+                  "done_when": "The winners are listed with where they were moved and the date.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Ad 2 and 5 duplicated on 3 June'. Fails: moved untested ads.",
+                  "handoff": "work",
+                  "if_missing": "If none won, move none.",
+                  "part_of": [
+                    "workflow:test-new-ads-apart-from-proven-ones"
+                  ],
+                  "step_id": "move",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Move only proven winners into the main space",
+                  "when": "Winners are decided.",
+                  "why": "Fraser Cottrell's method, from 8 videos: The main space spends on what is proven."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Duplicate the winners from the test space into the main space, to scale with full audience data and history. Put only proven winners there; about seventy to eighty percent of budget there. Keep the test space running with new ads.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "move",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 8 videos (14 rows). Quotes at: https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=HXox1I6QQvQ https://www.youtube.com/watch?v=NRPwaxRAJ9k https://www.youtube.com/watch?v=QoGFOGEqijw https://www.youtube.com/watch?v=RSa4wUuw_2k"
+                  ],
+                  "checks": [],
+                  "do": "Write what was tested, which won and why it may have won, and what to test next. Keep it where the person keeps ad learnings, in that store's own way.",
+                  "done_when": "The record holds results and the next test.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Next: test openings on winner 2'. Fails: no record.",
+                  "handoff": "work",
+                  "if_missing": "If no result, say the test was not decided.",
+                  "part_of": [
+                    "workflow:test-new-ads-apart-from-proven-ones"
+                  ],
+                  "step_id": "record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the tests and what matters most",
+                  "when": "Winners are moved.",
+                  "why": "Fraser Cottrell's method, from 8 videos: Each round starts from the last."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write what was tested, which won and why it may have won, and what to test next. Keep it where the person keeps ad learnings, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "ads-to-run",
+                        "test-to-run"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to test new ads apart from proven ones, then move winners",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-test-new-ads-apart-from-proven-ones-then-move-winners",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:test-new-ads-apart-from-proven-ones",
+                  "condition": "a part asks to test new ads apart from proven ones, then move winners"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "why"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

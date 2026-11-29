@@ -1,0 +1,420 @@
+{
+  "about": "workflow:deepen-a-request-like-a-top-professional: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:deepen-a-request-like-a-top-professional",
+        "label": "Deepen a request like a top professional",
+        "job": "Names the field of a request, says what an expert would do that was not asked, names the rawest material and methods, names an independent check and rewrites the request to ask for exactly that. For anyone who wants a better answer.",
+        "produces": "One copyable rewritten request, with the field, two or three expert moves, named sources and methods, and an independent pass-and-fail check.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to deepen a request like a top professional",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "request-to-sharpen",
+                        "plan-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "take-the-request-and-name-the-field",
+            "title": "Take the request and name the field",
+            "do": "The task is whatever follows the request to be ambitious; if nothing follows, use the person's latest request; if there is none, ask for the task in one line and stop. Name the field a top professional of this task works in (for example investigative reporting, incident response, clinical pharmacology) and restate the goal and scope you will keep. Depth means a higher standard for the same outcome, never more deliverables, features or side jobs; drop any idea that makes the job larger instead of better.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Someone asks for a deeper version of a task, asks what an expert would do or asks to raise the bar on a prompt.",
+            "done_when": "The field is named and the scope is stated unchanged.",
+            "if_missing": "If you do not know the field well enough, say so instead of inventing one.",
+            "why": "Without a field there is no real professional to copy.",
+            "good_answer": "\"Field: incident response. Goal and scope unchanged.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of be-ambitious (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:deepen-a-request-like-a-top-professional"
+            ]
+          },
+          {
+            "id": "say-what-an-expert-would-do-that-was-not-asked",
+            "title": "Say what an expert would do that was not asked for",
+            "do": "Name the two or three moves that separate expert work from competent work here: for example stating the decision the work serves, checking base rates, reproducing before fixing, or writing the counter-argument.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The field is named.",
+            "done_when": "Two or three concrete moves are written, each specific to this task.",
+            "if_missing": "If you cannot name concrete moves, say you do not know the field well enough.",
+            "why": "These moves are the difference in quality.",
+            "good_answer": "\"They would reproduce the fault on a clean machine before changing code.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of be-ambitious (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:deepen-a-request-like-a-top-professional"
+            ]
+          },
+          {
+            "id": "name-the-rawest-material-and-the-methods",
+            "title": "Name the rawest material and the methods",
+            "do": "Name the primary sources an expert starts from instead of digests: the dataset, not the chart; the filing, not the article; the logs and the code, not the bug report; the methods section, not the abstract; say where they live if you know. Then name the specific techniques, instruments, libraries, commands or frameworks and why each fits this task.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The expert moves are written.",
+            "done_when": "Each source is a real named thing, each method says why it fits, and nothing is invented.",
+            "if_missing": "If you do not know a source or tool well enough, say so rather than inventing it.",
+            "why": "Digests have already lost the detail an expert looks for.",
+            "good_answer": "\"Start from the raw access log, not the dashboard; use a two-sample test because the counts are small.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of be-ambitious (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:deepen-a-request-like-a-top-professional"
+            ]
+          },
+          {
+            "id": "name-what-other-than-the-person-or-the-model-shows-it-is-right",
+            "title": "Name what, other than the person or the model, shows it is right",
+            "do": "Name an outside check: a test suite or benchmark, a reproduction, known ground truth, a measurement, a domain expert or reviewer, or a real user's behaviour. State what result would count as a pass and what would count as a failure.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The sources and methods are named.",
+            "done_when": "The check is independent of the person and the model, and pass and failure are both defined.",
+            "if_missing": "If no outside check exists, say that the result cannot be shown right and what would create one.",
+            "why": "Without an outside check, being right is only an opinion.",
+            "good_answer": "\"Pass: the original fault no longer reproduces on three clean machines; fail: any one still does.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of be-ambitious (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:deepen-a-request-like-a-top-professional"
+            ]
+          },
+          {
+            "id": "rewrite-the-request-to-ask-for-exactly-that",
+            "title": "Rewrite the request to ask for exactly that",
+            "do": "Write the rewritten request in one block the person can copy: start from the raw material, use the named methods and end with the outside check and its pass rule. Keep it as long as it needs to be and in the person's voice. Stop after the rewrite, offer in one line to run it, and do not start the task until asked. Record what was found and what matters most next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "All four answers exist.",
+            "done_when": "One copyable block asks for exactly what the four answers describe and nothing more.",
+            "if_missing": "If the request cannot be made deeper without growing, return it unchanged and say why.",
+            "why": "The rewrite is the product; the earlier answers are only how it was found.",
+            "good_answer": "A short rewritten request ending with its pass rule.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of be-ambitious (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:deepen-a-request-like-a-top-professional"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-deepen-a-request-like-a-top-professional",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:deepen-a-request-like-a-top-professional",
+                  "condition": "a part asks to deepen a request like a top professional"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "take-the-request-and-name-the-field"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

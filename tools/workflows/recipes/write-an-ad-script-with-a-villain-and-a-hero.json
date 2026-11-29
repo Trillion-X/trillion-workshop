@@ -1,0 +1,940 @@
+{
+  "about": "workflow:write-an-ad-script-with-a-villain-and-a-hero: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:28.164Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:write-an-ad-script-with-a-villain-and-a-hero",
+        "label": "Write an ad script with a villain and a hero",
+        "job": "Writes a short ad script that names what causes the viewer's problem, makes the product the answer, backs it with proof and ends with a clear call. For anyone writing a video ad for a product that solves a problem.",
+        "produces": "A script in order with a hook, the problem, the amplified pain, the solution, benefits, proof and call, each line matched to a picture, with the main objection answered.",
+        "source": {
+          "from": "Fraser Cottrell's method, from 23 videos (48, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "villain",
+              "kind": "always",
+              "to": "hook"
+            },
+            {
+              "from": "hook",
+              "kind": "always",
+              "to": "amplify"
+            },
+            {
+              "from": "amplify",
+              "kind": "always",
+              "to": "hero"
+            },
+            {
+              "from": "hero",
+              "kind": "always",
+              "to": "close"
+            },
+            {
+              "from": "close",
+              "kind": "always",
+              "to": "record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 23 videos (48 rows). Quotes at: https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=505rIrOKhWI https://www.youtube.com/watch?v=IX-2-uSJDk8 https://www.youtube.com/watch?v=KKp3rA0QK9A"
+                  ],
+                  "checks": [],
+                  "do": "Write the thing that causes the problem (a rival product, a common ingredient, a habit) and what the viewer feels about it, using the customer's own words. Choose a specific problem the audience feels deeply, so they see it as urgent and personal. If the product has no clear problem, use a 'why us' story about the brand's mission and values, backed by specific details such as testing and materials.",
+                  "done_when": "A villain is named with one customer quote showing the problem.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Villain: plastic-based gum; quote #3'. Fails: 'bad products'.",
+                  "handoff": "work",
+                  "if_missing": "If no problem exists, write the why-us reasons with details.",
+                  "part_of": [
+                    "workflow:write-an-ad-script-with-a-villain-and-a-hero"
+                  ],
+                  "step_id": "villain",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the villain: what causes the viewer's problem",
+                  "when": "A script is wanted.",
+                  "why": "Fraser Cottrell's method, from 23 videos: Every script format serves the same job: solving a customer problem with the product."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the thing that causes the problem (a rival product, a common ingredient, a habit) and what the viewer feels about it, using the customer's own words. Choose a specific problem the audience feels deeply, so they see it as urgent and personal. If the product has no clear problem, use a 'why us' story about the brand's mission and values, backed by specific details such as testing and materials.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "villain",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 23 videos (48 rows). Quotes at: https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=505rIrOKhWI https://www.youtube.com/watch?v=IX-2-uSJDk8 https://www.youtube.com/watch?v=KKp3rA0QK9A"
+                  ],
+                  "checks": [],
+                  "do": "Start with a hook that creates curiosity with an intriguing question or statement about the product, or relatable struggle that builds rapport before introducing the solution. A casual voice that mimics raw user content feels less scripted.",
+                  "done_when": "One hook line is written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I do not buy fake tan any more, and I look tanned'. Fails: a greeting.",
+                  "handoff": "work",
+                  "if_missing": "If the hook is weak, write three.",
+                  "part_of": [
+                    "workflow:write-an-ad-script-with-a-villain-and-a-hero"
+                  ],
+                  "step_id": "hook",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Open with the hook",
+                  "when": "The villain is named.",
+                  "why": "Fraser Cottrell's method, from 23 videos: A curiosity gap keeps viewers for the rest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Start with a hook that creates curiosity with an intriguing question or statement about the product, or relatable struggle that builds rapport before introducing the solution. A casual voice that mimics raw user content feels less scripted.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "hook",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 23 videos (48 rows). Quotes at: https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=505rIrOKhWI https://www.youtube.com/watch?v=IX-2-uSJDk8 https://www.youtube.com/watch?v=KKp3rA0QK9A"
+                  ],
+                  "checks": [],
+                  "do": "Use vivid details and emotional language so viewers feel the problem and not only understand it. Make the villain's downside clear, using the plain claim and not a softened one, but only claims you can support. Pair each harmful part with a natural alternative to give a clear contrast.",
+                  "done_when": "The problem lines are written and each claim has support noted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each downside line with its source. Fails: an unsupported scare claim.",
+                  "handoff": "work",
+                  "if_missing": "If a claim has no support, soften or cut it.",
+                  "part_of": [
+                    "workflow:write-an-ad-script-with-a-villain-and-a-hero"
+                  ],
+                  "step_id": "amplify",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the problem felt, then amplify it",
+                  "when": "The hook is written.",
+                  "why": "Fraser Cottrell's method, from 23 videos: Amplified pain makes the solution feel essential."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use vivid details and emotional language so viewers feel the problem and not only understand it. Make the villain's downside clear, using the plain claim and not a softened one, but only claims you can support. Pair each harmful part with a natural alternative to give a clear contrast.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "amplify",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 23 videos (48 rows). Quotes at: https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=505rIrOKhWI https://www.youtube.com/watch?v=IX-2-uSJDk8 https://www.youtube.com/watch?v=KKp3rA0QK9A"
+                  ],
+                  "checks": [],
+                  "do": "Introduce the product as the answer, with sensory and emotional benefits and not only features, then add proof such as reviews, results or testing. Answer the likely objection (for example price) early by adding a benefit that justifies it, such as long-term savings.",
+                  "done_when": "Solution, benefits, proof and the answered objection are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Our razor replaces cartridges; lasts a year; review quote; price answered by cost per month'. Fails: no proof.",
+                  "handoff": "work",
+                  "if_missing": "If there is no proof, say so in the script.",
+                  "part_of": [
+                    "workflow:write-an-ad-script-with-a-villain-and-a-hero"
+                  ],
+                  "step_id": "hero",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show the product as the hero, with benefits and proof",
+                  "when": "The problem is amplified.",
+                  "why": "Fraser Cottrell's method, from 23 videos: Proof turns a claim into a reason to believe."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Introduce the product as the answer, with sensory and emotional benefits and not only features, then add proof such as reviews, results or testing. Answer the likely objection (for example price) early by adding a benefit that justifies it, such as long-term savings.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "hero",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 23 videos (48 rows). Quotes at: https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=505rIrOKhWI https://www.youtube.com/watch?v=IX-2-uSJDk8 https://www.youtube.com/watch?v=KKp3rA0QK9A"
+                  ],
+                  "checks": [],
+                  "do": "End with a plain call to action with the offer so viewers know exactly what to do. Match each line with a specific visual that illustrates it, so every picture has a purpose. Write the spoken text in short simple sentences.",
+                  "done_when": "The call is written and each line has a visual beside it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Get yours today with 20 percent off' and a shot list. Fails: lines with no picture.",
+                  "handoff": "work",
+                  "if_missing": "If a line has no picture, cut the line.",
+                  "part_of": [
+                    "workflow:write-an-ad-script-with-a-villain-and-a-hero"
+                  ],
+                  "step_id": "close",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "End with a clear call and match each line to a picture",
+                  "when": "The product section is written.",
+                  "why": "Fraser Cottrell's method, from 23 videos: A visual for every line keeps the viewer watching."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "End with a plain call to action with the offer so viewers know exactly what to do. Match each line with a specific visual that illustrates it, so every picture has a purpose. Write the spoken text in short simple sentences.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "close",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 23 videos (48 rows). Quotes at: https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=505rIrOKhWI https://www.youtube.com/watch?v=IX-2-uSJDk8 https://www.youtube.com/watch?v=KKp3rA0QK9A"
+                  ],
+                  "checks": [],
+                  "do": "Write the script, the villain and what to measure (hold rate for longer scripts). Keep it where the person keeps scripts, in that store's own way.",
+                  "done_when": "The record holds the script and the measure.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Villain: cartridges; watch hold rate'. Fails: script only.",
+                  "handoff": "work",
+                  "if_missing": "If unsure the villain is right, test two.",
+                  "part_of": [
+                    "workflow:write-an-ad-script-with-a-villain-and-a-hero"
+                  ],
+                  "step_id": "record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the script and what matters most",
+                  "when": "The script is complete.",
+                  "why": "Fraser Cottrell's method, from 23 videos: A kept script is a base for variations."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the script, the villain and what to measure (hold rate for longer scripts). Keep it where the person keeps scripts, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "ad-to-write",
+                        "script-to-write"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to write an ad script with a villain and a hero",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-write-an-ad-script-with-a-villain-and-a-hero",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:write-an-ad-script-with-a-villain-and-a-hero",
+                  "condition": "a part asks to write an ad script with a villain and a hero"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "villain"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

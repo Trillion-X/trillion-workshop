@@ -1,0 +1,794 @@
+{
+  "about": "workflow:choose-audience-countries-by-payout: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.590Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:choose-audience-countries-by-payout",
+        "label": "Choose audience countries by payout",
+        "job": "Reads what each country pays and how crowded it is, picks the best few with the person's approval, shapes posts to reach them and reads results after a period. For a creator who earns from views.",
+        "produces": "Pay and competition figures with address and date, an approved country list with reasons, approved post changes, views and pay per country, and verdicts.",
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:choose-audience-countries-by-payout, workflow_step recipe like '%\"choose-audience-countries-by-payout\"%' (4, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-what-each-country-pays-and-how-crowded-it-is",
+              "kind": "always",
+              "to": "pick-the-best-few-and-get-the-persons-approval"
+            },
+            {
+              "from": "pick-the-best-few-and-get-the-persons-approval",
+              "kind": "always",
+              "to": "shape-the-same-posts-to-reach-those-countries"
+            },
+            {
+              "from": "shape-the-same-posts-to-reach-those-countries",
+              "kind": "always",
+              "to": "read-what-each-country-paid-after-a-period"
+            },
+            {
+              "from": "read-what-each-country-paid-after-a-period",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:choose-audience-countries-by-payout, workflow_step recipe like '%\"choose-audience-countries-by-payout\"%' (4 rows); saved posts x_likes/x_bookmarks 2121381202561278374"
+                  ],
+                  "checks": [],
+                  "do": "For the channel and its platform, read public pages and the person's own analytics that state pay per view or per thousand views by country, and how many channels or posts compete for that audience. For each country (the home market, the countries the person names and the others found) record the pay, the competition, the date and the page address. A figure no page or analytics row states is not written.",
+                  "done_when": "Each country has a pay figure and a competition figure with an address and a date, or is marked unknown.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each figure with the page it came from. Fails: a figure written from memory.",
+                  "if_missing": "If a country has no stated figure, mark it unknown; do not estimate.",
+                  "part_of": [
+                    "workflow:choose-audience-countries-by-payout"
+                  ],
+                  "step_id": "read-what-each-country-pays-and-how-crowded-it-is",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what each country pays and how crowded it is",
+                  "when": "The run has a channel that earns per view.",
+                  "why": "Pay differs by country and changes; only a read figure can rank countries."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the channel and its platform, read public pages and the person's own analytics that state pay per view or per thousand views by country, and how many channels or posts compete for that audience. For each country (the home market, the countries the person names and the others found) record the pay, the competition, the date and the page address. A figure no page or analytics row states is not written.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-what-each-country-pays-and-how-crowded-it-is",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:choose-audience-countries-by-payout, workflow_step recipe like '%\"choose-audience-countries-by-payout\"%' (4 rows); saved posts x_likes/x_bookmarks 2121381202561278374"
+                  ],
+                  "checks": [],
+                  "do": "Rank the countries by pay per view and low competition together, and pick the best few (the number the person gave, three when not given), keeping the home market in the picks when it ranks. For each pick say in one sentence why. Show the picks to the person and keep only the ones they approve.",
+                  "done_when": "The picked list holds the approved countries, each with its reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a pick that follows the numbers read. Fails: a country picked with no figure.",
+                  "if_missing": "If the person approves none, record that and stop.",
+                  "part_of": [
+                    "workflow:choose-audience-countries-by-payout"
+                  ],
+                  "step_id": "pick-the-best-few-and-get-the-persons-approval",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the best few and get the persons approval",
+                  "when": "Countries were read.",
+                  "why": "The person decides which audiences they want to serve."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Rank the countries by pay per view and low competition together, and pick the best few (the number the person gave, three when not given), keeping the home market in the picks when it ranks. For each pick say in one sentence why. Show the picks to the person and keep only the ones they approve.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-the-best-few-and-get-the-persons-approval",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:choose-audience-countries-by-payout, workflow_step recipe like '%\"choose-audience-countries-by-payout\"%' (4 rows); saved posts x_likes/x_bookmarks 2121381202561278374"
+                  ],
+                  "checks": [],
+                  "do": "Without starting a second channel, change what the channel posts so people in the picked countries watch: the language of the spoken words or subtitles, titles and descriptions in that language, examples and topics people there care about, and the platform's setting for audience or region where there is one. Write the changes per country and show them to the person; apply only the ones they approve. Make no claim the person did not give.",
+                  "done_when": "Each picked country has a change to the posts the person approved, or a named reason for none.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a change per country the person approved. Fails: a second channel started, or a change applied before approval.",
+                  "if_missing": "If a country needs a language nobody on the team has, say so and offer the subtitle route.",
+                  "part_of": [
+                    "workflow:choose-audience-countries-by-payout"
+                  ],
+                  "step_id": "shape-the-same-posts-to-reach-those-countries",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Shape the same posts to reach those countries",
+                  "when": "Approved picks exist.",
+                  "why": "One channel that serves several audiences keeps its own history; a second channel starts from nothing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Without starting a second channel, change what the channel posts so people in the picked countries watch: the language of the spoken words or subtitles, titles and descriptions in that language, examples and topics people there care about, and the platform's setting for audience or region where there is one. Write the changes per country and show them to the person; apply only the ones they approve. Make no claim the person did not give.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "shape-the-same-posts-to-reach-those-countries",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:choose-audience-countries-by-payout, workflow_step recipe like '%\"choose-audience-countries-by-payout\"%' (4 rows); saved posts x_likes/x_bookmarks 2121381202561278374"
+                  ],
+                  "checks": [],
+                  "do": "Read the channel's analytics and write, for each picked country, the views and the pay per thousand views. Compare with the figures read before. Keep a country, drop it or change its posts, and say why with the numbers.",
+                  "done_when": "Each picked country has views and pay read from the channel and a verdict that follows them.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: numbers read from the channel analytics with a verdict that follows them. Fails: a verdict with no figures.",
+                  "if_missing": "If the analytics cannot be read, say so and give no verdict.",
+                  "part_of": [
+                    "workflow:choose-audience-countries-by-payout"
+                  ],
+                  "step_id": "read-what-each-country-paid-after-a-period",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what each country paid after a period",
+                  "when": "The days the person named are over (28 when not given) after the posts changed.",
+                  "why": "A change is judged by what came back, not by what was expected."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the channel's analytics and write, for each picked country, the views and the pay per thousand views. Compare with the figures read before. Keep a country, drop it or change its posts, and say why with the numbers.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-what-each-country-paid-after-a-period",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:choose-audience-countries-by-payout, workflow_step recipe like '%\"choose-audience-countries-by-payout\"%' (4 rows); saved posts x_likes/x_bookmarks 2121381202561278374"
+                  ],
+                  "checks": [],
+                  "do": "Record the countries read, the picks, the changes made, the before and after numbers, the verdicts and what now matters most (the country with the biggest gain or the biggest gap between pay and effort). Keep it wherever the person keeps what they have found so the next run starts from it. Do not choose what runs next.",
+                  "done_when": "One record holds the figures, the verdicts and the most important next question.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'three countries; pay per thousand 4.10, 2.80, 1.90 against 1.40 before; most important: the first country pays 3x but the posts get 40 percent fewer views'. Fails: 'results good'.",
+                  "if_missing": "If the place for the record is not known, ask the person once.",
+                  "part_of": [
+                    "workflow:choose-audience-countries-by-payout"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found",
+                  "when": "Verdicts are written.",
+                  "why": "The next run starts from the last run's numbers, not from nothing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the countries read, the picks, the changes made, the before and after numbers, the verdicts and what now matters most (the country with the biggest gain or the biggest gap between pay and effort). Keep it wherever the person keeps what they have found so the next run starts from it. Do not choose what runs next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "creator-growth",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to choose audience countries by payout",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-choose-audience-countries-by-payout",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:choose-audience-countries-by-payout",
+                  "condition": "a part asks to choose audience countries by payout"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-what-each-country-pays-and-how-crowded-it-is"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

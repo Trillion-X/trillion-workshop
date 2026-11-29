@@ -1,0 +1,794 @@
+{
+  "about": "workflow:run-a-guest-show-to-reach-target-buyers: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:02.641Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:run-a-guest-show-to-reach-target-buyers",
+        "label": "Run a guest show to meet the buyers you want",
+        "job": "Names target buyers, plans the show and its cost, invites each buyer and records what each guest said and what followed. For a seller using a show to open doors.",
+        "produces": "An approved buyer list, a costed plan, a checked invitation per buyer, a record per episode with the guest's exact words, and outcomes counted against cost.",
+        "source": {
+          "from": "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-guest-show-to-reach-target-buyersstep invite-guests, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-the-target-buyers",
+              "kind": "always",
+              "to": "plan-the-show-and-its-cost"
+            },
+            {
+              "from": "plan-the-show-and-its-cost",
+              "kind": "always",
+              "to": "invite-guests"
+            },
+            {
+              "from": "invite-guests",
+              "kind": "always",
+              "to": "record-each-guest"
+            },
+            {
+              "from": "record-each-guest",
+              "kind": "always",
+              "to": "read-what-followed"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-guest-show-to-reach-target-buyersstep name-the-target-buyers"
+                  ],
+                  "checks": [],
+                  "do": "Read the person's customer, deal and ideal-buyer records and write the list of buyers the person wants in the room: for each, name, title, company and why this buyer. Never pick guests by how well known they are; pick by whether they buy what the person sells. The person approves the list.",
+                  "done_when": "Each buyer has a name, a title, a company and a reason, and the person approved the list.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a guest is a named head of a team that buys the product. Fails: a famous guest who is not a buyer.",
+                  "if_missing": "If the records name no buyers, ask the person for 10 titles and companies and say they were given.",
+                  "part_of": [
+                    "workflow:run-a-guest-show-to-reach-target-buyers"
+                  ],
+                  "step_id": "name-the-target-buyers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the buyers the show is for",
+                  "when": "The person asks for a guest show (a recurring interview show whose guests are the buyers).",
+                  "why": "A show whose guests are not buyers gets an audience, not sales."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the person's customer, deal and ideal-buyer records and write the list of buyers the person wants in the room: for each, name, title, company and why this buyer. Never pick guests by how well known they are; pick by whether they buy what the person sells. The person approves the list.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-the-target-buyers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-guest-show-to-reach-target-buyersstep plan-the-show-and-its-cost"
+                  ],
+                  "checks": [],
+                  "do": "Write the plan: the show format, the number of episodes, who produces it (an agency or the person), the cost per episode and the total as the person names them, and what the person wants to count as a result (a meeting held, a deal opened). List what the person must decide. Spend no money, sign nothing and open no account: the person decides the budget and pays the producer themself.",
+                  "done_when": "The plan has a format, an episode count, a cost the person named and a result to count, and the person said yes or no.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the total is the person's own number. Fails: a cost the AI guessed.",
+                  "if_missing": "If the person has not named a cost, write the plan with the cost as undecided and stop.",
+                  "part_of": [
+                    "workflow:run-a-guest-show-to-reach-target-buyers"
+                  ],
+                  "step_id": "plan-the-show-and-its-cost",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Plan the show and its cost for the person to decide",
+                  "when": "The approved buyer list exists.",
+                  "why": "Money leaving the person's account is their decision, not a standing one."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the plan: the show format, the number of episodes, who produces it (an agency or the person), the cost per episode and the total as the person names them, and what the person wants to count as a result (a meeting held, a deal opened). List what the person must decide. Spend no money, sign nothing and open no account: the person decides the budget and pays the producer themself.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "plan-the-show-and-its-cost",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-guest-show-to-reach-target-buyersstep invite-guests"
+                  ],
+                  "checks": [],
+                  "do": "For each approved buyer write one invitation in the person's own voice: why this buyer, what the episode would be about (a topic that buyer cares about, from the buyer questions in the person's records), the format, the length and a proposed date. Check each against the person's own rules and verdicts. Keep each as a draft; the person sends each one (an email or a message) and the AI sends nothing. Record the status of each: drafted, sent, accepted, declined.",
+                  "done_when": "Every approved buyer has a checked draft and a status.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: an invitation that names the topic for that buyer. Fails: one invitation text for all buyers.",
+                  "if_missing": "If a buyer has no known way to be reached, mark the invitation blocked and say what is missing.",
+                  "part_of": [
+                    "workflow:run-a-guest-show-to-reach-target-buyers"
+                  ],
+                  "step_id": "invite-guests",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Draft an invitation for each buyer",
+                  "when": "The person approved the plan.",
+                  "why": "A buyer says yes to a topic that helps them, not to a request for a favor."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each approved buyer write one invitation in the person's own voice: why this buyer, what the episode would be about (a topic that buyer cares about, from the buyer questions in the person's records), the format, the length and a proposed date. Check each against the person's own rules and verdicts. Keep each as a draft; the person sends each one (an email or a message) and the AI sends nothing. Record the status of each: drafted, sent, accepted, declined.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "invite-guests",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-guest-show-to-reach-target-buyersstep record-each-guest"
+                  ],
+                  "checks": [],
+                  "do": "After each episode write one record for the guest: the buyer, the date, the episode address, what the guest said they struggle with (their exact words, from the recording or its transcript) and the one next step agreed. Read the words from the recording with transcription the person has; never write what was not said.",
+                  "done_when": "Every episode has a record with the guest's exact words and the agreed next step, or none.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a quote from the transcript. Fails: a quote the transcript does not hold.",
+                  "if_missing": "If the recording has no transcript yet, write the record with the words empty and the reason.",
+                  "part_of": [
+                    "workflow:run-a-guest-show-to-reach-target-buyers"
+                  ],
+                  "step_id": "record-each-guest",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record each guest and what was said",
+                  "when": "A guest recorded an episode.",
+                  "why": "The episode is the first meeting; its words are what the follow-up is built on."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After each episode write one record for the guest: the buyer, the date, the episode address, what the guest said they struggle with (their exact words, from the recording or its transcript) and the one next step agreed. Read the words from the recording with transcription the person has; never write what was not said.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-each-guest",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-guest-show-to-reach-target-buyersstep read-what-followed"
+                  ],
+                  "checks": [],
+                  "do": "For each guest read the person's records of what followed (a meeting, a deal opened, a deal won, nothing) and count them against the episodes and the cost the person named. Write the counts and the cost per meeting only from numbers the person gave; a number not in the records is no data. Tell the person what each guest led to and what matters most now, and do not decide to stop or continue the show.",
+                  "done_when": "Each guest has an outcome, the counts are written or marked no data, and the finding that matters most is recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: cost per meeting from the person's own cost and a counted number of meetings. Fails: a deal counted that has no record.",
+                  "if_missing": "If no outcomes are recorded yet, write the counts as no data and say when to read again.",
+                  "part_of": [
+                    "workflow:run-a-guest-show-to-reach-target-buyers"
+                  ],
+                  "step_id": "read-what-followed",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what followed each episode and record what matters most",
+                  "when": "At least 30 days have passed since the first episode.",
+                  "why": "The show earns its cost only if guests turn into meetings and deals, so the result is read back."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each guest read the person's records of what followed (a meeting, a deal opened, a deal won, nothing) and count them against the episodes and the cost the person named. Write the counts and the cost per meeting only from numbers the person gave; a number not in the records is no data. Tell the person what each guest led to and what matters most now, and do not decide to stop or continue the show.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-what-followed",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "sales-outreach",
+                        "lead-generation"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to run a guest show to meet the buyers you want",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-run-a-guest-show-to-meet-the-buyers-you-want",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:run-a-guest-show-to-reach-target-buyers",
+                  "condition": "a part asks to run a guest show to meet the buyers you want"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-the-target-buyers"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,420 @@
+{
+  "about": "workflow:map-the-customer-journey-into-a-channel-library: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:map-the-customer-journey-into-a-channel-library",
+        "label": "Map the customer journey onto a channel's published pieces",
+        "job": "Lists journey stages and their unskippable problems, maps each published piece onto a problem, turns every gap into a ranked content idea, and links each piece to the next. For a publisher whose library has no plan.",
+        "produces": "A finished run hands back a map of stages, problems and pieces, content ideas for each gap with evidence, each piece's next link or a gap, and the most important next question.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:map-the-customer-journey-into-a-channel-library, workflow_step recipe like '%\"map-the-customer-journey-into-a-channel-library\"%' (4, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to map the customer journey onto a channel's published pieces",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "content-idea",
+                        "market-gap"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table workflow_recipe record:workflow-recipe:map-the-customer-journey-into-a-channel-library, workflow_step recipe like '%\"map-the-customer-journey-into-a-channel-library\"%' (4; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "list-the-journey-stages-and-the-problems-that-cannot-be-skipped",
+            "title": "List the journey stages and the problems that cannot be skipped",
+            "do": "From the person's audience and offer records only, list the stages someone goes through from first problem to buying and using the offer, and at each stage the problems they must solve and cannot skip. Each problem cites the audience record or observed question it comes from; one that is only inferred is marked inferred. After listing the stages, draw each stage as a frame (for example one set of frames for each kind of customer) and put the frames where the whole team sees them every day.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The person has a channel and an ideal customer.",
+            "done_when": "Every stage lists its unskippable problems, each citing its source or marked inferred, and the frames are placed where the team sees them.",
+            "if_missing": "If the person has no audience or offer records, ask for them once; do not invent them.",
+            "why": "Ideas come from the problems the customer cannot skip; a journey drawn from guesses produces content nobody needs.",
+            "good_answer": "Passes: 'stage 2, choosing a tool: cannot skip how it compares with doing it by hand (cited: audience question 14)'. Fails: stages invented with no audience record.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:map-the-customer-journey-into-a-channel-library, workflow_step recipe like '%\"map-the-customer-journey-into-a-channel-library\"%' (4 rows); sources record:library:AIJp77rn8sQ#p06, #p07, #p08, #p16, #p17 and record:library:VAFoQdMKn9Q#p28 (one author's method, kept as that author's own)"
+            ],
+            "part_of": [
+              "workflow:map-the-customer-journey-into-a-channel-library"
+            ]
+          },
+          {
+            "id": "map-the-published-pieces-onto-the-problems",
+            "title": "Map the published pieces onto the problems",
+            "do": "Read every published piece of the channel (page by page until the count matches the channel's count) and name the problem each solves, or none. A problem with no piece is a gap.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The stages and problems are listed.",
+            "done_when": "Every published piece names the problem it solves or none, the count matches the channel's, and every gap is listed.",
+            "if_missing": "If the channel cannot be read in full, say how many were read of how many and mark the gaps as provisional.",
+            "why": "A gap can only be named after every piece has been read.",
+            "good_answer": "Passes: '212 of 212 pieces read; 9 gaps, the largest at stage 3'. Fails: 'read the recent ones'.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:map-the-customer-journey-into-a-channel-library, workflow_step recipe like '%\"map-the-customer-journey-into-a-channel-library\"%' (4 rows); sources record:library:AIJp77rn8sQ#p06, #p07, #p08, #p16, #p17 and record:library:VAFoQdMKn9Q#p28 (one author's method, kept as that author's own)"
+            ],
+            "part_of": [
+              "workflow:map-the-customer-journey-into-a-channel-library"
+            ]
+          },
+          {
+            "id": "turn-every-gap-into-a-content-idea",
+            "title": "Turn every gap into a content idea",
+            "do": "Rank the gaps by observed demand, weak existing supply and the value of one buyer at that stage. Write each as a content idea, wherever the person keeps ideas for content, naming its stage, problem and evidence, so that whatever makes content from ideas can start from it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Gaps are listed.",
+            "done_when": "Every gap is a content idea with its stage, problem and evidence, in the ranked order.",
+            "if_missing": "If demand cannot be observed for a gap, mark it unranked rather than guessing.",
+            "why": "The gaps with the highest demand and weakest supply are where a new piece earns most.",
+            "good_answer": "Passes: 'idea: how it compares with doing it by hand; stage 2; demand: 31 questions; supply: 1 old piece'. Fails: 'make more videos'.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:map-the-customer-journey-into-a-channel-library, workflow_step recipe like '%\"map-the-customer-journey-into-a-channel-library\"%' (4 rows); sources record:library:AIJp77rn8sQ#p06, #p07, #p08, #p16, #p17 and record:library:VAFoQdMKn9Q#p28 (one author's method, kept as that author's own)"
+            ],
+            "part_of": [
+              "workflow:map-the-customer-journey-into-a-channel-library"
+            ]
+          },
+          {
+            "id": "link-each-piece-to-the-next-problems-piece",
+            "title": "Link each piece to the next problems piece",
+            "do": "For each published piece, name the piece that solves the next problem the viewer will meet, and where the link goes (end screen, pinned comment, spoken call to action).",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Pieces are mapped.",
+            "done_when": "Every piece names its next piece and where the link goes, or a gap if the next piece does not exist.",
+            "if_missing": "If the next problem has no piece, link to the gap's idea and mark it so.",
+            "why": "A prospect who never has to leave the channel finds each next answer in the same place.",
+            "good_answer": "Passes: 'piece 14 -> piece 31 via the end screen'. Fails: 'link to other videos'.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:map-the-customer-journey-into-a-channel-library, workflow_step recipe like '%\"map-the-customer-journey-into-a-channel-library\"%' (4 rows); sources record:library:AIJp77rn8sQ#p06, #p07, #p08, #p16, #p17 and record:library:VAFoQdMKn9Q#p28 (one author's method, kept as that author's own)"
+            ],
+            "part_of": [
+              "workflow:map-the-customer-journey-into-a-channel-library"
+            ]
+          },
+          {
+            "id": "record-what-was-found",
+            "title": "Record what was found",
+            "do": "Record the stages, the problems, the gaps, the links and what now matters most (the gap at the stage nearest to buying). Keep it wherever the person keeps what they have found. Do not choose what runs next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Pieces are linked.",
+            "done_when": "One record holds the map, the gaps and the most important next question.",
+            "if_missing": "If the place for the record is not known, ask the person once.",
+            "why": "The map is what the channel's next pieces are chosen from.",
+            "good_answer": "Passes: '5 stages, 23 problems, 9 gaps, 212 pieces linked; most important: stage 4 has the most questions and no piece'. Fails: 'mapped'.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:map-the-customer-journey-into-a-channel-library, workflow_step recipe like '%\"map-the-customer-journey-into-a-channel-library\"%' (4 rows); sources record:library:AIJp77rn8sQ#p06, #p07, #p08, #p16, #p17 and record:library:VAFoQdMKn9Q#p28 (one author's method, kept as that author's own)"
+            ],
+            "part_of": [
+              "workflow:map-the-customer-journey-into-a-channel-library"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-map-the-customer-journey-onto-a-channel-s-published-pieces",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:map-the-customer-journey-into-a-channel-library",
+                  "condition": "a part asks to map the customer journey onto a channel's published pieces"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "list-the-journey-stages-and-the-problems-that-cannot-be-skipped"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

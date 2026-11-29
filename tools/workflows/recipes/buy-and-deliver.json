@@ -1,0 +1,293 @@
+{
+  "about": "workflow:buy-and-deliver: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:36:51.957Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:buy-and-deliver",
+        "label": "Buy and deliver",
+        "job": "Buy what a plan says to bring or get (supplies, gear, a clipboard) and have it delivered or ready for pickup on the way, after one tap with the price",
+        "produces": "One order placed through the person's own account after their tap, with its price, and delivery or a pickup on their route.",
+        "source": {
+          "from": "the product's own behaviour",
+          "note": "Orders go through the person's own accounts, after one tap with the price."
+        },
+        "input_schema": {
+          "properties": {
+            "by": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "deliver_to": {
+              "type": "string"
+            },
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find",
+              "kind": "always",
+              "to": "ask"
+            },
+            {
+              "from": "ask",
+              "kind": "always",
+              "to": "order"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "For each item find where to buy it to arrive by `by` (an online store the person has an account with, or a store on their route with pickup) and the total price.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "find",
+                  "submit": {
+                    "properties": {
+                      "items": {
+                        "type": "array"
+                      },
+                      "price": {
+                        "type": "string"
+                      },
+                      "where": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "where",
+                      "price"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find it and the price"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each item find where to buy it to arrive by `by` (an online store the person has an account with, or a store on their route with pickup) and the total price.",
+                  "submit": {
+                    "properties": {
+                      "items": {
+                        "type": "array"
+                      },
+                      "price": {
+                        "type": "string"
+                      },
+                      "where": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "where",
+                      "price"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Put one row on the person's Waiting on you list with what, where and the price, whose press orders it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "ask",
+                  "submit": {
+                    "properties": {
+                      "asked": {
+                        "type": "boolean"
+                      },
+                      "waiting_row": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "asked"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "One tap with the price"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put one row on the person's Waiting on you list with what, where and the price, whose press orders it.",
+                  "submit": {
+                    "properties": {
+                      "asked": {
+                        "type": "boolean"
+                      },
+                      "waiting_row": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "asked"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "After the tap, order through the person's own account and record that it was sent; give route buttons for a pickup.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "order",
+                  "submit": {
+                    "properties": {
+                      "order_id": {
+                        "type": "string"
+                      },
+                      "ordered": {
+                        "type": "boolean"
+                      },
+                      "wall": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ordered"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Order it"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After the tap, order through the person's own account and record that it was sent; give route buttons for a pickup.",
+                  "submit": {
+                    "properties": {
+                      "order_id": {
+                        "type": "string"
+                      },
+                      "ordered": {
+                        "type": "boolean"
+                      },
+                      "wall": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ordered"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "order",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "purchase-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a plan needs supplies or gear bought and delivered or ready for pickup",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-plan-needs-supplies-or-gear-bought-and-delivered-or-ready-for-pickup",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:buy-and-deliver",
+                  "condition": "a plan needs supplies or gear bought and delivered or ready for pickup"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

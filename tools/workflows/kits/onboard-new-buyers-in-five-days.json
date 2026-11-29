@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow:onboard-new-buyers-in-five-days's row in tools/workflows/recipes/workflows.json, the checklist and gap lists as workflow:set-up-a-business-on-the-account makes them, and tools/customer-follow-up/test/customer-follow-up-tools.test.mjs and tools/customer-follow-up/do-work/add-a-customer.mjs",
+  "drafted_from": "workflow:onboard-new-buyers-in-five-days's row in its workflow_recipes row, the checklist and gap lists as workflow:set-up-a-business-on-the-account makes them, and tools/customer-follow-up/test/customer-follow-up-tools.test.mjs and tools/customer-follow-up/do-work/add-a-customer.mjs",
   "start_here": "Say to your AI: \"Run workflow:onboard-new-buyers-in-five-days for the buyer sam@example.com who paid and agreed to the course emails.\"",
   "lists": [
     {

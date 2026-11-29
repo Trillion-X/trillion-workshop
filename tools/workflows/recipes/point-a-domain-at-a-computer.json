@@ -1,0 +1,952 @@
+{
+  "about": "workflow:point-a-domain-at-a-computer: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:57.355Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:point-a-domain-at-a-computer",
+        "label": "Point a domain at a computer and prove every name loads",
+        "job": "Makes the records at the domain's DNS host so each name reaches the seller's own computer, redirects the www name, sends extra names to their pages, and proves each by resolving it and loading it over https.",
+        "produces": "A finished run hands back each name with what it shows, the records made and read back, the front door row applied, each name resolved and loaded with a valid certificate, and the records' long life set.",
+        "source": {
+          "from": "trillion-workshop origin/main:tools/start-a-computer/README.md\", \"trillion-workshop origin/main:tools/start-a-computer/providers/cloudflare.json\", \"trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/README.md\", \"trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/sites/each-name-its-own-folder.caddy\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "list-the-names-and-where-each-goes",
+              "kind": "always",
+              "to": "make-the-records-at-the-dns-host"
+            },
+            {
+              "from": "make-the-records-at-the-dns-host",
+              "kind": "always",
+              "to": "make-the-front-door-answer-each-name"
+            },
+            {
+              "from": "make-the-front-door-answer-each-name",
+              "kind": "always",
+              "to": "prove-each-name-by-resolving-and-loading"
+            },
+            {
+              "from": "prove-each-name-by-resolving-and-loading",
+              "kind": "always",
+              "to": "raise-the-life-of-the-records"
+            },
+            {
+              "from": "raise-the-life-of-the-records",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/providers/cloudflare.json",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/sites/each-name-its-own-folder.caddy"
+                  ],
+                  "checks": [],
+                  "do": "Write each name wanted (the bare domain, the www name and every extra name), where the domain's DNS is kept (its DNS host, read from the name servers the domain answers with), the computer's public address (IPv4 and IPv6 if it has both), and for each name what it shows: its own page, or a redirect to another name.",
+                  "done_when": "Each name has a line: the name, what it shows, and the address it must resolve to; the DNS host is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "example.test -> page; www.example.test -> redirect to example.test; shop.example.test -> its own page; DNS host read from NS answers; address 203.0.113.9.",
+                  "if_missing": "If the DNS host cannot be found from the name servers, ask the owner of the domain who holds it.",
+                  "part_of": [
+                    "workflow:point-a-domain-at-a-computer"
+                  ],
+                  "step_id": "list-the-names-and-where-each-goes",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List every name and where each goes",
+                  "when": "The seller has a domain and a computer.",
+                  "why": "Pointing at the wrong host changes nothing the seller sees."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write each name wanted (the bare domain, the www name and every extra name), where the domain's DNS is kept (its DNS host, read from the name servers the domain answers with), the computer's public address (IPv4 and IPv6 if it has both), and for each name what it shows: its own page, or a redirect to another name.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-the-names-and-where-each-goes",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/providers/cloudflare.json",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/sites/each-name-its-own-folder.caddy"
+                  ],
+                  "checks": [],
+                  "do": "Make one address record for each name (and a record for the www name) at the DNS host, with a short life while testing, through the DNS host's own interface using a key kept in the vault, or by tool:start-a-computer where its `name` part names a provider description for that DNS host. Read the records back from the DNS host after writing them. Never remove a record you did not make without saying so; mail records are left as they were.",
+                  "done_when": "The DNS host lists one record per name pointing to the computer, and mail records are unchanged.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A records for example.test, www, shop -> 203.0.113.9; MX unchanged (count 2 before and after).",
+                  "if_missing": "If the DNS host gives no write access to the key, name who must make the records, with each record as text.",
+                  "part_of": [
+                    "workflow:point-a-domain-at-a-computer"
+                  ],
+                  "step_id": "make-the-records-at-the-dns-host",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the records at the DNS host",
+                  "when": "The names and the address are known.",
+                  "why": "A record that replaces a mail record stops the seller's email."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make one address record for each name (and a record for the www name) at the DNS host, with a short life while testing, through the DNS host's own interface using a key kept in the vault, or by tool:start-a-computer where its `name` part names a provider description for that DNS host. Read the records back from the DNS host after writing them. Never remove a record you did not make without saying so; mail records are left as they were.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-records-at-the-dns-host",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/providers/cloudflare.json",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/sites/each-name-its-own-folder.caddy"
+                  ],
+                  "checks": [],
+                  "do": "In the computer's row, have the front door answer every name: each name with a folder of its own, the www name sent on to the bare name, and extra names to their pages. A name with no folder gets no certificate. Apply from the row and read it back (tool:start-a-computer, using the front-door kit the row names).",
+                  "done_when": "The row names each name and its folder, the www name redirects, and the apply answered with an empty difference.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "folders: example.test, shop.example.test; www redirects; apply ok, differences none.",
+                  "if_missing": "If a name is added to the domain but not to the row, it answers nothing; add it to the row, not to the computer.",
+                  "part_of": [
+                    "workflow:point-a-domain-at-a-computer"
+                  ],
+                  "step_id": "make-the-front-door-answer-each-name",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the front door answer each name",
+                  "when": "The records are written.",
+                  "why": "The records get a visitor to the computer; the row decides what answers."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "In the computer's row, have the front door answer every name: each name with a folder of its own, the www name sent on to the bare name, and extra names to their pages. A name with no folder gets no certificate. Apply from the row and read it back (tool:start-a-computer, using the front-door kit the row names).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-front-door-answer-each-name",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/providers/cloudflare.json",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/sites/each-name-its-own-folder.caddy"
+                  ],
+                  "checks": [],
+                  "do": "For each name, ask a resolver outside the seller's network what it resolves to, and load it over https. Read: the address, that the certificate is valid for that name, the status, and where a redirect ends. For the www name, show that it answers with a redirect to the bare name and that the target loads.",
+                  "done_when": "Every name resolves to the computer's address, loads over https with a valid certificate, and the www name ends on the bare name.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "example.test -> 203.0.113.9, cert valid, 200. www.example.test -> 301 -> example.test 200. shop -> 200. Fails: \"DNS has updated\".",
+                  "if_missing": "If a name does not resolve yet, read the record's life and wait that long before changing anything.",
+                  "part_of": [
+                    "workflow:point-a-domain-at-a-computer"
+                  ],
+                  "step_id": "prove-each-name-by-resolving-and-loading",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Prove each name by resolving it and loading it over HTTPS",
+                  "when": "Records and the front door are in place.",
+                  "why": "A resolver near the seller may still hold the old answer."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each name, ask a resolver outside the seller's network what it resolves to, and load it over https. Read: the address, that the certificate is valid for that name, the status, and where a redirect ends. For the www name, show that it answers with a redirect to the bare name and that the target loads.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "prove-each-name-by-resolving-and-loading",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/providers/cloudflare.json",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/sites/each-name-its-own-folder.caddy"
+                  ],
+                  "checks": [],
+                  "do": "Change each record's life from the short one to a long one at the DNS host and read it back.",
+                  "done_when": "Each record shows the long life.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "TTL 300 -> 3600 on 3 records, read back.",
+                  "if_missing": "If the DNS host cannot change a life, say so.",
+                  "part_of": [
+                    "workflow:point-a-domain-at-a-computer"
+                  ],
+                  "step_id": "raise-the-life-of-the-records",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set the records' life to its long value once proven",
+                  "when": "Every name is proven.",
+                  "why": "A short life leaves the names depending on the DNS host's speed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Change each record's life from the short one to a long one at the DNS host and read it back.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "raise-the-life-of-the-records",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/providers/cloudflare.json",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/README.md",
+                    "trillion-workshop origin/main:tools/keep-a-caddy-front-door-on-a-computer/sites/each-name-its-own-folder.caddy"
+                  ],
+                  "checks": [],
+                  "do": "Write down each name with what it shows and its proof, the DNS host, the records made, anything left at the DNS host that does not point here, and the one thing that matters most. Name no other piece of work.",
+                  "done_when": "The record holds those items.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "3 names proven, 0 stray records, DNS host named; most important: the domain renews in 41 days.",
+                  "if_missing": "If a part has nothing, write \"none found\".",
+                  "part_of": [
+                    "workflow:point-a-domain-at-a-computer"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The names are proven.",
+                  "why": "Domains are lost to renewal dates nobody watched."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down each name with what it shows and its proof, the DNS host, the records made, anything left at the DNS host that does not point here, and the one thing that matters most. Name no other piece of work.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "domain-to-connect",
+                        "site-address-changed"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to point a domain at a computer and prove every name loads",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-point-a-domain-at-a-computer-and-prove-every-name-loads",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:point-a-domain-at-a-computer",
+                  "condition": "a part asks to point a domain at a computer and prove every name loads"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "list-the-names-and-where-each-goes"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,934 @@
+{
+  "about": "workflow:turn-a-reference-video-into-a-rebuild-prompt: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:26.525Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:turn-a-reference-video-into-a-rebuild-prompt",
+        "label": "Turn a reference video into a rebuild prompt",
+        "job": "Measures a video, extracts frames, analyses it in layers and writes one paste-ready prompt that could rebuild the page. For someone recreating or drawing from a reference.",
+        "produces": "Measurements and checked frames, a six-layer analysis per section, an asset map, one paste-ready prompt and a record naming the hardest part.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "locate-the-video",
+              "kind": "always",
+              "to": "measure-and-extract-frames"
+            },
+            {
+              "from": "measure-and-extract-frames",
+              "kind": "always",
+              "to": "analyse-in-layers"
+            },
+            {
+              "from": "analyse-in-layers",
+              "kind": "always",
+              "to": "plan-the-assets"
+            },
+            {
+              "from": "plan-the-assets",
+              "kind": "always",
+              "to": "write-the-prompt"
+            },
+            {
+              "from": "write-the-prompt",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='video-to-superprompt'"
+                  ],
+                  "checks": [],
+                  "do": "Accept a local file, an upload, a link, a video visible in a browser, article assets or repository media. If it is named but unreachable, ask for the exact file or link before inventing details. Decide with the person whether the result is an exact recreation or an inspired adaptation. For exact recreation, read any source markup, style and script connected to the video first.",
+                  "done_when": "The file is open, and the boundary (exact or inspired) is written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'file opened, 42 s, exact recreation'. Fails: describing a video not seen.",
+                  "if_missing": "If the video cannot be reached, ask for it and stop.",
+                  "part_of": [
+                    "workflow:turn-a-reference-video-into-a-rebuild-prompt"
+                  ],
+                  "step_id": "locate-the-video",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Locate the source video and the reference boundary",
+                  "when": "A person points to a video and wants it analysed or rebuilt as a prompt, article or build.",
+                  "why": "Invented detail makes a prompt that rebuilds something other than the original."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Accept a local file, an upload, a link, a video visible in a browser, article assets or repository media. If it is named but unreachable, ask for the exact file or link before inventing details. Decide with the person whether the result is an exact recreation or an inspired adaptation. For exact recreation, read any source markup, style and script connected to the video first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "locate-the-video",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='video-to-superprompt'"
+                  ],
+                  "checks": [],
+                  "do": "Read the duration, size, frame rate, codec and dimensions with a probe tool. Extract frames at the timeline beats (starts, reveals, transitions, the middle and the end), not only at uniform steps; for long or scroll-heavy videos add start, middle, end and every visible transition. Confirm the frame files are non-empty and representative.",
+                  "done_when": "Measurements are written and frames are saved and checked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '30 fps, 1920x1080, 14 frames at the beats'. Fails: frames at a fixed interval that miss the transitions.",
+                  "if_missing": "If no tool can read it, say which measures are unknown.",
+                  "part_of": [
+                    "workflow:turn-a-reference-video-into-a-rebuild-prompt"
+                  ],
+                  "step_id": "measure-and-extract-frames",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure the video and extract frames",
+                  "when": "The video is open.",
+                  "why": "Timing and beats are what a builder cannot guess."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the duration, size, frame rate, codec and dimensions with a probe tool. Extract frames at the timeline beats (starts, reveals, transitions, the middle and the end), not only at uniform steps; for long or scroll-heavy videos add start, middle, end and every visible transition. Confirm the frame files are non-empty and representative.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-and-extract-frames",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='video-to-superprompt'"
+                  ],
+                  "checks": [],
+                  "do": "For each section write: the story (purpose, emotional arc, section order, how beats connect); the screen layout (framing, grids, pinned zones, cards, media, overlays, margins, navigation, footer); the motion (timing, easing, parallax, masks, pinned sections, scroll scrubbing, hover and tap states, ambient loops, camera moves); the visual design (type, colour, surfaces, borders, shadows, texture, icons, media treatment); the technical rebuild (the platform features or libraries that make each motion); and accessibility and performance (reduced motion, mobile and touch, keyboard, lazy loading, video preload, pixel-ratio limits, still fallbacks). Replace taste words with measurable instructions.",
+                  "done_when": "Every major section has all six layers written with concrete values.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'hero pinned for 1.2 screens, title fades 0 to 1 over 400 ms, ease-out'. Fails: 'nice transitions'.",
+                  "if_missing": "If a layer cannot be read from the video, mark it unknown and say what source would show it.",
+                  "part_of": [
+                    "workflow:turn-a-reference-video-into-a-rebuild-prompt"
+                  ],
+                  "step_id": "analyse-in-layers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Analyse the video in layers",
+                  "when": "Frames exist.",
+                  "why": "A prompt is only as exact as the analysis behind it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each section write: the story (purpose, emotional arc, section order, how beats connect); the screen layout (framing, grids, pinned zones, cards, media, overlays, margins, navigation, footer); the motion (timing, easing, parallax, masks, pinned sections, scroll scrubbing, hover and tap states, ambient loops, camera moves); the visual design (type, colour, surfaces, borders, shadows, texture, icons, media treatment); the technical rebuild (the platform features or libraries that make each motion); and accessibility and performance (reduced motion, mobile and touch, keyboard, lazy loading, video preload, pixel-ratio limits, still fallbacks). Replace taste words with measurable instructions.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "analyse-in-layers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='video-to-superprompt'"
+                  ],
+                  "checks": [],
+                  "do": "Write an asset map: exact links when given, local file names when used, and named placeholders for assets still to be made. For assets a model must make, write separate prompts for image plates, video clips, canvas or 3D elements, posters, sprites, masks and texture overlays. Keep any model or interface the person names exactly, and keep image prompts apart from video prompts.",
+                  "done_when": "Every asset is a link, a file that exists, or a marked placeholder with its own prompt.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a map where each path resolves or is marked placeholder. Fails: a path that was never checked.",
+                  "if_missing": "If an asset's source is unknown, mark it a placeholder.",
+                  "part_of": [
+                    "workflow:turn-a-reference-video-into-a-rebuild-prompt"
+                  ],
+                  "step_id": "plan-the-assets",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Plan the assets",
+                  "when": "The analysis is written.",
+                  "why": "A builder blocks on a missing asset."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write an asset map: exact links when given, local file names when used, and named placeholders for assets still to be made. For assets a model must make, write separate prompts for image plates, video clips, canvas or 3D elements, posters, sprites, masks and texture overlays. Keep any model or interface the person names exactly, and keep image prompts apart from video prompts.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "plan-the-assets",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='video-to-superprompt'"
+                  ],
+                  "checks": [],
+                  "do": "Write one prompt, in a single fenced block unless the person asks for another format: start with what to build and the reference boundary; then the asset map, content, global design language, layout rules, section-by-section anatomy (purpose, layout, visual detail, animation, interactions, scroll behaviour, library choice and reduced-motion fallback), motion system, scroll system, video behaviour, 3D or canvas behaviour, responsive rules, accessibility and performance, and what to avoid (generic landing sections, decorative blobs, mismatched stock media, autoplay-only video where scrubbing is needed, overlapping text). It must keep the video's order, pacing and quirks, name each motion mechanism, and include mobile and reduced-motion behaviour every time. Add a build plan and checklist when an implementation brief is asked for; produce an article or asset pack when asked.",
+                  "done_when": "The prompt could rebuild the page without anyone seeing the video, with mobile and reduced-motion stated.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each section has all fields with values. Fails: 'make it beautiful'.",
+                  "if_missing": "If a section is unknown, say so inside the prompt rather than fill it.",
+                  "part_of": [
+                    "workflow:turn-a-reference-video-into-a-rebuild-prompt"
+                  ],
+                  "step_id": "write-the-prompt",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the paste-ready prompt",
+                  "when": "Assets are planned.",
+                  "why": "The prompt replaces the video for the builder."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write one prompt, in a single fenced block unless the person asks for another format: start with what to build and the reference boundary; then the asset map, content, global design language, layout rules, section-by-section anatomy (purpose, layout, visual detail, animation, interactions, scroll behaviour, library choice and reduced-motion fallback), motion system, scroll system, video behaviour, 3D or canvas behaviour, responsive rules, accessibility and performance, and what to avoid (generic landing sections, decorative blobs, mismatched stock media, autoplay-only video where scrubbing is needed, overlapping text). It must keep the video's order, pacing and quirks, name each motion mechanism, and include mobile and reduced-motion behaviour every time. Add a build plan and checklist when an implementation brief is asked for; produce an article or asset pack when asked.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-prompt",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='video-to-superprompt'"
+                  ],
+                  "checks": [],
+                  "do": "Verify every asset path or link in the prompt exists or is a marked placeholder and the frames are non-empty. Record where the prompt and evidence are kept, in the person's own way, keeping any dirty-worktree staging narrow when a repository is involved. State the one part of the video that is hardest to rebuild and why.",
+                  "done_when": "The prompt, frames and asset map are kept together and checked, and the hardest part is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'hardest: the scroll-scrubbed section; source frames 5 to 9'. Fails: a prompt with no evidence kept.",
+                  "if_missing": "If nowhere to keep it, hand it over in the reply.",
+                  "part_of": [
+                    "workflow:turn-a-reference-video-into-a-rebuild-prompt"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The prompt is written.",
+                  "why": "The hardest section decides how long the rebuild takes."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Verify every asset path or link in the prompt exists or is a marked placeholder and the frames are non-empty. Record where the prompt and evidence are kept, in the person's own way, keeping any dirty-worktree staging narrow when a repository is involved. State the one part of the video that is hardest to rebuild and why.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "video-request",
+                        "prompt-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to turn a reference video into a rebuild prompt",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-turn-a-reference-video-into-a-rebuild-prompt",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:turn-a-reference-video-into-a-rebuild-prompt",
+                  "condition": "a part asks to turn a reference video into a rebuild prompt"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "locate-the-video"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

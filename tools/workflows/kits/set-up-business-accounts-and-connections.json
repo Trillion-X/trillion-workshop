@@ -1,5 +1,5 @@
 {
-  "drafted_from": "tools/workflows/recipes/workflows.json (the workflow:set-up-business-accounts-and-connections row: steps list-connections, check-youtube, record-the-stage); no test names it",
+  "drafted_from": "its workflow_recipes row (the workflow:set-up-business-accounts-and-connections row: steps list-connections, check-youtube, record-the-stage); no test names it",
   "start_here": "Say to your AI: \"Run workflow:set-up-business-accounts-and-connections for Sunrise Bakery: check Stripe, Instagram, YouTube and the mail domain sunrise-bakery.example, and tell me what is still missing.\"",
   "lists": [
     {
@@ -210,7 +210,7 @@
       },
       "workflow": "workflow:set-up-business-accounts-and-connections",
       "step": "check-youtube",
-      "given": "Read from the step in tools/workflows/recipes/workflows.json: it reads the youtube row of the list-connections answer instead of calling a tool. Synthetic row: {\"name\":\"youtube\",\"kind\":\"service\",\"connected\":false}. The step says to submit connected false and a gap.",
+      "given": "Read from the step in its workflow_recipes row: it reads the youtube row of the list-connections answer instead of calling a tool. Synthetic row: {\"name\":\"youtube\",\"kind\":\"service\",\"connected\":false}. The step says to submit connected false and a gap.",
       "hands_back": "{\"connected\":false} with the gap \"No YouTube connection check tool is in the live catalog (send-a-post for the youtube place needs an account id). Reconnect the YouTube channel in the app's connections list.\""
     },
     {

@@ -1,0 +1,319 @@
+{
+  "about": "workflow:method-research-plan-build: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:method-research-plan-build",
+        "label": "Research the field, then plan and build it end to end",
+        "job": "Research how a capability is done across the whole field and from first principles, turn the findings into a plan, and carry that plan through to the real working result.",
+        "produces": "Research across the field, a plan from it, and the real working result.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "request"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 10,
+              "description": "What you are deciding, designing or building, in plain words"
+            }
+          }
+        },
+        "source": {
+          "from": "a decision method",
+          "names": [
+            "L78-research-plus-first-principles-gauntlet-create-plan-fully-execute-e2e.md"
+          ]
+        },
+        "fires_when": [
+          {
+            "label": "someone asks to research a capability, plan it and build it end to end",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "capability-gap",
+                        "plan-request",
+                        "feature-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "baseline",
+            "title": "Question every requirement",
+            "do": "For the request in this run's input: What already exists, what is the best example from elsewhere, and what gap is still left?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- baseline-how-others-handle-many: How do the best outside examples handle a very large number of variants of this without special-casing each one? A good answer: Names specific outside examples, how each handles many variants generically, and where each still falls short.\n- baseline-far-beyond-common-practice: Where does your approach go far beyond what everyone else already does, rather than matching it? A good answer: Treats the best existing practice as the floor and names the specific way the chosen approach exceeds it.\n- baseline-single-synthesis: Have the findings from all research been gathered into one combined summary that everything else reads from? A good answer: Points to one synthesis that reconciles all research findings, rather than several partial summaries that may disagree.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What already exists, what is the best example from elsewhere, and what gap is still left?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "baseline-how-others-handle-many",
+                    "baseline-far-beyond-common-practice",
+                    "baseline-single-synthesis"
+                  ],
+                  "properties": {
+                    "baseline-how-others-handle-many": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "How do the best outside examples handle a very large number of variants of this without special-casing each one?"
+                    },
+                    "baseline-far-beyond-common-practice": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Where does your approach go far beyond what everyone else already does, rather than matching it?"
+                    },
+                    "baseline-single-synthesis": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Have the findings from all research been gathered into one combined summary that everything else reads from?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "root",
+            "title": "Question every requirement",
+            "do": "For the request in this run's input: Ask why at least three times. Which deepest cause can you change, instead of treating a symptom?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- root-independent-first-principles: Separately from outside research, what answer do you reach by reasoning from the basic constraints alone? A good answer: Gives an answer derived from fundamentals without copying outside examples, so the two can be compared.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Ask why at least three times. Which deepest cause can you change, instead of treating a symptom?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "root-independent-first-principles"
+                  ],
+                  "properties": {
+                    "root-independent-first-principles": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Separately from outside research, what answer do you reach by reasoning from the basic constraints alone?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "rule-out",
+            "title": "Delete",
+            "do": "For the request in this run's input: Which options can be ruled out now, and what fact rules each one out? Keep only options no fact has eliminated.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- rule_out-cross-compare-and-combine: Where do the research answer and the first-principles answer agree, where do they differ, and which wins each difference on the facts? A good answer: Lists each disagreement, the evidence that settles it, and the combined answer that keeps the strongest parts of both.\n- rule_out-question-the-framing: Is a choice being presented as either-or when both could be had, and is there a better question that removes work instead of adding it? A good answer: Tests whether both options can be combined and whether a reframed question makes part of the work unnecessary.\n- rule_out-break-out-of-perfect-conditions: Which conditions does each option silently assume (the network, the place, power, the device being awake, the time, who is present, an account already set up, permissions already granted, untouched defaults), and which options still work when each one is flipped, with no change and no branch added per condition? A good answer: Lists the assumed conditions, flips each one (no Wi-Fi or a different network every hour, abroad, asleep, a stranger's device, nobody present, permission refused), rules out every option that only works when one of them holds, and shows the surviving option needs no change when the person moves place, network or device. A branch added for each condition, or 'works on the happy path and the rest is documented', fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Which options can be ruled out now, and what fact rules each one out? Keep only options no fact has eliminated."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "rule_out-cross-compare-and-combine",
+                    "rule_out-question-the-framing",
+                    "rule_out-break-out-of-perfect-conditions"
+                  ],
+                  "properties": {
+                    "rule_out-cross-compare-and-combine": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Where do the research answer and the first-principles answer agree, where do they differ, and which wins each difference on the facts?"
+                    },
+                    "rule_out-question-the-framing": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is a choice being presented as either-or when both could be had, and is there a better question that removes work instead of adding it?"
+                    },
+                    "rule_out-break-out-of-perfect-conditions": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Which conditions does each option silently assume (the network, the place, power, the device being awake, the time, who is present, an account already set up, permissions already granted, untouched defaults), and which options still work when each one is flipped, with no change and no branch added per condition?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "combine",
+            "title": "Simplify",
+            "do": "For the request in this run's input: What else does this open up when combined with what is already in place? Name the combinations nobody asked for.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- combine-connect-without-awareness: Does this connect to the other parts it must work with through a shared general route, without either side needing to know about the other specifically? A good answer: Shows the connection is made through a common, general channel both use, so neither side names or special-cases the other.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What else does this open up when combined with what is already in place? Name the combinations nobody asked for."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "combine-connect-without-awareness"
+                  ],
+                  "properties": {
+                    "combine-connect-without-awareness": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does this connect to the other parts it must work with through a shared general route, without either side needing to know about the other specifically?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "risk",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What could plausibly go wrong for trust, privacy, recovery, or doing it twice, and how will you test each?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- risk-do-not-bypass-the-system: Does your approach go through the established structure everything else uses, or does it take a shortcut around it? A good answer: Uses the shared structure as intended; if it lacks something, extends it for everyone rather than routing around it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What could plausibly go wrong for trust, privacy, recovery, or doing it twice, and how will you test each?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "risk-do-not-bypass-the-system"
+                  ],
+                  "properties": {
+                    "risk-do-not-bypass-the-system": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does your approach go through the established structure everything else uses, or does it take a shortcut around it?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "production",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What real thing must change, how will the change get there, and what fresh look will show it happened?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- production-detailed-executable-plan: Is every step needed to reach the outcome written down precisely enough to be carried out without further investigation? A good answer: The plan names each step, what it changes and how it will be checked, with no open questions left for whoever carries it out.\n- production-execute-end-to-end: Will the plan be carried through to the finished outcome in one continuous effort, or does it stop partway waiting on someone? A good answer: Shows execution running from first step to the verified outcome without pausing for approval; any stop names the exact obstacle hit, not a handoff.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What real thing must change, how will the change get there, and what fresh look will show it happened?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "production-detailed-executable-plan",
+                    "production-execute-end-to-end"
+                  ],
+                  "properties": {
+                    "production-detailed-executable-plan": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is every step needed to reach the outcome written down precisely enough to be carried out without further investigation?"
+                    },
+                    "production-execute-end-to-end": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Will the plan be carried through to the finished outcome in one continuous effort, or does it stop partway waiting on someone?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-asks-to-research-a-capability-plan-it-and-build-it-end-to-end",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:method-research-plan-build",
+                  "condition": "someone asks to research a capability, plan it and build it end to end"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "baseline"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

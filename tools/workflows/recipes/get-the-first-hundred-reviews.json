@@ -1,0 +1,968 @@
+{
+  "about": "workflow:get-the-first-hundred-reviews: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:33.283Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:get-the-first-hundred-reviews",
+        "label": "Get the first hundred reviews",
+        "job": "Gather the first 100 real reviews from the first buyers by direct contact so that later traffic can convert. For a seller of any product.",
+        "produces": "A contact record for each first buyer, a daily review count, collected videos and pictures, and a go or wait on paid traffic.",
+        "source": {
+          "from": "Ryan Daniel Moran's method, from 31 videos\", \"https://www.youtube.com/watch?v=GBgReYa9hX8\", \"https://www.youtube.com/watch?v=9pfJU8QeI0g\", \"https://www.youtube.com/watch?v=J1g2q4Ry9DE\", \"https://www.youtube.com/watch?v=2eLng0bFkKQ\", \"https://www.youtube.com/watch?v=Bl8P6NjpIfo\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "talk-to-every-first-buyer",
+              "kind": "always",
+              "to": "ask-for-the-review"
+            },
+            {
+              "from": "ask-for-the-review",
+              "kind": "always",
+              "to": "sprint-without-a-hack"
+            },
+            {
+              "from": "sprint-without-a-hack",
+              "kind": "always",
+              "to": "reward-the-best-reviewers"
+            },
+            {
+              "from": "reward-the-best-reviewers",
+              "kind": "always",
+              "to": "show-the-proof"
+            },
+            {
+              "from": "show-the-proof",
+              "kind": "always",
+              "to": "check-the-count-before-spending"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 31 videos",
+                    "https://www.youtube.com/watch?v=GBgReYa9hX8",
+                    "https://www.youtube.com/watch?v=9pfJU8QeI0g",
+                    "https://www.youtube.com/watch?v=J1g2q4Ry9DE",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=Bl8P6NjpIfo"
+                  ],
+                  "checks": [],
+                  "do": "Write to each first buyer by hand, thank them and ask how they use the product. Do it before any outreach to strangers.",
+                  "done_when": "Each buyer has been written to once and the replies are noted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Wrote to 14 of 14 buyers; 9 replied.' Fails: a mass email.",
+                  "handoff": "work",
+                  "if_missing": "If buyers do not reply, try the channel where they first found the brand.",
+                  "part_of": [
+                    "workflow:get-the-first-hundred-reviews"
+                  ],
+                  "step_id": "talk-to-every-first-buyer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Talk to every first buyer",
+                  "when": "As soon as there are buyers.",
+                  "why": "Ryan Daniel Moran's method, from 31 videos: turn the first buyers into 100 real reviews by direct contact before anything is paid for."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write to each first buyer by hand, thank them and ask how they use the product. Do it before any outreach to strangers.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "talk-to-every-first-buyer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 31 videos",
+                    "https://www.youtube.com/watch?v=GBgReYa9hX8",
+                    "https://www.youtube.com/watch?v=9pfJU8QeI0g",
+                    "https://www.youtube.com/watch?v=J1g2q4Ry9DE",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=Bl8P6NjpIfo"
+                  ],
+                  "checks": [],
+                  "do": "Ask in the message for a review and a picture of the product in use. Offer a small sample at a reduced price against feedback within thirty days if the list is cold.",
+                  "done_when": "Each buyer has been asked and the count of reviews posted is known.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'11 reviews from 14 asked.' Fails: 'asked in general'.",
+                  "handoff": "work",
+                  "if_missing": "If asked buyers do not post, make it one click and send the link again.",
+                  "part_of": [
+                    "workflow:get-the-first-hundred-reviews"
+                  ],
+                  "step_id": "ask-for-the-review",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask each buyer for a review and a picture",
+                  "when": "A few days after delivery.",
+                  "why": "Ryan Daniel Moran's method, from 31 videos: turn the first buyers into 100 real reviews by direct contact before anything is paid for."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask in the message for a review and a picture of the product in use. Offer a small sample at a reduced price against feedback within thirty days if the list is cold.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-for-the-review",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 31 videos",
+                    "https://www.youtube.com/watch?v=GBgReYa9hX8",
+                    "https://www.youtube.com/watch?v=9pfJU8QeI0g",
+                    "https://www.youtube.com/watch?v=J1g2q4Ry9DE",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=Bl8P6NjpIfo"
+                  ],
+                  "checks": [],
+                  "do": "Do not build a clever machine. Hand the product to people, ask for a video review, ask them to buy and give feedback. Count each day.",
+                  "done_when": "Reviews rise each day and the daily count is recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Day 3: 22, day 9: 61.' Fails: waiting for sales to bring reviews.",
+                  "if_missing": "If the count stalls for three days, contact ten new people by hand.",
+                  "part_of": [
+                    "workflow:get-the-first-hundred-reviews"
+                  ],
+                  "step_id": "sprint-without-a-hack",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Sprint to the count by talking to people",
+                  "when": "While the count is under 100.",
+                  "why": "Ryan Daniel Moran's method, from 31 videos: turn the first buyers into 100 real reviews by direct contact before anything is paid for."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do not build a clever machine. Hand the product to people, ask for a video review, ask them to buy and give feedback. Count each day.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "sprint-without-a-hack",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 31 videos",
+                    "https://www.youtube.com/watch?v=GBgReYa9hX8",
+                    "https://www.youtube.com/watch?v=9pfJU8QeI0g",
+                    "https://www.youtube.com/watch?v=J1g2q4Ry9DE",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=Bl8P6NjpIfo"
+                  ],
+                  "checks": [],
+                  "do": "Send free product to those who give strong feedback and ask them for a short video or a picture holding it.",
+                  "done_when": "Videos or pictures are collected, each with permission to use it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'6 videos, all with written permission.' Fails: reposting without asking.",
+                  "handoff": "work",
+                  "if_missing": "If no one sends video, ask the happiest five directly.",
+                  "part_of": [
+                    "workflow:get-the-first-hundred-reviews"
+                  ],
+                  "step_id": "reward-the-best-reviewers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Reward video feedback from the best reviewers",
+                  "when": "When a review is detailed or warm.",
+                  "why": "Ryan Daniel Moran's method, from 31 videos: turn the first buyers into 100 real reviews by direct contact before anything is paid for."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send free product to those who give strong feedback and ask them for a short video or a picture holding it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "reward-the-best-reviewers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 31 videos",
+                    "https://www.youtube.com/watch?v=GBgReYa9hX8",
+                    "https://www.youtube.com/watch?v=9pfJU8QeI0g",
+                    "https://www.youtube.com/watch?v=J1g2q4Ry9DE",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=Bl8P6NjpIfo"
+                  ],
+                  "checks": [],
+                  "do": "Screenshot each good review and post it. Run the best quotes as content and, once one gets attention, as paid ads. Ask owners to post on their own pages.",
+                  "done_when": "Each good review is posted and the number shown is recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'23 reviews posted this month.'",
+                  "handoff": "work",
+                  "if_missing": "If the proof gets no attention, try a different quote.",
+                  "part_of": [
+                    "workflow:get-the-first-hundred-reviews"
+                  ],
+                  "step_id": "show-the-proof",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Screenshot and show the proof",
+                  "when": "After each good review.",
+                  "why": "Ryan Daniel Moran's method, from 31 videos: turn the first buyers into 100 real reviews by direct contact before anything is paid for."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Screenshot each good review and post it. Run the best quotes as content and, once one gets attention, as paid ads. Ask owners to post on their own pages.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "show-the-proof",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 31 videos",
+                    "https://www.youtube.com/watch?v=GBgReYa9hX8",
+                    "https://www.youtube.com/watch?v=9pfJU8QeI0g",
+                    "https://www.youtube.com/watch?v=J1g2q4Ry9DE",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=Bl8P6NjpIfo"
+                  ],
+                  "checks": [],
+                  "do": "Count real reviews. Pay for traffic only when the count is at or near 100, since the review base lets visitors convert.",
+                  "done_when": "The count is written with the date and the decision to spend or wait.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'104 reviews on the 14th: spend.' Fails: 'enough'.",
+                  "if_missing": "If the count is short, keep contact work going and wait.",
+                  "part_of": [
+                    "workflow:get-the-first-hundred-reviews"
+                  ],
+                  "step_id": "check-the-count-before-spending",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the count before paying for traffic",
+                  "when": "Before any paid traffic.",
+                  "why": "Ryan Daniel Moran's method, from 31 videos: turn the first buyers into 100 real reviews by direct contact before anything is paid for."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Count real reviews. Pay for traffic only when the count is at or near 100, since the review base lets visitors convert.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-count-before-spending",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "first-buyers",
+                        "proof-needed"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to get the first hundred reviews",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-get-the-first-hundred-reviews",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:get-the-first-hundred-reviews",
+                  "condition": "a part asks to get the first hundred reviews"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "talk-to-every-first-buyer"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

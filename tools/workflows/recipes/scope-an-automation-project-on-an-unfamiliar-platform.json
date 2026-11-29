@@ -1,0 +1,1081 @@
+{
+  "about": "workflow:scope-an-automation-project-on-an-unfamiliar-platform: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:30.201Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:scope-an-automation-project-on-an-unfamiliar-platform",
+        "label": "Scope an automation project on an unfamiliar platform",
+        "job": "Judges whether an automation job is worth doing, names what the client will see at the end, and checks each doubtful step against the platform's documentation. Made for a builder facing a tool they have not used.",
+        "produces": "One record with the deliverable, the flow, the status of each step, the cost in time and money, the first part to build and the top open risk.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=fIXe3wbfnds, https://www.youtube.com/watch?v=fBCpD4rIm5I, https://www.youtube.com/watch?v=dVKYcbqlteo, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "ask-if-it-is-worth-it",
+              "kind": "always",
+              "to": "name-what-the-client-sees"
+            },
+            {
+              "from": "name-what-the-client-sees",
+              "kind": "always",
+              "to": "draw-the-flow-and-mark-the-unknowns"
+            },
+            {
+              "from": "draw-the-flow-and-mark-the-unknowns",
+              "kind": "always",
+              "to": "check-each-unknown-against-its-interface"
+            },
+            {
+              "from": "check-each-unknown-against-its-interface",
+              "kind": "always",
+              "to": "build-a-way-where-none-exists"
+            },
+            {
+              "from": "build-a-way-where-none-exists",
+              "kind": "always",
+              "to": "rank-the-parts-by-value"
+            },
+            {
+              "from": "rank-the-parts-by-value",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=fIXe3wbfnds, https://www.youtube.com/watch?v=fBCpD4rIm5I, https://www.youtube.com/watch?v=dVKYcbqlteo"
+                  ],
+                  "checks": [],
+                  "do": "Almost anything is possible: if a tool has no ready connection, call its programming interface, and if it has none, scrape it. Judge the time, money, maintenance burden and opportunity cost against what the person is paid for it. Write the answer as a degree of worth, not yes or no.",
+                  "done_when": "A written line states the cost in time and money and whether it is worth it for the pay.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'about 12 hours, low upkeep, worth it at the quoted price'.",
+                  "handoff": "work",
+                  "if_missing": "If the pay is unknown, say so and scope the time only.",
+                  "part_of": [
+                    "workflow:scope-an-automation-project-on-an-unfamiliar-platform"
+                  ],
+                  "step_id": "ask-if-it-is-worth-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask whether it is worth it, not whether it is possible",
+                  "when": "At the start of scoping, for the person's own build or a client's.",
+                  "why": "A yes-or-no on possible hides the real question, which is cost against value."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Almost anything is possible: if a tool has no ready connection, call its programming interface, and if it has none, scrape it. Judge the time, money, maintenance burden and opportunity cost against what the person is paid for it. Write the answer as a degree of worth, not yes or no.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-if-it-is-worth-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=fIXe3wbfnds, https://www.youtube.com/watch?v=fBCpD4rIm5I, https://www.youtube.com/watch?v=dVKYcbqlteo"
+                  ],
+                  "checks": [],
+                  "do": "Write the deliverable the client sees: not the tools used in the background but what appears, in what form, and where (for a lead system: an email with first name, last name and address, or a meeting booked on a calendar). This is the most important step.",
+                  "done_when": "A line states the final visible output, its form and where it appears.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'a notification with name, address and the date a meeting was booked'.",
+                  "handoff": "work",
+                  "if_missing": "If the client cannot say, propose one and ask them to confirm.",
+                  "part_of": [
+                    "workflow:scope-an-automation-project-on-an-unfamiliar-platform"
+                  ],
+                  "step_id": "name-what-the-client-sees",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name what the client will see at the end",
+                  "when": "Before drawing any flow.",
+                  "why": "The client does not care what runs in the background, only what they get."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the deliverable the client sees: not the tools used in the background but what appears, in what form, and where (for a lead system: an email with first name, last name and address, or a meeting booked on a calendar). This is the most important step.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-what-the-client-sees",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=fIXe3wbfnds, https://www.youtube.com/watch?v=fBCpD4rIm5I, https://www.youtube.com/watch?v=dVKYcbqlteo"
+                  ],
+                  "checks": [],
+                  "do": "Draw every step from start to finish in a flowchart. Mark each step whose feasibility is unknown with a different shape (such as a triangle) so it can be checked one by one.",
+                  "done_when": "A flowchart exists from start to finish and every unknown step is marked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: a chart of 9 steps with 3 triangles.",
+                  "handoff": "work",
+                  "if_missing": "If a step cannot be drawn, ask the client how they do it today.",
+                  "part_of": [
+                    "workflow:scope-an-automation-project-on-an-unfamiliar-platform"
+                  ],
+                  "step_id": "draw-the-flow-and-mark-the-unknowns",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Draw the flow and mark every step that may not be possible",
+                  "when": "After the deliverable is named.",
+                  "why": "A visible map shows where the risk is, so no time is spent on parts that are known."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Draw every step from start to finish in a flowchart. Mark each step whose feasibility is unknown with a different shape (such as a triangle) so it can be checked one by one.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "draw-the-flow-and-mark-the-unknowns",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=fIXe3wbfnds, https://www.youtube.com/watch?v=fBCpD4rIm5I, https://www.youtube.com/watch?v=dVKYcbqlteo"
+                  ],
+                  "checks": [],
+                  "do": "For each marked step, read the platform's interface documentation, which can be done without even creating an account. Map the input and output, collect variable names and properties, and confirm the data needed exists. When one call does not give what is needed, find a workaround, such as listing orders first and then finding the one with the customer's identifier.",
+                  "done_when": "Each marked step has a confirmed call with its input and output, or a written workaround.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'list orders, filter by customer id; fields confirmed in docs'.",
+                  "handoff": "work",
+                  "if_missing": "If a step has no way, go to the next step in this list.",
+                  "part_of": [
+                    "workflow:scope-an-automation-project-on-an-unfamiliar-platform"
+                  ],
+                  "step_id": "check-each-unknown-against-its-interface",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check each unknown step against the platform's programming interface",
+                  "when": "After the unknowns are marked.",
+                  "why": "A call to a programming interface is the worst case floor: if it can be done that way, the rest can be worked out backwards."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each marked step, read the platform's interface documentation, which can be done without even creating an account. Map the input and output, collect variable names and properties, and confirm the data needed exists. When one call does not give what is needed, find a workaround, such as listing orders first and then finding the one with the customer's identifier.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-each-unknown-against-its-interface",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=fIXe3wbfnds, https://www.youtube.com/watch?v=fBCpD4rIm5I, https://www.youtube.com/watch?v=dVKYcbqlteo"
+                  ],
+                  "checks": [],
+                  "do": "If a step has no interface, plan to read the page with a scraper from a scraper marketplace and use AI to turn the page into structured fields. That gives the flow its own input and output.",
+                  "done_when": "Each such step has a named input page and the fields to extract.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'scrape the booking page; extract date, name, status'.",
+                  "handoff": "work",
+                  "if_missing": "If scraping is blocked or not allowed, say the step is not possible and say what is left.",
+                  "part_of": [
+                    "workflow:scope-an-automation-project-on-an-unfamiliar-platform"
+                  ],
+                  "step_id": "build-a-way-where-none-exists",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Where no interface exists, plan a way to build one",
+                  "when": "Only for steps with no interface.",
+                  "why": "A scraper makes any page behave like an interface, at a cost that must be counted in step one."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If a step has no interface, plan to read the page with a scraper from a scraper marketplace and use AI to turn the page into structured fields. That gives the flow its own input and output.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-a-way-where-none-exists",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=fIXe3wbfnds, https://www.youtube.com/watch?v=fBCpD4rIm5I, https://www.youtube.com/watch?v=dVKYcbqlteo"
+                  ],
+                  "checks": [],
+                  "do": "Find which parts of the flow give the client most of the value and which are marginal. Say what to build first and what to leave out.",
+                  "done_when": "The parts are ranked, with the first to build named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'notifications first; weekly report last'.",
+                  "handoff": "work",
+                  "if_missing": "If value is unclear, ask the client which result they check first each day.",
+                  "part_of": [
+                    "workflow:scope-an-automation-project-on-an-unfamiliar-platform"
+                  ],
+                  "step_id": "rank-the-parts-by-value",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Rank the parts of the flow by value",
+                  "when": "After every step is confirmed.",
+                  "why": "Value is concentrated in few parts; cheap scoping finds them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Find which parts of the flow give the client most of the value and which are marginal. Say what to build first and what to leave out.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "rank-the-parts-by-value",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=fIXe3wbfnds, https://www.youtube.com/watch?v=fBCpD4rIm5I, https://www.youtube.com/watch?v=dVKYcbqlteo"
+                  ],
+                  "checks": [],
+                  "do": "Write the deliverable, the flow, each step's status, the cost in time and money and the first thing to build. Name the one open risk that matters most.",
+                  "done_when": "One record holds the deliverable, flow, step statuses, cost and the top risk.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'cost 12 hours; top risk: one step through a scraper'.",
+                  "handoff": "work",
+                  "if_missing": "If a step is unconfirmed, say so.",
+                  "part_of": [
+                    "workflow:scope-an-automation-project-on-an-unfamiliar-platform"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the scope and what matters most next",
+                  "when": "At the end of scoping.",
+                  "why": "A written scope is what the price and the agreement stand on."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the deliverable, the flow, each step's status, the cost in time and money and the first thing to build. Name the one open risk that matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "plan-request",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to scope an automation project on an unfamiliar platform",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-scope-an-automation-project-on-an-unfamiliar-platform",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:scope-an-automation-project-on-an-unfamiliar-platform",
+                  "condition": "a part asks to scope an automation project on an unfamiliar platform"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "ask-if-it-is-worth-it"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

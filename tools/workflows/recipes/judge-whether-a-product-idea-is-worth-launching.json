@@ -1,0 +1,934 @@
+{
+  "about": "workflow:judge-whether-a-product-idea-is-worth-launching: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:31.757Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:judge-whether-a-product-idea-is-worth-launching",
+        "label": "Judge whether a product idea is worth launching",
+        "job": "Measures a product idea on market size and growth, unit economics, margin set before launch and repeat purchase fit, and gives a launch or do-not-launch answer. For a founder choosing between ideas.",
+        "produces": "A yes or no for launching the idea, with the numbers for market size, unit economics, margin and repeat cadence behind it.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Elevator Goods, video ids zyaddp5s7tc, MS_fE6mnh8c, b9s3kCvTLpc, q5BIoed5sBU, j53tavXon5E, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-the-size-you-need",
+              "kind": "always",
+              "to": "check-market-size-and-growth"
+            },
+            {
+              "from": "check-market-size-and-growth",
+              "kind": "always",
+              "to": "check-unit-economics-can-fund-ads"
+            },
+            {
+              "from": "check-unit-economics-can-fund-ads",
+              "kind": "always",
+              "to": "set-the-margin-before-launch"
+            },
+            {
+              "from": "set-the-margin-before-launch",
+              "kind": "always",
+              "to": "check-the-repeat-purchase-fit"
+            },
+            {
+              "from": "check-the-repeat-purchase-fit",
+              "kind": "always",
+              "to": "decide-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Elevator Goods, video ids zyaddp5s7tc, MS_fE6mnh8c, b9s3kCvTLpc, q5BIoed5sBU, j53tavXon5E"
+                  ],
+                  "checks": [],
+                  "do": "Write the yearly revenue the business must reach to be worth the person's time. If a product cannot reach that size, do not start it, because the time it takes is time not spent on a better one.",
+                  "done_when": "A target revenue is written, and the choice to drop any idea that cannot reach it is stated.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Target: nine figures a year. Ideas that cannot reach it are not started.",
+                  "if_missing": "If the person has no target, choose the smallest size that pays for the time.",
+                  "part_of": [
+                    "workflow:judge-whether-a-product-idea-is-worth-launching"
+                  ],
+                  "step_id": "name-the-size-you-need",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the size the business has to reach",
+                  "when": "First.",
+                  "why": "Time is the cost; a small product takes as much of it as a large one."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the yearly revenue the business must reach to be worth the person's time. If a product cannot reach that size, do not start it, because the time it takes is time not spent on a better one.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-the-size-you-need",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Elevator Goods, video ids zyaddp5s7tc, MS_fE6mnh8c, b9s3kCvTLpc, q5BIoed5sBU, j53tavXon5E"
+                  ],
+                  "checks": [],
+                  "do": "Estimate the number of people who could buy and what each could spend. Prefer a market that did not exist when the person was born, because those are the growing ones. Write the size and whether it grows.",
+                  "done_when": "A market size, a growth direction and a comparison with the target are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Recovery products: a large, new market that grows each year.",
+                  "if_missing": "If the size cannot be found, say which number is missing and how it will be found.",
+                  "part_of": [
+                    "workflow:judge-whether-a-product-idea-is-worth-launching"
+                  ],
+                  "step_id": "check-market-size-and-growth",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the market is large and growing",
+                  "when": "After the target.",
+                  "why": "A large and growing market lets the same effort reach a bigger number."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Estimate the number of people who could buy and what each could spend. Prefer a market that did not exist when the person was born, because those are the growing ones. Write the size and whether it grows.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-market-size-and-growth",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Elevator Goods, video ids zyaddp5s7tc, MS_fE6mnh8c, b9s3kCvTLpc, q5BIoed5sBU, j53tavXon5E"
+                  ],
+                  "checks": [],
+                  "do": "Work out the cost of getting one customer, the profit on each order, and how many orders a customer makes. Confirm the profit from sales can be put back into ads fast enough to reach the target. Note the order size: a product below about 35 per order is hard to grow without repeat orders.",
+                  "done_when": "Cost per customer, profit per order and orders per customer are each a number, and a yes or no on funding growth is written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Order under 35, so growth depends on a monthly refill and a lifetime of a few months.",
+                  "if_missing": "If any of the three numbers is a guess, say so and say how it will be measured.",
+                  "part_of": [
+                    "workflow:judge-whether-a-product-idea-is-worth-launching"
+                  ],
+                  "step_id": "check-unit-economics-can-fund-ads",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check unit economics can pay for the ads that will grow it",
+                  "when": "After the market.",
+                  "why": "A product that cannot fund its own growth stops growing at a size below the target."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Work out the cost of getting one customer, the profit on each order, and how many orders a customer makes. Confirm the profit from sales can be put back into ads fast enough to reach the target. Note the order size: a product below about 35 per order is hard to grow without repeat orders.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-unit-economics-can-fund-ads",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Elevator Goods, video ids zyaddp5s7tc, MS_fE6mnh8c, b9s3kCvTLpc, q5BIoed5sBU, j53tavXon5E"
+                  ],
+                  "checks": [],
+                  "do": "Decide the margin now: pick the higher-priced, smaller part of a crowded market and write the reason the product is worth that price. A product sold at 12 with a clear reason beats one sold at 5 on every corner.",
+                  "done_when": "A price, a margin and a one-sentence reason it is worth it are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Sells at 12 where the common one costs 5, because of a better material.",
+                  "if_missing": "If no reason holds, the product is a commodity; drop it or change it.",
+                  "part_of": [
+                    "workflow:judge-whether-a-product-idea-is-worth-launching"
+                  ],
+                  "step_id": "set-the-margin-before-launch",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set the margin before launch",
+                  "when": "After unit economics.",
+                  "why": "The margin can only be set once, before launch; afterwards it is set by the market."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Decide the margin now: pick the higher-priced, smaller part of a crowded market and write the reason the product is worth that price. A product sold at 12 with a clear reason beats one sold at 5 on every corner.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-the-margin-before-launch",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Elevator Goods, video ids zyaddp5s7tc, MS_fE6mnh8c, b9s3kCvTLpc, q5BIoed5sBU, j53tavXon5E"
+                  ],
+                  "checks": [],
+                  "do": "Ask how long a customer uses one unit and how often they need another. Prefer a product used every day that runs out in about a month. Write the number of days between orders and the number of months a customer stays.",
+                  "done_when": "Days between orders and months of stay are numbers, and the repeat fit is written as good or poor.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A refill every 27 to 45 days with a habit built around it.",
+                  "if_missing": "If the product is used once, the person needs a plan for a second product to sell to the same customer.",
+                  "part_of": [
+                    "workflow:judge-whether-a-product-idea-is-worth-launching"
+                  ],
+                  "step_id": "check-the-repeat-purchase-fit",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check how often the product is bought again",
+                  "when": "After margin.",
+                  "why": "Repeat orders are what make the cost of finding a customer pay back."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask how long a customer uses one unit and how often they need another. Prefer a product used every day that runs out in about a month. Write the number of days between orders and the number of months a customer stays.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-repeat-purchase-fit",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Elevator Goods, video ids zyaddp5s7tc, MS_fE6mnh8c, b9s3kCvTLpc, q5BIoed5sBU, j53tavXon5E"
+                  ],
+                  "checks": [],
+                  "do": "State launch or do not launch. Record the numbers and the one number that decided it. Keep it wherever the person keeps this pursuit's rows, in that store's own way.",
+                  "done_when": "A launch or do-not-launch answer is written with the numbers and the deciding one.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Do not launch: the order is low and no repeat is planned.",
+                  "if_missing": "If a number is missing, the answer is: not yet, and the missing number is named.",
+                  "part_of": [
+                    "workflow:judge-whether-a-product-idea-is-worth-launching"
+                  ],
+                  "step_id": "decide-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide and record what mattered most",
+                  "when": "At the end.",
+                  "why": "A written answer lets the next idea be judged by the same measures."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "State launch or do not launch. Record the numbers and the one number that decided it. Keep it wherever the person keeps this pursuit's rows, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "decision-to-make",
+                        "thing-to-sell"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to judge whether a product idea is worth launching",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-judge-whether-a-product-idea-is-worth-launching",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:judge-whether-a-product-idea-is-worth-launching",
+                  "condition": "a part asks to judge whether a product idea is worth launching"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-the-size-you-need"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

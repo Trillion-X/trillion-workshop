@@ -1,0 +1,939 @@
+{
+  "about": "workflow:write-a-dating-profile-that-starts-conversations: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:37.002Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:write-a-dating-profile-that-starts-conversations",
+        "label": "Write a dating profile that starts conversations",
+        "job": "Builds a profile with photos and words that get attention, give matches something to talk about, and sound like you. For anyone who gets few matches or dead conversations.",
+        "produces": "The lead photo and the one interesting photo, the written prompts, what the profile gives a visitor to talk about, and the changes after checking.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Todd V Dating', 5 matching videos, 5 most viewed: https://www.youtube.com/watch?v=3cwxZUEf8fE https://www.youtube.com/watch?v=JKq1zWEwH5o https://www.youtube.com/watch?v=5qG7N4ajL_E https://www.youtube.com/watch?v=jadnv-WWUB4 https://www.youtube.com/watch?v=Lov4TQi7elc\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "choose-photos-that-look-like-your-best-life",
+              "kind": "always",
+              "to": "add-one-photo-that-invites-a-question"
+            },
+            {
+              "from": "add-one-photo-that-invites-a-question",
+              "kind": "always",
+              "to": "write-words-that-give-something-to-reply-to"
+            },
+            {
+              "from": "write-words-that-give-something-to-reply-to",
+              "kind": "always",
+              "to": "make-it-sound-like-you"
+            },
+            {
+              "from": "make-it-sound-like-you",
+              "kind": "always",
+              "to": "check-the-results-and-adjust"
+            },
+            {
+              "from": "check-the-results-and-adjust",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 5 matching videos, 5 most viewed: https://www.youtube.com/watch?v=3cwxZUEf8fE https://www.youtube.com/watch?v=JKq1zWEwH5o https://www.youtube.com/watch?v=5qG7N4ajL_E https://www.youtube.com/watch?v=jadnv-WWUB4 https://www.youtube.com/watch?v=Lov4TQi7elc"
+                  ],
+                  "checks": [],
+                  "do": "Choose photos where you look your best, look popular and look as if you have an interesting life. Do not use a photo with a face mask around the chin, a parked car or a dull background.",
+                  "done_when": "Each photo is listed with the reason it stays.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'on a boat with friends, smiling, good light'. Fails: 'selfie in a car'.",
+                  "handoff": "work",
+                  "if_missing": "If you have too few photos, take new ones in good light.",
+                  "part_of": [
+                    "workflow:write-a-dating-profile-that-starts-conversations"
+                  ],
+                  "step_id": "choose-photos-that-look-like-your-best-life",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose photos that look like your best life",
+                  "when": "You are making or changing a dating profile, or you get few matches.",
+                  "why": "A photo that looks like everybody else's gets swiped past. This is the method of the creator Todd V Dating, taught in 5 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose photos where you look your best, look popular and look as if you have an interesting life. Do not use a photo with a face mask around the chin, a parked car or a dull background.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-photos-that-look-like-your-best-life",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 5 matching videos, 5 most viewed: https://www.youtube.com/watch?v=3cwxZUEf8fE https://www.youtube.com/watch?v=JKq1zWEwH5o https://www.youtube.com/watch?v=5qG7N4ajL_E https://www.youtube.com/watch?v=jadnv-WWUB4 https://www.youtube.com/watch?v=Lov4TQi7elc"
+                  ],
+                  "checks": [],
+                  "do": "Add one photo that is interesting, not only attractive, so people ask about it. A short caption may help, but do not caption every photo.",
+                  "done_when": "One photo is chosen, and you can write the question people would ask about it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a photo with foreign banknotes spread on a bed, and the question 'what happened here?' Fails: a posed photo with no story.",
+                  "handoff": "work",
+                  "if_missing": "If you have none, choose one with a clear activity and a place.",
+                  "part_of": [
+                    "workflow:write-a-dating-profile-that-starts-conversations"
+                  ],
+                  "step_id": "add-one-photo-that-invites-a-question",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add one photo that invites a question",
+                  "when": "You are making or changing a dating profile, or you get few matches.",
+                  "why": "A photo that raises a question gives matches an easy first message."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add one photo that is interesting, not only attractive, so people ask about it. A short caption may help, but do not caption every photo.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-one-photo-that-invites-a-question",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 5 matching videos, 5 most viewed: https://www.youtube.com/watch?v=3cwxZUEf8fE https://www.youtube.com/watch?v=JKq1zWEwH5o https://www.youtube.com/watch?v=5qG7N4ajL_E https://www.youtube.com/watch?v=jadnv-WWUB4 https://www.youtube.com/watch?v=Lov4TQi7elc"
+                  ],
+                  "checks": [],
+                  "do": "Write prompts and a short text that show your humor and give clear hooks to respond to. Make the words do the work of the first message.",
+                  "done_when": "Each prompt has a hook that a stranger could comment on.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I once lost a bet and now I speak at weddings'. Fails: 'I like travel and good food'.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot write a hook, tell a short real story.",
+                  "part_of": [
+                    "workflow:write-a-dating-profile-that-starts-conversations"
+                  ],
+                  "step_id": "write-words-that-give-something-to-reply-to",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write words that give them something to reply to",
+                  "when": "You are making or changing a dating profile, or you get few matches.",
+                  "why": "A profile that gives hooks makes the first message easy to write."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write prompts and a short text that show your humor and give clear hooks to respond to. Make the words do the work of the first message.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-words-that-give-something-to-reply-to",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 5 matching videos, 5 most viewed: https://www.youtube.com/watch?v=3cwxZUEf8fE https://www.youtube.com/watch?v=JKq1zWEwH5o https://www.youtube.com/watch?v=5qG7N4ajL_E https://www.youtube.com/watch?v=jadnv-WWUB4 https://www.youtube.com/watch?v=Lov4TQi7elc"
+                  ],
+                  "checks": [],
+                  "do": "Read the profile aloud. It must fit how you talk and what you do, so that you match on the date. Remove lines you would not say in person.",
+                  "done_when": "You read it aloud and changed at least one line that did not sound like you.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a line changed to match how you speak. Fails: copied from someone else.",
+                  "if_missing": "If you do not know, ask a friend to read it.",
+                  "part_of": [
+                    "workflow:write-a-dating-profile-that-starts-conversations"
+                  ],
+                  "step_id": "make-it-sound-like-you",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make it sound like you",
+                  "when": "You are making or changing a dating profile, or you get few matches.",
+                  "why": "A profile that fits you removes surprise on the date."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the profile aloud. It must fit how you talk and what you do, so that you match on the date. Remove lines you would not say in person.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-it-sound-like-you",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 5 matching videos, 5 most viewed: https://www.youtube.com/watch?v=3cwxZUEf8fE https://www.youtube.com/watch?v=JKq1zWEwH5o https://www.youtube.com/watch?v=5qG7N4ajL_E https://www.youtube.com/watch?v=jadnv-WWUB4 https://www.youtube.com/watch?v=Lov4TQi7elc"
+                  ],
+                  "checks": [],
+                  "do": "After a week, count matches and the share that reply. Change one thing at a time: first photo, then words.",
+                  "done_when": "You wrote the numbers and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'twelve matches, three replies; changing the lead photo'. Fails: 'it does not work'.",
+                  "handoff": "work",
+                  "if_missing": "If you have too few matches to judge, wait another week.",
+                  "part_of": [
+                    "workflow:write-a-dating-profile-that-starts-conversations"
+                  ],
+                  "step_id": "check-the-results-and-adjust",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the results and adjust",
+                  "when": "You are making or changing a dating profile, or you get few matches.",
+                  "why": "A change you can measure teaches you more than a guess."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After a week, count matches and the share that reply. Change one thing at a time: first photo, then words.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-results-and-adjust",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 5 matching videos, 5 most viewed: https://www.youtube.com/watch?v=3cwxZUEf8fE https://www.youtube.com/watch?v=JKq1zWEwH5o https://www.youtube.com/watch?v=5qG7N4ajL_E https://www.youtube.com/watch?v=jadnv-WWUB4 https://www.youtube.com/watch?v=Lov4TQi7elc"
+                  ],
+                  "checks": [],
+                  "do": "Write down which photo and which prompt got the most replies, and what to change next.",
+                  "done_when": "A record exists with the best photo, the best prompt and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the banknotes photo got the most messages; keep the prompt about weddings'. Fails: 'good profile'.",
+                  "handoff": "work",
+                  "if_missing": "If none got replies, record that and the date.",
+                  "part_of": [
+                    "workflow:write-a-dating-profile-that-starts-conversations"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "You are making or changing a dating profile, or you get few matches.",
+                  "why": "A record shows what the profile is doing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down which photo and which prompt got the most replies, and what to change next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "person-task",
+                        "design-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to write a dating profile that starts conversations",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-write-a-dating-profile-that-starts-conversations",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:write-a-dating-profile-that-starts-conversations",
+                  "condition": "a part asks to write a dating profile that starts conversations"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "choose-photos-that-look-like-your-best-life"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1081 @@
+{
+  "about": "workflow:deliver-a-finished-automation-project: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:00:42.998Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:deliver-a-finished-automation-project",
+        "label": "Deliver a finished automation project",
+        "job": "Tests the agreed automation paths end to end, saves reusable parts, checks the recording and written guide, and truthfully reports the verified delivery result. Unmet required results keep final delivery open. Made for a freelancer who builds automations.",
+        "produces": "A record listing what was tested, what was saved, which documents were sent and the follow-up that matters most, with a date.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=A7rmXS-3Wc0, https://www.youtube.com/watch?v=dVKYcbqlteo, https://www.youtube.com/watch?v=hRBL6ISvB3s, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow. Current source-qualified adaptation (2026-11-23): source timing, value and style claims are attributed examples, not independently measured guarantees. Current task authority, credential rules, actual required results and truthful completion govern application; named missing requirements do not pass. The exact reviewed41-row cohort and corrective evidence remain linked to the original transcript recovery case."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "test-it-end-to-end-as-the-client",
+              "kind": "always",
+              "to": "save-the-reusable-parts"
+            },
+            {
+              "from": "save-the-reusable-parts",
+              "kind": "always",
+              "to": "record-a-walkthrough"
+            },
+            {
+              "from": "record-a-walkthrough",
+              "kind": "always",
+              "to": "write-the-guide-from-the-recording"
+            },
+            {
+              "from": "write-the-guide-from-the-recording",
+              "kind": "always",
+              "to": "look-for-the-next-piece-of-work"
+            },
+            {
+              "from": "look-for-the-next-piece-of-work",
+              "kind": "always",
+              "to": "send-one-delivery-message"
+            },
+            {
+              "from": "send-one-delivery-message",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=A7rmXS-3Wc0, https://www.youtube.com/watch?v=dVKYcbqlteo, https://www.youtube.com/watch?v=hRBL6ISvB3s"
+                  ],
+                  "checks": [],
+                  "do": "Name the intended outputs and required paths first. Run the full flow as the client would trigger it and observe the outputs. Exercise mutually exclusive routes with separate authorized test inputs. Use an isolated test setting or effect-controlled test route for boundary cases; preserve live guards and client values. Record any required path or output that could not be observed as open.",
+                  "done_when": "All required paths have actual end-to-end output evidence, including relevant rejection paths, and live guards and client values are preserved. Any unobserved required path leaves this step open.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: real output receipts for the normal and relevant rejected paths using controlled inputs. Fails: isolated module success, a hidden untested route, or weakening a production filter to claim a pass.",
+                  "handoff": "work",
+                  "if_missing": "If a step cannot be run, stop and say which one; do not deliver untested.",
+                  "part_of": [
+                    "workflow:deliver-a-finished-automation-project"
+                  ],
+                  "step_id": "test-it-end-to-end-as-the-client",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run the whole thing from start to finish as the client would",
+                  "when": "When the build is finished and before the client sees it.",
+                  "why": "The source demonstrates changing its own example input to reach a filtered route. That demonstration is not authority to loosen a live client's guards or treat an unexecuted branch as tested."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Name the intended outputs and required paths first. Run the full flow as the client would trigger it and observe the outputs. Exercise mutually exclusive routes with separate authorized test inputs. Use an isolated test setting or effect-controlled test route for boundary cases; preserve live guards and client values. Record any required path or output that could not be observed as open.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-it-end-to-end-as-the-client",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=A7rmXS-3Wc0, https://www.youtube.com/watch?v=dVKYcbqlteo, https://www.youtube.com/watch?v=hRBL6ISvB3s"
+                  ],
+                  "checks": [],
+                  "do": "Copy the blueprints and any client-environment templates built (workspaces, boards, forms) into the person's own library. Save them before delivery, because variants of this project are the cheapest future work.",
+                  "done_when": "A saved copy of every blueprint and template exists in the person's own library.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'saved 3 blueprints and 1 board template'.",
+                  "handoff": "work",
+                  "if_missing": "If the client's environment blocks copying, write the exact steps to rebuild it.",
+                  "part_of": [
+                    "workflow:deliver-a-finished-automation-project"
+                  ],
+                  "step_id": "save-the-reusable-parts",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Save every reusable part",
+                  "when": "After the test passes.",
+                  "why": "Twenty hours of work solves every future instance of the same project."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Copy the blueprints and any client-environment templates built (workspaces, boards, forms) into the person's own library. Save them before delivery, because variants of this project are the cheapest future work.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "save-the-reusable-parts",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=A7rmXS-3Wc0, https://www.youtube.com/watch?v=dVKYcbqlteo, https://www.youtube.com/watch?v=hRBL6ISvB3s"
+                  ],
+                  "checks": [],
+                  "do": "Make a screen recording of 10 to 15 minutes that shows the system and how to use and maintain it. Keep it simple; the aim is a deliverable the client can see and hear.",
+                  "done_when": "A recording exists that shows each part of the system working.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 12 minutes showing trigger, result and where to look when it fails.",
+                  "handoff": "work",
+                  "if_missing": "If time is short, record a five-minute version and say what it leaves out.",
+                  "part_of": [
+                    "workflow:deliver-a-finished-automation-project"
+                  ],
+                  "step_id": "record-a-walkthrough",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record a short walkthrough of how it works",
+                  "when": "After saving the reusable parts.",
+                  "why": "Automation is invisible; a video makes the value visible."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make a screen recording of 10 to 15 minutes that shows the system and how to use and maintain it. Keep it simple; the aim is a deliverable the client can see and hear.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-a-walkthrough",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=A7rmXS-3Wc0, https://www.youtube.com/watch?v=dVKYcbqlteo, https://www.youtube.com/watch?v=hRBL6ISvB3s"
+                  ],
+                  "checks": [],
+                  "do": "Use the actual walkthrough recording to draft a written guide, with AI if useful. Check every instruction and screenshot against the real system and correct discrepancies. Keep missing or unverified instructions explicit; do not promise a fixed production time or a measured increase in perceived value from the speaker's estimate.",
+                  "done_when": "The required guide exists, and its required instructions and genuine screenshots have been checked against the system. Missing or unverified required documentation leaves this step open.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the actual recording, a checked guide and genuine screenshots verify all required instructions. Fails to complete: a missing or unverified required instruction or screenshot, even when named as open. Fails: fabricated screenshots or an asserted doubling of value without measurement.",
+                  "handoff": "work",
+                  "if_missing": "Check the discrepancy against the agreed requirement to determine whether the guide or the system is wrong. Correct the owning item and recheck it; an unresolved required discrepancy keeps this step open.",
+                  "part_of": [
+                    "workflow:deliver-a-finished-automation-project"
+                  ],
+                  "step_id": "write-the-guide-from-the-recording",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Turn the recording into a written guide",
+                  "when": "After the recording.",
+                  "why": "The speaker estimates five minutes and doubled perceived documentation value. His demonstration supports a possible drafting method, not a universal duration or independently measured value effect."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use the actual walkthrough recording to draft a written guide, with AI if useful. Check every instruction and screenshot against the real system and correct discrepancies. Keep missing or unverified instructions explicit; do not promise a fixed production time or a measured increase in perceived value from the speaker's estimate.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-guide-from-the-recording",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=A7rmXS-3Wc0, https://www.youtube.com/watch?v=dVKYcbqlteo, https://www.youtube.com/watch?v=hRBL6ISvB3s"
+                  ],
+                  "checks": [],
+                  "do": "While finishing, look at the client's business for what else could be improved and scope one follow-on project or a recurring offer. Keep it for the delivery message.",
+                  "done_when": "One specific follow-on offer is written, with its benefit to the client.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'weekly report of the same data, scoped at four hours a month'.",
+                  "handoff": "work",
+                  "if_missing": "If nothing is visible, ask the client what they will do next with the output.",
+                  "part_of": [
+                    "workflow:deliver-a-finished-automation-project"
+                  ],
+                  "step_id": "look-for-the-next-piece-of-work",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Look in the client's business for the next piece of work",
+                  "when": "Before sending the delivery.",
+                  "why": "Retention and follow-on work are where most of the value is in this kind of business."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "While finishing, look at the client's business for what else could be improved and scope one follow-on project or a recurring offer. Keep it for the delivery message.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "look-for-the-next-piece-of-work",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=A7rmXS-3Wc0, https://www.youtube.com/watch?v=dVKYcbqlteo, https://www.youtube.com/watch?v=hRBL6ISvB3s"
+                  ],
+                  "checks": [],
+                  "do": "Use the authorized delivery channel to report what was built and actually tested, with the real recording and guide. Final delivery requires all agreed results to be verified; otherwise report the actual status and keep final delivery open. Request the acceptance or review required by the agreement and handle genuine defects. Include payment, platform-review or follow-on details only where applicable to this job. Do not conceal unmet requirements to imitate the speaker's messaging tactic.",
+                  "done_when": "All required agreed results are verified, and the actual delivery message accurately identifies tested work, documents and applicable acceptance or payment steps. A known unmet requirement keeps final delivery open.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: actual sent message, working document links and truthful test and open-issue evidence. Fails: a claim that all work is finished when a required result is unverified, or hiding a known defect to avoid revisions.",
+                  "handoff": "work",
+                  "if_missing": "If the invoice is unpaid and the work is complete, say when payment is due.",
+                  "part_of": [
+                    "workflow:deliver-a-finished-automation-project"
+                  ],
+                  "step_id": "send-one-delivery-message",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Report the actual delivery result",
+                  "when": "After the guide exists.",
+                  "why": "The source recommends confident delivery wording but also asks the client to inspect the system and accepts revisions. Its tactic does not establish that defects or agreed acceptance should be ignored."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use the authorized delivery channel to report what was built and actually tested, with the real recording and guide. Final delivery requires all agreed results to be verified; otherwise report the actual status and keep final delivery open. Request the acceptance or review required by the agreement and handle genuine defects. Include payment, platform-review or follow-on details only where applicable to this job. Do not conceal unmet requirements to imitate the speaker's messaging tactic.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-one-delivery-message",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=A7rmXS-3Wc0, https://www.youtube.com/watch?v=dVKYcbqlteo, https://www.youtube.com/watch?v=hRBL6ISvB3s"
+                  ],
+                  "checks": [],
+                  "do": "Write what was tested, what was saved, what was sent and when, and the one follow-up that matters most (payment, review or follow-on).",
+                  "done_when": "A record lists tests, saved parts, documents sent, and the next follow-up with a date.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'delivered the 5th; invoice due the 12th; follow-on call proposed'.",
+                  "handoff": "work",
+                  "if_missing": "If something was not done, mark it and say why.",
+                  "part_of": [
+                    "workflow:deliver-a-finished-automation-project"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the delivery and what matters most next",
+                  "when": "After sending.",
+                  "why": "The record lets the next delivery start from a better version."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write what was tested, what was saved, what was sent and when, and the one follow-up that matters most (payment, review or follow-on).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "ready-to-release",
+                        "customer-arrived"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to deliver a finished automation project",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-deliver-a-finished-automation-project",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:deliver-a-finished-automation-project",
+                  "condition": "a part asks to deliver a finished automation project"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "test-it-end-to-end-as-the-client"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

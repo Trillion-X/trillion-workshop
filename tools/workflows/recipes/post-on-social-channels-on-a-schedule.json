@@ -1,0 +1,501 @@
+{
+  "about": "workflow:post-on-social-channels-on-a-schedule: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:post-on-social-channels-on-a-schedule",
+        "label": "Post on social channels on a schedule",
+        "job": "Write a week of posts for each channel the business uses, have the person approve them, set each to go at its time, and read the results after a week.",
+        "produces": "A seven-day batch of posts for each channel, approved, set to go, and read back.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "business": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of the credential that opens the business's own management database. The parent workflow passes it."
+                }
+              }
+            }
+          },
+          "required": [
+            "business"
+          ]
+        },
+        "source": {
+          "from": "business-on-the-account meta-workflow, generic and public",
+          "note": "Top of funnel. Live tools: draft-a-post, approve-a-post, set-a-post-to-go-at-its-time, see-how-each-post-did, check-against-a-persons-rules-and-verdicts, check-copy. send-each-post-at-its-time is wake-driven; the wake step reads whether it is on. The one send tool (send-a-post, told its place: instagram, youtube, facebook, tiktok, threads, x or linkedin) is live and the scheduled path uses it."
+        },
+        "fires_when": [
+          {
+            "label": "a business wants a week of scheduled posts for its social channels",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "social-post-idea",
+                        "content-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-facts",
+            "title": "Read the business facts",
+            "do": "Call tool:run-sql-in-my-database with { credential_name: input.business.credential_name, sql: \"SELECT coalesce(jsonb_object_agg(name, value), '{}'::jsonb) AS facts FROM business_facts\", params: [] }. Keep the returned facts object. If facts is {} (no fact rows yet), stop this stage: submit blocked with reason \"business facts missing\" and tell the person to run the parent workflow workflow:set-up-a-business-on-the-account step write-the-business-facts first.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "facts"
+              ],
+              "properties": {
+                "facts": {
+                  "type": "object"
+                },
+                "blocked": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "The social posting stage starts.",
+            "done_when": "The facts value is read back and every field this stage uses is present in it, or the blocker names the missing field.",
+            "if_missing": "Ask the person for that field only (never invent it), then rerun this step.",
+            "why": "Every later step reads its names and values from this one row, so no stage asks the person for the same fact twice.",
+            "good_answer": "Passes: facts holds business_name, owner_name and channels exactly as business_facts keeps them. Fails: facts is an invented or guessed value, or a field this stage uses is absent without a blocker.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:write-the-business-facts",
+              "L082",
+              "tool:check-copy"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          },
+          {
+            "id": "write-the-batch",
+            "title": "Write the post batch for seven days",
+            "do": "Write seven days of posts: posts_per_day posts per day (facts.posts_per_day, a whole number from 1 to 5), each post for each channel in facts.channels. For each post give: id (post-<day>-<slot>-<channel>), channel, caption (the words the channel shows, written in the person's voice rules from the word_checks rows (On rows; read them as in check-the-batch-words)), scheduled_for (ISO 8601 with the Mac's local time zone offset), and time_zone (the IANA name of that zone). Do not repeat a caption across posts.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "posts"
+              ],
+              "properties": {
+                "posts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "caption": {
+                        "type": "string"
+                      },
+                      "scheduled_for": {
+                        "type": "string"
+                      },
+                      "time_zone": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "channel",
+                      "caption",
+                      "scheduled_for",
+                      "time_zone"
+                    ]
+                  }
+                }
+              }
+            },
+            "when": "read-facts returned facts with channels and posts_per_day.",
+            "done_when": "posts holds seven times posts_per_day times the number of channels rows, each with every field.",
+            "if_missing": "If facts.channels is empty, submit a blocker: no channel to post to. If facts.posts_per_day is not 1 to 5, submit a blocker naming the value.",
+            "why": "A batch written once and approved once is the cadence; writing one post at a time is what stops a business posting.",
+            "good_answer": "Passes: 14 posts for 2 channels at 1 post per day over 7 days, each caption unique. Fails: a caption copied to two channels with no change, or a time with no zone.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:top-of-funnel",
+              "L082",
+              "tool:check-copy"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          },
+          {
+            "id": "check-the-batch-words",
+            "title": "Check the batch words against the person's rules",
+            "do": "Call tool:check-against-a-persons-rules-and-verdicts with input {\"units\": [{\"text\": {\"from\": [\"steps\", \"write-the-batch\", \"posts\"]}, \"kind\": \"copy\"}]}. Read the rules first. With tool:run-sql-in-my-database on credential input.business.credential_name, run CREATE TABLE IF NOT EXISTS word_checks (id text PRIMARY KEY, says text NOT NULL DEFAULT '', words text[] NOT NULL DEFAULT '{}', exact text[] NOT NULL DEFAULT '{}', pattern text, \"check\" text, kinds text[] NOT NULL DEFAULT '{}', because text[] NOT NULL DEFAULT '{}', \"on\" text NOT NULL DEFAULT 'On', why_off text, switched_by text, switched_at timestamptz, kept_at timestamptz NOT NULL DEFAULT now()) with params [], then SELECT id, says, words, exact, pattern, \"check\", kinds, because, \"on\", why_off FROM word_checks WHERE \"on\" <> 'Off' ORDER BY id with params []. Pass those rows as the rules input. A line marked FAIL is rewritten before the next step and checked again.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "failing"
+              ],
+              "properties": {
+                "failing": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "post_id": {
+                        "type": "string"
+                      },
+                      "rule": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "post_id",
+                      "rule"
+                    ]
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:check-against-a-persons-rules-and-verdicts",
+              "input": {
+                "units": [
+                  {
+                    "text": {
+                      "from": [
+                        "steps",
+                        "write-the-batch",
+                        "posts"
+                      ]
+                    },
+                    "kind": "copy"
+                  }
+                ]
+              }
+            },
+            "when": "write-the-batch returned posts.",
+            "done_when": "failing is an empty list, or each failing post has a rewrite queued in write-the-batch.",
+            "if_missing": "If word_checks has no On rows, submit a gap: the person has no rules yet; point to workflow:set-up-your-checks. Do not invent rules.",
+            "why": "The same rules must judge every AI's copy, so the batch is checked by the Workshop's tool and not by eye.",
+            "good_answer": "Passes: a post with a banned word is listed in failing with its rule. Fails: failing empty while a caption contains a word from a rule row.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:top-of-funnel",
+              "L082",
+              "workflow:set-up-your-checks",
+              "tool:check-copy"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          },
+          {
+            "id": "draft-the-posts",
+            "title": "Draft each post in the Trillion post tool",
+            "do": "Call tool:draft-a-post with input {\"caption\": \"<the caption of one post from write-the-batch>\", \"destinations\": [\"<the account id of that post's channel from list-connections>\"], \"scheduled_for\": \"<that post's scheduled_for>\", \"time_zone\": \"<that post's time_zone>\"}. Repeat for every post in the batch. Keep each returned post_id in order. Do not add media unless the post names a file.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "post_ids"
+              ],
+              "properties": {
+                "post_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:draft-a-post",
+              "input": {
+                "caption": "<the caption of one post from write-the-batch>",
+                "destinations": [
+                  "<the account id of that post's channel from list-connections>"
+                ],
+                "scheduled_for": "<that post's scheduled_for>",
+                "time_zone": "<that post's time_zone>"
+              }
+            },
+            "when": "check-the-batch-words returned failing empty.",
+            "done_when": "post_ids has one id per post in the batch.",
+            "if_missing": "If the tool does not return a post_id for a post, submit a gap naming that post id and continue with the rest.",
+            "why": "A post exists in the Trillion post tool only once drafted; every later step names a post_id.",
+            "good_answer": "Passes: post_ids holds the same count as posts. Fails: a missing post_id with no gap.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:top-of-funnel",
+              "L082",
+              "tool:draft-a-post input_schema",
+              "tool:check-copy"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          },
+          {
+            "id": "approve-the-batch",
+            "title": "The person approves the batch",
+            "do": "Show the person the batch in this answer: one line per post with channel, scheduled_for and caption, exactly as drafted. Ask: approve all, or name the post ids to change. Only the person's reply approves. For each post the person approves, call tool:approve-a-post with input {\"post_id\": \"<post id>\", \"expected_values\": {\"caption\": \"<the caption shown>\"}, \"approved_by\": \"<facts.owner_name>\"}. Posts the person changes go back to write-the-batch.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "approved_post_ids",
+                "changed_post_ids"
+              ],
+              "properties": {
+                "approved_post_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "changed_post_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "when": "draft-the-posts returned post_ids.",
+            "done_when": "Every post is either in approved_post_ids or changed_post_ids, and each approved post has an approve-a-post answer.",
+            "if_missing": "If the person has not replied, submit approved_post_ids empty and leave the stage Not done. Do not approve on the person's behalf.",
+            "why": "Approval is the person's decision; the approve tool records who approved and what text was approved.",
+            "good_answer": "Passes: approved_post_ids is exactly the set the person named. Fails: an approve call with no reply from the person.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:top-of-funnel",
+              "L082",
+              "tool:approve-a-post input_schema",
+              "tool:check-copy"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          },
+          {
+            "id": "set-the-posts-to-go",
+            "title": "Set each approved post to go at its time",
+            "do": "Call tool:set-a-post-to-go-at-its-time with input {\"post_id\": \"<one id from approved_post_ids>\"}. Repeat for each approved post. The tool checks every destination; when not ready, it says what each place is missing, and that post stays approved. Fix what it names, then call again. Nothing is sent by this tool.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "scheduled_post_ids",
+                "not_ready"
+              ],
+              "properties": {
+                "scheduled_post_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "not_ready": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "post_id": {
+                        "type": "string"
+                      },
+                      "missing": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "post_id",
+                      "missing"
+                    ]
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:set-a-post-to-go-at-its-time",
+              "input": {
+                "post_id": "<one id from approved_post_ids>"
+              }
+            },
+            "when": "approve-the-batch returned approved_post_ids.",
+            "done_when": "Every approved post is in scheduled_post_ids, or in not_ready with what is missing.",
+            "if_missing": "If the tool is not live in the catalog at run time, submit a gap naming this tool id.",
+            "why": "A post set to go is what the at-its-time send reads; a post left approved is never sent.",
+            "good_answer": "Passes: a post with a missing destination is listed in not_ready with its missing item. Fails: a post reported scheduled that the tool did not mark ready.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:top-of-funnel",
+              "L082",
+              "tool:set-a-post-to-go-at-its-time input_schema",
+              "tool:check-copy"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          },
+          {
+            "id": "confirm-the-at-its-time-send",
+            "title": "Confirm the at-its-time send is on",
+            "do": "The sends are made by workflow:send-each-post-at-its-time, which runs on its own once its wake is switched on. Read the wake that names send-each-post-at-its-time from wake:list. If its on value is true, submit wake_on true. If no such wake row exists, or it is off, submit wake_on false and a gap: \"send-each-post-at-its-time wake is not on; switch it on in the Trillion app (the exact label is not verified here).\" No step sends a post by hand here.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "wake_on"
+              ],
+              "properties": {
+                "wake_on": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "set-the-posts-to-go returned scheduled_post_ids.",
+            "done_when": "wake_on is true, or the gap is written with the exact tool id named.",
+            "if_missing": "If the wake type cannot be listed, submit wake_on false and the gap text: 'wake listing failed'.",
+            "why": "A scheduled post with an off wake never leaves the account; the check makes the send visible.",
+            "good_answer": "Passes: wake_on false is reported as a gap. Fails: wake_on true with no wake row read.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:top-of-funnel",
+              "L082",
+              "workflow:send-each-post-at-its-time recipe",
+              "tool:check-copy"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          },
+          {
+            "id": "read-results",
+            "title": "Read how each post did after its time",
+            "do": "Call tool:see-how-each-post-did with input {\"post_ids\": <the scheduled_post_ids>}. Keep each post's visits and conversions as the answer gives them.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "results"
+              ],
+              "properties": {
+                "results": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "when": "At least seven days have passed since the first scheduled_for of the batch.",
+            "done_when": "results holds one entry per post id, with the numbers the tool returned or a gap naming the post id.",
+            "if_missing": "If the seven days have not passed, submit results empty and leave the stage Not done.",
+            "why": "The batch is judged by what it did, so the stage closes with the numbers and not with the sends.",
+            "good_answer": "Passes: a post with no numbers yet is listed with a reason. Fails: numbers invented for a post the tool did not report.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:top-of-funnel",
+              "L082",
+              "tool:see-how-each-post-did input_schema",
+              "tool:check-copy"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          },
+          {
+            "id": "record-the-stage",
+            "title": "Tick this stage on the checklist and write its gaps",
+            "do": "Run these statements in order with tool:run-sql-in-my-database on credential input.business.credential_name. (1) ALTER TABLE setup_stages ADD COLUMN IF NOT EXISTS steps_status jsonb, ADD COLUMN IF NOT EXISTS gaps text[], params []. (2) INSERT INTO setup_stages (stage, label, status, steps_status, gaps, kept_at) VALUES ($1, $2, $3, $4::jsonb, $5::text[], now()) ON CONFLICT (stage) DO UPDATE SET label = EXCLUDED.label, status = EXCLUDED.status, steps_status = EXCLUDED.steps_status, gaps = EXCLUDED.gaps, kept_at = now(), with params [\"social-posting\", \"Social posting on a schedule\", \"<Done | Not done | Gap | Blocked | Not applicable>\", \"<JSON text: one entry per step id of this workflow, in this order: read-facts, write-the-batch, check-the-batch-words, draft-the-posts, approve-the-batch, set-the-posts-to-go, confirm-the-at-its-time-send, read-results; each value is Done, Not done, Gap or Not applicable>\", \"<each gap id written in (3)>\"]. (3) For every gap found in this run (a step that used its if_missing branch, a tool that is not live, or a choice the step did not decide), run ALTER TABLE setup_gaps ADD COLUMN IF NOT EXISTS evidence text, params [], then INSERT INTO setup_gaps (id, stage, step, undecided, chosen, evidence, status, kept_at) VALUES ($1, $2, $3, $4, $5, $6, 'open', now()) ON CONFLICT (id) DO UPDATE SET undecided = EXCLUDED.undecided, chosen = EXCLUDED.chosen, evidence = EXCLUDED.evidence, kept_at = now(), with params [\"social-posting:<step id>-<n>\", \"social-posting\", \"<step id>\", \"<what the step did not decide>\", \"<what this run did>\", \"<the tool answer or the missing field>\"]. The gap status is never changed here, so a closed gap stays closed. (4) Read back: SELECT stage, status, steps_status, gaps FROM setup_stages WHERE stage = $1 with params [\"social-posting\"], and SELECT id, status FROM setup_gaps WHERE id = ANY($1::text[]) with the gap ids. Status is Done only when every step is Done or Not applicable and no gap is open. Status is Blocked when a step lacks an input it cannot get. Status is Gap when a step lacks a live tool or a decided choice. Confirm the status and every gap id read back.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "status",
+                "gaps_written",
+                "row_read_back"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string"
+                },
+                "gaps_written": {
+                  "type": "integer"
+                },
+                "row_read_back": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "Every other step of this stage has finished or has been recorded as not done.",
+            "done_when": "setup_stages holds the stage row with the status and steps_status written here, and every gap row reads back with status open.",
+            "if_missing": "If setup_stages does not exist, the parent step make-the-checklist has not run: run it first, then rerun this step. If a write fails, submit the failure text and do not claim the stage Done.",
+            "why": "The checklist is the only place a person sees what is done, not done or open. A stage that is ticked Done with an open step or an unwritten gap makes the checklist false.",
+            "good_answer": "Passes: the row reads back with status Done only when every step is Done or Not applicable, and each gap found in the run has a gap row with status open. Fails: status Done while a step is Not done, or a gap found in the run is missing from setup_gaps.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:make-the-checklist",
+              "record:check:every-step-is-banana-explicit",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:post-on-social-channels-on-a-schedule"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-business-wants-a-week-of-scheduled-posts-for-its-social-channels",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:post-on-social-channels-on-a-schedule",
+                  "condition": "a business wants a week of scheduled posts for its social channels"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-facts"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:check-against-a-persons-rules-and-verdicts",
+            "tool:draft-a-post",
+            "tool:set-a-post-to-go-at-its-time"
+          ]
+        }
+      }
+    }
+  ]
+}

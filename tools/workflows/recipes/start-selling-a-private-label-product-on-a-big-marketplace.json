@@ -1,0 +1,938 @@
+{
+  "about": "workflow:start-selling-a-private-label-product-on-a-big-marketplace: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:34.115Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:start-selling-a-private-label-product-on-a-big-marketplace",
+        "label": "Start selling a private-label product on a big marketplace",
+        "job": "Chooses a product from what is already selling, finds how to make a better version, and lists, stocks, reviews and promotes it on a large online marketplace. For someone starting to sell their own-brand product.",
+        "produces": "A shortlist of products with sales and review numbers, the chosen product with a better angle, a costed fees sheet, an inspected sample, a live listing, and a week-two ad review.",
+        "source": {
+          "from": "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (find top products; sell for beginners; 5 things before you start), https://www.youtube.com/watch?v=aO8ywBlKt6k, https://www.youtube.com/watch?v=hc2u4_0vqfc, https://www.youtube.com/watch?v=vraiWv7dyiI, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-best-seller-and-new-release-lists",
+              "kind": "always",
+              "to": "find-how-to-be-better-than-reviews-say"
+            },
+            {
+              "from": "find-how-to-be-better-than-reviews-say",
+              "kind": "always",
+              "to": "cost-the-product-and-all-fees"
+            },
+            {
+              "from": "cost-the-product-and-all-fees",
+              "kind": "always",
+              "to": "inspect-a-sample-and-protect-the-brand"
+            },
+            {
+              "from": "inspect-a-sample-and-protect-the-brand",
+              "kind": "always",
+              "to": "list-send-stock-and-rank-with-reviews"
+            },
+            {
+              "from": "list-send-stock-and-rank-with-reviews",
+              "kind": "always",
+              "to": "run-automatic-ads-then-prune-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (find top products; sell for beginners; 5 things before you start), https://www.youtube.com/watch?v=aO8ywBlKt6k, https://www.youtube.com/watch?v=hc2u4_0vqfc, https://www.youtube.com/watch?v=vraiWv7dyiI"
+                  ],
+                  "checks": [],
+                  "do": "Open the best-seller list and the new-release list for the category you know. Prefer a product that you personally use. Note products ranking high with few reviews, which means a weak listing is selling well; avoid ones dominated by large brands or by tens of thousands of reviews. For each shortlisted product, use a sales-estimate tool to record monthly sales and the trend, and the main search phrase with its monthly search volume.",
+                  "done_when": "A shortlist of products, each with monthly sales, review count, main search phrase and search volume.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"facial steamer: 37,000 a month, 18 reviews, 94,000 searches\". Fails: a product chosen only because it looks nice.",
+                  "handoff": "work",
+                  "if_missing": "If the category is empty of ideas, pick a hobby or something you use and search it.",
+                  "part_of": [
+                    "workflow:start-selling-a-private-label-product-on-a-big-marketplace"
+                  ],
+                  "step_id": "read-the-best-seller-and-new-release-lists",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the best-seller and new-release lists and shortlist products",
+                  "when": "A person wants a product to sell.",
+                  "why": "The marketplace already shows what sells; the job is finding a gap."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Open the best-seller list and the new-release list for the category you know. Prefer a product that you personally use. Note products ranking high with few reviews, which means a weak listing is selling well; avoid ones dominated by large brands or by tens of thousands of reviews. For each shortlisted product, use a sales-estimate tool to record monthly sales and the trend, and the main search phrase with its monthly search volume.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-best-seller-and-new-release-lists",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (find top products; sell for beginners; 5 things before you start), https://www.youtube.com/watch?v=aO8ywBlKt6k, https://www.youtube.com/watch?v=hc2u4_0vqfc, https://www.youtube.com/watch?v=vraiWv7dyiI"
+                  ],
+                  "checks": [],
+                  "do": "Read the low reviews of the top sellers. Note what customers complain about and what is missing (for example an official certification, an accessory, a better design). Choose one change that costs little and speaks to the main benefit. Write down your angle in a sentence.",
+                  "done_when": "One chosen product with a written angle and the list of complaints it answers.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"no certified version exists; add a certification and a small accessory costing 10 cents\". Fails: copying a top seller without a change.",
+                  "handoff": "work",
+                  "if_missing": "If no gap shows, return to the shortlist and pick another.",
+                  "part_of": [
+                    "workflow:start-selling-a-private-label-product-on-a-big-marketplace"
+                  ],
+                  "step_id": "find-how-to-be-better-than-reviews-say",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the one-star to three-star reviews and decide how your version will be better",
+                  "when": "A shortlist exists.",
+                  "why": "A better product with a clear reason makes buyers choose it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the low reviews of the top sellers. Note what customers complain about and what is missing (for example an official certification, an accessory, a better design). Choose one change that costs little and speaks to the main benefit. Write down your angle in a sentence.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-how-to-be-better-than-reviews-say",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (find top products; sell for beginners; 5 things before you start), https://www.youtube.com/watch?v=aO8ywBlKt6k, https://www.youtube.com/watch?v=hc2u4_0vqfc, https://www.youtube.com/watch?v=vraiWv7dyiI"
+                  ],
+                  "checks": [],
+                  "do": "List the cost of the product, label, box, anything inside, shipping, the marketplace referral percentage, pick-and-pack fee, storage and any marketing or staff costs. Work out profit per unit and the price that allows it.",
+                  "done_when": "A sheet with every cost and fee per unit and the resulting profit.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each line costed and profit positive at the planned price. Fails: only the factory cost known.",
+                  "handoff": "work",
+                  "if_missing": "If profit is thin, change the price or the product.",
+                  "part_of": [
+                    "workflow:start-selling-a-private-label-product-on-a-big-marketplace"
+                  ],
+                  "step_id": "cost-the-product-and-all-fees",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write down what each unit costs and every fee before ordering",
+                  "when": "The product is chosen.",
+                  "why": "Knowing the numbers is what makes it a business."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List the cost of the product, label, box, anything inside, shipping, the marketplace referral percentage, pick-and-pack fee, storage and any marketing or staff costs. Work out profit per unit and the price that allows it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "cost-the-product-and-all-fees",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (find top products; sell for beginners; 5 things before you start), https://www.youtube.com/watch?v=aO8ywBlKt6k, https://www.youtube.com/watch?v=hc2u4_0vqfc, https://www.youtube.com/watch?v=vraiWv7dyiI"
+                  ],
+                  "checks": [],
+                  "do": "Order a sample and test it in packing and shipping conditions (for example that a part does not break in transit). Have someone check quality before the full run. Register the trademark, copyright for images, and take liability insurance so you can use the marketplace brand tools.",
+                  "done_when": "A tested sample with notes, and the trademark and insurance filed or bought.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"dropper too long by a few millimetres, fixed before the run\". Fails: shipping the full order untested.",
+                  "if_missing": "If registration takes time, record the date and start with the quality check.",
+                  "part_of": [
+                    "workflow:start-selling-a-private-label-product-on-a-big-marketplace"
+                  ],
+                  "step_id": "inspect-a-sample-and-protect-the-brand",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Inspect a sample and protect the brand legally before the full order",
+                  "when": "Costs are worked out.",
+                  "why": "Defects and copycats cost more than the checks."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Order a sample and test it in packing and shipping conditions (for example that a part does not break in transit). Have someone check quality before the full run. Register the trademark, copyright for images, and take liability insurance so you can use the marketplace brand tools.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "inspect-a-sample-and-protect-the-brand",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (find top products; sell for beginners; 5 things before you start), https://www.youtube.com/watch?v=aO8ywBlKt6k, https://www.youtube.com/watch?v=hc2u4_0vqfc, https://www.youtube.com/watch?v=vraiWv7dyiI"
+                  ],
+                  "checks": [],
+                  "do": "Create the seller account and write a listing around the main search phrases. Ship stock to the marketplace warehouse using its shipping labels. Send your own list or ad traffic to the listing through a link that names the phrase, so the system links the product with it. Get your first 5 to 10 reviews before spending on ads.",
+                  "done_when": "A live listing with phrases in the title, stock checked in, and at least 5 reviews or a plan to reach them.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: live with 6 reviews before ads started. Fails: ads run with no reviews.",
+                  "if_missing": "If reviews are slow, use the marketplace early reviewer programme.",
+                  "part_of": [
+                    "workflow:start-selling-a-private-label-product-on-a-big-marketplace"
+                  ],
+                  "step_id": "list-send-stock-and-rank-with-reviews",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List the product, send stock in, and win first ranking with sales and reviews",
+                  "when": "The sample passed.",
+                  "why": "Page one for the main phrases needs sales and trust."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Create the seller account and write a listing around the main search phrases. Ship stock to the marketplace warehouse using its shipping labels. Send your own list or ad traffic to the listing through a link that names the phrase, so the system links the product with it. Get your first 5 to 10 reviews before spending on ads.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-send-stock-and-rank-with-reviews",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (find top products; sell for beginners; 5 things before you start), https://www.youtube.com/watch?v=aO8ywBlKt6k, https://www.youtube.com/watch?v=hc2u4_0vqfc, https://www.youtube.com/watch?v=vraiWv7dyiI"
+                  ],
+                  "checks": [],
+                  "do": "Start automatic ad campaigns to learn which phrases convert. After a week or two, raise budgets on phrases that sell, and stop those that spend without sales. Record the findings and the next change.",
+                  "done_when": "A record of phrases kept, phrases stopped, and the next change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 8 phrases kept, 14 stopped, budget raised on the top 3. Fails: leaving all phrases running.",
+                  "handoff": "work",
+                  "if_missing": "If there are no sales yet, check the price, reviews and main image.",
+                  "part_of": [
+                    "workflow:start-selling-a-private-label-product-on-a-big-marketplace"
+                  ],
+                  "step_id": "run-automatic-ads-then-prune-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run automatic ads for a week or two, then prune the phrases and record what matters next",
+                  "when": "The listing is live with reviews.",
+                  "why": "Ad spend buys data; pruning turns it into profit."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Start automatic ad campaigns to learn which phrases convert. After a week or two, raise budgets on phrases that sell, and stop those that spend without sales. Record the findings and the next change.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "run-automatic-ads-then-prune-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "request-to-sell",
+                        "product-to-launch"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to start selling a private-label product on a big marketplace",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-start-selling-a-private-label-product-on-a-big-marketplace",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:start-selling-a-private-label-product-on-a-big-marketplace",
+                  "condition": "a part asks to start selling a private-label product on a big marketplace"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-best-seller-and-new-release-lists"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

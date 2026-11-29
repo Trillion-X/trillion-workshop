@@ -1,0 +1,1445 @@
+{
+  "about": "workflow:make-it-work-and-test-it-against-reality: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:37.658Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-it-work-and-test-it-against-reality",
+        "label": "Make it work and test it against reality",
+        "job": "How can I turn what I've learned into a real change, and how will I know whether it works? For a business: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does? Every step is a plain checklist answered with evidence.",
+        "produces": "Each checklist line answered with its evidence or left open with what would answer it, kept wherever the person keeps the pursuit's rows, and what matters most next.",
+        "source": {
+          "from": "the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'",
+          "note": "Every leaf is a line of the conversation's own checklists, kept in its words; nothing here names a field, product or person, so tennis lessons, a software tool and a bakery run the same steps."
+        },
+        "input_schema": {
+          "properties": {
+            "known": {
+              "description": "What is already known, decided or tested, so the run starts from it instead of asking again.",
+              "type": "string"
+            },
+            "pursuit": {
+              "description": "The pursuit or business this run is for, in the person's words (for example: teaching people to hit a Federer-style forehand).",
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "define-the-result-to-produce",
+              "kind": "always",
+              "to": "investigate-existing-ways-of-accomplishing-the"
+            },
+            {
+              "from": "investigate-existing-ways-of-accomplishing-the",
+              "kind": "always",
+              "to": "develop-possible-approaches"
+            },
+            {
+              "from": "develop-possible-approaches",
+              "kind": "always",
+              "to": "test-the-underlying-method"
+            },
+            {
+              "from": "test-the-underlying-method",
+              "kind": "always",
+              "to": "test-whether-people-want-the-result"
+            },
+            {
+              "from": "test-whether-people-want-the-result",
+              "kind": "always",
+              "to": "build-the-smallest-complete-version-that-can"
+            },
+            {
+              "from": "build-the-smallest-complete-version-that-can",
+              "kind": "always",
+              "to": "test-different-conditions"
+            },
+            {
+              "from": "test-different-conditions",
+              "kind": "always",
+              "to": "make-only-claims-the-work-supports"
+            },
+            {
+              "from": "make-only-claims-the-work-supports",
+              "kind": "always",
+              "to": "check-it-is-done-and-keep-it"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 (Turn understanding into something that actually works, and test it against reality), Define the result to produce, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify the person or situation being changed.\n- Describe the starting condition.\n- Describe the intended condition afterward.\n- Identify what must happen between the two.\n- Identify the assumptions on which your approach depends.\n- Identify how success and failure could be observed.\n- Determine whether the result can be delivered with existing knowledge or methods.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "define-the-result-to-produce",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Define the result to produce",
+                  "when": "When the run starts.",
+                  "why": "Fundamental question: How can I turn what I've learned into a real change, and how will I know whether it works? Business question: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify the person or situation being changed.\n- Describe the starting condition.\n- Describe the intended condition afterward.\n- Identify what must happen between the two.\n- Identify the assumptions on which your approach depends.\n- Identify how success and failure could be observed.\n- Determine whether the result can be delivered with existing knowledge or methods.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "define-the-result-to-produce",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 (Turn understanding into something that actually works, and test it against reality), Investigate existing ways of accomplishing the result, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Find methods people already use.\n- Find published research or reliable demonstrations where relevant.\n- Find existing products and services.\n- Determine which approaches already work.\n- Determine what conditions make them work.\n- Determine where they fail.\n- Identify what can be reused.\n- Identify what must be changed.\n- Avoid rebuilding something simply because you would prefer to own it.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "investigate-existing-ways-of-accomplishing-the",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Investigate existing ways of accomplishing the result",
+                  "when": "After 'Define the result to produce', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can I turn what I've learned into a real change, and how will I know whether it works? Business question: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Find methods people already use.\n- Find published research or reliable demonstrations where relevant.\n- Find existing products and services.\n- Determine which approaches already work.\n- Determine what conditions make them work.\n- Determine where they fail.\n- Identify what can be reused.\n- Identify what must be changed.\n- Avoid rebuilding something simply because you would prefer to own it.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "investigate-existing-ways-of-accomplishing-the",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 (Turn understanding into something that actually works, and test it against reality), Develop possible approaches, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- List different ways to accomplish the intended result.\n- Compare doing the work personally with using tools.\n- Compare one-to-one delivery with group or self-service delivery.\n- Consider whether another provider could deliver it.\n- Consider whether a physical item or software is necessary.\n- Identify simpler alternatives.\n- Identify what would need to be created for each option.\n- Compare the expected result and full cost of each.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "develop-possible-approaches",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Develop possible approaches",
+                  "when": "After 'Investigate existing ways of accomplishing the result', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can I turn what I've learned into a real change, and how will I know whether it works? Business question: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- List different ways to accomplish the intended result.\n- Compare doing the work personally with using tools.\n- Compare one-to-one delivery with group or self-service delivery.\n- Consider whether another provider could deliver it.\n- Consider whether a physical item or software is necessary.\n- Identify simpler alternatives.\n- Identify what would need to be created for each option.\n- Compare the expected result and full cost of each.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "develop-possible-approaches",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 (Turn understanding into something that actually works, and test it against reality), Test the underlying method, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify the most important part that might not work.\n- Determine how to test that part directly.\n- Establish the starting condition before the test.\n- Perform the action.\n- Observe what actually changes.\n- Record the outcome.\n- Repeat enough to distinguish a promising result from an isolated occurrence.\n- Check whether other factors could explain the improvement.\n- Identify the conditions where the method succeeds.\n- Identify the conditions where it fails.\n- Correct the method as needed.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "test-the-underlying-method",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test the underlying method",
+                  "when": "After 'Develop possible approaches', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can I turn what I've learned into a real change, and how will I know whether it works? Business question: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify the most important part that might not work.\n- Determine how to test that part directly.\n- Establish the starting condition before the test.\n- Perform the action.\n- Observe what actually changes.\n- Record the outcome.\n- Repeat enough to distinguish a promising result from an isolated occurrence.\n- Check whether other factors could explain the improvement.\n- Identify the conditions where the method succeeds.\n- Identify the conditions where it fails.\n- Correct the method as needed.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-the-underlying-method",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 (Turn understanding into something that actually works, and test it against reality), Test whether people want the result, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nThis can happen before, during, or after testing technical delivery, depending on what is already known.\n- Show people what the approach could accomplish.\n- Explain the result using language they understand.\n- Observe their questions and objections.\n- Determine whether they want the result for themselves.\n- Find out what they currently do instead.\n- Compare the proposed improvement against the alternatives.\n- Offer a meaningful next step.\n- Observe whether they take it.\n- If appropriate, test actual purchasing commitments.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "test-whether-people-want-the-result",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test whether people want the result",
+                  "when": "After 'Test the underlying method', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can I turn what I've learned into a real change, and how will I know whether it works? Business question: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nThis can happen before, during, or after testing technical delivery, depending on what is already known.\n- Show people what the approach could accomplish.\n- Explain the result using language they understand.\n- Observe their questions and objections.\n- Determine whether they want the result for themselves.\n- Find out what they currently do instead.\n- Compare the proposed improvement against the alternatives.\n- Offer a meaningful next step.\n- Observe whether they take it.\n- If appropriate, test actual purchasing commitments.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-whether-people-want-the-result",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 (Turn understanding into something that actually works, and test it against reality), Build the smallest complete version that can deliver value, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify what must be included.\n- Identify what can be omitted.\n- Identify what can initially be done manually.\n- Identify what can use existing equipment or software.\n- Make the product or service usable.\n- Make instructions understandable.\n- Make the promised outcome measurable.\n- Deliver it to a small number of suitable users.\n- Observe what happens.\n- Fix problems preventing successful use.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "build-the-smallest-complete-version-that-can",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build the smallest complete version that can deliver value",
+                  "when": "After 'Test whether people want the result', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can I turn what I've learned into a real change, and how will I know whether it works? Business question: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify what must be included.\n- Identify what can be omitted.\n- Identify what can initially be done manually.\n- Identify what can use existing equipment or software.\n- Make the product or service usable.\n- Make instructions understandable.\n- Make the promised outcome measurable.\n- Deliver it to a small number of suitable users.\n- Observe what happens.\n- Fix problems preventing successful use.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-the-smallest-complete-version-that-can",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 (Turn understanding into something that actually works, and test it against reality), Test different conditions, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Does it work for different suitable people?\n- Does it work without you personally assisting every time?\n- Does it work when users make predictable mistakes?\n- Does it work when circumstances change?\n- Does it continue working after repeated use?\n- What does it cost each time?\n- What happens when it fails?\n- Can the failure be detected and corrected?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "test-different-conditions",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test different conditions",
+                  "when": "After 'Build the smallest complete version that can deliver value', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can I turn what I've learned into a real change, and how will I know whether it works? Business question: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Does it work for different suitable people?\n- Does it work without you personally assisting every time?\n- Does it work when users make predictable mistakes?\n- Does it work when circumstances change?\n- Does it continue working after repeated use?\n- What does it cost each time?\n- What happens when it fails?\n- Can the failure be detected and corrected?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-different-conditions",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 (Turn understanding into something that actually works, and test it against reality), Make only claims the work supports, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- List the outcomes actually observed.\n- State the circumstances under which they occurred.\n- Distinguish demonstrations from proven repeatable results.\n- Distinguish what you expect from what has happened.\n- Remove unsupported promises.\n- Identify what additional evidence would justify stronger claims.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "make-only-claims-the-work-supports",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make only claims the work supports",
+                  "when": "After 'Test different conditions', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How can I turn what I've learned into a real change, and how will I know whether it works? Business question: What product, service, method, or experience can actually deliver the outcome people want, and what evidence demonstrates that it does?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- List the outcomes actually observed.\n- State the circumstances under which they occurred.\n- Distinguish demonstrations from proven repeatable results.\n- Distinguish what you expect from what has happened.\n- Remove unsupported promises.\n- Identify what additional evidence would justify stronger claims.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-only-claims-the-work-supports",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 5 completion check, and the Needle Mover rule, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "Completion check: You have real evidence that the method or product can deliver the result under identifiable conditions. When that evidence is incomplete, you know precisely what remains untested.\nKeep each answered line, its answer, its evidence and when it was asked wherever the person keeps this pursuit's rows, in that store's own way, so the next run starts from it.\nSay what the evidence now says matters most next, and why.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:make-it-work-and-test-it-against-reality"
+                  ],
+                  "step_id": "check-it-is-done-and-keep-it",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check it is done, keep what was found, and choose what is next",
+                  "when": "After every other step, or when the person stops this run.",
+                  "why": "One rule governs every part: what is the most important thing worth accomplishing next, and what is the best way to accomplish it? Do it. Check what actually happened. Use what you learned to decide what matters next. This is an area to account for, not a waiting room in a line: run it whenever it deserves attention."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Completion check: You have real evidence that the method or product can deliver the result under identifiable conditions. When that evidence is incomplete, you know precisely what remains untested.\nKeep each answered line, its answer, its evidence and when it was asked wherever the person keeps this pursuit's rows, in that store's own way, so the next run starts from it.\nSay what the evidence now says matters most next, and why.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-it-is-done-and-keep-it",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "product-idea",
+                        "course-idea",
+                        "app-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make it work and test it against reality",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-it-work-and-test-it-against-reality",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-it-work-and-test-it-against-reality",
+                  "condition": "a part asks to make it work and test it against reality"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "define-the-result-to-produce"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

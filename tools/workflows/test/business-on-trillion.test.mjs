@@ -1,18 +1,21 @@
-// tools/workflows: the business-setup meta-workflow (rows read from the published recipes)
 // tools/workflows: the business-setup meta-workflow (workflow:set-up-a-business-on-the-account) and its stage recipes.
 // Every stage passes the strict step anatomy; every stage the parent starts exists; every workflow id a step names is
 // shipped here or already in the public recipes; the parent's tool list is the set of tool ids the stages name; and no
-// step uses a phrase that leaves a choice open or names a private identifier.
+// step uses a phrase that leaves a choice open or names a private identifier. Read from the recipe files (publicRecipes;
+// each is rendered from its workflow row); a step's words are its asked step's (read-data/asked-steps.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { recipeProblems, CHECK_VOCABULARY } from '../read-data/recipe-problems.mjs';
 import { publicRecipes } from '../read-data/public-recipes.mjs';
+import { askedSteps } from '../read-data/asked-steps.mjs';
 
 // The banana-level anatomy every step must carry (L082): the text fields, the references, a position, the submit
 // object, and a good_answer with a Passes and a Fails example. Written out here so the test does not depend on a
 // validator option that is not yet committed.
 const TEXT_FIELDS = ['when', 'do', 'done_when', 'if_missing', 'why'];
+// The anatomy is owed by a step someone answers; a step a program answers (a name of the form family:rest, such as
+// tool:... or wake:arrive) is answered by what it names, as the recipe check holds (recipe-problems.mjs toolNamed).
+const answeredBySomeone = step => !/^[a-z][a-z0-9-]*:\S+$/.test(String(step.name));
 const anatomyProblems = (step, name) => {
   const problems = [];
   for (const field of TEXT_FIELDS) if (typeof step[field] !== 'string' || step[field].trim() === '') problems.push(`${name}.${field}`);
@@ -42,37 +45,37 @@ const BUNDLE = [
   'workflow:set-up-brand-and-branded-emails',
   'workflow:take-payments-with-stripe',
 ];
-const published = JSON.parse(readFileSync(new URL('../recipes/workflows.json', import.meta.url), 'utf8')).records.map(record => record.payload);
-const recipes = published.filter(recipe => BUNDLE.includes(recipe.id));
+const all = publicRecipes();
+const recipes = all.filter(recipe => BUNDLE.includes(recipe.id));
 const parent = recipes.find(recipe => recipe.id === 'workflow:set-up-a-business-on-the-account');
-// Every shipped recipe, the hand-made recipe files as well as workflows.json (send-each-post-at-its-time is one).
-const shipped = new Set(publicRecipes().map(recipe => recipe.id));
+// Every shipped recipe (send-each-post-at-its-time is one).
+const shipped = new Set(all.map(recipe => recipe.id));
 const TOOL = /tool:[a-z0-9][a-z0-9_.:-]*[a-z0-9]/g;
 const WORKFLOW = /workflow:[a-z0-9][a-z0-9-]*[a-z0-9]/g;
 
 test('the meta-workflow and its stages are shipped', () => {
   assert.ok(parent, 'parent recipe present');
-  assert.equal(recipes.length, 18);
+  assert.deepEqual(BUNDLE.filter(id => !recipes.some(recipe => recipe.id === id)), []);
 });
 
 for (const recipe of recipes) {
   test(`${recipe.id} passes the recipe validator and the step anatomy with zero problems`, () => {
     assert.deepEqual(recipeProblems(recipe, CHECK_VOCABULARY), []);
-    assert.deepEqual(recipe.steps.flatMap(step => anatomyProblems(step, `${recipe.id}:${step.id}`)), []);
+    assert.deepEqual(askedSteps(recipe).filter(answeredBySomeone).flatMap(step => anatomyProblems(step, `${recipe.id}:${step.id}`)), []);
   });
 }
 
 test('every stage the parent starts is a business-on-trillion recipe, or a live shipped recipe run by reference', () => {
-  const started = parent.steps.filter(step => step.run_tool?.tool_id === 'tool:run-workflow-definition').map(step => step.run_tool.input.row);
+  const started = askedSteps(parent).filter(step => step.name === 'tool:run-workflow-definition').map(step => step.input.row);
   assert.ok(started.length >= 20, `parent starts ${started.length} stages`);
   const own = new Set(recipes.map(recipe => recipe.id));
-  for (const row of started) assert.ok(own.has(row) || shipped.has(row), `${row} is neither shipped here nor in workflows.json`);
+  for (const row of started) assert.ok(own.has(row) || shipped.has(row), `${row} is neither shipped here nor a workflow row`);
 });
 
 test('every workflow id a step names is a shipped recipe or a business-on-trillion recipe', () => {
   const own = new Set(recipes.map(recipe => recipe.id));
   for (const recipe of recipes) {
-    for (const match of JSON.stringify(recipe.steps).matchAll(WORKFLOW)) {
+    for (const match of JSON.stringify(recipe.definition?.steps ?? recipe.steps).matchAll(WORKFLOW)) {
       const id = match[0];
       if (id === recipe.id) continue;
       assert.ok(own.has(id) || shipped.has(id), `${recipe.id} names ${id}, which is not a known workflow`);
@@ -82,27 +85,30 @@ test('every workflow id a step names is a shipped recipe or a business-on-trilli
 
 test('the parent tool list is exactly the tool ids every business-on-trillion step names (its own list excepted)', () => {
   const named = new Set();
-  for (const recipe of recipes) for (const step of recipe.steps) {
+  for (const recipe of recipes) for (const step of askedSteps(recipe)) {
     if (step.id === 'check-tools-live') continue;
     for (const match of JSON.stringify(step).matchAll(TOOL)) named.add(match[0].slice('tool:'.length));
   }
-  const listText = parent.steps.find(step => step.id === 'check-tools-live').do;
+  const listText = askedSteps(parent).find(step => step.id === 'check-tools-live').do;
   const listed = listText.slice(listText.indexOf('this list: ') + 'this list: '.length, listText.indexOf('. An answer'));
   assert.deepEqual(listed.split(', ').sort(), [...named].sort());
 });
 
 test('no step leaves a choice open or names a private identifier', () => {
   const banned = /use judgement|use judgment|as appropriate|the appropriate place|if needed|etc\.|\/Users\/|ethos/i;
-  for (const recipe of recipes) for (const step of recipe.steps) {
+  for (const recipe of recipes) for (const step of askedSteps(recipe)) {
     assert.doesNotMatch(JSON.stringify(step), banned, `${recipe.id} ${step.id}`);
   }
 });
 
 test('every stage writes its own checklist row, and the parent makes the checklist those rows belong to', () => {
   for (const recipe of recipes.filter(item => item.id !== parent.id)) {
-    const last = recipe.steps[recipe.steps.length - 1];
-    assert.equal(last.id, 'record-the-stage', recipe.id);
-    assert.match(last.do, /setup_stages/, recipe.id);
+    const record = (recipe.definition?.steps ?? recipe.steps).find(step => step.id === 'record-the-stage');
+    assert.ok(record, `${recipe.id} has its record-the-stage step`);
+    // A stage records itself in its own words, or by running the shared block that does (an action step naming its row).
+    const block = record.kind === 'action' ? all.find(item => item.id === record.config.definition_id) : record;
+    assert.ok(block, `${recipe.id} record-the-stage runs ${record.config?.definition_id}, which is a workflow here`);
+    assert.match(JSON.stringify(block), /setup_stages/, recipe.id);
   }
-  assert.match(parent.steps.find(step => step.id === 'make-the-checklist').do, /setup_stages/);
+  assert.match(askedSteps(parent).find(step => step.id === 'make-the-checklist').do, /setup_stages/);
 });

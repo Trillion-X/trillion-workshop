@@ -1,0 +1,357 @@
+{
+  "about": "workflow:method-contact-reality: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:method-contact-reality",
+        "label": "Make contact with reality",
+        "job": "Hold any decision, design or test to contact with reality: assume no limit before investigating it, say what is being optimized before choosing any dimension, describe what happens before naming it, keep your opinion out of the person's words, reconcile disagreeing answers, test against real outcomes with predictions written first and counted in tiers, fold what is learned into the person's life automatically, run the platform's own copy from the marketplace, and improve the method itself every run.",
+        "produces": "The decision, design or test held to what really happens, with proof that it worked.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "request"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 10,
+              "description": "What you are deciding, designing or building, in plain words"
+            }
+          }
+        },
+        "source": {
+          "from": "a decision method",
+          "names": [],
+          "names_private_count": 7
+        },
+        "fires_when": [
+          {
+            "label": "a decision, design or test rests on assumed limits that should be checked against reality",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "decision-to-make",
+                        "claim"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "alignment",
+            "title": "Name the change",
+            "do": "For the request in this run's input: Is that change truth-aligned, worth this person's limited time, and something they have lasting drive for, given who they are? Say what shows each. Stop asking why once the change is one they would pursue however it is achieved, and one more why would not change what they do next.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- alignment-what-is-optimized: What exactly is being optimized for, and for whom, and did the dimensions or metrics come out of understanding the situation rather than a list brought in advance? A good answer: States the one thing being optimized and for whom in plain words, then shows how each dimension or metric used follows from understanding what is happening. A preset list of axes, a framework borrowed from elsewhere or a metric chosen because it is easy to count fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Is that change truth-aligned, worth this person's limited time, and something they have lasting drive for, given who they are? Say what shows each. Stop asking why once the change is one they would pursue however it is achieved, and one more why would not change what they do next."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "alignment-what-is-optimized"
+                  ],
+                  "properties": {
+                    "alignment-what-is-optimized": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What exactly is being optimized for, and for whom, and did the dimensions or metrics come out of understanding the situation rather than a list brought in advance?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "question",
+            "title": "Question every requirement",
+            "do": "For the request in this run's input: List the demands this decision is working under. For each, who set it, and would dropping it make the change less reachable? Keep only the ones that survive.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- question-no-assumed-limits: Before narrowing the options, which limits on what is possible are you assuming, and is each one observed, inferred, inherited or imagined? A good answer: Lists each limit, tradeoff or requirement the leading options take for granted (physical ones included), marks its basis as observed, inferred, inherited or imagined, names the observation that would show it wrong, and drops the ones nothing observed supports. For a broad belief or strategy, runs workflow:question-the-belief-until-it-holds.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "List the demands this decision is working under. For each, who set it, and would dropping it make the change less reachable? Keep only the ones that survive."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "question-no-assumed-limits"
+                  ],
+                  "properties": {
+                    "question-no-assumed-limits": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Before narrowing the options, which limits on what is possible are you assuming, and is each one observed, inferred, inherited or imagined?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "root",
+            "title": "Question every requirement",
+            "do": "For the request in this run's input: Ask why at least three times. Which deepest cause can you change, instead of treating a symptom?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- root-describe-before-naming: Have you described what actually happens, in observable terms, before naming it or choosing its framework? A good answer: Gives the observations first (who does what, what changes, under which conditions it holds and fails), derives the fewest principles they support, shows that derivation, and only then names it; familiar concepts are treated as conclusions to test, and no framework is forced where the evidence does not justify one. Runs workflow:describe-what-happens-before-naming-it for a new or contested subject.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Ask why at least three times. Which deepest cause can you change, instead of treating a symptom?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "root-describe-before-naming"
+                  ],
+                  "properties": {
+                    "root-describe-before-naming": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Have you described what actually happens, in observable terms, before naming it or choosing its framework?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "rule-out",
+            "title": "Delete",
+            "do": "For the request in this run's input: Which options can be ruled out now, and what fact rules each one out? Keep only options no fact has eliminated.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- rule_out-untainted-words: Is anything you are passing on or testing in the person's name coloured by your own opinion? A good answer: Uses the person's exact words wherever their request, prompt or claim is restated or handed to another AI or person, marks every interpretation as yours, and shows that no option was ruled out by your preference rather than by evidence. A research prompt handed to an AI or a person is written with workflow:write-a-research-prompt-without-the-answer-in-it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Which options can be ruled out now, and what fact rules each one out? Keep only options no fact has eliminated."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "rule_out-untainted-words"
+                  ],
+                  "properties": {
+                    "rule_out-untainted-words": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is anything you are passing on or testing in the person's name coloured by your own opinion?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "combine",
+            "title": "Simplify",
+            "do": "For the request in this run's input: What else does this open up when combined with what is already in place? Name the combinations nobody asked for.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- combine-reconcile-divergent-answers: Where several answers to this question exist (other AIs, people, earlier runs), have they been reconciled into one? A good answer: Pulls out each answer's claims, counts independent agreement, names the assumption behind each disagreement, checks disputed claims against a primary source or test, and says what none established, using workflow:combine-several-ai-answers; when only one answer exists, says so.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What else does this open up when combined with what is already in place? Name the combinations nobody asked for."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "combine-reconcile-divergent-answers"
+                  ],
+                  "properties": {
+                    "combine-reconcile-divergent-answers": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Where several answers to this question exist (other AIs, people, earlier runs), have they been reconciled into one?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "automate",
+            "title": "Automate",
+            "do": "For the request in this run's input: Once the change works by hand, which part will repeat, and what should then run by itself? If nothing repeats, say why.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- automate-integrate-without-asking: Does what the person shared or decided get folded into their pursuits, lists, workflows and features automatically, without them directing each step? A good answer: Names each place it is integrated into on its own (a pursuit, a list row, a workflow, a rule or schedule) and how the person is told what changed; nothing is left as a note the person must act on to take effect.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Once the change works by hand, which part will repeat, and what should then run by itself? If nothing repeats, say why."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "automate-integrate-without-asking"
+                  ],
+                  "properties": {
+                    "automate-integrate-without-asking": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does what the person shared or decided get folded into their pursuits, lists, workflows and features automatically, without them directing each step?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "production",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What real thing must change, how will the change get there, and what fresh look will show it happened?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- production-dogfood-from-marketplace: Does the platform's own copy of this run from the same marketplace workflow or tool everyone else gets, rather than hardcoded beside it? A good answer: Names the published workflow or tool and shows the platform's own use calling it; a hardcoded copy, a private-only workflow or a method that lives only in instructions fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What real thing must change, how will the change get there, and what fresh look will show it happened?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "production-dogfood-from-marketplace"
+                  ],
+                  "properties": {
+                    "production-dogfood-from-marketplace": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does the platform's own copy of this run from the same marketplace workflow or tool everyone else gets, rather than hardcoded beside it?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "proof",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What will show success, what will show failure, and what will you do if it fails? Say how the result will be checked independently (by asking the person, or by reading a public page), and the date it will be checked.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- proof-predictions-first-in-tiers: Were predictions written before anything was observed, and are outcomes counted in tiers from real people and real data against a fixed baseline? A good answer: Names the predictions and when they were written, counts real outcomes in tiers (exposure, first action, repeat after a real cycle, economics) against the way it is done today, and counts an early signal only once it has predicted a later outcome it was not fitted to. A demo, mockup, simulation or a single headline number fails. Runs workflow:possibility-to-proof when a real test is needed.\n- proof-improve-the-method: What did this run change in the method itself, and what evidence shows the next run starts better? A good answer: Names the step, check or workflow of the method that this run changed (or why none needed changing), with the evidence for it, and redoes any research that rested on an understanding that has since been corrected. Applying the same method again without improving it is not an answer.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What will show success, what will show failure, and what will you do if it fails? Say how the result will be checked independently (by asking the person, or by reading a public page), and the date it will be checked."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "proof-predictions-first-in-tiers",
+                    "proof-improve-the-method"
+                  ],
+                  "properties": {
+                    "proof-predictions-first-in-tiers": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Were predictions written before anything was observed, and are outcomes counted in tiers from real people and real data against a fixed baseline?"
+                    },
+                    "proof-improve-the-method": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What did this run change in the method itself, and what evidence shows the next run starts better?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-decision-design-or-test-rests-on-assumed-limits-that-should-be-checked-against-reality",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:method-contact-reality",
+                  "condition": "a decision, design or test rests on assumed limits that should be checked against reality"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "alignment"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

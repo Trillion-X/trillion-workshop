@@ -1,0 +1,940 @@
+{
+  "about": "workflow:make-static-ads-one-change-at-a-time: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:40.630Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-static-ads-one-change-at-a-time",
+        "label": "Make static ads and test one change at a time",
+        "job": "Builds a reusable template for image ads around one message, makes variations that change only one element, and compares them on cost and clicks. For anyone who needs cheap, fast ads to test.",
+        "produces": "A reusable template, a set of variations each differing in one element, and a comparison of cost per customer, click rate and cost per click.",
+        "source": {
+          "from": "Fraser Cottrell's method, from 37 videos (121, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "message",
+              "kind": "always",
+              "to": "image"
+            },
+            {
+              "from": "image",
+              "kind": "always",
+              "to": "proof"
+            },
+            {
+              "from": "proof",
+              "kind": "always",
+              "to": "template"
+            },
+            {
+              "from": "template",
+              "kind": "always",
+              "to": "variations"
+            },
+            {
+              "from": "variations",
+              "kind": "always",
+              "to": "compare"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 37 videos (121 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=1FpqxqbHxVQ https://www.youtube.com/watch?v=20xvM5AoJRg https://www.youtube.com/watch?v=2BrGawWj1aI"
+                  ],
+                  "checks": [],
+                  "do": "Choose one core message and one product or variant that sells best from internal sales or customer feedback. Use the features customers actually mention. Build every variation around the same message, so testing is efficient. A clear headline, one main benefit and a call to action keep cost low.",
+                  "done_when": "One message and one product are written with the evidence they sell.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Message: three-blade comfort; product: top seller (41 percent of sales)'. Fails: 'our brand'.",
+                  "handoff": "work",
+                  "if_missing": "If no sales data, use the most-quoted benefit in reviews.",
+                  "part_of": [
+                    "workflow:make-static-ads-one-change-at-a-time"
+                  ],
+                  "step_id": "message",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose one core message and the product proven to sell",
+                  "when": "Static ads are wanted.",
+                  "why": "Fraser Cottrell's method, from 37 videos: One message across variations makes the result readable."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose one core message and one product or variant that sells best from internal sales or customer feedback. Use the features customers actually mention. Build every variation around the same message, so testing is efficient. A clear headline, one main benefit and a call to action keep cost low.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "message",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 37 videos (121 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=1FpqxqbHxVQ https://www.youtube.com/watch?v=20xvM5AoJRg https://www.youtube.com/watch?v=2BrGawWj1aI"
+                  ],
+                  "checks": [],
+                  "do": "Use a real product photo in an everyday setting, or an AI picture made from a real product photo, with colour or an unusual element that stands out in light and dark feeds. Make it skimmable in under a second with large clear text. Ads that look native to a feed (casual fonts, simple layout) feel less like ads. Show tangible benefits and what is included. A before and after is used only if the change is real.",
+                  "done_when": "One image exists and a viewer reading says what it shows in one second.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'All six soaps held in one hand, shot on a phone, headline readable at arm's length'. Fails: cluttered.",
+                  "handoff": "work",
+                  "if_missing": "If no image can be made, use a plain product photo.",
+                  "part_of": [
+                    "workflow:make-static-ads-one-change-at-a-time"
+                  ],
+                  "step_id": "image",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make an image that stops the scroll, honest to the product",
+                  "when": "The message is chosen.",
+                  "why": "Fraser Cottrell's method, from 37 videos: Simple clear images won against complex ones in tests."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use a real product photo in an everyday setting, or an AI picture made from a real product photo, with colour or an unusual element that stands out in light and dark feeds. Make it skimmable in under a second with large clear text. Ads that look native to a feed (casual fonts, simple layout) feel less like ads. Show tangible benefits and what is included. A before and after is used only if the change is real.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "image",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 37 videos (121 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=1FpqxqbHxVQ https://www.youtube.com/watch?v=20xvM5AoJRg https://www.youtube.com/watch?v=2BrGawWj1aI"
+                  ],
+                  "checks": [],
+                  "do": "Add social proof: a customer quote copied unedited, a rating with count, or a trust badge. Answer price and trust objections, for example by breaking cost into a daily figure, and add a guarantee to cut risk. Use direct customer quotes as headlines where they fit.",
+                  "done_when": "Proof and the main objection answer are on the ad.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Quote from review 12, rating 4.8 from 1,200, guarantee line'. Fails: 'Don't just take my word for it'.",
+                  "handoff": "work",
+                  "if_missing": "If no real proof exists, write that and do not invent it.",
+                  "part_of": [
+                    "workflow:make-static-ads-one-change-at-a-time"
+                  ],
+                  "step_id": "proof",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add proof and answer the main objection",
+                  "when": "The image is made.",
+                  "why": "Fraser Cottrell's method, from 37 videos: Vague trust claims convert less than concrete proof."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add social proof: a customer quote copied unedited, a rating with count, or a trust badge. Answer price and trust objections, for example by breaking cost into a daily figure, and add a guarantee to cut risk. Use direct customer quotes as headlines where they fit.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "proof",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 37 videos (121 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=1FpqxqbHxVQ https://www.youtube.com/watch?v=20xvM5AoJRg https://www.youtube.com/watch?v=2BrGawWj1aI"
+                  ],
+                  "checks": [],
+                  "do": "Put the image and text in a template with separate layers and, for AI, a prompt with placeholders for colours and all copy, so a new ad takes minutes. Keep the same background, font and layout across variations so only the copy changes.",
+                  "done_when": "A template exists and a new variation was made from it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: template with image, headline, quote and button layers; variation made in 5 minutes. Fails: each ad drawn from scratch.",
+                  "handoff": "work",
+                  "if_missing": "If no tool is available, write the layout as a list of parts.",
+                  "part_of": [
+                    "workflow:make-static-ads-one-change-at-a-time"
+                  ],
+                  "step_id": "template",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build a template with reusable layers",
+                  "when": "The first ad works.",
+                  "why": "Fraser Cottrell's method, from 37 videos: Reuse is what makes many tests cheap."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put the image and text in a template with separate layers and, for AI, a prompt with placeholders for colours and all copy, so a new ad takes minutes. Keep the same background, font and layout across variations so only the copy changes.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "template",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 37 videos (121 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=1FpqxqbHxVQ https://www.youtube.com/watch?v=20xvM5AoJRg https://www.youtube.com/watch?v=2BrGawWj1aI"
+                  ],
+                  "checks": [],
+                  "do": "Make several variations and change only one element in each, such as headline or copy, keeping everything else identical. Treat every ad as a test that generates data, win or lose.",
+                  "done_when": "Each variation lists the one element it changes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'A: headline 1. B: headline 2. Same image, copy, button'. Fails: B changes headline and image.",
+                  "handoff": "work",
+                  "if_missing": "If two things must change, make two tests.",
+                  "part_of": [
+                    "workflow:make-static-ads-one-change-at-a-time"
+                  ],
+                  "step_id": "variations",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make variations that change one element only",
+                  "when": "A template exists.",
+                  "why": "Fraser Cottrell's method, from 37 videos: Only a single change shows what caused the difference."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make several variations and change only one element in each, such as headline or copy, keeping everything else identical. Treat every ad as a test that generates data, win or lose.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "variations",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 37 videos (121 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=1FpqxqbHxVQ https://www.youtube.com/watch?v=20xvM5AoJRg https://www.youtube.com/watch?v=2BrGawWj1aI"
+                  ],
+                  "checks": [],
+                  "do": "Run the variations and compare cost per customer, click rate and cost per click. Write what failed and what worked as a reusable insight, and what matters most to try next. Keep it where the person keeps ad learnings, in that store's own way.",
+                  "done_when": "A comparison with a named winner and the lesson is written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'B won: cost per customer 20 percent lower; lesson: numbers in headline'. Fails: 'B looked better'.",
+                  "handoff": "work",
+                  "if_missing": "If the difference is small or spend is low, say it is not decided.",
+                  "part_of": [
+                    "workflow:make-static-ads-one-change-at-a-time"
+                  ],
+                  "step_id": "compare",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Compare on cost, clicks and cost per click, then record",
+                  "when": "The variations have run.",
+                  "why": "Fraser Cottrell's method, from 37 videos: The lesson carries to the next ad."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run the variations and compare cost per customer, click rate and cost per click. Write what failed and what worked as a reusable insight, and what matters most to try next. Keep it where the person keeps ad learnings, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "compare",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "ad-to-make",
+                        "variation-to-test"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make static ads and test one change at a time",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-static-ads-and-test-one-change-at-a-time",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-static-ads-one-change-at-a-time",
+                  "condition": "a part asks to make static ads and test one change at a time"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "message"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

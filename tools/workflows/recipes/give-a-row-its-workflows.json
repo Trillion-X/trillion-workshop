@@ -1,0 +1,654 @@
+{
+  "about": "workflow:give-a-row-its-workflows: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.519Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:give-a-row-its-workflows",
+        "label": "Give a kept row the workflows that do its work",
+        "job": "Reads a kept row, finds existing workflows that cover each part of its job, makes a workflow for any uncovered part, and writes the answer back on the row. For anyone with rows that describe work but name no way to do it.",
+        "produces": "For the row: its job and parts, the existing workflows that cover each part, a new workflow for any part nothing covers, the row read back naming its workflows, and a record of what was covered, what was made and what is still open.",
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:give-a-row-its-workflows, workflow_step recipe like '%\"give-a-row-its-workflows\"%' (4, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-row-and-break-it-into-parts",
+              "kind": "always",
+              "to": "find-the-workflows-that-already-do-it"
+            },
+            {
+              "from": "find-the-workflows-that-already-do-it",
+              "kind": "always",
+              "to": "make-a-workflow-for-what-nothing-does-yet"
+            },
+            {
+              "from": "make-a-workflow-for-what-nothing-does-yet",
+              "kind": "always",
+              "to": "say-on-the-row-which-workflows-do-it"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:give-a-row-its-workflows, workflow_step recipe like '%\"give-a-row-its-workflows\"%' (4 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Read the row itself, never from its id alone. Say what kind of row it is, what job it is for in plain words, and break it into the parts a workflow would have to do: each thing the row says to make, check, wait for or decide. Note what the row already names as its workflows.",
+                  "done_when": "The row's job and every part it needs done are written, read from the row itself.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a format row's parts are script, voice, beats, render, check, each from its own fields. Fails: one part 'make the thing'.",
+                  "if_missing": "If the row cannot be read, stop and name it.",
+                  "part_of": [
+                    "workflow:give-a-row-its-workflows"
+                  ],
+                  "step_id": "read-the-row-and-break-it-into-parts",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the row and break it into parts",
+                  "when": "A row of the person's (a format, a template, a how-to, a learned process, a call to make, a pie to bake) is named, or arrives.",
+                  "why": "A workflow is chosen or made for what the row really needs; reading first keeps it from being one for a different row."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the row itself, never from its id alone. Say what kind of row it is, what job it is for in plain words, and break it into the parts a workflow would have to do: each thing the row says to make, check, wait for or decide. Note what the row already names as its workflows.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-row-and-break-it-into-parts",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:give-a-row-its-workflows, workflow_step recipe like '%\"give-a-row-its-workflows\"%' (4 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Look for workflows that already do the row's job before making any: choose by the row's job and parts in meaning, and look through the workflows the person holds for ones whose job does the same. For each fit, name the parts it covers. Keep only workflows that exist.",
+                  "done_when": "Every part is either covered by an existing workflow or listed as uncovered.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a row whose parts are write, record, cut and check finds, for each part, a workflow whose job is that part, and names which parts each covers. Fails: a fit that covers a part the row does not have.",
+                  "if_missing": "If the chooser cannot run, search the person's workflows by the row's job words and say the chooser was not used.",
+                  "part_of": [
+                    "workflow:give-a-row-its-workflows"
+                  ],
+                  "step_id": "find-the-workflows-that-already-do-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the workflows that already do it",
+                  "when": "The row and its parts are read.",
+                  "why": "Many workflows already exist; making a new one for a job one already does splits the tree."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Look for workflows that already do the row's job before making any: choose by the row's job and parts in meaning, and look through the workflows the person holds for ones whose job does the same. For each fit, name the parts it covers. Keep only workflows that exist.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-the-workflows-that-already-do-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:give-a-row-its-workflows, workflow_step recipe like '%\"give-a-row-its-workflows\"%' (4 rows)"
+                  ],
+                  "checks": [],
+                  "do": "For the uncovered parts make one workflow with a title, the job it does, when it fires, the input it needs and the row it came from, and one step per part, each with what to do, when, what done looks like, a good answer, what to do if something is missing, why, and where it came from. Write it, then read it back. When the row's text is long, turn it into steps first. When nothing is uncovered, hand back that nothing was made.",
+                  "done_when": "Every uncovered part is a step of a workflow that now exists and was read back.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a pie recipe row gets a workflow with steps mix, rest, bake, cool, each with a check. Fails: one step 'bake the pie'.",
+                  "if_missing": "If a part needs an ability that does not exist, still write the step naming what it needs and record the missing ability as a gap.",
+                  "part_of": [
+                    "workflow:give-a-row-its-workflows"
+                  ],
+                  "step_id": "make-a-workflow-for-what-nothing-does-yet",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make a workflow for what nothing does yet",
+                  "when": "Some parts are uncovered.",
+                  "why": "A row with a part no workflow does would be refused by every step that chooses it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the uncovered parts make one workflow with a title, the job it does, when it fires, the input it needs and the row it came from, and one step per part, each with what to do, when, what done looks like, a good answer, what to do if something is missing, why, and where it came from. Write it, then read it back. When the row's text is long, turn it into steps first. When nothing is uncovered, hand back that nothing was made.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-a-workflow-for-what-nothing-does-yet",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:give-a-row-its-workflows, workflow_step recipe like '%\"give-a-row-its-workflows\"%' (4 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Write on the row, in the field the person's rows use to say how they are done, the workflows found and made: one as text, several as a list. Read the row first and write its whole value back with only that field changed, then read it back and hand back what the field now holds. Record what was found (which parts were covered by existing workflows, which were made) and what now matters most (any gap still open). Do not choose what runs next.",
+                  "done_when": "The row read back names its workflows, and the record states what was covered, what was made and what is still open.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: read back holds the map-explainer workflow, with no gap open. Fails: the workflow named in prose in another field.",
+                  "if_missing": "If the write is refused because the row's kind has no such field, add the field to that kind's definition and write again.",
+                  "part_of": [
+                    "workflow:give-a-row-its-workflows"
+                  ],
+                  "step_id": "say-on-the-row-which-workflows-do-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say on the row which workflows do it",
+                  "when": "Every part is covered.",
+                  "why": "A row that carries its own workflows lets any step that picks the row run them without naming it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write on the row, in the field the person's rows use to say how they are done, the workflows found and made: one as text, several as a list. Read the row first and write its whole value back with only that field changed, then read it back and hand back what the field now holds. Record what was found (which parts were covered by existing workflows, which were made) and what now matters most (any gap still open). Do not choose what runs next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "say-on-the-row-which-workflows-do-it",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "process-to-document",
+                        "capability-gap"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to give a kept row the workflows that do its work",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-give-a-kept-row-the-workflows-that-do-its-work",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:give-a-row-its-workflows",
+                  "condition": "a part asks to give a kept row the workflows that do its work"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-row-and-break-it-into-parts"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

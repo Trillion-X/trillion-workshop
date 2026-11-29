@@ -14401,6 +14401,14 @@
    "at": "/opt/refuse-requests-to-private-addresses"
   },
   {
+   "package": "render-a-workflow-file-from-its-row",
+   "paths": [
+    "read-data/input-bindings.mjs",
+    "read-data/render.mjs"
+   ],
+   "at": "/opt/render-a-workflow-file-from-its-row"
+  },
+  {
    "package": "require-that-a-workflow-steps-ai-answer-comes",
    "paths": [
     "src/workflow-actor-policy.mjs"
@@ -40106,6 +40114,14 @@
    "at": "/opt/refuse-requests-to-private-addresses"
   },
   {
+   "package": "render-a-workflow-file-from-its-row",
+   "paths": [
+    "read-data/input-bindings.mjs",
+    "read-data/render.mjs"
+   ],
+   "at": "/opt/render-a-workflow-file-from-its-row"
+  },
+  {
    "package": "require-that-a-workflow-steps-ai-answer-comes",
    "paths": [
     "src/workflow-actor-policy.mjs"
@@ -45644,6 +45660,14 @@
    "at": "/opt/record-log"
   },
   {
+   "package": "render-a-workflow-file-from-its-row",
+   "paths": [
+    "read-data/input-bindings.mjs",
+    "read-data/render.mjs"
+   ],
+   "at": "/opt/render-a-workflow-file-from-its-row"
+  },
+  {
    "package": "require-that-a-workflow-steps-ai-answer-comes",
    "paths": [
     "src/workflow-actor-policy.mjs"
@@ -46669,6 +46693,14 @@
    "at": "/opt/refuse-requests-to-private-addresses"
   },
   {
+   "package": "render-a-workflow-file-from-its-row",
+   "paths": [
+    "read-data/input-bindings.mjs",
+    "read-data/render.mjs"
+   ],
+   "at": "/opt/render-a-workflow-file-from-its-row"
+  },
+  {
    "package": "require-that-a-workflow-steps-ai-answer-comes",
    "paths": [
     "src/workflow-actor-policy.mjs"
@@ -47416,6 +47448,14 @@
     "public-address.mjs"
    ],
    "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "render-a-workflow-file-from-its-row",
+   "paths": [
+    "read-data/input-bindings.mjs",
+    "read-data/render.mjs"
+   ],
+   "at": "/opt/render-a-workflow-file-from-its-row"
   },
   {
    "package": "require-that-a-workflow-steps-ai-answer-comes",
@@ -49995,6 +50035,14 @@
     "public-address.mjs"
    ],
    "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "render-a-workflow-file-from-its-row",
+   "paths": [
+    "read-data/input-bindings.mjs",
+    "read-data/render.mjs"
+   ],
+   "at": "/opt/render-a-workflow-file-from-its-row"
   },
   {
    "package": "require-that-a-workflow-steps-ai-answer-comes",
@@ -61913,6 +61961,14 @@
    "at": "/opt/refuse-requests-to-private-addresses"
   },
   {
+   "package": "render-a-workflow-file-from-its-row",
+   "paths": [
+    "read-data/input-bindings.mjs",
+    "read-data/render.mjs"
+   ],
+   "at": "/opt/render-a-workflow-file-from-its-row"
+  },
+  {
    "package": "require-that-a-workflow-steps-ai-answer-comes",
    "paths": [
     "src/workflow-actor-policy.mjs"
@@ -62331,6 +62387,14 @@
     "public-address.mjs"
    ],
    "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "render-a-workflow-file-from-its-row",
+   "paths": [
+    "read-data/input-bindings.mjs",
+    "read-data/render.mjs"
+   ],
+   "at": "/opt/render-a-workflow-file-from-its-row"
   },
   {
    "package": "require-that-a-workflow-steps-ai-answer-comes",

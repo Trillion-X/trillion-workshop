@@ -1,0 +1,804 @@
+{
+  "about": "workflow:raise-prices-and-keep-the-customers-worth-keeping: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:35.070Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:raise-prices-and-keep-the-customers-worth-keeping",
+        "label": "Raise prices and keep the customers worth keeping",
+        "job": "Works out what a price rise does to profit, adds value so it can be justified, writes the notice, and lets the rise filter out low-value customers. For an owner who underprices.",
+        "produces": "The profit effect of the rise, the value added, a written notice, the help offered to those who cannot pay, and the results after the change.",
+        "source": {
+          "from": "Alex Hormozi's method, from 42 videos (93, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "work-out-the-profit-effect",
+              "kind": "always",
+              "to": "add-value-first"
+            },
+            {
+              "from": "add-value-first",
+              "kind": "always",
+              "to": "write-the-notice"
+            },
+            {
+              "from": "write-the-notice",
+              "kind": "always",
+              "to": "let-it-filter"
+            },
+            {
+              "from": "let-it-filter",
+              "kind": "always",
+              "to": "measure-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 42 videos (93 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%raise%price%' or lower(statement) like '%raising prices%' or lower(statement) like '%price increase%' or lower(statement) like '%doubling the price%'; quotes: https://www.youtube.com/watch?v=Gy-RmpRif-I https://www.youtube.com/watch?v=F3NyhOtRpOE https://www.youtube.com/watch?v=k-3PoOT4vOM https://www.youtube.com/watch?v=BZQtuK-ucDM https://www.youtube.com/watch?v=t9Vv7rK-4Jc",
+                    "https://www.youtube.com/watch?v=oRMG_HpOAN4"
+                  ],
+                  "checks": [],
+                  "do": "With the same offer and the same cost, the extra price is pure profit. Compute profit at the new price if some customers leave: for example, losing a third of customers while tripling the price. Find how many can leave before profit falls.",
+                  "done_when": "The break-even share of customers who can leave, with the arithmetic.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Price 100 to 150: profit holds if fewer than 33 percent leave.",
+                  "handoff": "work",
+                  "if_missing": "If costs per customer differ, use the average and say so.",
+                  "part_of": [
+                    "workflow:raise-prices-and-keep-the-customers-worth-keeping"
+                  ],
+                  "step_id": "work-out-the-profit-effect",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Work out what the rise does to profit",
+                  "when": "Someone considers a price rise.",
+                  "why": "Alex Hormozi's method, from 42 videos: A small loss of customers at a higher price often earns more."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "With the same offer and the same cost, the extra price is pure profit. Compute profit at the new price if some customers leave: for example, losing a third of customers while tripling the price. Find how many can leave before profit falls.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "work-out-the-profit-effect",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 42 videos (93 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%raise%price%' or lower(statement) like '%raising prices%' or lower(statement) like '%price increase%' or lower(statement) like '%doubling the price%'; quotes: https://www.youtube.com/watch?v=Gy-RmpRif-I https://www.youtube.com/watch?v=F3NyhOtRpOE https://www.youtube.com/watch?v=k-3PoOT4vOM https://www.youtube.com/watch?v=BZQtuK-ucDM https://www.youtube.com/watch?v=t9Vv7rK-4Jc",
+                    "https://www.youtube.com/watch?v=7TmfdhOwIzU",
+                    "https://www.youtube.com/watch?v=LVM89ik-7Kw"
+                  ],
+                  "checks": [],
+                  "do": "Imagine offering the product at ten times the price and list what you would add. Pick additions that cost little and are worth much, and write them. The price rise should come with a better offer.",
+                  "done_when": "At least three additions, each with cost to you and value to the customer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Monthly review call, a checklist, priority replies.",
+                  "handoff": "work",
+                  "if_missing": "If nothing can be added, say what you would stand behind instead.",
+                  "part_of": [
+                    "workflow:raise-prices-and-keep-the-customers-worth-keeping"
+                  ],
+                  "step_id": "add-value-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add value so the new price is fair",
+                  "when": "The break-even is known.",
+                  "why": "Alex Hormozi's method, from 42 videos: Price is judged against value, not cost."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Imagine offering the product at ten times the price and list what you would add. Pick additions that cost little and are worth much, and write them. The price rise should come with a better offer.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-value-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 42 videos (93 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%raise%price%' or lower(statement) like '%raising prices%' or lower(statement) like '%price increase%' or lower(statement) like '%doubling the price%'; quotes: https://www.youtube.com/watch?v=Gy-RmpRif-I https://www.youtube.com/watch?v=F3NyhOtRpOE https://www.youtube.com/watch?v=k-3PoOT4vOM https://www.youtube.com/watch?v=BZQtuK-ucDM https://www.youtube.com/watch?v=t9Vv7rK-4Jc",
+                    "https://www.youtube.com/watch?v=QTZsh3BgOwY",
+                    "https://www.youtube.com/watch?v=oRMG_HpOAN4"
+                  ],
+                  "checks": [],
+                  "do": "Do not send a blunt \"we are raising prices\" email. Remind customers of everything they already receive and what you invest. Frame the rise as a commitment to future improvement and tie it to a promise you keep. Close with a postscript that gives perspective: the rise is small next to the value. Offer help to customers who cannot afford the new price.",
+                  "done_when": "A written notice containing the value reminder, the future promise, the postscript and the offer of help.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Letter draft with all four parts.",
+                  "handoff": "work",
+                  "if_missing": "If customers are many, write one notice and a short version.",
+                  "part_of": [
+                    "workflow:raise-prices-and-keep-the-customers-worth-keeping"
+                  ],
+                  "step_id": "write-the-notice",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the notice",
+                  "when": "Additions are chosen.",
+                  "why": "Alex Hormozi's method, from 42 videos: Backlash comes from how the rise is told."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do not send a blunt \"we are raising prices\" email. Remind customers of everything they already receive and what you invest. Frame the rise as a commitment to future improvement and tie it to a promise you keep. Close with a postscript that gives perspective: the rise is small next to the value. Offer help to customers who cannot afford the new price.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-notice",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 42 videos (93 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%raise%price%' or lower(statement) like '%raising prices%' or lower(statement) like '%price increase%' or lower(statement) like '%doubling the price%'; quotes: https://www.youtube.com/watch?v=Gy-RmpRif-I https://www.youtube.com/watch?v=F3NyhOtRpOE https://www.youtube.com/watch?v=k-3PoOT4vOM https://www.youtube.com/watch?v=BZQtuK-ucDM https://www.youtube.com/watch?v=t9Vv7rK-4Jc"
+                  ],
+                  "checks": [],
+                  "do": "Send the notice. Expect some low-value or difficult customers to leave; this is a filter, not a failure. Talk directly to those who raise the help offer.",
+                  "done_when": "It is sent with a date and the number of customers who received it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Sent 3 Dec to 120 customers.",
+                  "handoff": "work",
+                  "if_missing": "If customers need a longer warning, set the effective date later.",
+                  "part_of": [
+                    "workflow:raise-prices-and-keep-the-customers-worth-keeping"
+                  ],
+                  "step_id": "let-it-filter",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send it and expect the filter",
+                  "when": "The notice is ready.",
+                  "why": "Alex Hormozi's method, from 42 videos: The ones who stay are the ones the business serves best."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send the notice. Expect some low-value or difficult customers to leave; this is a filter, not a failure. Talk directly to those who raise the help offer.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "let-it-filter",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 42 videos (93 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%raise%price%' or lower(statement) like '%raising prices%' or lower(statement) like '%price increase%' or lower(statement) like '%doubling the price%'; quotes: https://www.youtube.com/watch?v=Gy-RmpRif-I https://www.youtube.com/watch?v=F3NyhOtRpOE https://www.youtube.com/watch?v=k-3PoOT4vOM https://www.youtube.com/watch?v=BZQtuK-ucDM https://www.youtube.com/watch?v=t9Vv7rK-4Jc"
+                  ],
+                  "checks": [],
+                  "do": "After one billing cycle count who stayed, who left, and profit against the first number. Keep the numbers wherever the person keeps this pursuit, in that place's own way, and say whether to raise again or add value.",
+                  "done_when": "Stayed, left, profit before and after, and the next move.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Stayed 96 of 120; profit up 41 percent; next: add a service.",
+                  "handoff": "work",
+                  "if_missing": "If too soon, set a date to measure.",
+                  "part_of": [
+                    "workflow:raise-prices-and-keep-the-customers-worth-keeping"
+                  ],
+                  "step_id": "measure-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure the result and record what matters most",
+                  "when": "A cycle has passed.",
+                  "why": "Alex Hormozi's method, from 42 videos: Only measurement shows if the break-even held."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After one billing cycle count who stayed, who left, and profit against the first number. Keep the numbers wherever the person keeps this pursuit, in that place's own way, and say whether to raise again or add value.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "pricing-question",
+                        "underpriced-work"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to raise prices and keep the customers worth keeping",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-raise-prices-and-keep-the-customers-worth-keeping",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:raise-prices-and-keep-the-customers-worth-keeping",
+                  "condition": "a part asks to raise prices and keep the customers worth keeping"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "work-out-the-profit-effect"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

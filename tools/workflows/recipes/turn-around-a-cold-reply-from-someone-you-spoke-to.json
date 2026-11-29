@@ -1,0 +1,797 @@
+{
+  "about": "workflow:turn-around-a-cold-reply-from-someone-you-spoke-to: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:36.617Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:turn-around-a-cold-reply-from-someone-you-spoke-to",
+        "label": "Turn around a cold or testing reply, or leave well",
+        "job": "Reads a cold, teasing or testing reply from someone you have just started talking to, decides whether it is a real no or a playful test, and answers lightly, or leaves with grace. For anyone who does not know what to say after a short reply.",
+        "produces": "The reply you got, whether you read it as a no, a test or nerves, the one answer you gave, and the outcome.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Todd V Dating', 12 matching videos, 5 most viewed: https://www.youtube.com/watch?v=VvtklOOkGhM https://www.youtube.com/watch?v=yaArkn7m8pU https://www.youtube.com/watch?v=VGuAGRORK68 https://www.youtube.com/watch?v=WPz6wuIpK6g https://www.youtube.com/watch?v=BMdAwENHT7I\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "check-whether-your-opening-is-the-cause",
+              "kind": "always",
+              "to": "sort-the-reply"
+            },
+            {
+              "from": "sort-the-reply",
+              "kind": "always",
+              "to": "answer-a-test-with-light-humor"
+            },
+            {
+              "from": "answer-a-test-with-light-humor",
+              "kind": "always",
+              "to": "leave-well-after-a-clear-no"
+            },
+            {
+              "from": "leave-well-after-a-clear-no",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 12 matching videos, 5 most viewed: https://www.youtube.com/watch?v=VvtklOOkGhM https://www.youtube.com/watch?v=yaArkn7m8pU https://www.youtube.com/watch?v=VGuAGRORK68 https://www.youtube.com/watch?v=WPz6wuIpK6g https://www.youtube.com/watch?v=BMdAwENHT7I"
+                  ],
+                  "checks": [],
+                  "do": "Check your tone and opening: speak clearly, smile, do not end every sentence like a question. If you get a cold reply often, fix the opening instead of the reply. Most cold replies come from a weak opening or from a normal early step you did not know how to handle.",
+                  "done_when": "You have named one thing about your own opening that you checked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I spoke softly and asked a question; next time I speak louder'. Fails: 'she is just rude'.",
+                  "if_missing": "If you cannot tell, ask a friend to listen to you say the opening.",
+                  "part_of": [
+                    "workflow:turn-around-a-cold-reply-from-someone-you-spoke-to"
+                  ],
+                  "step_id": "check-whether-your-opening-is-the-cause",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check your own opening first",
+                  "when": "Someone gives a short, cold or testing reply early in a conversation and you must decide what to do.",
+                  "why": "Most rejections on an opening are a fault in the opening. This is the method of the creator Todd V Dating, taught in 12 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check your tone and opening: speak clearly, smile, do not end every sentence like a question. If you get a cold reply often, fix the opening instead of the reply. Most cold replies come from a weak opening or from a normal early step you did not know how to handle.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-whether-your-opening-is-the-cause",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 12 matching videos, 5 most viewed: https://www.youtube.com/watch?v=VvtklOOkGhM https://www.youtube.com/watch?v=yaArkn7m8pU https://www.youtube.com/watch?v=VGuAGRORK68 https://www.youtube.com/watch?v=WPz6wuIpK6g https://www.youtube.com/watch?v=BMdAwENHT7I"
+                  ],
+                  "checks": [],
+                  "do": "Read the reply. A clear no is a stated lack of interest or a boundary. A test is a playful challenge or a jab. Nerves is a short or guarded answer from someone who is unsure. Quote the words and say which one it is.",
+                  "done_when": "The reply is quoted and sorted, with the reason for the sort.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I do not have time for this, said without a smile - a no'. Fails: treating every short reply as a test.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot sort it, treat it as a no.",
+                  "part_of": [
+                    "workflow:turn-around-a-cold-reply-from-someone-you-spoke-to"
+                  ],
+                  "step_id": "sort-the-reply",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Sort the reply into no, test or nerves",
+                  "when": "Someone gives a short, cold or testing reply early in a conversation and you must decide what to do.",
+                  "why": "The right answer depends on whether this is a no, a test or nerves."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the reply. A clear no is a stated lack of interest or a boundary. A test is a playful challenge or a jab. Nerves is a short or guarded answer from someone who is unsure. Quote the words and say which one it is.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "sort-the-reply",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 12 matching videos, 5 most viewed: https://www.youtube.com/watch?v=VvtklOOkGhM https://www.youtube.com/watch?v=yaArkn7m8pU https://www.youtube.com/watch?v=VGuAGRORK68 https://www.youtube.com/watch?v=WPz6wuIpK6g https://www.youtube.com/watch?v=BMdAwENHT7I"
+                  ],
+                  "checks": [],
+                  "do": "If it is a test, answer calmly with a playful line that does not get defensive, and do not insult them. If it is nerves, slow down, say your name and ask a simple, easy question.",
+                  "done_when": "You gave one calm, light answer and no defensive reply.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: she says 'do you say this to everyone?' and you smile: 'only the ones who ask'. Fails: arguing about it.",
+                  "handoff": "work",
+                  "if_missing": "If you feel angry, say goodbye and leave.",
+                  "part_of": [
+                    "workflow:turn-around-a-cold-reply-from-someone-you-spoke-to"
+                  ],
+                  "step_id": "answer-a-test-with-light-humor",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Answer a test with light, honest humor",
+                  "when": "Someone gives a short, cold or testing reply early in a conversation and you must decide what to do.",
+                  "why": "A calm answer shows that you are secure and that the talk is safe to continue."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If it is a test, answer calmly with a playful line that does not get defensive, and do not insult them. If it is nerves, slow down, say your name and ask a simple, easy question.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "answer-a-test-with-light-humor",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 12 matching videos, 5 most viewed: https://www.youtube.com/watch?v=VvtklOOkGhM https://www.youtube.com/watch?v=yaArkn7m8pU https://www.youtube.com/watch?v=VGuAGRORK68 https://www.youtube.com/watch?v=WPz6wuIpK6g https://www.youtube.com/watch?v=BMdAwENHT7I"
+                  ],
+                  "checks": [],
+                  "do": "If it is a no, say a short thank you, wish them well and go. Do not ask again, argue, or stay close.",
+                  "done_when": "You left within a sentence of a clear no, with no argument.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Understood, have a nice day.' Fails: 'why not, give me one reason'.",
+                  "if_missing": "If you are unsure whether it was a no, leave anyway.",
+                  "part_of": [
+                    "workflow:turn-around-a-cold-reply-from-someone-you-spoke-to"
+                  ],
+                  "step_id": "leave-well-after-a-clear-no",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Leave well after a clear no",
+                  "when": "Someone gives a short, cold or testing reply early in a conversation and you must decide what to do.",
+                  "why": "Respecting a no protects them and your own reputation."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If it is a no, say a short thank you, wish them well and go. Do not ask again, argue, or stay close.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "leave-well-after-a-clear-no",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 12 matching videos, 5 most viewed: https://www.youtube.com/watch?v=VvtklOOkGhM https://www.youtube.com/watch?v=yaArkn7m8pU https://www.youtube.com/watch?v=VGuAGRORK68 https://www.youtube.com/watch?v=WPz6wuIpK6g https://www.youtube.com/watch?v=BMdAwENHT7I"
+                  ],
+                  "checks": [],
+                  "do": "Write the reply, the sort you chose, what you said and the outcome, and the one change that would help most next time.",
+                  "done_when": "A record exists with the reply, the sort and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'test; answered with a joke; she stayed; next time keep smiling'. Fails: 'she was cold'.",
+                  "handoff": "work",
+                  "if_missing": "If you did not answer, record what held you back.",
+                  "part_of": [
+                    "workflow:turn-around-a-cold-reply-from-someone-you-spoke-to"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "Someone gives a short, cold or testing reply early in a conversation and you must decide what to do.",
+                  "why": "A record of replies and answers teaches you to read them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the reply, the sort you chose, what you said and the outcome, and the one change that would help most next time.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "message-arrived",
+                        "conversation-to-have"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to turn around a cold or testing reply, or leave well",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-turn-around-a-cold-or-testing-reply-or-leave-well",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:turn-around-a-cold-reply-from-someone-you-spoke-to",
+                  "condition": "a part asks to turn around a cold or testing reply, or leave well"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "check-whether-your-opening-is-the-cause"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

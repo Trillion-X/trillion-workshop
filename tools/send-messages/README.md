@@ -78,7 +78,7 @@ Nothing here keeps anything: the person's AI reads the consent rows (`email-cour
 
 **Depends on:** Node's standard library, `@noble/hashes` (BLAKE3, packed at `/opt/node_modules/@noble/hashes` by the consent rows), Python 3 for the serializer. The pacing planner reads local time through the timed-action engine (`tools/run-work-later-or-on-a-repeat/do-work/timed-action.mjs`). The Mac row needs the Mac's `osascript`. The email rows read the worn look with `tools/screen-looks` (`read-current-worn-look.mjs`, `resolve-screen-look-palette.js`) and `tools/screen-look/look-over-time.json` and `where-looks-apply.json`. They also pack `tools/formula-engine` and the timed-action engine (`tools/run-work-later-or-on-a-repeat`), which that reader imports.
 
-**Depended on by:** the outreach recipes in `tools/workflows/recipes/workflows.json`, whose pace, send and outcome steps name these rows.
+**Depended on by:** the outreach workflows (rows of `workflow_recipes`, read through `tools/workflows/read-data/workflow-rows.mjs`), whose pace, send and outcome steps name these rows.
 
 ## Limits
 

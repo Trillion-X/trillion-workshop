@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:make-a-font-from-measured-references: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:35.748Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-a-font-from-measured-references",
+        "label": "Make a font from measured references",
+        "job": "Measures each reference, combines measurements into targets, finds an open-licence base the person confirms, fits it to the targets and sets spacing, packages and checks it, and makes a font book. For someone who wants a typeface in a given look.",
+        "produces": "A finished run hands back a packaged open-licence font with every check passed or failure listed, a font book that was looked at, and the five hand-over facts.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "state-the-line-and-ask-once",
+              "kind": "always",
+              "to": "measure-the-references"
+            },
+            {
+              "from": "measure-the-references",
+              "kind": "always",
+              "to": "make-the-targets"
+            },
+            {
+              "from": "make-the-targets",
+              "kind": "always",
+              "to": "find-and-confirm-the-base-font"
+            },
+            {
+              "from": "find-and-confirm-the-base-font",
+              "kind": "always",
+              "to": "fit-and-space-the-base"
+            },
+            {
+              "from": "fit-and-space-the-base",
+              "kind": "always",
+              "to": "package-and-check"
+            },
+            {
+              "from": "package-and-check",
+              "kind": "always",
+              "to": "make-the-font-book-and-hand-over"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-font'"
+                  ],
+                  "checks": [],
+                  "do": "Tell the person in plain words at the start: \"I match proportions, widths and spacing on an open font. I do not trace or copy the outlines of the fonts you send.\" Then hold it. Ask in one message for: the fonts they like, as files or screenshots (two to four is plenty); what the font is for (text, display or interface); which scripts and languages it must cover; which weights; and a new family name. If they can type in the font (a type tester, a design tool), ask for a large screenshot of the standard sample lines, cap height 80 pixels or more. Take defaults for anything unanswered and say which (for example text, Latin, regular and medium, a proposed name). Refuse a request to clone, trace, convert, rebuild exactly or rename a commercial font, and offer the proportional match instead. A screenshot of a commercial font may be measured; so may its file if the person has it; neither is copied into the output or committed anywhere.",
+                  "done_when": "The rule was stated, and references, use, scripts, weights and name are written down.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Two references; use: text; Latin; regular and medium; name: Harbor Text.",
+                  "if_missing": "If a reference is a commercial font file the person does not own, refuse to use it.",
+                  "part_of": [
+                    "workflow:make-a-font-from-measured-references"
+                  ],
+                  "step_id": "state-the-line-and-ask-once",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "State the rule you hold, then ask once for everything needed",
+                  "when": "Someone wants their own font made from fonts they like.",
+                  "why": "Everything built comes from an open font; the references give numbers only."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Tell the person in plain words at the start: \"I match proportions, widths and spacing on an open font. I do not trace or copy the outlines of the fonts you send.\" Then hold it. Ask in one message for: the fonts they like, as files or screenshots (two to four is plenty); what the font is for (text, display or interface); which scripts and languages it must cover; which weights; and a new family name. If they can type in the font (a type tester, a design tool), ask for a large screenshot of the standard sample lines, cap height 80 pixels or more. Take defaults for anything unanswered and say which (for example text, Latin, regular and medium, a proposed name). Refuse a request to clone, trace, convert, rebuild exactly or rename a commercial font, and offer the proportional match instead. A screenshot of a commercial font may be measured; so may its file if the person has it; neither is copied into the output or committed anywhere.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "state-the-line-and-ask-once",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-font'"
+                  ],
+                  "checks": [],
+                  "do": "Measure each font file directly. Measure each screenshot from the sample lines, and before trusting a screenshot run a self-test with any open font at the screenshot's size, which shows how far pixel readings land from the file's own numbers. Report every number marked low confidence. Never take a per-glyph advance, a kerning pair or a point from a reference: targets are font-wide numbers and class means only (proportions, stem and stroke thickness, widths by letter class, spacing). Show the person the main numbers.",
+                  "done_when": "Each reference has a measurement record and the person has seen the main numbers.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Reference 1: x-height 0.52, stem 0.09; low confidence on contrast.",
+                  "if_missing": "If a screenshot is too small to read, ask for a larger one.",
+                  "part_of": [
+                    "workflow:make-a-font-from-measured-references"
+                  ],
+                  "step_id": "measure-the-references",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure each reference and report low-confidence numbers",
+                  "when": "The references are in hand.",
+                  "why": "The measurements are the only thing carried over."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Measure each font file directly. Measure each screenshot from the sample lines, and before trusting a screenshot run a self-test with any open font at the screenshot's size, which shows how far pixel readings land from the file's own numbers. Report every number marked low confidence. Never take a per-glyph advance, a kerning pair or a point from a reference: targets are font-wide numbers and class means only (proportions, stem and stroke thickness, widths by letter class, spacing). Show the person the main numbers.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-the-references",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-font'"
+                  ],
+                  "checks": [],
+                  "do": "Make one set of targets for the new family, style and weights, with the use and scripts. Where references disagree, list the spread and ask which way to lean instead of averaging a serif with a sans.",
+                  "done_when": "A targets record exists, and every spread has an answer or a stated default.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Spread in contrast: references 0.3 and 0.6; person chose the lower.",
+                  "if_missing": "If the person does not answer, use the stated default and say so.",
+                  "part_of": [
+                    "workflow:make-a-font-from-measured-references"
+                  ],
+                  "step_id": "make-the-targets",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Combine the measurements into targets, asking where the references disagree",
+                  "when": "The measurements exist.",
+                  "why": "Averaging unlike designs gives a design that is neither."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make one set of targets for the new family, style and weights, with the use and scripts. Where references disagree, list the spread and ask which way to lean instead of averaging a serif with a sans.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-targets",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-font'"
+                  ],
+                  "checks": [],
+                  "do": "Rank open-licence families (the open font licence or the Apache licence) from a public catalogue by distance to the targets, with variable fonts ahead. Show the person the top three to five with their differences and axes, render each next to a reference if possible, recommend one, note any Reserved Font Name, and wait for the person to confirm. Do not build before they do.",
+                  "done_when": "The person confirmed one base, and any reserved name is noted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Shortlist of four with deltas; recommended the second; person said yes.",
+                  "if_missing": "If nothing is close, say so and show what the nearest one cannot match.",
+                  "part_of": [
+                    "workflow:make-a-font-from-measured-references"
+                  ],
+                  "step_id": "find-and-confirm-the-base-font",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find an open-licence base, show the closest few, and wait for a yes",
+                  "when": "The targets exist.",
+                  "why": "Every outline in the result comes from the base, so the base is the main choice."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Rank open-licence families (the open font licence or the Apache licence) from a public catalogue by distance to the targets, with variable fonts ahead. Show the person the top three to five with their differences and axes, render each next to a reference if possible, recommend one, note any Reserved Font Name, and wait for the person to confirm. Do not build before they do.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-and-confirm-the-base-font",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-font'"
+                  ],
+                  "checks": [],
+                  "do": "Fit: solve for stems and contrast, then for widths by letter class, merge them into one static font per weight, and iterate until every class mean is within 0.3 percent, never stretching more than 3 percent. If a class hits the stretch limit, tell the person what that letter class will be like and offer a base with a width axis; never stretch a glyph more than the limit to hit a number; report the gap. Space: set class sidebearings to the targets, add an optional global tracking, carry and scale the kerning, then run the collision guard; more than 150 guard pairs means the spacing is too tight, so loosen and rerun. Save the logs of both.",
+                  "done_when": "Every style is written with each class within tolerance or explained, and the guard count is under 150 with its log saved.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "All classes within 0.3 percent; widest stretch 2.1 percent; 62 guard pairs.",
+                  "if_missing": "If a class cannot be fit within the limit, report the gap rather than force it.",
+                  "part_of": [
+                    "workflow:make-a-font-from-measured-references"
+                  ],
+                  "step_id": "fit-and-space-the-base",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Fit the base to the targets, then set the spacing",
+                  "when": "The base is confirmed.",
+                  "why": "Matching numbers without distorting the base keeps the font usable."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Fit: solve for stems and contrast, then for widths by letter class, merge them into one static font per weight, and iterate until every class mean is within 0.3 percent, never stretching more than 3 percent. If a class hits the stretch limit, tell the person what that letter class will be like and offer a base with a width axis; never stretch a glyph more than the limit to hit a number; report the gap. Space: set class sidebearings to the targets, add an optional global tracking, carry and scale the kerning, then run the collision guard; more than 150 guard pairs means the spacing is too tight, so loosen and rerun. Save the logs of both.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "fit-and-space-the-base",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-font'"
+                  ],
+                  "checks": [],
+                  "do": "Package with the base's licence file, the holder of the modifications, the fit and space logs, and the web files; the result ships under the open font licence with the new family name. Never keep the base's name or a Reserved Font Name, never keep its trademark record, never put a reference font's name in any output file, font book or package notes, and never ship under another licence. Then run the checks against the targets, the base and a reference. Look at every overlay render yourself at text and display size. Never call a check passed that was not run in this session: a check tool that is not installed is \"not run\", not \"passed\". A failed gate goes back to the step that owns it. Done when the checks pass, or each failure is listed for the person with its number and reason.",
+                  "done_when": "Checks pass or each failure is listed, and no check is claimed that was not run.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Checks pass; one tool not installed, reported as not run.",
+                  "if_missing": "If a failure cannot be fixed within the limits, list it for the person.",
+                  "part_of": [
+                    "workflow:make-a-font-from-measured-references"
+                  ],
+                  "step_id": "package-and-check",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Package under the open licence and run every check",
+                  "when": "Fit and spacing are done.",
+                  "why": "Ownership and licence mistakes are the costly ones."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Package with the base's licence file, the holder of the modifications, the fit and space logs, and the web files; the result ships under the open font licence with the new family name. Never keep the base's name or a Reserved Font Name, never keep its trademark record, never put a reference font's name in any output file, font book or package notes, and never ship under another licence. Then run the checks against the targets, the base and a reference. Look at every overlay render yourself at text and display size. Never call a check passed that was not run in this session: a check tool that is not installed is \"not run\", not \"passed\". A failed gate goes back to the step that owns it. Done when the checks pass, or each failure is listed for the person with its number and reason.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "package-and-check",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-font'"
+                  ],
+                  "checks": [],
+                  "do": "Make a font book: pages as images and one PDF, failing on a fallback glyph or an overflow; open three pages and look before handing it over. Hand over in this order: what was made (family, weights, glyph count, scripts); the base and its licence; the checks with numbers, pass and fail; what still differs from the references and why (the base's own drawing: terminals, serif shape, a letter that reads differently); and where the files are, with the PDF attached. State the provenance plainly: built on an open font, fitted to measurements. Commit or publish font files only if the person asks, and never a reference font. Keep what was found and what matters most wherever the person keeps this pursuit's rows, in that store's own way.",
+                  "done_when": "The book exists and was looked at, and the hand-over lists the five facts.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Book 14 pages, no fallback glyphs; three pages opened and checked; files at the folder given.",
+                  "if_missing": "If the book fails on a glyph or overflow, fix the font or the layout and rebuild.",
+                  "part_of": [
+                    "workflow:make-a-font-from-measured-references"
+                  ],
+                  "step_id": "make-the-font-book-and-hand-over",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the font book and hand over with the facts",
+                  "when": "The package passes its checks.",
+                  "why": "The person needs to know exactly what they own and how it differs."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make a font book: pages as images and one PDF, failing on a fallback glyph or an overflow; open three pages and look before handing it over. Hand over in this order: what was made (family, weights, glyph count, scripts); the base and its licence; the checks with numbers, pass and fail; what still differs from the references and why (the base's own drawing: terminals, serif shape, a letter that reads differently); and where the files are, with the PDF attached. State the provenance plainly: built on an open font, fitted to measurements. Commit or publish font files only if the person asks, and never a reference font. Keep what was found and what matters most wherever the person keeps this pursuit's rows, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-font-book-and-hand-over",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "design-request",
+                        "piece-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make a font from measured references",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-a-font-from-measured-references",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-a-font-from-measured-references",
+                  "condition": "a part asks to make a font from measured references"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "state-the-line-and-ask-once"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

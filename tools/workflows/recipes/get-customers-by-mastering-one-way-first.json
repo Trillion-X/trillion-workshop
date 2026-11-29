@@ -1,0 +1,940 @@
+{
+  "about": "workflow:get-customers-by-mastering-one-way-first: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:29.559Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:get-customers-by-mastering-one-way-first",
+        "label": "Get customers by mastering one way before adding another",
+        "job": "Lists the ways customers can be reached, picks the one that fits the person's skills and team, gives it daily hours, tests by changing only the offer and the path from lead to customer, and doubles it before adding another. For an early business.",
+        "produces": "The ways listed, the one chosen with the reason, the daily hours and counts, test results with one variable at a time, and the next step.",
+        "source": {
+          "from": "Alex Hormozi's method, from 21 videos (29, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "list-the-ways",
+              "kind": "always",
+              "to": "choose-the-one-that-fits"
+            },
+            {
+              "from": "choose-the-one-that-fits",
+              "kind": "always",
+              "to": "give-it-daily-hours"
+            },
+            {
+              "from": "give-it-daily-hours",
+              "kind": "always",
+              "to": "test-one-thing-at-a-time"
+            },
+            {
+              "from": "test-one-thing-at-a-time",
+              "kind": "always",
+              "to": "double-before-adding"
+            },
+            {
+              "from": "double-before-adding",
+              "kind": "always",
+              "to": "record-and-name-what-matters"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 21 videos (29 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%core four%' or lower(statement) like '%four core%' or lower(statement) like '%eight ways%' or lower(statement) like '%one channel%' or lower(statement) like '%new sales channel%'; quotes: https://www.youtube.com/watch?v=VBoRLJimVzc https://www.youtube.com/watch?v=6_CCutkM11g https://www.youtube.com/watch?v=I64gYLBrics https://www.youtube.com/watch?v=eW04CvHKvMo https://www.youtube.com/watch?v=0EqJD2o-Mnk"
+                  ],
+                  "checks": [],
+                  "do": "Write the ways to reach customers: asking people you know, messaging strangers, paying for ads, posting content to people who know you, referrals, partners who promote, employees reaching out, and agencies that do any of these.",
+                  "done_when": "A written list with at least five ways.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Ask neighbours; knock on doors; local ads; posts; partner with a nursery.",
+                  "handoff": "work",
+                  "if_missing": "If you know only one, add the others by asking three owners how they get customers.",
+                  "part_of": [
+                    "workflow:get-customers-by-mastering-one-way-first"
+                  ],
+                  "step_id": "list-the-ways",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List the ways customers could be reached",
+                  "when": "A business needs customers.",
+                  "why": "Alex Hormozi's method, from 21 videos: You can only choose from what you see."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the ways to reach customers: asking people you know, messaging strangers, paying for ads, posting content to people who know you, referrals, partners who promote, employees reaching out, and agencies that do any of these.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-the-ways",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 21 videos (29 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%core four%' or lower(statement) like '%four core%' or lower(statement) like '%eight ways%' or lower(statement) like '%one channel%' or lower(statement) like '%new sales channel%'; quotes: https://www.youtube.com/watch?v=VBoRLJimVzc https://www.youtube.com/watch?v=6_CCutkM11g https://www.youtube.com/watch?v=I64gYLBrics https://www.youtube.com/watch?v=eW04CvHKvMo https://www.youtube.com/watch?v=0EqJD2o-Mnk"
+                  ],
+                  "checks": [],
+                  "do": "Choose the way that matches what you or your team already do well, instead of assuming one is better for everyone. Write the reason.",
+                  "done_when": "One way is chosen with a reason tied to a skill or person.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Cold calling: owner is good on the phone.",
+                  "handoff": "work",
+                  "if_missing": "If skills fit nothing, pick the cheapest to learn.",
+                  "part_of": [
+                    "workflow:get-customers-by-mastering-one-way-first"
+                  ],
+                  "step_id": "choose-the-one-that-fits",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the one that fits your skills and team",
+                  "when": "The list exists.",
+                  "why": "Alex Hormozi's method, from 21 videos: The best way is the one you will actually do well."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose the way that matches what you or your team already do well, instead of assuming one is better for everyone. Write the reason.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-one-that-fits",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 21 videos (29 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%core four%' or lower(statement) like '%four core%' or lower(statement) like '%eight ways%' or lower(statement) like '%one channel%' or lower(statement) like '%new sales channel%'; quotes: https://www.youtube.com/watch?v=VBoRLJimVzc https://www.youtube.com/watch?v=6_CCutkM11g https://www.youtube.com/watch?v=I64gYLBrics https://www.youtube.com/watch?v=eW04CvHKvMo https://www.youtube.com/watch?v=0EqJD2o-Mnk"
+                  ],
+                  "checks": [],
+                  "do": "Set a daily block, such as several hours a day, for that one way, with a count of actions a day, for example outreach contacts or posts. Count the appointments or leads it brings.",
+                  "done_when": "A daily block is scheduled and the counts of actions and results are kept daily.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "100 calls in the first two hours; target one booked visit a day.",
+                  "handoff": "work",
+                  "if_missing": "If hours cannot be found, hand something off first.",
+                  "part_of": [
+                    "workflow:get-customers-by-mastering-one-way-first"
+                  ],
+                  "step_id": "give-it-daily-hours",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give it daily hours and a count",
+                  "when": "A way is chosen.",
+                  "why": "Alex Hormozi's method, from 21 videos: Volume is how a skill in this way is learned."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Set a daily block, such as several hours a day, for that one way, with a count of actions a day, for example outreach contacts or posts. Count the appointments or leads it brings.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "give-it-daily-hours",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 21 videos (29 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%core four%' or lower(statement) like '%four core%' or lower(statement) like '%eight ways%' or lower(statement) like '%one channel%' or lower(statement) like '%new sales channel%'; quotes: https://www.youtube.com/watch?v=VBoRLJimVzc https://www.youtube.com/watch?v=6_CCutkM11g https://www.youtube.com/watch?v=I64gYLBrics https://www.youtube.com/watch?v=eW04CvHKvMo https://www.youtube.com/watch?v=0EqJD2o-Mnk"
+                  ],
+                  "checks": [],
+                  "do": "When testing, treat the offer and the steps from lead to customer as the only two things to change, and change one variable at a time (for example a headline or an image, not both) so the cause is known.",
+                  "done_when": "Each test names the one thing changed and the result against the earlier week.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Changed the first sentence only: bookings up from 4 to 7.",
+                  "handoff": "work",
+                  "if_missing": "If two things changed, repeat with one.",
+                  "part_of": [
+                    "workflow:get-customers-by-mastering-one-way-first"
+                  ],
+                  "step_id": "test-one-thing-at-a-time",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Change only the offer and the path to a customer, one at a time",
+                  "when": "Counts exist for at least a week.",
+                  "why": "Alex Hormozi's method, from 21 videos: Changing many things at once shows nothing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When testing, treat the offer and the steps from lead to customer as the only two things to change, and change one variable at a time (for example a headline or an image, not both) so the cause is known.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-one-thing-at-a-time",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 21 videos (29 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%core four%' or lower(statement) like '%four core%' or lower(statement) like '%eight ways%' or lower(statement) like '%one channel%' or lower(statement) like '%new sales channel%'; quotes: https://www.youtube.com/watch?v=VBoRLJimVzc https://www.youtube.com/watch?v=6_CCutkM11g https://www.youtube.com/watch?v=I64gYLBrics https://www.youtube.com/watch?v=eW04CvHKvMo https://www.youtube.com/watch?v=0EqJD2o-Mnk"
+                  ],
+                  "checks": [],
+                  "do": "When the way works, double its volume before adding a second way. Add outside help (an agency in that way) only after mastering it. Stabilize lead volume if it swings.",
+                  "done_when": "A target to double, its date, and a rule that no new way starts until it is met.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Double to 14 bookings a week by March.",
+                  "handoff": "work",
+                  "if_missing": "If it does not work after a fair test, change the one thing at a time, not the way.",
+                  "part_of": [
+                    "workflow:get-customers-by-mastering-one-way-first"
+                  ],
+                  "step_id": "double-before-adding",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Double what works before adding another way",
+                  "when": "The way produces results.",
+                  "why": "Alex Hormozi's method, from 21 videos: Spreading effort across many ways early gets weak results."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the way works, double its volume before adding a second way. Add outside help (an agency in that way) only after mastering it. Stabilize lead volume if it swings.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "double-before-adding",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 21 videos (29 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%core four%' or lower(statement) like '%four core%' or lower(statement) like '%eight ways%' or lower(statement) like '%one channel%' or lower(statement) like '%new sales channel%'; quotes: https://www.youtube.com/watch?v=VBoRLJimVzc https://www.youtube.com/watch?v=6_CCutkM11g https://www.youtube.com/watch?v=I64gYLBrics https://www.youtube.com/watch?v=eW04CvHKvMo https://www.youtube.com/watch?v=0EqJD2o-Mnk"
+                  ],
+                  "checks": [],
+                  "do": "Keep the choice, counts and tests wherever the person keeps this pursuit, in that place's own way, and say which number to move next.",
+                  "done_when": "Recorded choice, counts and the next number.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Saved; next: show-up rate.",
+                  "handoff": "work",
+                  "if_missing": "If nothing recorded, hand the counts back.",
+                  "part_of": [
+                    "workflow:get-customers-by-mastering-one-way-first"
+                  ],
+                  "step_id": "record-and-name-what-matters",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record and name what matters most next",
+                  "when": "A test has been run.",
+                  "why": "Alex Hormozi's method, from 21 videos: It carries the learning forward."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the choice, counts and tests wherever the person keeps this pursuit, in that place's own way, and say which number to move next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-and-name-what-matters",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "need-more-customers",
+                        "channel-choice"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to get customers by mastering one way before adding another",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-get-customers-by-mastering-one-way-before-adding-another",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:get-customers-by-mastering-one-way-first",
+                  "condition": "a part asks to get customers by mastering one way before adding another"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "list-the-ways"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -6,13 +6,12 @@
 // file the copy of the list at the tip the push lands on). Read by test/every-item-has-its-kit.test.mjs and run by the push
 // gate push-time-workshop-every-item-ships-its-kit.py, so a push that adds an item with no kit stops.
 //
-//   node test-helpers/every-item-kit.mjs [--before FILE] [--changed FILE] [--before-recipes FILE]
+//   node test-helpers/every-item-kit.mjs [--before FILE] [--changed FILE]
 //     prints every problem and exits 1, or exits 0 in silence
 //     --before FILE          the allowance list as it stood before this change; an id in the current list but not in FILE is refused
 //     --changed FILE         the paths this change touches, one per line
-//     --before-recipes FILE  tools/workflows/recipes/workflows.json as it stood before this change
 //   With rules.refuse_changed_items true (tools/workflows/kit-template.json), an item still on the allowance list that this
-//   change touches (a file in its tool folder outside kits/, or its workflow recipe) is refused until it has its kit.
+//   change touches (a file in its tool folder outside kits/, or its workflow's recipe file) is refused until it has its kit.
 
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -39,8 +38,8 @@ const readKit = file => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8'
 
 /** Every item: workflow recipes and tool rows, each with its id, kind, kit file and kit problems (null when it has no kit file). */
 export function items() {
-  // Every recipe the Workshop ships (every recipes/*.json, read as tool:run-workflow-definition reads them), not only the generated
-  // workflows.json: a recipe in a file of its own is offered to every person and owes its kit the same.
+  // Every recipe the Workshop ships: every recipes/*.json (read as tool:run-workflow-definition reads them), each rendered from its
+  // workflow_recipes row; each is offered to every person and owes its kit the same.
   const recipes = publicRecipes();
   const offered = offeringFolders();
   const tools = rows().filter(({ payload }) => payload.kind === 'ai-tool-descriptor').map(({ folder, payload }) => ({ folder: offered.get(payload.id) ?? folder, payload }));
@@ -55,20 +54,22 @@ export function items() {
   ];
 }
 
-/** The ids of the items this change touches: a tool whose folder has a changed file outside kits/, a workflow whose recipe is new or differs from `beforeRecipes`. */
-export function touchedIds({ changed = [], beforeRecipes = null } = {}) {
+/** The ids of the items this change touches: a tool whose folder has a changed file outside kits/, a workflow whose recipe file is in the change. */
+export function touchedIds({ changed = [] } = {}) {
   const touched = new Set();
   const offered = offeringFolders();
-  // Only a tool is touched through its folder's files: a workflow recipe is a row the workflows folder lists, so a file
-  // there (the kit template, the recipes file) would otherwise touch every workflow; a recipe is touched when it differs.
+  // Only a tool is touched through its folder's files: a file in the workflows folder (the kit template, a test) would
+  // otherwise touch every workflow. A workflow is touched when its own recipe file (tools/workflows/recipes/NAME.json) is in
+  // the change; a workflow row is no part of a commit, so a change touches a workflow only through its file.
   const inFolder = new Map(rows().filter(({ payload }) => payload.kind === 'ai-tool-descriptor').map(({ folder, payload }) => [payload.id, offered.get(payload.id) ?? folder]));
   for (const [id, folder] of inFolder) {
     if (changed.some(path => path.startsWith(`tools/${folder}/`) && !path.startsWith(`tools/${folder}/kits/`))) touched.add(id);
   }
-  if (beforeRecipes) {
-    const was = new Map(beforeRecipes.records.map(record => [record.payload.id, JSON.stringify(record.payload)]));
-    const now = JSON.parse(readFileSync(resolve(root, 'tools/workflows/recipes/workflows.json'), 'utf8')).records.map(record => record.payload);
-    for (const recipe of now) if (was.get(recipe.id) !== JSON.stringify(recipe)) touched.add(recipe.id);
+  for (const path of changed) {
+    if (!/^tools\/workflows\/recipes\/[^/]+\.json$/.test(path)) continue;
+    const file = resolve(root, path);
+    if (!existsSync(file)) continue;
+    for (const { payload } of JSON.parse(readFileSync(file, 'utf8')).records ?? []) if (payload?.id) touched.add(payload.id);
   }
   return touched;
 }
@@ -115,8 +116,8 @@ export function kitGateProblems({ owed = JSON.parse(readFileSync(OWED_FILE, 'utf
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
   const given = flag => { const at = process.argv.indexOf(flag); return at > 0 && existsSync(process.argv[at + 1]) ? readFileSync(process.argv[at + 1], 'utf8') : null; };
-  const [beforeText, changedText, recipesText] = [given('--before'), given('--changed'), given('--before-recipes')];
-  const touched = touchedIds({ changed: changedText ? changedText.split('\n').filter(Boolean) : [], beforeRecipes: recipesText ? JSON.parse(recipesText) : null });
+  const [beforeText, changedText] = [given('--before'), given('--changed')];
+  const touched = touchedIds({ changed: changedText ? changedText.split('\n').filter(Boolean) : [] });
   const problems = kitGateProblems({ before: beforeText ? JSON.parse(beforeText) : null, touched });
   if (problems.length) {
     console.error(`Every Workshop item must come with its kit: its lists with example rows, its workflows and tools, step-by-step instructions and worked examples, so a person starts at once. ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.map(line => `- ${line}`).join('\n')}`);

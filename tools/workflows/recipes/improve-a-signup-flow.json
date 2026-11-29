@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:improve-a-signup-flow: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:30.021Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:improve-a-signup-flow",
+        "label": "Improve a signup flow field by field",
+        "job": "Learns what the flow must do, questions each field and step, shows value before the ask, checks fields, layout, errors and the moment after submit, then lists fixes by size of effect. For anyone whose signup loses people.",
+        "produces": "A finished run hands back a summary with each field kept, deferred, inferred or dropped, findings with priorities, the measures to track, and the top change and unchecked parts.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "learn-the-flow-and-the-goal",
+              "kind": "always",
+              "to": "cut-each-field-to-what-is-needed"
+            },
+            {
+              "from": "cut-each-field-to-what-is-needed",
+              "kind": "always",
+              "to": "show-value-first-and-remove-doubt"
+            },
+            {
+              "from": "show-value-first-and-remove-doubt",
+              "kind": "always",
+              "to": "check-each-field-and-the-form"
+            },
+            {
+              "from": "check-each-field-and-the-form",
+              "kind": "always",
+              "to": "check-after-submit"
+            },
+            {
+              "from": "check-after-submit",
+              "kind": "always",
+              "to": "measure-and-list-fixes"
+            },
+            {
+              "from": "measure-and-list-fixes",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsignup%2FSKILL.md (parts 1-2)"
+                  ],
+                  "checks": [],
+                  "do": "Read any kept notes on the product, audience and positioning first and ask only for what they leave out. Find out the kind of flow (trial, free account, paid account, waiting list, business or consumer), the number of steps and screens, each required field, the completion rate and where people leave, what is genuinely needed before the product can be used, any compliance rule, and what happens right after.",
+                  "done_when": "The flow, its fields, its completion rate (or \"not measured\") and the drop-off points are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"5 fields, 3 screens, 41% finish; most leave at the phone field\". Fails: \"signup is too long\".",
+                  "if_missing": "If numbers do not exist, say so and make measuring them part of the result.",
+                  "part_of": [
+                    "workflow:improve-a-signup-flow"
+                  ],
+                  "step_id": "learn-the-flow-and-the-goal",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Learn what the flow is and what it must do",
+                  "when": "A person wants more completed signups or a review of one.",
+                  "why": "Changes made without the numbers cannot be told from luck."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read any kept notes on the product, audience and positioning first and ask only for what they leave out. Find out the kind of flow (trial, free account, paid account, waiting list, business or consumer), the number of steps and screens, each required field, the completion rate and where people leave, what is genuinely needed before the product can be used, any compliance rule, and what happens right after.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "learn-the-flow-and-the-goal",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsignup%2FSKILL.md (parts 1-2)"
+                  ],
+                  "checks": [],
+                  "do": "For each field ask: is it needed before use, can it be collected later, can it be inferred (for example company from the email domain). Keep what is essential; defer the rest. Where a field is needed, say why on the form. Ask one question at most about use or role, if any.",
+                  "done_when": "Each field is kept, deferred, inferred or dropped with a reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"phone dropped: not used before first use; company inferred from email\". Fails: \"removed some fields\".",
+                  "if_missing": "If compliance forces a field, keep it and note the rule.",
+                  "part_of": [
+                    "workflow:improve-a-signup-flow"
+                  ],
+                  "step_id": "cut-each-field-to-what-is-needed",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Question every field and every step",
+                  "when": "The fields are listed.",
+                  "why": "Each field costs completions."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each field ask: is it needed before use, can it be collected later, can it be inferred (for example company from the email domain). Keep what is essential; defer the rest. Where a field is needed, say why on the form. Ask one question at most about use or role, if any.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "cut-each-field-to-what-is-needed",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsignup%2FSKILL.md (parts 1-2)"
+                  ],
+                  "checks": [],
+                  "do": "Check what a person can see or try before an account is needed, and whether the order can be value first, signup second. Make expectations clear (time it takes, what happens after, whether a card is needed, only if true), show effort with progress on a multi-step flow, group related fields, use defaults and pre-fill.",
+                  "done_when": "The order of value and ask is stated, and each source of doubt on the page is answered or listed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"demo shown before the form; says it takes 30 seconds; no card needed (true)\". Fails: \"added a trust badge\".",
+                  "if_missing": "If a promise cannot be true (for example no card), do not write it.",
+                  "part_of": [
+                    "workflow:improve-a-signup-flow"
+                  ],
+                  "step_id": "show-value-first-and-remove-doubt",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show value before the ask and remove uncertainty",
+                  "when": "The fields are settled.",
+                  "why": "People leave from effort and doubt, not from the field count alone."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check what a person can see or try before an account is needed, and whether the order can be value first, signup second. Make expectations clear (time it takes, what happens after, whether a card is needed, only if true), show effort with progress on a multi-step flow, group related fields, use defaults and pre-fill.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "show-value-first-and-remove-doubt",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsignup%2FSKILL.md (parts 1-2)"
+                  ],
+                  "checks": [],
+                  "do": "Email: one field, inline format check, common typo catch. Password: show toggle, rules shown up front and updating live, paste allowed, strength shown rather than rigid rules, passwordless considered. Name: one field unless a test says otherwise, only if used. Outside sign-in options: prominent, chosen for the audience. Phone: only if essential, with the reason, with the right input type. Single step suits few fields and high intent; several steps suit more fields or sorting people, easy questions first, back allowed, progress saved. Errors: inline, specific, with a recovery path, form not cleared, focus on the problem field. Labels stay visible; placeholders give examples only. Phones: touch targets 44px or larger, matching keyboard types, autofill, one column, a fixed button; test on real devices.",
+                  "done_when": "Each item is checked and each failure is a finding.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"labels disappear on typing: finding, high\". Fails: \"form looks fine\".",
+                  "if_missing": "If a device cannot be tested, say which one.",
+                  "part_of": [
+                    "workflow:improve-a-signup-flow"
+                  ],
+                  "step_id": "check-each-field-and-the-form",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check each field, the layout and the errors",
+                  "when": "The flow is settled.",
+                  "why": "Small friction points add up and are cheap to fix."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Email: one field, inline format check, common typo catch. Password: show toggle, rules shown up front and updating live, paste allowed, strength shown rather than rigid rules, passwordless considered. Name: one field unless a test says otherwise, only if used. Outside sign-in options: prominent, chosen for the audience. Phone: only if essential, with the reason, with the right input type. Single step suits few fields and high intent; several steps suit more fields or sorting people, easy questions first, back allowed, progress saved. Errors: inline, specific, with a recovery path, form not cleared, focus on the problem field. Labels stay visible; placeholders give examples only. Phones: touch targets 44px or larger, matching keyboard types, autofill, one column, a fixed button; test on real devices.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-each-field-and-the-form",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsignup%2FSKILL.md (parts 1-2)"
+                  ],
+                  "checks": [],
+                  "do": "Check the success state names the next step. If verification is needed: say what to do, offer resend, remind to check spam, allow changing a wrong address, and consider delaying verification, using a one-time link, or letting the person look around while waiting. Check what happens if verification stalls.",
+                  "done_when": "Each post-submit state is read and its gaps listed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"wrong-address fix missing\". Fails: \"got an email\".",
+                  "if_missing": "If email cannot be sent in this setting, say so.",
+                  "part_of": [
+                    "workflow:improve-a-signup-flow"
+                  ],
+                  "step_id": "check-after-submit",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the moment after the signup is sent",
+                  "when": "The form step is done.",
+                  "why": "A lost person after submit counts as a drop-off too."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check the success state names the next step. If verification is needed: say what to do, offer resend, remind to check spam, allow changing a wrong address, and consider delaying verification, using a one-time link, or letting the person look around while waiting. Check what happens if verification stalls.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-after-submit",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsignup%2FSKILL.md (parts 1-2)"
+                  ],
+                  "checks": [],
+                  "do": "Measure start rate, completion rate, drop-off per field, error rate per field, outside sign-in versus email share, time between steps, phone versus computer completion. List each finding with the issue, the impact, the fix and a priority; group fixes into same-day ones, week-sized ones, and ideas to test, each test saying which one belief it tests.",
+                  "done_when": "Findings are written with priorities and the measures are set.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"12 findings, 3 same-day, 2 to test; baseline recorded\". Fails: \"a list of ideas\".",
+                  "if_missing": "If measuring is not possible, say what is lacking.",
+                  "part_of": [
+                    "workflow:improve-a-signup-flow"
+                  ],
+                  "step_id": "measure-and-list-fixes",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set what to measure and list fixes by size of effect",
+                  "when": "All checks are done.",
+                  "why": "A baseline lets the next change be judged."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Measure start rate, completion rate, drop-off per field, error rate per field, outside sign-in versus email share, time between steps, phone versus computer completion. List each finding with the issue, the impact, the fix and a priority; group fixes into same-day ones, week-sized ones, and ideas to test, each test saying which one belief it tests.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-and-list-fixes",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsignup%2FSKILL.md (parts 1-2)"
+                  ],
+                  "checks": [],
+                  "do": "Write the flow as it stands, the findings, the baseline, and the single change most likely to lift completions. Say what was not checked.",
+                  "done_when": "One summary with the top change and the unchecked parts.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"top change: drop phone field, expected the biggest gain; not checked: mobile\". Fails: \"see above\".",
+                  "if_missing": "If there is no clear top change, say what data would pick one.",
+                  "part_of": [
+                    "workflow:improve-a-signup-flow"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The previous step is done.",
+                  "why": "A single next change gets done."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the flow as it stands, the findings, the baseline, and the single change most likely to lift completions. Say what was not checked.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "process-complaint",
+                        "feature-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to improve a signup flow field by field",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-improve-a-signup-flow-field-by-field",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:improve-a-signup-flow",
+                  "condition": "a part asks to improve a signup flow field by field"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "learn-the-flow-and-the-goal"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,934 @@
+{
+  "about": "workflow:build-a-living-workbook-for-a-numeric-strategy: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:28:19.361Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:build-a-living-workbook-for-a-numeric-strategy",
+        "label": "Build a living workbook for a numeric strategy",
+        "job": "Creates a workbook before any numeric answer, with only the sheets the decision needs, sourced assumptions, three scenarios and a decision tree. For someone choosing a strategy with money or numbers at stake.",
+        "produces": "A verified workbook at a known path, three scenarios with six outputs each, a decision tree, a short four-item message with the link, and the next research item kept.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "create-the-workbook-before-answering",
+              "kind": "always",
+              "to": "lay-out-the-sheets-the-decision-needs"
+            },
+            {
+              "from": "lay-out-the-sheets-the-decision-needs",
+              "kind": "always",
+              "to": "follow-the-model-rules"
+            },
+            {
+              "from": "follow-the-model-rules",
+              "kind": "always",
+              "to": "model-three-scenarios-and-a-branching-tree"
+            },
+            {
+              "from": "model-three-scenarios-and-a-branching-tree",
+              "kind": "always",
+              "to": "verify-before-delivery"
+            },
+            {
+              "from": "verify-before-delivery",
+              "kind": "always",
+              "to": "report-briefly-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='model-first-strategy-spreadsheet'"
+                  ],
+                  "checks": [],
+                  "do": "When the work involves evolving numbers, rankings, cutoffs, schedules, financial models, projections, performance paths, probabilities, scenarios or threshold-based decisions, the workbook is the working memory and chat explains only the highest-signal decisions. Create or update it first, in the available spreadsheet runtime, preserving formulas, sources, assumptions and decision thresholds as editable cells. The first version is a durable model skeleton, not a throwaway display; it must accept later evidence without being rebuilt. Never solve a multi-turn numeric strategy as a one-off table in chat.",
+                  "done_when": "A workbook exists at a known path before any numeric answer is given.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Workbook created with an inputs sheet and a dashboard before the first estimate was stated.",
+                  "if_missing": "If no spreadsheet runtime exists, say so and ask where the person keeps numeric models.",
+                  "part_of": [
+                    "workflow:build-a-living-workbook-for-a-numeric-strategy"
+                  ],
+                  "step_id": "create-the-workbook-before-answering",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Create or update the workbook before giving any numeric strategy answer",
+                  "when": "A numeric or threshold-driven strategy question arrives.",
+                  "why": "Reasoning kept only in chat cannot be updated or checked."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the work involves evolving numbers, rankings, cutoffs, schedules, financial models, projections, performance paths, probabilities, scenarios or threshold-based decisions, the workbook is the working memory and chat explains only the highest-signal decisions. Create or update it first, in the available spreadsheet runtime, preserving formulas, sources, assumptions and decision thresholds as editable cells. The first version is a durable model skeleton, not a throwaway display; it must accept later evidence without being rebuilt. Never solve a multi-turn numeric strategy as a one-off table in chat.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "create-the-workbook-before-answering",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='model-first-strategy-spreadsheet'"
+                  ],
+                  "checks": [],
+                  "do": "Use the sheets that apply: a readme (purpose, how to update, caveats, next research); inputs (assumptions the person can edit, with units, source or formula and last-updated date); sources (reference, the fact it supports, date, quality and confidence); raw data (one source row per fact, minimal formatting); assumptions (known, estimated, guessed, and the evidence that would replace each); a scenario engine (formulas, outputs, thresholds, status); a calendar (dates, deadlines, value, friction, fallback, trigger); a decision tree (each threshold to its exact action and fallback); side goals (secondary outcomes, trade-offs, missing data); a dashboard (current state, gap to target, top scenarios, the path that unlocks, the next decision); and a research queue (missing fact, exact source, why it matters, owner, status, priority).",
+                  "done_when": "Each needed layer exists as a sheet and none that does not apply is added.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Sheets: readme, inputs, sources, scenarios, decision tree, dashboard, research queue.",
+                  "if_missing": "If a layer is needed and omitted, add it before delivering.",
+                  "part_of": [
+                    "workflow:build-a-living-workbook-for-a-numeric-strategy"
+                  ],
+                  "step_id": "lay-out-the-sheets-the-decision-needs",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Lay out only the sheets the decision needs, without omitting a needed layer",
+                  "when": "The workbook is created.",
+                  "why": "A missing decision layer pushes reasoning back into chat."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use the sheets that apply: a readme (purpose, how to update, caveats, next research); inputs (assumptions the person can edit, with units, source or formula and last-updated date); sources (reference, the fact it supports, date, quality and confidence); raw data (one source row per fact, minimal formatting); assumptions (known, estimated, guessed, and the evidence that would replace each); a scenario engine (formulas, outputs, thresholds, status); a calendar (dates, deadlines, value, friction, fallback, trigger); a decision tree (each threshold to its exact action and fallback); side goals (secondary outcomes, trade-offs, missing data); a dashboard (current state, gap to target, top scenarios, the path that unlocks, the next decision); and a research queue (missing fact, exact source, why it matters, owner, status, priority).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "lay-out-the-sheets-the-decision-needs",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='model-first-strategy-spreadsheet'"
+                  ],
+                  "checks": [],
+                  "do": "Put every editable assumption in an input cell, never as a literal inside a formula. Keep source addresses or file paths next to the facts they support. Use formulas for derived values and name units. Add manual override, confidence and notes columns where reality can diverge. Chart paths, trends, ranking gaps, unlock ladders and schedules. Use conditional formatting for status, gap, risk and deadlines. Put uncertain facts in the research queue instead of presenting them as known. Keep critical caveats in the workbook, not only in chat. Keep identity and row keys stable so later imports update rather than duplicate.",
+                  "done_when": "No literal assumptions sit in formulas, every material fact has a source and confidence, and keys are stable.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Growth rate lives in input cell B4; every formula refers to B4.",
+                  "if_missing": "If a number has no source, move it to the research queue.",
+                  "part_of": [
+                    "workflow:build-a-living-workbook-for-a-numeric-strategy"
+                  ],
+                  "step_id": "follow-the-model-rules",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Follow the model rules so it stays editable and honest",
+                  "when": "The sheets exist.",
+                  "why": "Hidden literals make the model silently wrong when evidence changes."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put every editable assumption in an input cell, never as a literal inside a formula. Keep source addresses or file paths next to the facts they support. Use formulas for derived values and name units. Add manual override, confidence and notes columns where reality can diverge. Chart paths, trends, ranking gaps, unlock ladders and schedules. Use conditional formatting for status, gap, risk and deadlines. Put uncertain facts in the research queue instead of presenting them as known. Keep critical caveats in the workbook, not only in chat. Keep identity and row keys stable so later imports update rather than duplicate.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "follow-the-model-rules",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='model-first-strategy-spreadsheet'"
+                  ],
+                  "checks": [],
+                  "do": "Every strategic model with uncertainty includes a conservative scenario (performance weakens or friction rises), a base scenario (current performance persists) and an aggressive one (performance or compounding improves). For each, compute the next event or result, cumulative output, gap to target, unlock status, downside or fallback, and the next decision point. Represent uncertainty as a tree: condition or threshold; evidence source and time of evaluation; action when true; action when false; fallback deadline; next evaluation state. Do not force one fixed plan when acceptance, performance, timing, cost or risk changes the valid action. Ask which secondary objective the main strategy changes and model its benefit, cost, conflict and missing evidence in the side-goals sheet, not in prose.",
+                  "done_when": "Three scenarios with the six outputs each, a decision tree with all six fields per branch, and a side-goals sheet.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Base: reach 4,100 by June; threshold 4,000; if true, hire; if false, wait to August.",
+                  "if_missing": "If only one forecast is possible, state why and mark the others as unmodelled.",
+                  "part_of": [
+                    "workflow:build-a-living-workbook-for-a-numeric-strategy"
+                  ],
+                  "step_id": "model-three-scenarios-and-a-branching-tree",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Model at least three scenarios and a branching decision tree",
+                  "when": "The rules are followed.",
+                  "why": "One forecast path hides the risk."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Every strategic model with uncertainty includes a conservative scenario (performance weakens or friction rises), a base scenario (current performance persists) and an aggressive one (performance or compounding improves). For each, compute the next event or result, cumulative output, gap to target, unlock status, downside or fallback, and the next decision point. Represent uncertainty as a tree: condition or threshold; evidence source and time of evaluation; action when true; action when false; fallback deadline; next evaluation state. Do not force one fixed plan when acceptance, performance, timing, cost or risk changes the valid action. Ask which secondary objective the main strategy changes and model its benefit, cost, conflict and missing evidence in the side-goals sheet, not in prose.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "model-three-scenarios-and-a-branching-tree",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='model-first-strategy-spreadsheet'"
+                  ],
+                  "checks": [],
+                  "do": "Inspect the dashboard and every sheet that holds formulas. Scan for formula and reference errors and inconsistent units. Change inputs and confirm scenario and threshold cells respond. Confirm sources and confidence accompany every material input. Render at least the dashboard when that helps review. Confirm the actual saved path and link it. Never call the workbook valid without scanning formulas and rendering the decision surface.",
+                  "done_when": "Each check was run in this session and its result recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "No errors in 312 formulas; changing B4 moved the base scenario; dashboard rendered.",
+                  "if_missing": "If a check was not run, say it was not run, not that it passed.",
+                  "part_of": [
+                    "workflow:build-a-living-workbook-for-a-numeric-strategy"
+                  ],
+                  "step_id": "verify-before-delivery",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Verify the workbook before delivering it",
+                  "when": "The workbook is built.",
+                  "why": "A model nobody tested hides its errors until they matter."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Inspect the dashboard and every sheet that holds formulas. Scan for formula and reference errors and inconsistent units. Change inputs and confirm scenario and threshold cells respond. Confirm sources and confidence accompany every material input. Render at least the dashboard when that helps review. Confirm the actual saved path and link it. Never call the workbook valid without scanning formulas and rendering the decision surface.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "verify-before-delivery",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='model-first-strategy-spreadsheet'"
+                  ],
+                  "checks": [],
+                  "do": "In chat report only the top decision, the material assumptions, the largest sensitivity and the workbook link; the workbook owns the tables. Keep the workbook where the person keeps this pursuit's files, with the next research item and the date, and say which input moves the answer most.",
+                  "done_when": "The message has four items and the link; the next research item is recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Top decision, 2 assumptions, biggest sensitivity: growth rate; link.",
+                  "if_missing": "If the person needs a table in chat, point to the sheet instead of copying it.",
+                  "part_of": [
+                    "workflow:build-a-living-workbook-for-a-numeric-strategy"
+                  ],
+                  "step_id": "report-briefly-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Report only the top points, and keep what matters most",
+                  "when": "The workbook is verified.",
+                  "why": "The workbook stays the single source of numbers."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "In chat report only the top decision, the material assumptions, the largest sensitivity and the workbook link; the workbook owns the tables. Keep the workbook where the person keeps this pursuit's files, with the next research item and the date, and say which input moves the answer most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "report-briefly-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "decision-to-make",
+                        "numbers-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to build a living workbook for a numeric strategy",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-build-a-living-workbook-for-a-numeric-strategy",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:build-a-living-workbook-for-a-numeric-strategy",
+                  "condition": "a part asks to build a living workbook for a numeric strategy"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "create-the-workbook-before-answering"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

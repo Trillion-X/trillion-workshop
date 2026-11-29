@@ -248,5 +248,5 @@
       }
     }
   },
-  "drafted_from": "workflow:legal-pages-and-support's row in tools/workflows/recipes/workflows.json (steps, submit shapes) and the answer of tools/legal-document-builder/do-work/write-legal-documents.mjs on the sample facts"
+  "drafted_from": "workflow:legal-pages-and-support's row in its workflow_recipes row (steps, submit shapes) and the answer of tools/legal-document-builder/do-work/write-legal-documents.mjs on the sample facts"
 }

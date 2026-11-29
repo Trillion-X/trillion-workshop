@@ -1,0 +1,799 @@
+{
+  "about": "workflow:choose-where-to-source-a-product-by-category-and-quality-control: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:30.502Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:choose-where-to-source-a-product-by-category-and-quality-control",
+        "label": "Choose where to source a product by category",
+        "job": "Treats the choice of origin as a positioning decision, matches origin to what the category requires, and asks suppliers the questions that decide risk.",
+        "produces": "A record with the origin chosen, the reason, the supplier's answers and the next risk to check.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Enrique Law', 6 videos; read: https://www.youtube.com/watch?v=pIBh-oPar4M https://www.youtube.com/watch?v=Gb94urFxL5o https://www.youtube.com/watch?v=mcao8W7qVvU https://www.youtube.com/watch?v=wJ0M5oqXDCQ https://www.youtube.com/watch?v=tje-aKXyqQE, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "treat-origin-as-positioning",
+              "kind": "always",
+              "to": "match-the-rules-of-the-category"
+            },
+            {
+              "from": "match-the-rules-of-the-category",
+              "kind": "always",
+              "to": "ask-the-supplier-the-awkward-questions"
+            },
+            {
+              "from": "ask-the-supplier-the-awkward-questions",
+              "kind": "always",
+              "to": "set-the-customers-expectations"
+            },
+            {
+              "from": "set-the-customers-expectations",
+              "kind": "always",
+              "to": "record-the-sourcing-choice"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 6 videos; read: https://www.youtube.com/watch?v=pIBh-oPar4M https://www.youtube.com/watch?v=Gb94urFxL5o https://www.youtube.com/watch?v=mcao8W7qVvU https://www.youtube.com/watch?v=wJ0M5oqXDCQ https://www.youtube.com/watch?v=tje-aKXyqQE"
+                  ],
+                  "checks": [],
+                  "do": "Write how the product's place of origin changes what the buyer expects and how they judge value. Do not assume origin decides quality; quality control and the expectations you set decide it. Note that many premium products come from the same regions as cheap ones.",
+                  "done_when": "A written statement of what origin signals to this buyer and what quality control will cover.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Buyers of skin products trust a certain country's origin; our check covers allergy testing'. Not: 'cheapest wins'.",
+                  "handoff": "work",
+                  "if_missing": "If unclear what the buyer values, read reviews of the best-known products in the category.",
+                  "part_of": [
+                    "workflow:choose-where-to-source-a-product-by-category-and-quality-control"
+                  ],
+                  "step_id": "treat-origin-as-positioning",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Treat the supplier choice as a positioning decision",
+                  "when": "A supplier or sourcing country is being chosen.",
+                  "why": "Where a product comes from affects perceived value, and smart sellers use that on purpose. This is Enrique Law's method, taught in 6 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write how the product's place of origin changes what the buyer expects and how they judge value. Do not assume origin decides quality; quality control and the expectations you set decide it. Note that many premium products come from the same regions as cheap ones.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "treat-origin-as-positioning",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 6 videos; read: https://www.youtube.com/watch?v=pIBh-oPar4M https://www.youtube.com/watch?v=Gb94urFxL5o https://www.youtube.com/watch?v=mcao8W7qVvU https://www.youtube.com/watch?v=wJ0M5oqXDCQ https://www.youtube.com/watch?v=tje-aKXyqQE"
+                  ],
+                  "checks": [],
+                  "do": "For the category, write the rules that apply: products taken in or on the body need testing and certification and often favor local makers; clothing is made in the same few regions as premium brands, so the difference is quality control; home goods can have long waits if the expectation is set honestly; precision products carry a quality reputation of certain countries; heavy, cheap-to-make, bulky items may be cheaper to make locally or to print on demand because shipping eats margin. Choose by the category in front of you.",
+                  "done_when": "A choice of origin for this category with the rule that justified it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Printed cards: weight to value is poor for long shipping; choose local print'. Not: 'always the cheapest country'.",
+                  "handoff": "work",
+                  "if_missing": "If the category has regulations you do not know, ask the authority or an expert before ordering.",
+                  "part_of": [
+                    "workflow:choose-where-to-source-a-product-by-category-and-quality-control"
+                  ],
+                  "step_id": "match-the-rules-of-the-category",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Match the origin to what the category requires",
+                  "when": "The positioning note exists.",
+                  "why": "The right answer changes by category and by where you sell."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the category, write the rules that apply: products taken in or on the body need testing and certification and often favor local makers; clothing is made in the same few regions as premium brands, so the difference is quality control; home goods can have long waits if the expectation is set honestly; precision products carry a quality reputation of certain countries; heavy, cheap-to-make, bulky items may be cheaper to make locally or to print on demand because shipping eats margin. Choose by the category in front of you.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "match-the-rules-of-the-category",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 6 videos; read: https://www.youtube.com/watch?v=pIBh-oPar4M https://www.youtube.com/watch?v=Gb94urFxL5o https://www.youtube.com/watch?v=mcao8W7qVvU https://www.youtube.com/watch?v=wJ0M5oqXDCQ https://www.youtube.com/watch?v=tje-aKXyqQE"
+                  ],
+                  "checks": [],
+                  "do": "Ask who is responsible if goods are lost or broken and by when you must report it, what the refund and reship rules are, how they handle differences between advertised photos and what is made, how many factories they compare per product, whether they buy samples themselves, and what quality bar they apply per product. Get answers in writing.",
+                  "done_when": "Written answers on responsibility, refunds, differences from photos, sampling and quality bar.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Lost parcels re-shipped at their cost if reported within 14 days; compare 3 to 5 factories; buy samples'. Not: 'they seem reliable'.",
+                  "handoff": "work",
+                  "if_missing": "If they do not answer, treat that as a risk and pick another supplier.",
+                  "part_of": [
+                    "workflow:choose-where-to-source-a-product-by-category-and-quality-control"
+                  ],
+                  "step_id": "ask-the-supplier-the-awkward-questions",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask the supplier the questions that decide your risk",
+                  "when": "A supplier is shortlisted.",
+                  "why": "Most complaints about sourcing come from unanswered boundary questions, not from the country."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask who is responsible if goods are lost or broken and by when you must report it, what the refund and reship rules are, how they handle differences between advertised photos and what is made, how many factories they compare per product, whether they buy samples themselves, and what quality bar they apply per product. Get answers in writing.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-the-supplier-the-awkward-questions",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 6 videos; read: https://www.youtube.com/watch?v=pIBh-oPar4M https://www.youtube.com/watch?v=Gb94urFxL5o https://www.youtube.com/watch?v=mcao8W7qVvU https://www.youtube.com/watch?v=wJ0M5oqXDCQ https://www.youtube.com/watch?v=tje-aKXyqQE"
+                  ],
+                  "checks": [],
+                  "do": "Say honestly how long delivery takes, what the product is and how it is made. Customers wait when the wait is clear and the product delivers the promise. Check quality before it ships and show the buyer exactly what to expect.",
+                  "done_when": "The product page states delivery time and facts that match the real product.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Delivery 3 weeks; fabric weight stated'. Not: 'fast shipping'.",
+                  "handoff": "work",
+                  "if_missing": "If delivery time varies, state the range and the reason.",
+                  "part_of": [
+                    "workflow:choose-where-to-source-a-product-by-category-and-quality-control"
+                  ],
+                  "step_id": "set-the-customers-expectations",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set the customer's expectations from the start",
+                  "when": "A source is chosen.",
+                  "why": "The most common complaint is a mismatch between what was promised and what arrived."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Say honestly how long delivery takes, what the product is and how it is made. Customers wait when the wait is clear and the product delivers the promise. Check quality before it ships and show the buyer exactly what to expect.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-the-customers-expectations",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 6 videos; read: https://www.youtube.com/watch?v=pIBh-oPar4M https://www.youtube.com/watch?v=Gb94urFxL5o https://www.youtube.com/watch?v=mcao8W7qVvU https://www.youtube.com/watch?v=wJ0M5oqXDCQ https://www.youtube.com/watch?v=tje-aKXyqQE"
+                  ],
+                  "checks": [],
+                  "do": "Write the origin chosen, the rule behind it, the answers received and the next risk to check. Name no other process.",
+                  "done_when": "A record with choice, reason, supplier answers and one next risk.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Skin product: local maker; certification pending; next: sample test'. Not: 'sourced'.",
+                  "handoff": "work",
+                  "if_missing": "If undecided, record the options and the one fact missing.",
+                  "part_of": [
+                    "workflow:choose-where-to-source-a-product-by-category-and-quality-control"
+                  ],
+                  "step_id": "record-the-sourcing-choice",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the sourcing choice and what matters most next",
+                  "when": "The choice is made.",
+                  "why": "A record keeps the reasoning when the product is reordered."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the origin chosen, the rule behind it, the answers received and the next risk to check. Name no other process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-sourcing-choice",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "product-idea",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to choose where to source a product by category",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-choose-where-to-source-a-product-by-category",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:choose-where-to-source-a-product-by-category-and-quality-control",
+                  "condition": "a part asks to choose where to source a product by category"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "treat-origin-as-positioning"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

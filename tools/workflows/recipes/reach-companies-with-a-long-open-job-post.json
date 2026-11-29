@@ -1,0 +1,1328 @@
+{
+  "about": "workflow:reach-companies-with-a-long-open-job-post: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:reach-companies-with-a-long-open-job-post",
+        "label": "Reach companies whose job post has stayed open",
+        "job": "Find companies whose job post has stayed open (by the shipped open-job-posts row: 21 days or more, at 10 to 200 people; the person's own source row replaces it), read the day-to-day section of each post, name its three biggest problems, and send each a four-sentence observation that cites the role and how long it has been open, paced from a separate inbox, with every reply and bounce handled and the funnel measured.",
+        "produces": "A list of researched prospects with a sent, judged four-sentence observation each, and the outreach funnel from found to customer.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "offer",
+            "from",
+            "time_zone",
+            "product_id"
+          ],
+          "properties": {
+            "offer": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What the person helps with, in their own words; the criteria a prospect is researched against."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "Job posts from the person's job board connection, as it gives them. Without items the source row's own public request is read."
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+              "description": "The separate sending identity: an address on a domain that is not the person's main domain."
+            },
+            "time_zone": {
+              "type": "string",
+              "minLength": 3,
+              "description": "The sending inbox's IANA time zone."
+            },
+            "product_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The product in the person's customer list these steps are recorded under."
+            },
+            "style_layers": {
+              "type": "object",
+              "description": "The layers of the sender's writing style: base, niche, group, person."
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "The person's own rule rows every message is judged by."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 20
+            },
+            "source_row": {
+              "type": "object",
+              "description": "The person's own candidate rule row (tools/workflows/read-data/candidate-rules.json shape: facts, keep rules and weighted signal rules for tool:classify-a-record), with their own thresholds; without it the shipped row named in the find step is used."
+            },
+            "pacing": {
+              "type": "string",
+              "minLength": 1,
+              "default": "new-inbox-warmup",
+              "description": "The pacing row of tool:pace-sends-from-an-inbox the sending inbox follows, or pacing_row with the person's own."
+            }
+          }
+        },
+        "source": {
+          "from": "an outreach method people share for selling to companies whose job post stays open: the open role shows an unsolved problem and a budget, and its day-to-day section says what is broken",
+          "not_adopted": [
+            {
+              "part": "sending from the main inbox at volume",
+              "why": "sends go from a separate identity at the pace of tool:pace-sends-from-an-inbox"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "label": "someone wants to reach companies whose job post stayed open for weeks",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "sales-outreach",
+                        "lead-generation"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "find",
+            "title": "Find posts open 21 days or more at 10 to 200 person companies",
+            "do": "Take input.source_row when the person gave their own candidate rule row, else the row \"open-job-posts\" of tools/workflows/read-data/candidate-rules.json, and input.items (the job posts from the person's job board connection). For each post call tool:classify-a-record with { facts: the row's facts, rules: the row's keep rules, record: the post, now_ms: now }: a post the keep rule does not hold for is left out. Classify each kept post once more per signal of the row, with rules: [that signal's rule]; its signals are the keys that came back and its score their weights added. Keep that row's rules as they are (the shipped row keeps posts open 21 days or more at companies of 10 to 200 people); never loosen them to get more prospects. Take at most input.limit (default 20), best score first. Hand back each prospect's key, company, role, address, the days open, the head count and the ids of the signals it matched, exactly as the rules measured them.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "source",
+                "prospects"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:classify-a-record"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "prospects": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "company",
+                      "role",
+                      "url",
+                      "days_open",
+                      "employees",
+                      "signals"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "company": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "role": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "days_open": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "employees": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "signals": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "minItems": 1
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:classify-a-record, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "distinct-at-least",
+                "says": "At least one company was found",
+                "path": [
+                  "this",
+                  "prospects",
+                  "*",
+                  "key"
+                ],
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "read-post",
+            "title": "Read the day-to-day section of each post",
+            "do": "For each prospect, open its post address with tool:read-public-web-page and copy its day-to-day section word for word: the part that says what the person in the role does each day (under a heading such as Responsibilities, What you will do or A day in the role). A post with no such section goes into skipped with why; it is never guessed or filled from the title.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "posts",
+                "skipped"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:read-public-web-page"
+                },
+                "posts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "role",
+                      "days_open",
+                      "url",
+                      "day_to_day"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "role": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "days_open": {
+                        "type": "integer",
+                        "minimum": 21
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "day_to_day": {
+                        "type": "string",
+                        "minLength": 40
+                      }
+                    }
+                  },
+                  "minItems": 1
+                },
+                "skipped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "why"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "why": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:read-public-web-page, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "subset-of",
+                "says": "Every post read is a prospect the finder found",
+                "path": [
+                  "this",
+                  "posts",
+                  "*",
+                  "key"
+                ],
+                "of": [
+                  "steps",
+                  "find",
+                  "prospects",
+                  "*",
+                  "key"
+                ]
+              },
+              {
+                "kind": "subset-of",
+                "says": "The role is the one the finder found",
+                "path": [
+                  "this",
+                  "posts",
+                  "*",
+                  "role"
+                ],
+                "of": [
+                  "steps",
+                  "find",
+                  "prospects",
+                  "*",
+                  "role"
+                ]
+              },
+              {
+                "kind": "subset-of",
+                "says": "The days open are the finder's measure",
+                "path": [
+                  "this",
+                  "posts",
+                  "*",
+                  "days_open"
+                ],
+                "of": [
+                  "steps",
+                  "find",
+                  "prospects",
+                  "*",
+                  "days_open"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "problems",
+            "title": "Name the three biggest problems each post shows",
+            "do": "For each post read, send tool:brief-a-prospect its key, input.offer as criteria, the company as name, the address, and the day-to-day section as material, and write the profile its request asks for. Name the three biggest problems the day-to-day section shows, biggest first, each with the exact words of the section it rests on. A problem the section does not show is not named.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "briefs"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:brief-a-prospect"
+                },
+                "briefs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "problems"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "problems": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "problem",
+                            "quote"
+                          ],
+                          "properties": {
+                            "problem": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "quote": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      }
+                    }
+                  },
+                  "minItems": 1
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:brief-a-prospect, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "covers",
+                "says": "Every post read is briefed",
+                "path": [
+                  "this",
+                  "briefs",
+                  "*",
+                  "key"
+                ],
+                "of": [
+                  "steps",
+                  "read-post",
+                  "posts",
+                  "*",
+                  "key"
+                ]
+              },
+              {
+                "kind": "mentioned-in",
+                "says": "Every problem rests on words of the day-to-day section",
+                "path": [
+                  "this",
+                  "briefs",
+                  "*",
+                  "problems",
+                  "*",
+                  "quote"
+                ],
+                "in": [
+                  "steps",
+                  "read-post",
+                  "posts",
+                  "*",
+                  "day_to_day"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "keep",
+            "title": "Keep each prospect as a row of the prospect list",
+            "do": "With tool:keep-a-prospect build each briefed prospect's row (give the row you hold as held) and keep the row it answers in the person's prospect list: the finder's prospect as found, the brief as its profile, status researched.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "kept"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:keep-a-prospect"
+                },
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "row_id"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "row_id": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "minItems": 1
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:keep-a-prospect, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "covers",
+                "says": "Every briefed prospect is kept",
+                "path": [
+                  "this",
+                  "kept",
+                  "*",
+                  "key"
+                ],
+                "of": [
+                  "steps",
+                  "problems",
+                  "briefs",
+                  "*",
+                  "key"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "style",
+            "title": "Build the sender's writing style",
+            "do": "With tool:run-workflow-definition run workflow:keep-how-someone-does-their-thing to read the sender's voice profiles: the person's own and the base, niche and group profiles its builds_on names, earliest first, using input.style_layers for any layer not saved yet; write the instruction_text from them, each later one overriding the earlier, and hand back that instruction_text, the profile kinds it was built from (levels) and the keys of the kept prospects it will be written for.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "instruction_text",
+                "levels",
+                "for_keys"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:run-workflow-definition"
+                },
+                "instruction_text": {
+                  "type": "string",
+                  "minLength": 20
+                },
+                "levels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                },
+                "for_keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:run-workflow-definition, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "covers",
+                "says": "The style is built for every kept prospect",
+                "path": [
+                  "this",
+                  "for_keys"
+                ],
+                "of": [
+                  "steps",
+                  "keep",
+                  "kept",
+                  "*",
+                  "key"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "write",
+            "title": "Write a four-sentence observation for each",
+            "do": "Write one message for each prospect in the sender's style, as exactly four sentences: (1) what you noticed, naming the role and how many days the post has been open; (2) the biggest problem the day-to-day section shows, in its own words; (3) what that usually costs a company of their size; (4) one low-effort question. No pitch, no link, no attachment. Find the address to write to in the brief's ways to reach them. Turn each into its body with tool:write-a-message-body-from-a-document.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "messages"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:write-a-message-body-from-a-document"
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "to",
+                      "role",
+                      "days_open",
+                      "sentences",
+                      "subject",
+                      "text",
+                      "body_html"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "to": {
+                        "type": "string",
+                        "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                      },
+                      "role": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "days_open": {
+                        "type": "integer",
+                        "minimum": 21
+                      },
+                      "sentences": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 4,
+                        "maxItems": 4
+                      },
+                      "subject": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "body_html": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "minItems": 1
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:write-a-message-body-from-a-document, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "covers",
+                "says": "Every prospect the style was built for has a message",
+                "path": [
+                  "this",
+                  "messages",
+                  "*",
+                  "key"
+                ],
+                "of": [
+                  "steps",
+                  "style",
+                  "for_keys"
+                ]
+              },
+              {
+                "kind": "subset-of",
+                "says": "The role cited is the post's own",
+                "path": [
+                  "this",
+                  "messages",
+                  "*",
+                  "role"
+                ],
+                "of": [
+                  "steps",
+                  "read-post",
+                  "posts",
+                  "*",
+                  "role"
+                ]
+              },
+              {
+                "kind": "subset-of",
+                "says": "The days open cited are the finder's measure",
+                "path": [
+                  "this",
+                  "messages",
+                  "*",
+                  "days_open"
+                ],
+                "of": [
+                  "steps",
+                  "find",
+                  "prospects",
+                  "*",
+                  "days_open"
+                ]
+              },
+              {
+                "kind": "mentioned-in",
+                "says": "Each message names the role",
+                "path": [
+                  "this",
+                  "messages",
+                  "*",
+                  "role"
+                ],
+                "in": [
+                  "this",
+                  "messages",
+                  "*",
+                  "text"
+                ]
+              },
+              {
+                "kind": "mentioned-in",
+                "says": "Each message says how long the post has been open",
+                "path": [
+                  "this",
+                  "messages",
+                  "*",
+                  "days_open"
+                ],
+                "in": [
+                  "this",
+                  "messages",
+                  "*",
+                  "text"
+                ]
+              },
+              {
+                "kind": "excludes-words",
+                "says": "An observation, not a pitch",
+                "path": [
+                  "this",
+                  "messages",
+                  "*",
+                  "text"
+                ],
+                "words": [
+                  "hope this finds you well",
+                  "just checking in",
+                  "book a demo",
+                  "limited time",
+                  "guarantee"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "judge",
+            "title": "Judge every message against the person's rules",
+            "do": "Judge every message with tool:judge-against-rules: the rules are input.rules and the sender style's rules. A message that does not pass is rewritten and judged again; only messages whose status is passed go on.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "judged"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:judge-against-rules"
+                },
+                "judged": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "status",
+                      "score"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "status": {
+                        "const": "passed"
+                      },
+                      "score": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "minItems": 1
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:judge-against-rules, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "covers",
+                "says": "Every message passed the judge",
+                "path": [
+                  "this",
+                  "judged",
+                  "*",
+                  "key"
+                ],
+                "of": [
+                  "steps",
+                  "write",
+                  "messages",
+                  "*",
+                  "key"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "pace",
+            "title": "Plan the sends from the separate inbox",
+            "do": "Show the person the passed messages and their addresses, and take their approval. Then with tool:pace-sends-from-an-inbox send pacing input.pacing (default new-inbox-warmup) or the person's own pacing_row, input.time_zone, the approved addresses as recipients, and this inbox's history, outcomes and suppressed addresses. Only due_now goes to the send step now; the rest wait for their slot; a paused inbox sends nothing. Nothing is sent to anyone the person has not approved on the list, and never from their main address.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "approved_by_person",
+                "keys",
+                "due_now",
+                "held"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:pace-sends-from-an-inbox"
+                },
+                "approved_by_person": {
+                  "const": true
+                },
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                },
+                "due_now": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                  }
+                },
+                "held": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "recipient",
+                      "why"
+                    ],
+                    "properties": {
+                      "recipient": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "why": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:pace-sends-from-an-inbox, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "subset-of",
+                "says": "Only messages that passed are planned",
+                "path": [
+                  "this",
+                  "keys"
+                ],
+                "of": [
+                  "steps",
+                  "judge",
+                  "judged",
+                  "*",
+                  "key"
+                ]
+              },
+              {
+                "kind": "subset-of",
+                "says": "Only written-to addresses are due",
+                "path": [
+                  "this",
+                  "due_now"
+                ],
+                "of": [
+                  "steps",
+                  "write",
+                  "messages",
+                  "*",
+                  "to"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "send",
+            "title": "Send the due messages",
+            "do": "Send each due message with tool:send-an-email from input.from, one recipient each, with its subject, body_html and text, and an idempotencyKey of the prospect key so a retry never sends twice. Never send to an address that is not in due_now. Nothing is sent to anyone the person has not approved on the list, and never from their main address.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "sent"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:send-an-email"
+                },
+                "sent": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "recipient",
+                      "messageId"
+                    ],
+                    "properties": {
+                      "recipient": {
+                        "type": "string",
+                        "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                      },
+                      "messageId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:send-an-email, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "subset-of",
+                "says": "Only due addresses were sent to",
+                "path": [
+                  "this",
+                  "sent",
+                  "*",
+                  "recipient"
+                ],
+                "of": [
+                  "steps",
+                  "pace",
+                  "due_now"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "record",
+            "title": "Record each outreach as a customer step",
+            "do": "For each sent message, write an outreach step with tool:record-a-customer-step: contact_id the prospect key, product_id input.product_id, step outreach, evidence the role and days open cited.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "recorded"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:record-a-customer-step"
+                },
+                "recorded": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "recipient",
+                      "step_id"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "recipient": {
+                        "type": "string",
+                        "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                      },
+                      "step_id": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:record-a-customer-step, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "covers",
+                "says": "Every sent message is recorded",
+                "path": [
+                  "this",
+                  "recorded",
+                  "*",
+                  "recipient"
+                ],
+                "of": [
+                  "steps",
+                  "send",
+                  "sent",
+                  "*",
+                  "recipient"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "outcomes",
+            "title": "Sort the bounces and replies",
+            "do": "As mail comes back, read the sending inbox and the provider's events and sort them with tool:sort-bounces-and-replies. A suppressed address is never sent to again; a reply stops the automatic messages and goes to the person to answer themselves; a soft bounce is retried once at its time. Hand the outcomes to the next run of the pace step.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "outcomes",
+                "suppress",
+                "replies"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:sort-bounces-and-replies"
+                },
+                "outcomes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "recipient",
+                      "kind",
+                      "action"
+                    ],
+                    "properties": {
+                      "recipient": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "kind": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "action": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "suppress": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "replies": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:sort-bounces-and-replies, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "subset-of",
+                "says": "Outcomes are for addresses this run recorded",
+                "path": [
+                  "this",
+                  "outcomes",
+                  "*",
+                  "recipient"
+                ],
+                "of": [
+                  "steps",
+                  "record",
+                  "recorded",
+                  "*",
+                  "recipient"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "measure",
+            "title": "Measure the outreach funnel",
+            "do": "With tool:measure-funnel-stages count the outreach from the customer steps: found, sent, replied, call booked, customer, grouped by the source row signals each prospect matched (on the shipped row: open three weeks, open a month), so the next run knows which signal pays.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "tool",
+                "stages",
+                "replied",
+                "by_signal"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "tool:measure-funnel-stages"
+                },
+                "stages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "stage",
+                      "count"
+                    ],
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "minItems": 1
+                },
+                "replied": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "by_signal": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "signal",
+                      "stages"
+                    ],
+                    "properties": {
+                      "signal": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "stages": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "stage",
+                            "count"
+                          ],
+                          "properties": {
+                            "stage": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "says": "The step ran tool:measure-funnel-stages, a tool the account has",
+                "path": [
+                  "this",
+                  "tool"
+                ],
+                "catalog": "tool"
+              },
+              {
+                "kind": "covers",
+                "says": "The funnel counts every stage",
+                "path": [
+                  "this",
+                  "stages",
+                  "*",
+                  "stage"
+                ],
+                "values": [
+                  "found",
+                  "sent",
+                  "replied",
+                  "call booked",
+                  "customer"
+                ]
+              },
+              {
+                "kind": "covers",
+                "says": "Every reply is counted",
+                "path": [
+                  "this",
+                  "replied"
+                ],
+                "of": [
+                  "steps",
+                  "outcomes",
+                  "replies"
+                ]
+              },
+              {
+                "kind": "subset-of",
+                "says": "Each group is a signal the finder matched",
+                "path": [
+                  "this",
+                  "by_signal",
+                  "*",
+                  "signal"
+                ],
+                "of": [
+                  "steps",
+                  "find",
+                  "prospects",
+                  "*",
+                  "signals",
+                  "*"
+                ]
+              }
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-wants-to-reach-companies-whose-job-post-stayed-open-for-weeks",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:reach-companies-with-a-long-open-job-post",
+                  "condition": "someone wants to reach companies whose job post stayed open for weeks"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

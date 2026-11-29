@@ -1,0 +1,452 @@
+{
+  "about": "workflow:retention-and-referral: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:retention-and-referral",
+        "label": "Retention and referral",
+        "job": "Find buyers who went quiet, follow them up with the existing follow-up workflow, make and count referral codes, apply the person's reward rule, withdraw abused codes, and ask consenting buyers for a testimonial.",
+        "produces": "Quiet buyers followed up, referral codes counted, rewards recorded in the person's words, and testimonial asks sent only with consent.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "business": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of the credential that opens the business's own management database. The parent workflow passes it."
+                }
+              }
+            }
+          },
+          "required": [
+            "business"
+          ]
+        },
+        "source": {
+          "from": "business-on-the-account meta-workflow, generic and public",
+          "note": "After the sale. Newly built stage (not in the original list; brief said it is clearly missing). Live tools: see-where-each-customer-is, make-a-referral-code, work-out-referral-codes, withdraw-a-referral-code, send-an-email, run-workflow-definition. referral-codes-and-rewards and testimonials are not live tools; reward and testimonial stores are named as gaps."
+        },
+        "fires_when": [
+          {
+            "label": "buyers have gone quiet or someone wants referral codes and rewards",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "customer-retention"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-facts",
+            "title": "Read the business facts",
+            "do": "Call tool:run-sql-in-my-database with { credential_name: input.business.credential_name, sql: \"SELECT coalesce(jsonb_object_agg(name, value), '{}'::jsonb) AS facts FROM business_facts\", params: [] }. Keep the returned facts object. If facts is {} (no fact rows yet), stop this stage: submit blocked with reason \"business facts missing\" and tell the person to run the parent workflow workflow:set-up-a-business-on-the-account step write-the-business-facts first.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "facts"
+              ],
+              "properties": {
+                "facts": {
+                  "type": "object"
+                },
+                "blocked": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "The retention and referral stage starts.",
+            "done_when": "The facts value is read back and every field this stage uses is present in it, or the blocker names the missing field.",
+            "if_missing": "Ask the person for that field only (never invent it), then rerun this step.",
+            "why": "Every later step reads its names and values from this one row, so no stage asks the person for the same fact twice.",
+            "good_answer": "Passes: facts holds business_name, owner_name and channels exactly as business_facts keeps them. Fails: facts is an invented or guessed value, or a field this stage uses is absent without a blocker.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:write-the-business-facts",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          },
+          {
+            "id": "find-buyers-who-went-quiet",
+            "title": "Find buyers who have gone quiet",
+            "do": "Call tool:see-where-each-customer-is with input {}. A buyer is quiet when their last recorded step is older than 14 days. List each quiet buyer's contact_id and how many days since their last step.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "quiet"
+              ],
+              "properties": {
+                "quiet": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contact_id": {
+                        "type": "string"
+                      },
+                      "days_quiet": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "contact_id",
+                      "days_quiet"
+                    ]
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:see-where-each-customer-is",
+              "input": {}
+            },
+            "when": "read-facts returned facts.",
+            "done_when": "quiet lists each buyer quiet for more than 14 days, or is empty.",
+            "if_missing": "If the customer records are empty, submit quiet empty and the reason.",
+            "why": "Retention starts with the buyers who stopped, not with a newsletter to everyone.",
+            "good_answer": "Passes: each entry more than 14 days quiet. Fails: a buyer listed who stepped this week.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale (retention-and-referral, built new)",
+              "L082",
+              "tool:see-where-each-customer-is input_schema"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          },
+          {
+            "id": "follow-up-the-quiet-buyers",
+            "title": "Follow up with the quiet buyers",
+            "do": "Call tool:run-workflow-definition with input {\"row\": \"workflow:follow-up-with-people-who-engaged\"} to run the existing follow-up workflow for these buyers. Give it the quiet list in the job's words. Submit its job id.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run",
+                "status"
+              ],
+              "properties": {
+                "run": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:run-workflow-definition",
+              "input": {
+                "row": "workflow:follow-up-with-people-who-engaged"
+              }
+            },
+            "when": "find-buyers-who-went-quiet returned quiet entries.",
+            "done_when": "job names the follow-up job and status is written or already-there.",
+            "if_missing": "If the tool answers an error naming the recipe, the recipe is not in the person's list yet: submit a gap.",
+            "why": "The existing follow-up workflow already knows how to write to people who did not answer; this stage reuses it.",
+            "good_answer": "Passes: job id returned. Fails: follow-up emails sent by this step directly, not through the workflow.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale (retention-and-referral, built new)",
+              "L082",
+              "workflow:follow-up-with-people-who-engaged (live, reused)"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          },
+          {
+            "id": "make-a-referral-code",
+            "title": "Make a referral code for a buyer who asks",
+            "do": "Before the call, run through tool:run-sql-in-my-database on credential input.business.credential_name, one statement each with params []: CREATE TABLE IF NOT EXISTS referral_reward_rules (id text PRIMARY KEY, rule jsonb NOT NULL, kept_at timestamptz NOT NULL DEFAULT now()); CREATE TABLE IF NOT EXISTS referral_events (id text PRIMARY KEY, kind text NOT NULL, account text, code text, at timestamptz NOT NULL DEFAULT now(), detail jsonb); then SELECT id, rule FROM referral_reward_rules ORDER BY id as the rules. Call tool:make-a-referral-code with input {\"referrer\": \"<the buyer's account id>\", \"target\": {\"on\": \"product\", \"value\": {\"from\": [\"steps\", \"read-facts\", \"facts\", \"first_offer_name\"]}}, \"rules\": <those rules>}. The code is short and readable. The answer is the code and the event that makes it live once the person saves it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "code"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:make-a-referral-code",
+              "input": {
+                "referrer": "<the buyer's account id>",
+                "target": {
+                  "on": "product",
+                  "value": {
+                    "from": [
+                      "steps",
+                      "read-facts",
+                      "facts",
+                      "first_offer_name"
+                    ]
+                  }
+                },
+                "rules": "<the rows of referral_reward_rules, read with SQL>"
+              }
+            },
+            "when": "A buyer asks for a referral code.",
+            "done_when": "code is a short readable code the tool made.",
+            "if_missing": "If the buyer's account id is not known, submit a blocker: a code is not made for a name.",
+            "why": "A referral code is the only way a referral is credited to the right buyer.",
+            "good_answer": "Passes: a code returned for this buyer's account id. Fails: a code for a different account.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale (retention-and-referral, built new)",
+              "L082",
+              "tool:make-a-referral-code input_schema"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          },
+          {
+            "id": "count-referrals",
+            "title": "Count the referrals and the rewards earned",
+            "do": "Read with tool:run-sql-in-my-database on credential input.business.credential_name: SELECT id, kind, account, code, at, detail FROM referral_events ORDER BY at (the events), SELECT id, rule FROM referral_reward_rules ORDER BY id (the rules), and the sales from the paid buyers this business keeps. Then call tool:work-out-referral-codes with input {\"events\": <the events>, \"sales\": \"<the sales read with SQL from the business database>\", \"account\": \"<the buyer's account id>\", \"rules\": <the rules>}. The answer counts the buyer's newest code and accepted referrals.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "referrals",
+                "rewards_due"
+              ],
+              "properties": {
+                "referrals": {
+                  "type": "integer"
+                },
+                "rewards_due": {
+                  "type": "integer"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:work-out-referral-codes",
+              "input": {
+                "events": "<the referral events read with SQL from the business database>",
+                "sales": "<the sales read with SQL from the business database>",
+                "account": "<the buyer's account id>",
+                "rules": "<the rows of referral_reward_rules, read with SQL>"
+              }
+            },
+            "when": "At least one referral code was made.",
+            "done_when": "referrals and rewards_due are whole numbers from the tool.",
+            "if_missing": "If the referral events are not in the business database, submit a gap naming the missing table.",
+            "why": "Rewards are owed on referrals the tool counted, not on referrals the person remembers.",
+            "good_answer": "Passes: rewards_due equals the tool's count. Fails: a reward counted from memory.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale (retention-and-referral, built new)",
+              "L082",
+              "tool:work-out-referral-codes input_schema"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          },
+          {
+            "id": "apply-the-reward-rule",
+            "title": "Apply the reward rule the person wrote",
+            "do": "The reward is the words in facts.referral_reward. If facts.referral_reward is empty, submit a blocker: the person writes the reward in their facts; no reward is invented. If set, run CREATE TABLE IF NOT EXISTS referral_rewards (reward_id text PRIMARY KEY, account text NOT NULL, reward text NOT NULL, due text, status text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now()) with tool:run-sql-in-my-database on credential input.business.credential_name and params [], then INSERT INTO referral_rewards (reward_id, account, reward, due, status, kept_at) VALUES ($1, $2, $3, $4, 'due', now()) ON CONFLICT (reward_id) DO NOTHING, with params [\"reward:<buyer account id>-<today YYYY-MM-DD>\", \"<buyer account id>\", <facts.referral_reward>, <rewards_due>]. Then read it back: SELECT reward_id, account, reward, status FROM referral_rewards WHERE reward_id = $1 with the same reward id.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "reward_row"
+              ],
+              "properties": {
+                "reward_row": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "count-referrals returned rewards_due above 0.",
+            "done_when": "reward_row names the reward row read back with status due.",
+            "if_missing": "If facts.referral_reward is empty, submit a blocker naming that field.",
+            "why": "A reward the person did not write is a promise the person did not make.",
+            "good_answer": "Passes: a referral_rewards row with the person's words. Fails: a reward row with words the person did not write.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale (retention-and-referral, built new)",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          },
+          {
+            "id": "withdraw-a-code-on-abuse",
+            "title": "Withdraw a referral code when it is used against the rules",
+            "do": "Call tool:withdraw-a-referral-code with input {\"referrer\": \"<the buyer's account id>\", \"code\": \"<the code the person names>\", \"occurred_at\": \"<now as an ISO 8601 time with the Mac's time zone offset>\"}. A withdrawn code stops crediting; referrals already counted keep their count.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "withdrawn"
+              ],
+              "properties": {
+                "withdrawn": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:withdraw-a-referral-code",
+              "input": {
+                "referrer": "<the buyer's account id>",
+                "code": "<the code the person names>",
+                "occurred_at": "<now as an ISO 8601 time with the Mac's time zone offset>"
+              }
+            },
+            "when": "The person names a code that is being used against the rules.",
+            "done_when": "withdrawn is true.",
+            "if_missing": "If the code is not named by the person, submit a blocker: no code is withdrawn by guess.",
+            "why": "A withdrawn code stops the abuse without losing the honest referrals already counted.",
+            "good_answer": "Passes: withdrawn true for the named code only. Fails: a code withdrawn that the person did not name.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale (retention-and-referral, built new)",
+              "L082",
+              "tool:withdraw-a-referral-code input_schema"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          },
+          {
+            "id": "ask-for-a-testimonial",
+            "title": "Ask a buyer for a testimonial, after consent",
+            "do": "Draft the ask in the person's words (check it with check-copy first). Then call tool:send-an-email with input {\"provider\": \"<the id of the person's email provider>\", \"recipients\": [\"<the buyer's email>\"], \"subject\": \"<subject from the draft>\", \"markdown\": \"<the draft>\", \"kind\": \"testimonial-ask\", \"idempotencyKey\": \"testimonial-ask-<buyer account id>\"}. Testimonials are not stored by any live tool: the reply is kept in the buyer's customer record with record-a-customer-step.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "sent",
+                "gap"
+              ],
+              "properties": {
+                "sent": {
+                  "type": "boolean"
+                },
+                "gap": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "A buyer has been a customer for 30 days and has agreed in writing to be asked for a testimonial.",
+            "done_when": "sent is true, and gap names that no live testimonials tool exists.",
+            "if_missing": "If the buyer has not agreed in writing, submit sent false and the reason 'no consent'.",
+            "why": "A testimonial is asked for once and only from a buyer who agreed; the gap names the missing store.",
+            "good_answer": "Passes: sent false without written consent. Fails: an ask sent with no consent.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale (retention-and-referral, built new)",
+              "L082",
+              "testimonials (no live tool)"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          },
+          {
+            "id": "record-the-stage",
+            "title": "Tick this stage on the checklist and write its gaps",
+            "do": "Run these statements in order with tool:run-sql-in-my-database on credential input.business.credential_name. (1) ALTER TABLE setup_stages ADD COLUMN IF NOT EXISTS steps_status jsonb, ADD COLUMN IF NOT EXISTS gaps text[], params []. (2) INSERT INTO setup_stages (stage, label, status, steps_status, gaps, kept_at) VALUES ($1, $2, $3, $4::jsonb, $5::text[], now()) ON CONFLICT (stage) DO UPDATE SET label = EXCLUDED.label, status = EXCLUDED.status, steps_status = EXCLUDED.steps_status, gaps = EXCLUDED.gaps, kept_at = now(), with params [\"retention-and-referral\", \"Retention and referral\", \"<Done | Not done | Gap | Blocked | Not applicable>\", \"<JSON text: one entry per step id of this workflow, in this order: read-facts, find-buyers-who-went-quiet, follow-up-the-quiet-buyers, make-a-referral-code, count-referrals, apply-the-reward-rule, withdraw-a-code-on-abuse, ask-for-a-testimonial; each value is Done, Not done, Gap or Not applicable>\", \"<each gap id written in (3)>\"]. (3) For every gap found in this run (a step that used its if_missing branch, a tool that is not live, or a choice the step did not decide), run ALTER TABLE setup_gaps ADD COLUMN IF NOT EXISTS evidence text, params [], then INSERT INTO setup_gaps (id, stage, step, undecided, chosen, evidence, status, kept_at) VALUES ($1, $2, $3, $4, $5, $6, 'open', now()) ON CONFLICT (id) DO UPDATE SET undecided = EXCLUDED.undecided, chosen = EXCLUDED.chosen, evidence = EXCLUDED.evidence, kept_at = now(), with params [\"retention-and-referral:<step id>-<n>\", \"retention-and-referral\", \"<step id>\", \"<what the step did not decide>\", \"<what this run did>\", \"<the tool answer or the missing field>\"]. The gap status is never changed here, so a closed gap stays closed. (4) Read back: SELECT stage, status, steps_status, gaps FROM setup_stages WHERE stage = $1 with params [\"retention-and-referral\"], and SELECT id, status FROM setup_gaps WHERE id = ANY($1::text[]) with the gap ids. Status is Done only when every step is Done or Not applicable and no gap is open. Status is Blocked when a step lacks an input it cannot get. Status is Gap when a step lacks a live tool or a decided choice. Confirm the status and every gap id read back.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "status",
+                "gaps_written",
+                "row_read_back"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string"
+                },
+                "gaps_written": {
+                  "type": "integer"
+                },
+                "row_read_back": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "Every other step of this stage has finished or has been recorded as not done.",
+            "done_when": "setup_stages holds the stage row with the status and steps_status written here, and every gap row reads back with status open.",
+            "if_missing": "If setup_stages does not exist, the parent step make-the-checklist has not run: run it first, then rerun this step. If a write fails, submit the failure text and do not claim the stage Done.",
+            "why": "The checklist is the only place a person sees what is done, not done or open. A stage that is ticked Done with an open step or an unwritten gap makes the checklist false.",
+            "good_answer": "Passes: the row reads back with status Done only when every step is Done or Not applicable, and each gap found in the run has a gap row with status open. Fails: status Done while a step is Not done, or a gap found in the run is missing from setup_gaps.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:make-the-checklist",
+              "record:check:every-step-is-banana-explicit",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:retention-and-referral"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--buyers-have-gone-quiet-or-someone-wants-referral-codes-and-rewards",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:retention-and-referral",
+                  "condition": "buyers have gone quiet or someone wants referral codes and rewards"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-facts"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:make-a-referral-code",
+            "tool:run-workflow-definition",
+            "tool:see-where-each-customer-is",
+            "tool:withdraw-a-referral-code",
+            "tool:work-out-referral-codes"
+          ]
+        }
+      }
+    }
+  ]
+}

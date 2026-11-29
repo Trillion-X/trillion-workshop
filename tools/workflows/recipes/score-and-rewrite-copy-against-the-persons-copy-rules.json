@@ -1,0 +1,420 @@
+{
+  "about": "workflow:score-and-rewrite-copy-against-the-persons-copy-rules: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:score-and-rewrite-copy-against-the-persons-copy-rules",
+        "label": "Score copy against your own writing rules and rewrite fails",
+        "job": "Reads the source and the person's copy rules, scores each section on structure, content and visual treatment, then rewrites every fail. For anyone editing page copy.",
+        "produces": "A scorecard with a quoted pass or fail on every check, a rewrite with a constraint translation for each fail, and a final status of ship or rewrite.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to score copy against your own writing rules and rewrite fails",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "content-request",
+                        "message-test"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-the-source-and-rules-first",
+            "title": "Read the full primary source and the person's own copy rules before scoring anything",
+            "do": "Read the whole primary source the copy comes from, then the person's own writing laws and the checks against machine-sounding text, in priority order, before reading the copy. When the source is a long conversation, do not inherit its chronology: a conversation is a discovery log where the same idea is restated while the belief evolves. Cluster it into the few moments when the governing belief actually changed, draft from the final belief in each cluster, and keep an earlier version only if the person still holds it. Use only current pricing from the current source of truth; never invent a price or revive an old one; if pricing is undecided, leave it out or label it an open test.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Marketing copy is to be scored: landing page, pitch deck, email, product copy, call to action, hero text, social post. It does not apply to internal documents or engineering notes.",
+            "done_when": "The source, the person's rules and any pricing source are named, and conversation sources are clustered by belief change.",
+            "if_missing": "If the source or rules cannot be found, stop and ask for them.",
+            "why": "Copy scored against the wrong source ships the wrong claim.",
+            "good_answer": "Source: the March interview; 3 clusters of changed belief; pricing: none approved, so omitted.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-copy-scorecard'"
+            ],
+            "part_of": [
+              "workflow:score-and-rewrite-copy-against-the-persons-copy-rules"
+            ]
+          },
+          {
+            "id": "score-structure",
+            "title": "Score each section's sentence structure",
+            "do": "Check each section independently. Every sentence has a subject, a verb and an object: no fragments, no trailing phrases (\"built for developers who ship\" fails; \"we built this for developers who ship\" passes). No interrupting punctuation: no long dashes, semicolons or parenthetical asides; one thought per sentence; if a sentence needs a dash to work it is two sentences. No lists of features posing as prose; each item is its own sentence or sits in a visual grid or cards.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The sources are read.",
+            "done_when": "Each section has a pass or fail on each of the three structure checks, with the quoted text.",
+            "if_missing": "If a failing line is a heading in a design, score it as part of the visual.",
+            "why": "Fragments and stacked lists make the reader do the work.",
+            "good_answer": "Section 2: fragment \"Offline first. Every device.\" fails; rewrite: \"Every device works offline by default.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-copy-scorecard'"
+            ],
+            "part_of": [
+              "workflow:score-and-rewrite-copy-against-the-persons-copy-rules"
+            ]
+          },
+          {
+            "id": "score-content",
+            "title": "Score each section's content",
+            "do": "Check: no claim repeated across sections (each section does one job; delete duplicates); every sentence earns its place (if removing it would not make the page worse, remove it); copy and visual form one legible argument (the words state the point and do not narrate obvious pixels or repeat the graphic; if the visual is removed the words lose detail but never reverse); calls to action do work (they create desire or resolve curiosity; phrases that merely describe the destination, such as \"learn more\", \"read the docs\" or \"click here\", fail, as do phrases the person has banned for reading as queueing); no jargon without an explanation in the same sentence; no technical rate suffixes a non-developer cannot parse (reframe as plain claims); use the plain definition instead of the label when the definition is the explanation (replace each noun and verb with its plain definition and keep the clearer version); every word passes the test of someone who has never coded; each sentence paints a picture instead of labelling a concept; the lines accumulate into a larger picture (if they can be reordered without loss they do not); the last image is the reader's own future, not the product; the tone is confident and sometimes playful, never arrogant or corporate; the speaker matches the source (facts as facts, a founder's truthful \"I\" or \"we\" kept); tense shifts from present (what exists) to forward-looking (the close) for momentum; one pattern break per section at most; every relational word names its exact object, comparison, cause and consequence so the reader never asks \"what?\"; the promise was set at a bar that separates aspiration from proof; and every instruction from every earlier critique maps to this copy or has an explicit retired status (deleting one target did not waive feedback for another).",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Structure is scored.",
+            "done_when": "Each section has a pass or fail on every content check with notes where it fails.",
+            "if_missing": "If a check cannot be judged from the copy alone, say what source is needed.",
+            "why": "Each check removes one way copy loses a reader.",
+            "good_answer": "Section 3 fails \"no repeated claim\": same speed claim as section 1.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-copy-scorecard'"
+            ],
+            "part_of": [
+              "workflow:score-and-rewrite-copy-against-the-persons-copy-rules"
+            ]
+          },
+          {
+            "id": "score-the-visual-treatment",
+            "title": "Score the visual treatment as part of the copy",
+            "do": "Type, spacing, weight and layout are copy. Check: only the line that deserves most attention is emphasized, one punchline per section; whitespace sits between distinct ideas, since the gap says \"new thought\"; line height and tracking serve the block's length (tight tracking suits one headline, not a paragraph; multi-sentence blocks need relaxed leading of about 1.4 or more); weight carries hierarchy without labels like \"the bottom line\" (the closing line heavier, the setup lighter); size is consistent inside a block and contrasts between blocks; and the visual treatment matches the verbal confidence (expansive copy looks expansive). Follow the person's own aesthetic direction for typefaces, buttons and logos where one exists.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Content is scored.",
+            "done_when": "Each section has a pass or fail on the six visual checks.",
+            "if_missing": "If no aesthetic direction exists, ask rather than choose one.",
+            "why": "A sentence that reads well and looks wrong is bad copy.",
+            "good_answer": "Everything bold: fails earned weight; fix: bold only the closer.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-copy-scorecard'"
+            ],
+            "part_of": [
+              "workflow:score-and-rewrite-copy-against-the-persons-copy-rules"
+            ]
+          },
+          {
+            "id": "write-the-scorecard-and-rewrite-every-fail",
+            "title": "Write the scorecard, then rewrite every fail with its constraint translation",
+            "do": "Keep a scorecard beside the active plan or inside the project's review record: date, who evaluated, the source, a status, and per section the quoted copy and a pass or fail per check with notes. A page ships only when every section passes every check; one fail means rewrite. For each fail write: the current text, why it fails (which rule), the constraint translation (what the rules demand the text become, the logic of how to fix it), and the rewrite. The translation is the key: push the raw idea through the rules and what comes out is the correct version; the constraints do the creative work. Rescore after rewriting. Keep the scorecard and name which section's fix matters most.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "All sections are scored.",
+            "done_when": "The scorecard exists, every fail has a rewrite with a constraint translation, and the final status is ship or rewrite.",
+            "if_missing": "If a rewrite still fails, repeat the translation with the next constraint.",
+            "why": "A checked page can be shipped without argument.",
+            "good_answer": "Rewrite: \"You can build anything on it and add more later without anything breaking.\" Status: ship.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-copy-scorecard'"
+            ],
+            "part_of": [
+              "workflow:score-and-rewrite-copy-against-the-persons-copy-rules"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-score-copy-against-your-own-writing-rules-and-rewrite-fails",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:score-and-rewrite-copy-against-the-persons-copy-rules",
+                  "condition": "a part asks to score copy against your own writing rules and rewrite fails"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-source-and-rules-first"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

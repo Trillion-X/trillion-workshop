@@ -1,0 +1,1527 @@
+{
+  "about": "workflow:question-the-belief-until-it-holds: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:58.207Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:question-the-belief-until-it-holds",
+        "label": "Question the belief until it holds",
+        "job": "Turn a broad belief, strategy or claim into a checked one: say the decision it would change, list every limit it assumes and where each came from, name what would show each limit is wrong, look for evidence far outside the original field, revise both the belief and the question, propose the smallest real test that could overturn it, then run the same questioning on the method itself and repeat at every level it applies to.",
+        "produces": "The belief checked: the decision it changes, every limit it assumes with where it came from, and the evidence for and against.",
+        "source": {
+          "from": "a method a person repeated across their work",
+          "note": "Do not impose assumed limits on the possibility space before investigating it; recursively improve the method, not only apply it. Nothing here names a subject, field or person."
+        },
+        "input_schema": {
+          "properties": {
+            "belief": {
+              "minLength": 3,
+              "type": "string"
+            },
+            "context": {
+              "type": "string"
+            },
+            "pursuit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "belief"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "state",
+              "kind": "always",
+              "to": "limits"
+            },
+            {
+              "from": "limits",
+              "kind": "always",
+              "to": "limits#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "limits#checks",
+              "kind": "on_result",
+              "to": "limits#wrong"
+            },
+            {
+              "from": "limits#wrong",
+              "kind": "always",
+              "to": "limits#refused"
+            },
+            {
+              "from": "evidence",
+              "kind": "always",
+              "to": "ask-why-would-they-tell-me"
+            },
+            {
+              "from": "revise",
+              "kind": "always",
+              "to": "test"
+            },
+            {
+              "from": "test",
+              "kind": "always",
+              "to": "recurse"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "limits#checks",
+              "kind": "on_result",
+              "to": "limits#answer"
+            },
+            {
+              "from": "limits#answer",
+              "kind": "always",
+              "to": "evidence"
+            },
+            {
+              "from": "limits#refused",
+              "kind": "on_failure",
+              "to": "limits#again"
+            },
+            {
+              "from": "limits#again",
+              "kind": "always",
+              "to": "limits#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "limits#again#checks",
+              "kind": "on_result",
+              "to": "limits#again#wrong"
+            },
+            {
+              "from": "limits#again#wrong",
+              "kind": "always",
+              "to": "limits#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "limits#again#checks",
+              "kind": "on_result",
+              "to": "limits#answer"
+            },
+            {
+              "from": "ask-why-would-they-tell-me",
+              "kind": "always",
+              "to": "revise"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Write the belief in one sentence and the real decision it would change if true or false.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "state",
+                  "submit": {
+                    "properties": {
+                      "belief": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "belief",
+                      "decision"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say the belief and the decision it changes"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the belief in one sentence and the real decision it would change if true or false.",
+                  "submit": {
+                    "properties": {
+                      "belief": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "belief",
+                      "decision"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "state",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "count": 1,
+                      "kind": "distinct-at-least",
+                      "path": [
+                        "this",
+                        "limits",
+                        "*",
+                        "limit"
+                      ],
+                      "says": "At least one assumed limit is examined"
+                    }
+                  ],
+                  "do": "List every limit, tradeoff and requirement the belief or the question takes for granted, including physical ones. Mark each as observed, inferred, inherited or imagined, and name the observation that would show it does not hold.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "limits",
+                  "submit": {
+                    "properties": {
+                      "limits": {
+                        "items": {
+                          "properties": {
+                            "basis": {
+                              "enum": [
+                                "observed",
+                                "inferred",
+                                "inherited",
+                                "imagined"
+                              ],
+                              "type": "string"
+                            },
+                            "limit": {
+                              "type": "string"
+                            },
+                            "would_be_wrong_if": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "limit",
+                            "basis",
+                            "would_be_wrong_if"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "limits"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List every limit it assumes"
+                },
+                "input": {
+                  "checks": [
+                    "At least one assumed limit is examined"
+                  ],
+                  "do": "List every limit, tradeoff and requirement the belief or the question takes for granted, including physical ones. Mark each as observed, inferred, inherited or imagined, and name the observation that would show it does not hold.",
+                  "submit": {
+                    "properties": {
+                      "limits": {
+                        "items": {
+                          "properties": {
+                            "basis": {
+                              "enum": [
+                                "observed",
+                                "inferred",
+                                "inherited",
+                                "imagined"
+                              ],
+                              "type": "string"
+                            },
+                            "limit": {
+                              "type": "string"
+                            },
+                            "would_be_wrong_if": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "limit",
+                            "basis",
+                            "would_be_wrong_if"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "limits"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "limits",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 1
+                          },
+                          "op": "op:core.ge"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "limits",
+                        "limits",
+                        "*",
+                        "limit"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "limits#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "limits#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "At least one assumed limit is examined",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "limits",
+                          "limits",
+                          "*",
+                          "limit"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "limits#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "limits#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "limits#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "count": 1,
+                      "kind": "distinct-at-least",
+                      "path": [
+                        "this",
+                        "limits",
+                        "*",
+                        "limit"
+                      ],
+                      "says": "At least one assumed limit is examined"
+                    }
+                  ],
+                  "corrects": "limits",
+                  "do": "List every limit, tradeoff and requirement the belief or the question takes for granted, including physical ones. Mark each as observed, inferred, inherited or imagined, and name the observation that would show it does not hold.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "limits#again",
+                  "submit": {
+                    "properties": {
+                      "limits": {
+                        "items": {
+                          "properties": {
+                            "basis": {
+                              "enum": [
+                                "observed",
+                                "inferred",
+                                "inherited",
+                                "imagined"
+                              ],
+                              "type": "string"
+                            },
+                            "limit": {
+                              "type": "string"
+                            },
+                            "would_be_wrong_if": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "limit",
+                            "basis",
+                            "would_be_wrong_if"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "limits"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List every limit it assumes: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "At least one assumed limit is examined"
+                  ],
+                  "do": "List every limit, tradeoff and requirement the belief or the question takes for granted, including physical ones. Mark each as observed, inferred, inherited or imagined, and name the observation that would show it does not hold.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "limits#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "limits": {
+                        "items": {
+                          "properties": {
+                            "basis": {
+                              "enum": [
+                                "observed",
+                                "inferred",
+                                "inherited",
+                                "imagined"
+                              ],
+                              "type": "string"
+                            },
+                            "limit": {
+                              "type": "string"
+                            },
+                            "would_be_wrong_if": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "limit",
+                            "basis",
+                            "would_be_wrong_if"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "limits"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "limits#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 1
+                          },
+                          "op": "op:core.ge"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "limits#again",
+                        "limits",
+                        "*",
+                        "limit"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "limits#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "limits#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "At least one assumed limit is examined",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "limits#again",
+                          "limits",
+                          "*",
+                          "limit"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "limits#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "limits#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "limits#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "limits#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "limits",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "limits#answer",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Search for evidence and for people or systems already doing it, including in unrelated fields. Record what each source claims and what it does not establish.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "evidence",
+                  "submit": {
+                    "properties": {
+                      "sources": {
+                        "items": {
+                          "properties": {
+                            "claims": {
+                              "type": "string"
+                            },
+                            "does_not_establish": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "claims",
+                            "does_not_establish"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "sources"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Look for evidence far outside the field"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Search for evidence and for people or systems already doing it, including in unrelated fields. Record what each source claims and what it does not establish.",
+                  "submit": {
+                    "properties": {
+                      "sources": {
+                        "items": {
+                          "properties": {
+                            "claims": {
+                              "type": "string"
+                            },
+                            "does_not_establish": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "claims",
+                            "does_not_establish"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "sources"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "evidence",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "For any claim that a method works (a way to earn, grow, save or win), ask one question: if this worked, why would the source tell us instead of just doing it? Write the answer in the source's own situation: what it gains by telling us (sales, reach, a course, a product), what it loses by telling us, and whether it could do the method at a scale that makes telling us pointless. Flag the claim when the only reason to tell us is that telling pays the source more than the method does. A flagged claim goes forward only with evidence from outside the source.",
+                  "step_id": "ask-why-would-they-tell-me",
+                  "submit": {
+                    "properties": {
+                      "claim": {
+                        "description": "The claim of a working method in one sentence",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "flagged": {
+                        "description": "yes or no, with the reason",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "outside_evidence": {
+                        "description": "Evidence from outside the source for a flagged claim, or none",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "source_gain": {
+                        "description": "What the source gains by telling us",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "claim",
+                      "source_gain",
+                      "flagged",
+                      "outside_evidence"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask why the source would tell us"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For any claim that a method works (a way to earn, grow, save or win), ask one question: if this worked, why would the source tell us instead of just doing it? Write the answer in the source's own situation: what it gains by telling us (sales, reach, a course, a product), what it loses by telling us, and whether it could do the method at a scale that makes telling us pointless. Flag the claim when the only reason to tell us is that telling pays the source more than the method does. A flagged claim goes forward only with evidence from outside the source.",
+                  "submit": {
+                    "properties": {
+                      "claim": {
+                        "description": "The claim of a working method in one sentence",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "flagged": {
+                        "description": "yes or no, with the reason",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "outside_evidence": {
+                        "description": "Evidence from outside the source for a flagged claim, or none",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "source_gain": {
+                        "description": "What the source gains by telling us",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "claim",
+                      "source_gain",
+                      "flagged",
+                      "outside_evidence"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-why-would-they-tell-me",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Rewrite the belief and the question. Delete any limit no observation supports. Say what would now overturn the revised belief.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "revise",
+                  "submit": {
+                    "properties": {
+                      "deleted_limits": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "revised_belief": {
+                        "type": "string"
+                      },
+                      "revised_question": {
+                        "type": "string"
+                      },
+                      "would_overturn": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "revised_belief",
+                      "revised_question",
+                      "deleted_limits",
+                      "would_overturn"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Revise the belief and the question"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Rewrite the belief and the question. Delete any limit no observation supports. Say what would now overturn the revised belief.",
+                  "submit": {
+                    "properties": {
+                      "deleted_limits": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "revised_belief": {
+                        "type": "string"
+                      },
+                      "revised_question": {
+                        "type": "string"
+                      },
+                      "would_overturn": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "revised_belief",
+                      "revised_question",
+                      "deleted_limits",
+                      "would_overturn"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "revise",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Propose the smallest real-world test that could overturn the revised belief, with who runs it, what is counted and the threshold. Run it with workflow:possibility-to-proof when it should be run.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "test",
+                  "submit": {
+                    "properties": {
+                      "counted": {
+                        "type": "string"
+                      },
+                      "test": {
+                        "type": "string"
+                      },
+                      "threshold": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "test",
+                      "counted",
+                      "threshold"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Propose the smallest real test"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Propose the smallest real-world test that could overturn the revised belief, with who runs it, what is counted and the threshold. Run it with workflow:possibility-to-proof when it should be run.",
+                  "submit": {
+                    "properties": {
+                      "counted": {
+                        "type": "string"
+                      },
+                      "test": {
+                        "type": "string"
+                      },
+                      "threshold": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "test",
+                      "counted",
+                      "threshold"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Apply the same questioning to this method and to every level the belief operates at (the whole, its parts, and the process that improves it). Note what changed in the method and which level to question next.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "recurse",
+                  "submit": {
+                    "properties": {
+                      "levels_questioned": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "method_changes": {
+                        "type": "string"
+                      },
+                      "next_level": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "method_changes",
+                      "levels_questioned",
+                      "next_level"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Question the method itself and every level"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Apply the same questioning to this method and to every level the belief operates at (the whole, its parts, and the process that improves it). Note what changed in the method and which level to question next.",
+                  "submit": {
+                    "properties": {
+                      "levels_questioned": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "method_changes": {
+                        "type": "string"
+                      },
+                      "next_level": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "method_changes",
+                      "levels_questioned",
+                      "next_level"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "recurse",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "claim",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "someone states a broad belief, strategy or claim to be checked",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-states-a-broad-belief-strategy-or-claim-to-be-checked",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:question-the-belief-until-it-holds",
+                  "condition": "someone states a broad belief, strategy or claim to be checked"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "state"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

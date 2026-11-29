@@ -1,0 +1,797 @@
+{
+  "about": "workflow:win-regular-local-customers-without-relying-on-social-posts: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:40.925Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:win-regular-local-customers-without-relying-on-social-posts",
+        "label": "Win regular local customers without social posts",
+        "job": "Breaks the local market into groups, occasions and needs, wins nearby businesses with a generous first visit, makes one ordinary product exceptional, and builds a review route.",
+        "produces": "A record of the groups chosen, what was tried, the count of new regulars and reviews, and the next move.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Coffee Business Basics', 3 videos; read: https://www.youtube.com/watch?v=mDS9YzDn6fM https://www.youtube.com/watch?v=B5l9PAzL-MI https://www.youtube.com/watch?v=J4yT2UyCkaY, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "choose-who-it-is-for",
+              "kind": "always",
+              "to": "win-neighbors-with-generosity"
+            },
+            {
+              "from": "win-neighbors-with-generosity",
+              "kind": "always",
+              "to": "make-one-product-worth-talking-about"
+            },
+            {
+              "from": "make-one-product-worth-talking-about",
+              "kind": "always",
+              "to": "ask-regulars-for-reviews"
+            },
+            {
+              "from": "ask-regulars-for-reviews",
+              "kind": "always",
+              "to": "record-the-customer-plan"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Coffee Business Basics', 3 videos; read: https://www.youtube.com/watch?v=mDS9YzDn6fM https://www.youtube.com/watch?v=B5l9PAzL-MI https://www.youtube.com/watch?v=J4yT2UyCkaY"
+                  ],
+                  "checks": [],
+                  "do": "List real groups of nearby people (for example staff of a neighboring business), when each visits and what they need at that moment. Pick the groups you can be number one for. Do not try to please everyone.",
+                  "done_when": "A table of groups with their occasions and needs and the groups chosen.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Retail staff, 20s to 30s: breaks, fast and affordable. Chosen.' Not: 'everyone who likes coffee'.",
+                  "handoff": "work",
+                  "if_missing": "If you have no customers yet, observe nearby shops at peak times.",
+                  "part_of": [
+                    "workflow:win-regular-local-customers-without-relying-on-social-posts"
+                  ],
+                  "step_id": "choose-who-it-is-for",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Break the local market into customers, occasions and needs",
+                  "when": "Marketing is being planned.",
+                  "why": "Tactics before a strategy burn money like throwing darts blindfolded. This is Coffee Business Basics's method, taught in 3 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List real groups of nearby people (for example staff of a neighboring business), when each visits and what they need at that moment. Pick the groups you can be number one for. Do not try to please everyone.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-who-it-is-for",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Coffee Business Basics', 3 videos; read: https://www.youtube.com/watch?v=mDS9YzDn6fM https://www.youtube.com/watch?v=B5l9PAzL-MI https://www.youtube.com/watch?v=J4yT2UyCkaY"
+                  ],
+                  "checks": [],
+                  "do": "Visit a nearby business in person, introduce yourself and offer a free day for their staff with a card showing location, hours and menu, then repeat with the next business. Count how many become regulars.",
+                  "done_when": "Each visited business has a date, the offer and the later count of regulars.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Visited 5 offices; 3 became regular; cost 40 free drinks'. Not: social posts.",
+                  "if_missing": "If a business declines, record why and move on.",
+                  "part_of": [
+                    "workflow:win-regular-local-customers-without-relying-on-social-posts"
+                  ],
+                  "step_id": "win-neighbors-with-generosity",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Win nearby businesses with a generous first visit",
+                  "when": "Groups are chosen.",
+                  "why": "A regular customer is worth thousands a year compared with the cost of a few free items."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Visit a nearby business in person, introduce yourself and offer a free day for their staff with a card showing location, hours and menu, then repeat with the next business. Count how many become regulars.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "win-neighbors-with-generosity",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Coffee Business Basics', 3 videos; read: https://www.youtube.com/watch?v=mDS9YzDn6fM https://www.youtube.com/watch?v=B5l9PAzL-MI https://www.youtube.com/watch?v=J4yT2UyCkaY"
+                  ],
+                  "checks": [],
+                  "do": "Choose an item you already sell and make it remarkably better, then say so simply at the door. Use it to earn press and word of mouth.",
+                  "done_when": "One product is chosen with what makes it exceptional and how it will be shown.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Melted chocolate hot drink, board outside'. Not: a copy of a competitor's item.",
+                  "if_missing": "If nothing stands out, ask regulars what they would travel for.",
+                  "part_of": [
+                    "workflow:win-regular-local-customers-without-relying-on-social-posts"
+                  ],
+                  "step_id": "make-one-product-worth-talking-about",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make one ordinary product exceptional",
+                  "when": "A strategy is chosen.",
+                  "why": "People talk about things they have not seen before."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose an item you already sell and make it remarkably better, then say so simply at the door. Use it to earn press and word of mouth.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-one-product-worth-talking-about",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Coffee Business Basics', 3 videos; read: https://www.youtube.com/watch?v=mDS9YzDn6fM https://www.youtube.com/watch?v=B5l9PAzL-MI https://www.youtube.com/watch?v=J4yT2UyCkaY"
+                  ],
+                  "checks": [],
+                  "do": "Pick the review platform to focus on and make asking easy with a code at pickup, a link on receipts or in order messages. Do not reward only positive reviews. Reply to bad reviews without arguing.",
+                  "done_when": "A review route is live and a reply rule for bad reviews is written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Code on the counter, link on receipt; replies thank and offer to fix'. Not: argue with reviewers.",
+                  "handoff": "work",
+                  "if_missing": "If rules on incentives are unknown, check them before offering any.",
+                  "part_of": [
+                    "workflow:win-regular-local-customers-without-relying-on-social-posts"
+                  ],
+                  "step_id": "ask-regulars-for-reviews",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask regular customers for reviews and answer bad ones calmly",
+                  "when": "Regulars exist.",
+                  "why": "Review volume helps ranking and everyone gets bad reviews."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pick the review platform to focus on and make asking easy with a code at pickup, a link on receipts or in order messages. Do not reward only positive reviews. Reply to bad reviews without arguing.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-regulars-for-reviews",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Coffee Business Basics', 3 videos; read: https://www.youtube.com/watch?v=mDS9YzDn6fM https://www.youtube.com/watch?v=B5l9PAzL-MI https://www.youtube.com/watch?v=J4yT2UyCkaY"
+                  ],
+                  "checks": [],
+                  "do": "Write the groups chosen, what was tried, the count of new regulars and reviews, and the next move. Name no other process.",
+                  "done_when": "A record with groups, tactics, counts and one next move.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Offices: 3 new regulars; reviews up 12; next: second route'. Not: 'marketing done'.",
+                  "handoff": "work",
+                  "if_missing": "If counts were not kept, start counting now.",
+                  "part_of": [
+                    "workflow:win-regular-local-customers-without-relying-on-social-posts"
+                  ],
+                  "step_id": "record-the-customer-plan",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what brought customers and what matters most next",
+                  "when": "A month of tactics has run.",
+                  "why": "A record shows which tactic earns."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the groups chosen, what was tried, the count of new regulars and reviews, and the next move. Name no other process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-customer-plan",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "customer-arrived",
+                        "lead-generation"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to win regular local customers without social posts",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-win-regular-local-customers-without-social-posts",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:win-regular-local-customers-without-relying-on-social-posts",
+                  "condition": "a part asks to win regular local customers without social posts"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "choose-who-it-is-for"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

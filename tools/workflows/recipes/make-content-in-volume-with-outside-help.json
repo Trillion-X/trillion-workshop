@@ -1,0 +1,798 @@
+{
+  "about": "workflow:make-content-in-volume-with-outside-help: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:30.802Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-content-in-volume-with-outside-help",
+        "label": "Make content in volume with outside help",
+        "job": "Sets a daily output, hires outside producers to reach it, copies their best processes in-house, and studies the top pieces. For an owner whose customers come from content.",
+        "produces": "A daily output target, producers engaged, the best methods written down, and what the top pieces had in common.",
+        "source": {
+          "from": "Alex Hormozi's method, from 27 videos (32, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "set-the-volume",
+              "kind": "always",
+              "to": "use-outside-producers"
+            },
+            {
+              "from": "use-outside-producers",
+              "kind": "always",
+              "to": "copy-the-best-process"
+            },
+            {
+              "from": "copy-the-best-process",
+              "kind": "always",
+              "to": "study-the-top-pieces"
+            },
+            {
+              "from": "study-the-top-pieces",
+              "kind": "always",
+              "to": "record-and-name-what-matters"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 27 videos (32 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%content%' and (lower(statement) like '%volume%' or lower(statement) like '%per day%' or lower(statement) like '%agencies%'); quotes: https://www.youtube.com/watch?v=_j9bBxA1Jyc https://www.youtube.com/watch?v=MD5-HByRxoA https://www.youtube.com/watch?v=h6y0nYVZgwE https://www.youtube.com/watch?v=Jmkq5RLjm0U https://www.youtube.com/watch?v=BYpTRiRqS1Y"
+                  ],
+                  "checks": [],
+                  "do": "If content is your main way to get customers, set an output of at least two pieces a day and write how many hundreds that is a month.",
+                  "done_when": "A number per day and per month.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "2 a day, 60 a month.",
+                  "handoff": "work",
+                  "if_missing": "If it is too many, say what blocks it.",
+                  "part_of": [
+                    "workflow:make-content-in-volume-with-outside-help"
+                  ],
+                  "step_id": "set-the-volume",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set the daily volume",
+                  "when": "Content is the way chosen to get customers.",
+                  "why": "Alex Hormozi's method, from 27 videos: Reach grows with volume as well as quality."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If content is your main way to get customers, set an output of at least two pieces a day and write how many hundreds that is a month.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-the-volume",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 27 videos (32 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%content%' and (lower(statement) like '%volume%' or lower(statement) like '%per day%' or lower(statement) like '%agencies%'); quotes: https://www.youtube.com/watch?v=_j9bBxA1Jyc https://www.youtube.com/watch?v=MD5-HByRxoA https://www.youtube.com/watch?v=h6y0nYVZgwE https://www.youtube.com/watch?v=Jmkq5RLjm0U https://www.youtube.com/watch?v=BYpTRiRqS1Y"
+                  ],
+                  "checks": [],
+                  "do": "No one person can run every platform at high volume. Hire several vendors or employees to cut and post, and compare them.",
+                  "done_when": "At least two producers engaged with the pieces expected from each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Two editors, 30 clips each a month.",
+                  "if_missing": "If budget is short, start with one and a trial.",
+                  "part_of": [
+                    "workflow:make-content-in-volume-with-outside-help"
+                  ],
+                  "step_id": "use-outside-producers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Bring in outside producers",
+                  "when": "The volume is set.",
+                  "why": "Alex Hormozi's method, from 27 videos: Outside labor is the way to reach volume."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "No one person can run every platform at high volume. Hire several vendors or employees to cut and post, and compare them.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "use-outside-producers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 27 videos (32 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%content%' and (lower(statement) like '%volume%' or lower(statement) like '%per day%' or lower(statement) like '%agencies%'); quotes: https://www.youtube.com/watch?v=_j9bBxA1Jyc https://www.youtube.com/watch?v=MD5-HByRxoA https://www.youtube.com/watch?v=h6y0nYVZgwE https://www.youtube.com/watch?v=Jmkq5RLjm0U https://www.youtube.com/watch?v=BYpTRiRqS1Y"
+                  ],
+                  "checks": [],
+                  "do": "Find which producer's process gives the best results and write it down so a small in-house team can run it.",
+                  "done_when": "A written process taken from the best producer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Hook in first 3 seconds; one idea per clip.",
+                  "handoff": "work",
+                  "if_missing": "If results are similar, choose the cheapest.",
+                  "part_of": [
+                    "workflow:make-content-in-volume-with-outside-help"
+                  ],
+                  "step_id": "copy-the-best-process",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Copy the best processes in-house",
+                  "when": "Producers have delivered.",
+                  "why": "Alex Hormozi's method, from 27 videos: In-house control cuts cost and raises speed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Find which producer's process gives the best results and write it down so a small in-house team can run it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "copy-the-best-process",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 27 videos (32 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%content%' and (lower(statement) like '%volume%' or lower(statement) like '%per day%' or lower(statement) like '%agencies%'); quotes: https://www.youtube.com/watch?v=_j9bBxA1Jyc https://www.youtube.com/watch?v=MD5-HByRxoA https://www.youtube.com/watch?v=h6y0nYVZgwE https://www.youtube.com/watch?v=Jmkq5RLjm0U https://www.youtube.com/watch?v=BYpTRiRqS1Y"
+                  ],
+                  "checks": [],
+                  "do": "Collect a large number of pieces and study the top tenth to find what made them work. Write the findings as rules for the next batch.",
+                  "done_when": "A list of what the top tenth had in common.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Top clips start with a question.",
+                  "handoff": "work",
+                  "if_missing": "If volume is low, wait.",
+                  "part_of": [
+                    "workflow:make-content-in-volume-with-outside-help"
+                  ],
+                  "step_id": "study-the-top-pieces",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Study the best pieces",
+                  "when": "Enough pieces exist.",
+                  "why": "Alex Hormozi's method, from 27 videos: Learning comes from the top results among many."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Collect a large number of pieces and study the top tenth to find what made them work. Write the findings as rules for the next batch.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "study-the-top-pieces",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 27 videos (32 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%content%' and (lower(statement) like '%volume%' or lower(statement) like '%per day%' or lower(statement) like '%agencies%'); quotes: https://www.youtube.com/watch?v=_j9bBxA1Jyc https://www.youtube.com/watch?v=MD5-HByRxoA https://www.youtube.com/watch?v=h6y0nYVZgwE https://www.youtube.com/watch?v=Jmkq5RLjm0U https://www.youtube.com/watch?v=BYpTRiRqS1Y"
+                  ],
+                  "checks": [],
+                  "do": "Keep the volume, producers, process and findings wherever the person keeps this pursuit, in that place's own way, and say what to change next.",
+                  "done_when": "Saved record with one thing to change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Saved; change: more questions.",
+                  "handoff": "work",
+                  "if_missing": "If not saved, hand back the notes.",
+                  "part_of": [
+                    "workflow:make-content-in-volume-with-outside-help"
+                  ],
+                  "step_id": "record-and-name-what-matters",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record and name what matters most next",
+                  "when": "The study is written.",
+                  "why": "Alex Hormozi's method, from 27 videos: It guides the next batch."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the volume, producers, process and findings wherever the person keeps this pursuit, in that place's own way, and say what to change next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-and-name-what-matters",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "content-plan",
+                        "need-more-reach"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make content in volume with outside help",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-content-in-volume-with-outside-help",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-content-in-volume-with-outside-help",
+                  "condition": "a part asks to make content in volume with outside help"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "set-the-volume"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow:find-and-test-the-short-video-formats-that-sell-your-app's row in tools/workflows/recipes/workflows.json (its input schema, steps and submit shapes)",
+  "drafted_from": "workflow:find-and-test-the-short-video-formats-that-sell-your-app's row in its workflow_recipes row (its input schema, steps and submit shapes)",
   "start_here": "Say to your AI: \"Run workflow:find-and-test-the-short-video-formats-that-sell-your-app for my bake-planning app for bakery owners on TikTok, competitors BakePlan and TrayTally, with public video addresses.\"",
   "lists": [],
   "no_lists_because": "Its output is scripts, a test plan and a log the person starts empty in their own analytics, not rows of a list.",

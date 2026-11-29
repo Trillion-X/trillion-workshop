@@ -1,0 +1,934 @@
+{
+  "about": "workflow:find-the-deepest-root-cause-of-a-bug: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:13.450Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:find-the-deepest-root-cause-of-a-bug",
+        "label": "Find the deepest root cause of a bug",
+        "job": "Writes what was done, expected and happened, chooses solo or a team of independent investigators, asks why until nothing deeper remains and fixes the pattern at the root. For a developer facing a stubborn bug.",
+        "produces": "A chain of at least three whys, findings with file, line, flow and reproduction, a root fix covering every instance, and a resolution with cause, change, verification and the lesson that matters most.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "get-the-problem-statement",
+              "kind": "always",
+              "to": "choose-solo-or-a-team"
+            },
+            {
+              "from": "choose-solo-or-a-team",
+              "kind": "always",
+              "to": "ask-why-down-to-the-deepest-root"
+            },
+            {
+              "from": "ask-why-down-to-the-deepest-root",
+              "kind": "always",
+              "to": "require-evidence-for-every-finding"
+            },
+            {
+              "from": "require-evidence-for-every-finding",
+              "kind": "always",
+              "to": "fix-the-pattern-not-the-instance"
+            },
+            {
+              "from": "fix-the-pattern-not-the-instance",
+              "kind": "always",
+              "to": "verify-resolve-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='investigation-protocol'"
+                  ],
+                  "checks": [],
+                  "do": "Before reading any log, make sure the report states all three: what the person did (steps to reproduce), what they expected, and what actually happened. If any one is missing, ask before proceeding: logs are evidence, not the problem statement. Then read the logs given, decide whether this is a new investigation or another round of an existing one, keep each round's logs with the investigation, and tell the person the plan before starting. Open the investigation with a structured summary: symptom, expected behaviour, evidence by round, reproduction steps, data flow, files involved, hypotheses with likelihood, root cause (filled when found) and fix applied; number investigations in order with the date and a short plain name, and mark status as open, investigating or resolved.",
+                  "done_when": "The three facts are written, the plan is told, and the summary exists with its evidence.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Did: pressed save. Expected: saved. Happened: blank screen after 3 s. Logs read.",
+                  "if_missing": "If any of the three is missing, ask for it and stop.",
+                  "part_of": [
+                    "workflow:find-the-deepest-root-cause-of-a-bug"
+                  ],
+                  "step_id": "get-the-problem-statement",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Get what was done, what was expected and what happened",
+                  "when": "A bug, regression or unclear failure is reported.",
+                  "why": "A guess from logs alone treats the symptom."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before reading any log, make sure the report states all three: what the person did (steps to reproduce), what they expected, and what actually happened. If any one is missing, ask before proceeding: logs are evidence, not the problem statement. Then read the logs given, decide whether this is a new investigation or another round of an existing one, keep each round's logs with the investigation, and tell the person the plan before starting. Open the investigation with a structured summary: symptom, expected behaviour, evidence by round, reproduction steps, data flow, files involved, hypotheses with likelihood, root cause (filled when found) and fix applied; number investigations in order with the date and a short plain name, and mark status as open, investigating or resolved.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "get-the-problem-statement",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='investigation-protocol'"
+                  ],
+                  "checks": [],
+                  "do": "Offer two modes after the first evidence. Solo: read logs for errors, warnings and unexpected values; trace the data flow through the source; find the specific point of failure; form hypotheses and test each by reading code; write findings down; if the root cause is known, fix it directly when small (under three files) or make a task when larger; if it is not known, admit it at once and escalate. Never guess or apply speculative patches. Team: two or three investigators work in isolation, each unaware of the others, on different models so different biases give stronger convergence; each reads the summary and round logs and writes findings in the person's notes; then compare for agreement. If they disagree, ask one question (\"what is the root cause of this bug\") and keep rounds going until they converge. Escalate from solo when root cause is not found with confidence, the bug crosses several subsystems, the first fix attempt did not resolve it, or the data flow is too complex for one analyst.",
+                  "done_when": "A mode is chosen with the reason, and escalation criteria are checked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Solo: cause known in one file. Team: crosses the sync and render layers.",
+                  "if_missing": "If unsure of the cause, say so at once and use the team route.",
+                  "part_of": [
+                    "workflow:find-the-deepest-root-cause-of-a-bug"
+                  ],
+                  "step_id": "choose-solo-or-a-team",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose solo or a team of independent investigators",
+                  "when": "Initial evidence is collected.",
+                  "why": "Admitting uncertainty early avoids a patch on the wrong cause."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Offer two modes after the first evidence. Solo: read logs for errors, warnings and unexpected values; trace the data flow through the source; find the specific point of failure; form hypotheses and test each by reading code; write findings down; if the root cause is known, fix it directly when small (under three files) or make a task when larger; if it is not known, admit it at once and escalate. Never guess or apply speculative patches. Team: two or three investigators work in isolation, each unaware of the others, on different models so different biases give stronger convergence; each reads the summary and round logs and writes findings in the person's notes; then compare for agreement. If they disagree, ask one question (\"what is the root cause of this bug\") and keep rounds going until they converge. Escalate from solo when root cause is not found with confidence, the bug crosses several subsystems, the first fix attempt did not resolve it, or the data flow is too complex for one analyst.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-solo-or-a-team",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='investigation-protocol'"
+                  ],
+                  "checks": [],
+                  "do": "Keep asking why at every level, three to six deep. Example chain: slow, because it handles every item; because it does not know which changed; because the layer above emits no change information; because the data layout loses identity; because the design uses value semantics. That last is the deepest root; fix there. At each level test: is there anything beyond this fix that would remove even the need for it? If yes, go deeper; only when no have you reached bedrock.",
+                  "done_when": "A written chain of at least three whys ends at a level where the test answers no.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Five whys ending at \"identity destroyed by layout\"; nothing deeper removes the need.",
+                  "if_missing": "If the chain stops at the first plausible answer, ask the next why.",
+                  "part_of": [
+                    "workflow:find-the-deepest-root-cause-of-a-bug"
+                  ],
+                  "step_id": "ask-why-down-to-the-deepest-root",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask why at every level until nothing deeper would remove the need for the fix",
+                  "when": "A failure point is found.",
+                  "why": "A surface patch returns as the next bug."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep asking why at every level, three to six deep. Example chain: slow, because it handles every item; because it does not know which changed; because the layer above emits no change information; because the data layout loses identity; because the design uses value semantics. That last is the deepest root; fix there. At each level test: is there anything beyond this fix that would remove even the need for it? If yes, go deeper; only when no have you reached bedrock.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-why-down-to-the-deepest-root",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='investigation-protocol'"
+                  ],
+                  "checks": [],
+                  "do": "Every finding includes: file paths with line numbers; code showing the actual behaviour; the data flow from origin to the failure point; reproduction steps where they apply. \"It might be X\" is not enough; give specific evidence. Grep before claiming that something does not exist.",
+                  "done_when": "Each finding carries paths with lines, code, a traced flow and steps.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "sync.rs 120-150: retry loop never resets the counter; flow: queue, retry, ack; reproduce by pulling the cable.",
+                  "if_missing": "If evidence is missing, mark the finding as a hypothesis, not a cause.",
+                  "part_of": [
+                    "workflow:find-the-deepest-root-cause-of-a-bug"
+                  ],
+                  "step_id": "require-evidence-for-every-finding",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Require file, line, code, data flow and reproduction for every finding",
+                  "when": "A finding is written.",
+                  "why": "Specific evidence separates cause from guess."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Every finding includes: file paths with line numbers; code showing the actual behaviour; the data flow from origin to the failure point; reproduction steps where they apply. \"It might be X\" is not enough; give specific evidence. Grep before claiming that something does not exist.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "require-evidence-for-every-finding",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='investigation-protocol'"
+                  ],
+                  "checks": [],
+                  "do": "Hold the fix to the same standard as building a feature. Fix the deepest root, not the symptom. Fix the pattern, not only the one instance (if one case was found, look for every case of the same pattern). No temporary or \"for now\" patches. No lazy shortcuts. When a replacement is written, delete the old code fully. Leave zero warnings and zero unused imports. Where the fix is large, make a task that carries the converged root cause.",
+                  "done_when": "The fix addresses the root and every instance of its pattern, old code is removed and warnings are zero.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Fixed the shared reset, removed three copies of the old retry loop.",
+                  "if_missing": "If a quick fix is the only route today, say so and keep the real fix as an open item with the same evidence.",
+                  "part_of": [
+                    "workflow:find-the-deepest-root-cause-of-a-bug"
+                  ],
+                  "step_id": "fix-the-pattern-not-the-instance",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Fix the pattern at the root, completely",
+                  "when": "The root cause is known with evidence.",
+                  "why": "Patches on symptoms multiply."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Hold the fix to the same standard as building a feature. Fix the deepest root, not the symptom. Fix the pattern, not only the one instance (if one case was found, look for every case of the same pattern). No temporary or \"for now\" patches. No lazy shortcuts. When a replacement is written, delete the old code fully. Leave zero warnings and zero unused imports. Where the fix is large, make a task that carries the converged root cause.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "fix-the-pattern-not-the-instance",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='investigation-protocol'"
+                  ],
+                  "checks": [],
+                  "do": "Confirm the bug is fixed by test results or by the person's confirmation. Write the resolution: root cause in one sentence, what changed (file, change and lines), how it was verified, and the standards checklist; mark the investigation resolved. Keep the whole record wherever the person keeps this pursuit's rows, in that store's own way, and say which lesson from this root cause matters most for the next failure.",
+                  "done_when": "The resolution lists cause, change, verification and checklist; status is resolved.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Root cause: counter not reset. Changed: 3 lines in one file. Verified: reproduction no longer fails.",
+                  "if_missing": "If verification fails, reopen the investigation as a new round.",
+                  "part_of": [
+                    "workflow:find-the-deepest-root-cause-of-a-bug"
+                  ],
+                  "step_id": "verify-resolve-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Verify, write the resolution and record what matters most",
+                  "when": "A fix is made.",
+                  "why": "A written cause turns one fix into learning."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Confirm the bug is fixed by test results or by the person's confirmation. Write the resolution: root cause in one sentence, what changed (file, change and lines), how it was verified, and the standards checklist; mark the investigation resolved. Keep the whole record wherever the person keeps this pursuit's rows, in that store's own way, and say which lesson from this root cause matters most for the next failure.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "verify-resolve-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "bug-report",
+                        "error-seen"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to find the deepest root cause of a bug",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-find-the-deepest-root-cause-of-a-bug",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-the-deepest-root-cause-of-a-bug",
+                  "condition": "a part asks to find the deepest root cause of a bug"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "get-the-problem-statement"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -11,6 +11,11 @@
 // "workflow:" and hold no colon, and the row must be complete enough for the recipe validator to accept it.
 
 import { inputsChecked, unresolvedInputBindings } from './input-bindings.mjs';
+import { withDerivedWakes } from '../../workflows/read-data/derived-records.mjs';
+import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import DECLARATION from '../../workflows/read-data/wake-declaration-keys.json' with { type: 'json' };
+
+const WAKE_KEYS = new Set(DECLARATION.keys);
 
 const PREFIX = 'workflow:';
 const VAULT_KEY = /credential_name$|secret_name$/;
@@ -93,16 +98,36 @@ function vaultNames(input, at = '') {
   ]);
 }
 
-// History notes (a step's context.changed_by, a fires_when rule's evidence) belong to the person's row, never to the shared file: they are dropped at render.
-const HISTORY_KEYS = ['changed_by', 'evidence'];
-export function withoutHistory(value) {
-  if (Array.isArray(value)) return value.map(withoutHistory);
-  if (value === null || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !HISTORY_KEYS.includes(key)).map(([key, item]) => [key, withoutHistory(item)]));
+// History notes belong to the person's row, never to the shared file, and are dropped at render: a step context's changed_by and a
+// fires_when rule's evidence, only there. A key of the same name anywhere else is content and is kept: an answer shape's `evidence`
+// property (submit.properties...evidence, in 300 of the recipes recipes/workflows.json held) is what the step asks for.
+const without = (value, key) => (value && typeof value === 'object' && !Array.isArray(value) && key in value
+  ? Object.fromEntries(Object.entries(value).filter(([name]) => name !== key)) : value);
+export function withoutHistory(definition) {
+  const walk = value => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (value === null || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === 'context' ? walk(without(item, 'changed_by')) : walk(item)]));
+  };
+  return walk(definition);
+}
+export const rulesWithoutHistory = rules => (Array.isArray(rules) ? rules.map(rule => without(rule, 'evidence')) : rules);
+
+// An ask its author left to "anyone" is asked of whoever the run belongs to (RUN_ACTOR, the engine's own context.actor), as the
+// recipe generator always compiled it. This runs before handAsks, so handAsks sees only the asks that still name a hand.
+const AUTHORS_ANYONE = 'anyone';
+export function withRunActor(definition) {
+  const walk = value => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (value === null || typeof value !== 'object') return value;
+    const made = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item)]));
+    return made.kind === 'ask' && made.config?.name === AUTHORS_ANYONE ? { ...made, config: { ...made.config, name: RUN_ACTOR } } : made;
+  };
+  return walk(definition);
 }
 
 export function fileFromRow(row) {
-  const definition = withoutHistory(asObject(row.definition));
+  const definition = withRunActor(withoutHistory(asObject(row.definition)));
   const wakes = isEmpty(row.wakes) ? [] : asObject(row.wakes);
   const problems = [];
   if (isEmpty(row.job)) problems.push('job is empty');
@@ -120,8 +145,13 @@ export function fileFromRow(row) {
     input_schema: asObject(row.input_schema),
     definition,
   };
-  if (wakes.length) payload.wakes = wakes.map(({ id, on, budget, input }) => ({ id, on, budget, input: { start_at: input?.start_at } }));
-  if (!isEmpty(row.fires_when)) payload.fires_when = withoutHistory(asObject(row.fires_when));
+  // Each wake the row writes keeps every key the engine's wake Declaration takes (needs_input, replay, ...; any other key, such
+  // as a saved wake:list line's switched_on, makes the engine refuse the whole wake) with its input cut to its start step;
+  // the wakes of its conditions are made from fires_when (derived-records.mjs withDerivedWakes), never written in the row.
+  if (wakes.length) payload.wakes = wakes.map(({ input, ...wake }) => ({ ...Object.fromEntries(Object.entries(wake).filter(([key]) => WAKE_KEYS.has(key))), input: { start_at: input?.start_at } }));
+  if (!isEmpty(row.fires_when)) payload.fires_when = rulesWithoutHistory(asObject(row.fires_when));
+  const made = withDerivedWakes(payload);
+  if (made.wakes) payload.wakes = made.wakes;
   const records = recordsOf(row, definition);
   if (records) payload.records = records;
   return { about: `${row.recipe}: rendered from its workflow_recipes row.`, records: [{ payload }] };
@@ -129,13 +159,19 @@ export function fileFromRow(row) {
 
 // origin is the file the render replaces (null when the recipe is new). A render may not drop a payload key, a definition key or a step
 // that origin has: the row must be backfilled from the file first, then rendered.
-export function lostAgainstOrigin(payload, origin) {
+const LAID_IN_DEFINITION = ['steps', 'edges'];
+const blank = (value) => isEmpty(value) || (value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
+
+export function lostAgainstOrigin(payload, origin, row = {}) {
   const before = origin?.records?.[0]?.payload;
   if (!before) return [];
-  const lost = Object.keys(before).filter((k) => !(k in payload)).map((k) => k);
-  const was = before.definition ?? {};
+  const oldLayout = !before.definition;
+  const held = (k) => !blank(payload[k]) || !blank(row[k]);
+  const lost = Object.keys(before)
+    .filter((k) => !blank(before[k]) && !held(k) && !(oldLayout && LAID_IN_DEFINITION.includes(k)));
+  const was = before.definition ?? Object.fromEntries(LAID_IN_DEFINITION.filter((k) => k in before).map((k) => [k, before[k]]));
   const now = payload.definition ?? {};
-  lost.push(...Object.keys(was).filter((k) => !(k in now)).map((k) => `definition/${k}`));
+  lost.push(...Object.keys(was).filter((k) => !blank(was[k]) && blank(now[k])).map((k) => `definition/${k}`));
   const nowSteps = new Set((now.steps ?? []).map((s) => s.id));
   lost.push(...(was.steps ?? []).filter((s) => !nowSteps.has(s.id)).map((s) => `step ${s.id}`));
   return lost;
@@ -146,7 +182,7 @@ export function checkFile(file, row, fileName = fileNameOf(row.recipe), origin =
   if (fileName.includes(':')) problems.push('the file name holds a colon');
   const payload = file.records?.[0]?.payload ?? {};
   if (payload.source_kept_at !== row.kept_at) problems.push(`stale: file is stamped ${payload.source_kept_at}, its row is at ${row.kept_at}`);
-  const lost = lostAgainstOrigin(payload, origin);
+  const lost = lostAgainstOrigin(payload, origin, row);
   if (lost.length) problems.push(`lost against origin file: ${lost.join(', ')}`);
   problems.push(...handAsks(payload.definition ?? {}));
   for (const wake of payload.wakes ?? []) {
@@ -221,6 +257,8 @@ function exampleStep(definition) {
 
 export function kitFromRow(row, used) {
   const rid = row.recipe;
+  const own = asObject(row.kit);
+  if (own && typeof own === 'object' && !Array.isArray(own) && Object.keys(own).length) return own;
   const definition = asObject(row.definition);
   const workflows = [rid, ...[...used.workflows].sort().filter((w) => w && w !== rid && w.startsWith('workflow:') && w.split(':').length === 2)];
   const tools = [...new Set([...used.tools, 'tool:run-workflow-definition'])].sort();
@@ -251,22 +289,29 @@ export function canonical(value) {
   return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
 }
 
-// An id with two colons is a body that rides in its parent's definition.uses. It is not a file of its own: the body row and the parent's copy
-// must match, or the render is refused.
-export function bodyOf(id) {
-  const parts = String(id).split(':');
-  return parts.length === 3 ? parts.slice(0, 2).join(':') : null;
+// A body rides in the definition.uses of the row that carries it, and is not a file of its own: the body row and the carrier's copy must
+// match, or the render is refused. Which row carries a body is read from the rows themselves (each carrier's uses), never from the body's
+// id: a learned path row (workflow:path:<run>-step-N) has colons in its id and no carrier, so it is judged as a recipe of its own.
+// carriersOf(rows) -> Map(body id -> { id, definition }) for rows { recipe, definition }.
+export function carriersOf(rows) {
+  const carriers = new Map();
+  for (const row of rows) {
+    const definition = asObject(row.definition);
+    for (const body of definition?.uses ?? []) {
+      if (typeof body?.id === 'string' && body.id !== row.recipe) carriers.set(body.id, { id: row.recipe, definition });
+    }
+  }
+  return carriers;
 }
 
-export function planRender(row, { origin = null, originKit = null, parent = null, allowLost = [], gateWords = [] } = {}) {
+export function planRender(row, { origin = null, originKit = null, carrier = null, allowLost = [], gateWords = [] } = {}) {
   const slug = row.recipe.slice(PREFIX.length).replace(/:/g, '_');
   const plan = { id: row.recipe, slug, kept_at: row.kept_at, problems: [], findings: [], gate_words: [], recipe: null, kit: null, rides_in_parent: false };
-  const parentId = bodyOf(row.recipe);
-  if (parentId) {
-    const copy = (parent?.uses ?? []).find((body) => body.id === row.recipe);
-    plan.rides_in_parent = Boolean(copy);
-    if (copy && canonical(copy) === canonical(asObject(row.definition))) plan.note = `skipped: a body rides in its parent ${parentId}'s file`;
-    else plan.problems.push(`REFUSED: body ${row.recipe} differs from its parent ${parentId} copy or the parent does not carry it`);
+  if (carrier) {
+    const copy = (carrier.definition?.uses ?? []).find((body) => body.id === row.recipe);
+    plan.rides_in_parent = true;
+    if (canonical(copy) === canonical(asObject(row.definition))) plan.note = `skipped: a body rides in its parent ${carrier.id}'s file`;
+    else plan.problems.push(`REFUSED: body ${row.recipe} differs from the copy its parent ${carrier.id} carries`);
     return plan;
   }
   let file = null;
@@ -277,12 +322,12 @@ export function planRender(row, { origin = null, originKit = null, parent = null
   }
   if (file) {
     const payload = file.records[0].payload;
-    const lost = lostAgainstOrigin(payload, origin).filter((item) => !allowLost.includes(item));
+    const lost = lostAgainstOrigin(payload, origin, row).filter((item) => !allowLost.includes(item));
     if (lost.length) plan.problems.push(`lost against origin file: ${lost.join(', ')}`);
     if ((payload.wakes ?? []).length) plan.problems.push(...handAsks(payload.definition ?? {}));
     plan.recipe = { text: `${JSON.stringify(file, null, 2)}\n` };
     plan.gate_words = gateWordsIn(plan.recipe.text, gateWords);
-    plan.problems.push(...checkFile(file, row, fileNameOf(row.recipe), origin).filter((item) => item.startsWith('vault name') || item.startsWith('stale')));
+    plan.problems.push(...checkFile(file, row, `${slug}.json`, origin).filter((item) => item.startsWith('vault name') || item.startsWith('stale')));
   }
   // A step that reads a run-input key no start of the row gives fails every run that start makes. It is a finding, and the
   // file is written; a row its owner has fixed or confirmed (flag inputs-checked) is refused instead.

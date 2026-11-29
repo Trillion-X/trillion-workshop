@@ -1,0 +1,658 @@
+{
+  "about": "workflow:match-the-ad-format-to-the-buyers-stage: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:34.215Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:match-the-ad-format-to-the-buyers-stage",
+        "label": "Match the ad format to how ready the buyer is",
+        "job": "Decides which kind of ad to make for each stage of a buyer: educate those who do not know the problem, build trust with those who do, and convert those ready to buy. For anyone choosing what ad to make next.",
+        "produces": "Each stage with its buyer, the goal for the ad, the format chosen and why, and the stage with no ad yet.",
+        "source": {
+          "from": "Fraser Cottrell's method, from 22 videos (69, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "stages",
+              "kind": "always",
+              "to": "goal"
+            },
+            {
+              "from": "goal",
+              "kind": "always",
+              "to": "format"
+            },
+            {
+              "from": "format",
+              "kind": "always",
+              "to": "gap"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 22 videos (69 rows). Quotes at: https://www.youtube.com/watch?v=93gJ8_qvOQg https://www.youtube.com/watch?v=DPvFnflNEYQ https://www.youtube.com/watch?v=FWWp6NcVo3Q https://www.youtube.com/watch?v=IODmUyBLLPs https://www.youtube.com/watch?v=IX-2-uSJDk8"
+                  ],
+                  "checks": [],
+                  "do": "Write where buyers start (unaware of the problem), where they know the problem, where they know your brand but have not bought, and where they are ready to buy. Use what the person already knows of their buyers, and say how many buyers sit at each stage if known.",
+                  "done_when": "The stages are written with the buyers at each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Unaware: 60 percent. Know brand, not bought: 25'. Fails: one blur called 'customers'.",
+                  "handoff": "work",
+                  "if_missing": "If unknown, write unknown and start with the stage with the most buyers.",
+                  "part_of": [
+                    "workflow:match-the-ad-format-to-the-buyers-stage"
+                  ],
+                  "step_id": "stages",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the stages your buyers pass through",
+                  "when": "A choice of what to make is needed.",
+                  "why": "Fraser Cottrell's method, from 22 videos: The stage decides what the ad must do."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write where buyers start (unaware of the problem), where they know the problem, where they know your brand but have not bought, and where they are ready to buy. Use what the person already knows of their buyers, and say how many buyers sit at each stage if known.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "stages",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 22 videos (69 rows). Quotes at: https://www.youtube.com/watch?v=93gJ8_qvOQg https://www.youtube.com/watch?v=DPvFnflNEYQ https://www.youtube.com/watch?v=FWWp6NcVo3Q https://www.youtube.com/watch?v=IODmUyBLLPs https://www.youtube.com/watch?v=IX-2-uSJDk8"
+                  ],
+                  "checks": [],
+                  "do": "Top: educate and qualify and build trust. Middle: engage and differentiate. Bottom: convert with offers and proof. Before the product is known, do not sell hard: use the opening to qualify.",
+                  "done_when": "Each stage has one goal.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Top: explain the problem; Bottom: show the discount'. Fails: sell at every stage.",
+                  "handoff": "work",
+                  "if_missing": "If a stage has no buyers, skip it.",
+                  "part_of": [
+                    "workflow:match-the-ad-format-to-the-buyers-stage"
+                  ],
+                  "step_id": "goal",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the goal of the ad at each stage",
+                  "when": "Stages are written.",
+                  "why": "Fraser Cottrell's method, from 22 videos: One goal per stage keeps the ad focused."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Top: educate and qualify and build trust. Middle: engage and differentiate. Bottom: convert with offers and proof. Before the product is known, do not sell hard: use the opening to qualify.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "goal",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 22 videos (69 rows). Quotes at: https://www.youtube.com/watch?v=93gJ8_qvOQg https://www.youtube.com/watch?v=DPvFnflNEYQ https://www.youtube.com/watch?v=FWWp6NcVo3Q https://www.youtube.com/watch?v=IODmUyBLLPs https://www.youtube.com/watch?v=IX-2-uSJDk8"
+                  ],
+                  "checks": [],
+                  "do": "Choose a format that serves the goal: videos that show real people using the product, street interviews or a founder speaking build trust and educate those who do not know the problem; longer explanatory videos deepen understanding of new products; for those who know your brand but have not bought, use trust builders such as founder videos, explanations and review images; for ready buyers use offer-led images, product demos, and us-versus-them comparisons that answer objections. These are tendencies, not rules: a format can work at several stages, so test it. Prefer video when you need to show emotion, real use or a story. Execution (script, edit, casting) matters more than the format.",
+                  "done_when": "Each stage has a format with a reason in one line.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Top: voice-over explainer because the product is new'. Fails: 'UGC because it is trendy'.",
+                  "handoff": "work",
+                  "if_missing": "If unsure, pick the cheapest format to make and test it.",
+                  "part_of": [
+                    "workflow:match-the-ad-format-to-the-buyers-stage"
+                  ],
+                  "step_id": "format",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose a format for each stage and say why",
+                  "when": "Goals are written.",
+                  "why": "Fraser Cottrell's method, from 22 videos: The format is the wrapper; the stage decides the content."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose a format that serves the goal: videos that show real people using the product, street interviews or a founder speaking build trust and educate those who do not know the problem; longer explanatory videos deepen understanding of new products; for those who know your brand but have not bought, use trust builders such as founder videos, explanations and review images; for ready buyers use offer-led images, product demos, and us-versus-them comparisons that answer objections. These are tendencies, not rules: a format can work at several stages, so test it. Prefer video when you need to show emotion, real use or a story. Execution (script, edit, casting) matters more than the format.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "format",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 22 videos (69 rows). Quotes at: https://www.youtube.com/watch?v=93gJ8_qvOQg https://www.youtube.com/watch?v=DPvFnflNEYQ https://www.youtube.com/watch?v=FWWp6NcVo3Q https://www.youtube.com/watch?v=IODmUyBLLPs https://www.youtube.com/watch?v=IX-2-uSJDk8"
+                  ],
+                  "checks": [],
+                  "do": "List which stages the account has ads for now and which have none. Write the stage that matters most and the format to make first. Keep it where the person keeps ad learnings, in that store's own way.",
+                  "done_when": "The record holds the stage-by-format table and the first gap.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'No ads for those who know the brand but have not bought; make a founder video'. Fails: 'all covered'.",
+                  "handoff": "work",
+                  "if_missing": "If the account is unknown, mark each stage unknown.",
+                  "part_of": [
+                    "workflow:match-the-ad-format-to-the-buyers-stage"
+                  ],
+                  "step_id": "gap",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the stage with no ad and record",
+                  "when": "Formats are chosen.",
+                  "why": "Fraser Cottrell's method, from 22 videos: Gaps are where the next ad adds the most."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List which stages the account has ads for now and which have none. Write the stage that matters most and the format to make first. Keep it where the person keeps ad learnings, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "gap",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "ad-to-choose",
+                        "plan-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to match the ad format to how ready the buyer is",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-match-the-ad-format-to-how-ready-the-buyer-is",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:match-the-ad-format-to-the-buyers-stage",
+                  "condition": "a part asks to match the ad format to how ready the buyer is"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "stages"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -8,8 +8,9 @@ import { join, sep } from 'node:path';
 
 const root = new URL('../../../', import.meta.url).pathname;
 
-// The one place the allowed keys are written: struct Declaration in trillion-rust src/wake.rs (deny_unknown_fields).
-const DECLARATION_KEYS = new Set(['id', 'on', 'budget', 'input', 'until', 'retry', 'skip_unchanged', 'rate', 'replay', 'needs_input', 'on_failure']);
+// The allowed keys, the fields of struct Declaration in trillion-rust src/wake.rs (deny_unknown_fields), written once in
+// read-data/wake-declaration-keys.json, which the recipe renderer reads too.
+const DECLARATION_KEYS = new Set(JSON.parse(readFileSync(new URL('../read-data/wake-declaration-keys.json', import.meta.url), 'utf8')).keys);
 
 // Recipe files and kit files; a kit's worked_examples show a wake:list answer to a tool, which is not a declaration.
 const declaringFiles = readdirSync(join(root, 'tools'), { recursive: true })

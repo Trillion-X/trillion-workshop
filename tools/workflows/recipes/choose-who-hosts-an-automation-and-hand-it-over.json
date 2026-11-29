@@ -1,0 +1,421 @@
+{
+  "about": "workflow:choose-who-hosts-an-automation-and-hand-it-over: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:choose-who-hosts-an-automation-and-hand-it-over",
+        "label": "Choose who hosts an automation and hand it over",
+        "job": "Helps a builder deliver an automation to a client cleanly. It checks the platform licence, defaults to the client hosting, secures credentials and entry points, and hands over with a guide and call.",
+        "produces": "A written licence note, a chosen host with its reason, a note on where it runs, secured credentials and tested entry points, and a guide, connection list, handover call and check-in date.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=xxARTGo_Oqg, https://www.youtube.com/watch?v=xJ5oz63mIec, https://www.youtube.com/watch?v=6ZB0zADNaqk, https://www.youtube.com/watch?v=3FfCRbq3XMs\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to choose who hosts an automation and hand it over",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "process-to-document",
+                        "capability-gap",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=xxARTGo_Oqg, https://www.youtube.com/watch?v=xJ5oz63mIec, https://www.youtube.com/watch?v=6ZB0zADNaqk, https://www.youtube.com/watch?v=3FfCRbq3XMs\"]; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "check-the-platform-s-licence-before-choosing-a-host",
+            "title": "Check the platform's licence before choosing a host",
+            "do": "Read the licence of the platform the automation runs on. Find out whether it allows using the platform for one business's own internal work, selling services around it, and exposing it to other people as your own product. Write the answers down.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "An automation is about to be delivered to a paying client.",
+            "done_when": "A written note states what the licence allows for each of those uses and where it was read.",
+            "if_missing": "If the licence is unclear, ask the vendor in writing before delivering.",
+            "why": "Nate Herk's method for hosting and handing over an automation, taught in 5 videos. The steps after this one rest on it, so it is checked before moving on: a written note states what the licence allows for each of those uses and where it was read.",
+            "good_answer": "Passes: 'internal use for one business allowed; selling it as a hosted service needs a commercial licence; read on the licence page today'. Fails: assumed.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=xxARTGo_Oqg, https://www.youtube.com/watch?v=xJ5oz63mIec, https://www.youtube.com/watch?v=6ZB0zADNaqk, https://www.youtube.com/watch?v=3FfCRbq3XMs"
+            ],
+            "part_of": [
+              "workflow:choose-who-hosts-an-automation-and-hand-it-over"
+            ]
+          },
+          {
+            "id": "choose-who-hosts-the-client-by-default",
+            "title": "Choose who hosts: the client by default",
+            "do": "Prefer that the client owns and pays for their own instance, with you as a builder invited into it, because that keeps the platform inside the client's own business and keeps you from marking up hosting. Help them set it up. Host it yourself only for your own internal work where clients never log in. Only host it for others as a product with a commercial licence.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The licence is known.",
+            "done_when": "The chosen route is written with the reason, and the client's instance exists if the client hosts.",
+            "if_missing": "If the client cannot host, offer a handover of the exported workflow and a written setup guide instead.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: the chosen route is written with the reason, and the client's instance exists if the client hosts.",
+            "good_answer": "Passes: 'client hosts; invited me as a builder; I do not bill hosting'. Fails: running the client's automation under your own account without a licence.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=xxARTGo_Oqg, https://www.youtube.com/watch?v=xJ5oz63mIec, https://www.youtube.com/watch?v=6ZB0zADNaqk, https://www.youtube.com/watch?v=3FfCRbq3XMs"
+            ],
+            "part_of": [
+              "workflow:choose-who-hosts-an-automation-and-hand-it-over"
+            ]
+          },
+          {
+            "id": "decide-where-it-runs-and-how-deterministic-it-is",
+            "title": "Decide where it runs and how deterministic it is",
+            "do": "Decide if it runs on a machine that must stay on or in a cloud place, and if it is a fixed script that behaves the same way each time or an agent that decides. Choose the lightest way that meets the need: a scheduled loop inside a session, a scheduled cloud run, or a small rented server. Check whether the person's computer or session must stay on.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The host is chosen and the automation needs to run unattended.",
+            "done_when": "A note states where it runs, whether anything must stay switched on, and how it is started.",
+            "if_missing": "If it only works while a session is open, say so to the client before agreeing delivery.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: a note states where it runs, whether anything must stay switched on, and how it is started.",
+            "good_answer": "Passes: 'runs on a rented server every 10 minutes; nothing needs to stay on'. Fails: 'it runs when my laptop is open'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=xxARTGo_Oqg, https://www.youtube.com/watch?v=xJ5oz63mIec, https://www.youtube.com/watch?v=6ZB0zADNaqk, https://www.youtube.com/watch?v=3FfCRbq3XMs"
+            ],
+            "part_of": [
+              "workflow:choose-who-hosts-an-automation-and-hand-it-over"
+            ]
+          },
+          {
+            "id": "secure-the-credentials-and-the-doors",
+            "title": "Secure the credentials and the doors",
+            "do": "Keep every key and password as a named credential, never inside a step, a link or a document. Give each client their own keys. Treat every public entry point as an open door: use encrypted connections, verify signatures where the sender provides them, keep sensitive data out of addresses, and limit how often it can be called.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The automation connects to outside services.",
+            "done_when": "No secret appears in any step or link, and each entry point has a verification or access check, tested once.",
+            "if_missing": "If a secret was exposed, replace it before delivering.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: no secret appears in any step or link, and each entry point has a verification or access check, tested once.",
+            "good_answer": "Passes: a request with a wrong signature is refused. Fails: a key pasted into a step.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=xxARTGo_Oqg, https://www.youtube.com/watch?v=xJ5oz63mIec, https://www.youtube.com/watch?v=6ZB0zADNaqk, https://www.youtube.com/watch?v=3FfCRbq3XMs"
+            ],
+            "part_of": [
+              "workflow:choose-who-hosts-an-automation-and-hand-it-over"
+            ]
+          },
+          {
+            "id": "hand-over-with-a-guide-a-handover-call-and-a-first-week-check",
+            "title": "Hand over with a guide, a handover call and a first-week check",
+            "do": "Give the client the workflow, a recorded setup guide in plain words, a list of what it connects to and who pays for each connection. Hold a handover call and have them run it once. Check in after a week to see what it did and whether it needs a change.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The automation works in the client's place.",
+            "done_when": "The client ran it once themselves, holds the guide and connection list, and a check-in date is set.",
+            "if_missing": "If the client cannot run it, repeat the call and fix the guide where they got stuck.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: the client ran it once themselves, holds the guide and connection list, and a check-in date is set.",
+            "good_answer": "Passes: the client runs it and gets the expected result on the handover call. Fails: files sent with no call.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=xxARTGo_Oqg, https://www.youtube.com/watch?v=xJ5oz63mIec, https://www.youtube.com/watch?v=6ZB0zADNaqk, https://www.youtube.com/watch?v=3FfCRbq3XMs"
+            ],
+            "part_of": [
+              "workflow:choose-who-hosts-an-automation-and-hand-it-over"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-choose-who-hosts-an-automation-and-hand-it-over",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:choose-who-hosts-an-automation-and-hand-it-over",
+                  "condition": "a part asks to choose who hosts an automation and hand it over"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "check-the-platform-s-licence-before-choosing-a-host"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

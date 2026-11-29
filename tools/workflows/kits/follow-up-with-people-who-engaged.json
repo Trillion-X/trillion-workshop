@@ -47,9 +47,9 @@
    },
    "workflow": "workflow:follow-up-with-people-who-engaged",
    "step": "rank",
-   "given": "Read from the row of workflow:follow-up-with-people-who-engaged in tools/workflows/recipes/workflows.json: step rank answers {top:[{handle, points}]}, using weights signed-up 5, messaged 4, replied 3, commented 2 when you keep none. read-engagement found @sam_bakes signed up and commented (earlier step: none) and @maya.eats replied once.",
+   "given": "Read from the row of workflow:follow-up-with-people-who-engaged in its workflow_recipes row: step rank answers {top:[{handle, points}]}, using weights signed-up 5, messaged 4, replied 3, commented 2 when you keep none. read-engagement found @sam_bakes signed up and commented (earlier step: none) and @maya.eats replied once.",
    "hands_back": "{\"top\":[{\"handle\":\"@sam_bakes\",\"points\":7},{\"handle\":\"@maya.eats\",\"points\":3}]}"
   }
  ],
- "drafted_from": "workflow:follow-up-with-people-who-engaged's row in tools/workflows/recipes/workflows.json (input schema, steps and submit shapes); no test names it"
+ "drafted_from": "workflow:follow-up-with-people-who-engaged's row in its workflow_recipes row (input schema, steps and submit shapes); no test names it"
 }

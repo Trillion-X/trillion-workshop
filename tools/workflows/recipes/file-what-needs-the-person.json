@@ -1,0 +1,645 @@
+{
+  "about": "workflow:file-what-needs-the-person: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:file-what-needs-the-person",
+        "label": "File what needs the person",
+        "job": "Take any sentence or plan that has the person doing something, do every step the host can, weigh what is left (a last resort, or truly better from them), keep each remaining step as one fully explained row on their Waiting on you list with how they finish it and what was tried, then take them to the oldest one. Run it before any message, answer or plan tells the person to do something.",
+        "produces": "Each step only the person can do, kept as one fully explained row, and the oldest one opened on their screen.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "said"
+          ],
+          "properties": {
+            "said": {
+              "type": "string",
+              "minLength": 3,
+              "description": "The sentence or plan that has the person doing something, as written"
+            },
+            "source": {
+              "type": "string",
+              "description": "Where it came from: a message id, a decision case_id, a chat"
+            },
+            "asked_by": {
+              "type": "string",
+              "description": "Who said it, as the person knows them"
+            },
+            "pursuit": {
+              "type": "string",
+              "description": "The pursuit it serves, when known"
+            },
+            "near": {
+              "type": "string",
+              "description": "Where the person is or starts from, when the plan involves going somewhere"
+            }
+          }
+        },
+        "source": {
+          "from": "the product's own behaviour",
+          "note": "Any sentence that has the person doing something becomes a row first, so it reaches every device, explains itself and gets louder until it is done, instead of sitting in one chat. Every plan passes through this before a person sees it. It also holds the earlier workflow \"Do it for me\", which had the same first three steps. Names tools that no tool in the Workshop offers yet: tool:take-me-there, tool:what-can-my-account-do, tool:what-is-waiting-on-me, tool:who-does-each-step."
+        },
+        "fires_when": [
+          {
+            "label": "a step only the person can do: a device in their hand, a payment, a signature, a decision between their own rules",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "only-the-person-can-do"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "rewritten",
+            "state": "On",
+            "evidence": "Rewritten on 2026-11-13 (lane every-workflow-is-a-branch): the earlier condition kept 13 or 14 of 14 parts of four ordinary seeds no one aimed, so it said nothing about which work a part is; the condition now requires the one situation this workflow is for."
+          },
+          {
+            "label": "a sentence or plan has the person doing something",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "person-task"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "Off",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words. Retired 2026-11-13: it kept most parts of four ordinary seeds no one aimed (rewritten in place by lane every-workflow-is-a-branch)."
+          }
+        ],
+        "steps": [
+          {
+            "id": "steps",
+            "title": "Split it into steps",
+            "do": "Read what was said as raw material, not an order to transcribe: first ask whether each thing in it serves a worthwhile pursuit of theirs and whether a bigger or smaller version of it would serve them better, and drop or change what does not. Then split every thing it has the person doing into one step each (a list of things to bring, check, sign or send is one step per thing). Read tool:what-can-my-account-do. For each step give its words, what it needs in that tool's words (`needs`, a few words each), and only when no one else could ever do it, the reason from its only_a_person list. Never mark a step the person's because a person usually does it. When a step needs the person's consent or permission, first look for a yes they already gave in their own words: the person's own messages that say it in the step's own words, their decisions, and the owner's own record of it (for their saved logins, the grant that lets AIs read them). When they already said yes, put that message's id as `given_in`: the step is then the host's, and an owner that takes their message applies it (their saved logins: the grant, with the approval message's id and the exact words).",
+            "submit": {
+              "type": "object",
+              "required": [
+                "steps"
+              ],
+              "properties": {
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "words"
+                    ],
+                    "properties": {
+                      "words": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "needs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "only_a_person_because": {
+                        "type": "string"
+                      },
+                      "given_in": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "The id of the person's own message that already gave the consent this step needs, when they gave it"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "distinct-at-least",
+                "path": [
+                  "this",
+                  "steps",
+                  "*",
+                  "words"
+                ],
+                "count": 1,
+                "says": "Every step the person was given is listed"
+              }
+            ]
+          },
+          {
+            "id": "weigh",
+            "title": "Weigh who does each step",
+            "do": "tool:who-does-each-step weighs every step.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "steps",
+                "counts"
+              ],
+              "properties": {
+                "steps": {
+                  "type": "array"
+                },
+                "counts": {
+                  "type": "object"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:who-does-each-step",
+              "input": {
+                "steps": {
+                  "all_from": [
+                    "steps",
+                    "steps",
+                    "steps",
+                    "*"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "do",
+            "title": "Do every step the host can",
+            "do": "For every step whose who is trillion, run its doer now (its tool_id, its workflow_id with tool:run-workflow-definition, or a hand-off to the person's AIs) and keep each result: the place chosen (find-nearest-places with near), the route buttons from near to the chosen place with any pickup stop on the way (route-buttons), the file made, the page made, the job id. For every nobody-yet step, hand it to the person's AIs to build its doer and then do it. A one-tap step is prepared up to the payment or the first message (the order, the quote, the hire's task and price) and put on the person's Waiting on you list as ONE row whose words say what it is and its price and whose press does it; the order is never placed and the hire never made before that tap. Then list the steps still left for the person, in their words.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "done",
+                "left"
+              ],
+              "properties": {
+                "done": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "step",
+                      "result"
+                    ],
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "result": {}
+                    }
+                  }
+                },
+                "building": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "step",
+                      "handoff_id"
+                    ],
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "handoff_id": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "left": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 3
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "judge",
+            "title": "Weigh what is left",
+            "do": "For each step still left, say which it is: last-resort (nothing else can do it: their body, their consent, their own relationship, a sign-in only they can give after you tried it with their saved login and a browser and say what stopped you, money only they can approve) or better-from-them (the host could, but it truly comes out better from the person, such as their own voice or taste), with the reason in one sentence they would agree with. A step that is neither is not theirs: go back and do it. Before you keep any step, pause and ask: could we have done this ourselves, and how much work are we asking of them that we could take on? A sign-in or an approve that you did not yet try with their saved logins and a browser is not theirs: go back and do it. A consent or permission the person already gave in their own words is never last-resort: apply it through its owner with their message and go back to do the step. For each step you keep, say where you looked in their own messages and decisions for a yes they already gave (`searched`).",
+            "submit": {
+              "type": "object",
+              "required": [
+                "left"
+              ],
+              "properties": {
+                "left": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "step",
+                      "because",
+                      "reason",
+                      "searched"
+                    ],
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "because": {
+                        "enum": [
+                          "last-resort",
+                          "better-from-them"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "searched": {
+                        "type": "string",
+                        "minLength": 12,
+                        "description": "Where you looked in the person's own messages, decisions and grants for a yes they already gave, and what you found"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "left",
+                  "*",
+                  "step"
+                ],
+                "of": [
+                  "steps",
+                  "do",
+                  "left",
+                  "*"
+                ],
+                "says": "Every step weighed is one still left"
+              },
+              {
+                "kind": "covers",
+                "path": [
+                  "this",
+                  "left",
+                  "*",
+                  "step"
+                ],
+                "of": [
+                  "steps",
+                  "do",
+                  "left",
+                  "*"
+                ],
+                "says": "Every step still left is weighed"
+              }
+            ]
+          },
+          {
+            "id": "file",
+            "title": "Keep each one on Waiting on you",
+            "do": "For each weighed step, put one row on the person's Waiting on you list (list waiting-on-you; read the list first and reuse a row's id when the same thing is already there). Fill every explaining field: what, why, where (the exact address when it has one), needs, only_you_because (the reason from the last step), reason_id and tried_doer when it is a sign-in (a-sign-in-only-they-can and sign-in-with-a-saved-login, once that was tried and stopped), unlocks, pursuit, tried (what you and the other AIs tried first and what stopped you), done_when, finish (the one way the person finishes it: Checked for you when the host can see it is done by itself, Paste it, Send a link or Send a file when they hand something back, Tell me for an answer in words, Tap done otherwise), asked_by, status Waiting and added. Then read tool:what-is-waiting-on-me and give the card id of the oldest row (asks:<row id>), or none when nothing is left.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "rows",
+                "oldest"
+              ],
+              "properties": {
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "from_step",
+                      "what",
+                      "why",
+                      "needs",
+                      "only_you_because",
+                      "unlocks",
+                      "tried",
+                      "done_when",
+                      "finish"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "A short id naming the thing, so filing it again changes the same row"
+                      },
+                      "from_step": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "The remaining step this row is, in that step's words"
+                      },
+                      "what": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "What to do, in a few plain words"
+                      },
+                      "why": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "Why it is needed"
+                      },
+                      "where": {
+                        "type": "string",
+                        "description": "The address where it is done, when it has one"
+                      },
+                      "needs": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "What it needs from the person: a sign-in, a tap, an answer, a file"
+                      },
+                      "only_you_because": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "Why only the person: the last-resort reason, or why it comes out better from them"
+                      },
+                      "reason_id": {
+                        "type": "string",
+                        "description": "The known reason it is theirs, from tool:who-does-each-step, when there is one (a-sign-in-only-they-can for a sign-in)"
+                      },
+                      "tried_doer": {
+                        "type": "string",
+                        "description": "The helper that already tried and was stopped, when the reason names one (sign-in-with-a-saved-login for a sign-in)"
+                      },
+                      "unlocks": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "What it unlocks once done"
+                      },
+                      "pursuit": {
+                        "type": "string",
+                        "description": "The pursuit it serves, when known"
+                      },
+                      "tried": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "What the AIs tried first and what stopped them"
+                      },
+                      "done_when": {
+                        "type": "string",
+                        "minLength": 3,
+                        "description": "How anyone can tell it is done"
+                      },
+                      "finish": {
+                        "enum": [
+                          "Tap done",
+                          "Paste it",
+                          "Send a link",
+                          "Send a file",
+                          "Tell me",
+                          "Checked for you"
+                        ],
+                        "description": "How the person finishes it: one of the finishes the Waiting on you list defines"
+                      },
+                      "asked_by": {
+                        "type": "string",
+                        "description": "Who asked, as the person knows them"
+                      },
+                      "added": {
+                        "type": "string",
+                        "description": "When it was added, as an ISO date and time"
+                      }
+                    }
+                  }
+                },
+                "oldest": {
+                  "type": "string",
+                  "minLength": 3,
+                  "description": "The card id of the oldest row, such as asks:<row id>, or none"
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "covers",
+                "path": [
+                  "this",
+                  "rows",
+                  "*",
+                  "from_step"
+                ],
+                "of": [
+                  "steps",
+                  "judge",
+                  "left",
+                  "*",
+                  "step"
+                ],
+                "says": "Every step left for the person is kept as a row"
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "rows",
+                  "*",
+                  "from_step"
+                ],
+                "of": [
+                  "steps",
+                  "judge",
+                  "left",
+                  "*",
+                  "step"
+                ],
+                "says": "Every row is a step that was weighed as the person's"
+              },
+              {
+                "kind": "excludes-words",
+                "path": [
+                  "this",
+                  "rows",
+                  "*",
+                  "why"
+                ],
+                "words": [
+                  "TBD",
+                  "TODO",
+                  "n/a"
+                ],
+                "says": "Every row says why it is needed"
+              }
+            ]
+          },
+          {
+            "id": "tell",
+            "title": "Give the person only their part",
+            "do": "Write what the person sees: first what the host already did (the store chosen with its route buttons, the prints ordered and where to pick them up, the page and its QR, the calendar holds), then each one-tap with its price as one button, then only the steps that are theirs, each with its reason and the buttons that help. No list of things to bring, buy, print or remember: each of those is already done or one tap. If something is the person's and waiting, put it on their Waiting on you list so it reaches every device.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "for_the_person"
+              ],
+              "properties": {
+                "for_the_person": {
+                  "type": "string",
+                  "minLength": 20
+                },
+                "buttons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "url"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "excludes-words",
+                "path": [
+                  "this",
+                  "for_the_person"
+                ],
+                "words": [
+                  "bring:",
+                  "you will need",
+                  "make sure to bring",
+                  "don't forget to",
+                  "remember to bring",
+                  "you'll need to"
+                ],
+                "says": "The person is never handed a list of things to bring or do that the host could do"
+              }
+            ]
+          },
+          {
+            "id": "take-there",
+            "title": "Take them to the oldest one",
+            "do": "The host opens the oldest row on their open page and points at it. Nothing left (none) is refused with taken false and nothing opened.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "taken",
+                "said"
+              ],
+              "properties": {
+                "taken": {
+                  "type": "boolean"
+                },
+                "said": {
+                  "type": "string"
+                },
+                "open": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:take-me-there",
+              "input": {
+                "thing": {
+                  "from": [
+                    "steps",
+                    "file",
+                    "oldest"
+                  ]
+                },
+                "key": {
+                  "from": [
+                    "steps",
+                    "file",
+                    "oldest"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-step-only-the-person-can-do-a-device-in-their-hand-a-payment-a-signature-a-decision-between-their-own-rules",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:file-what-needs-the-person",
+                  "condition": "a step only the person can do: a device in their hand, a payment, a signature, a decision between their own rules"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "steps"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:take-me-there",
+            "tool:who-does-each-step"
+          ]
+        }
+      }
+    }
+  ]
+}

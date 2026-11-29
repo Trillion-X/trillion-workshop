@@ -1,0 +1,939 @@
+{
+  "about": "workflow:set-up-an-ai-assistant-project-that-remembers-its-work: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:30.302Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:set-up-an-ai-assistant-project-that-remembers-its-work",
+        "label": "Set up an AI assistant project that remembers its work",
+        "job": "Gives one job to an AI assistant in its own clean folder, with rules, memory, a log and backups, and builds trust through one small task before adding live connections. Made for a non-technical owner.",
+        "produces": "A record of what the assistant now does reliably, what still needs a person, the folder layout and the next improvement.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YpMaB2S2xcs https://www.youtube.com/watch?v=dC62jXXFPYo https://www.youtube.com/watch?v=Z8idzj0x05s, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "state-the-job-and-plan-first",
+              "kind": "always",
+              "to": "make-a-clean-project-folder"
+            },
+            {
+              "from": "make-a-clean-project-folder",
+              "kind": "always",
+              "to": "add-safety-rules"
+            },
+            {
+              "from": "add-safety-rules",
+              "kind": "always",
+              "to": "run-a-first-task-and-check"
+            },
+            {
+              "from": "run-a-first-task-and-check",
+              "kind": "always",
+              "to": "level-up-with-context-and-connections"
+            },
+            {
+              "from": "level-up-with-context-and-connections",
+              "kind": "always",
+              "to": "record-what-the-assistant-can-do"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YpMaB2S2xcs https://www.youtube.com/watch?v=dC62jXXFPYo https://www.youtube.com/watch?v=Z8idzj0x05s"
+                  ],
+                  "checks": [],
+                  "do": "Write the one job the assistant must do and the result that proves it worked. Tell the AI how technical you are and ask it to plan only, with plain language, before it builds or changes anything. Challenge the plan until each step is understood. When stuck, ask the AI how to get unstuck and give it the transcript or error.",
+                  "done_when": "A written job statement with a measurable result and an approved plan whose steps you can each explain.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Job: write and send weekly promotional emails; result: draft in 10 minutes that follows the brand voice. Plan: 6 steps, step 3 clarified.' Not: 'make emails with AI'.",
+                  "if_missing": "If the job cannot be said in a sentence, narrow it until it can.",
+                  "part_of": [
+                    "workflow:set-up-an-ai-assistant-project-that-remembers-its-work"
+                  ],
+                  "step_id": "state-the-job-and-plan-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "State the job and ask for a plan before anything is built",
+                  "when": "A business job is going to be handed to an AI that can work with files.",
+                  "why": "Vague asks give generic results; a plan the owner understands can be corrected. This is Davie Fogarty Mentors's method, taught in 3 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the one job the assistant must do and the result that proves it worked. Tell the AI how technical you are and ask it to plan only, with plain language, before it builds or changes anything. Challenge the plan until each step is understood. When stuck, ask the AI how to get unstuck and give it the transcript or error.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "state-the-job-and-plan-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YpMaB2S2xcs https://www.youtube.com/watch?v=dC62jXXFPYo https://www.youtube.com/watch?v=Z8idzj0x05s"
+                  ],
+                  "checks": [],
+                  "do": "Create a new folder for this one job and let the AI work only inside it. Have it create a rules file it reads before every task (what to avoid, where data lives, how to read it), a memory file of decisions and goals, a log of what was asked and changed, and a backups folder it writes to regularly. Add the brand facts, product images and customer profiles as files.",
+                  "done_when": "The folder holds a rules file, a memory file, a log, a backups folder and the source files, and the AI states what each is for.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'/emails/: rules.md, memory.md, logs/, backups/, customers/ with 12 profiles'. Not: a chat with no files.",
+                  "handoff": "work",
+                  "if_missing": "If the tool offers no file access, say so and write what is lost: memory, logs and backups.",
+                  "part_of": [
+                    "workflow:set-up-an-ai-assistant-project-that-remembers-its-work"
+                  ],
+                  "step_id": "make-a-clean-project-folder",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give the work its own clean folder with rules, memory, logs and backups",
+                  "when": "The plan is approved.",
+                  "why": "A chat forgets and drifts; files give the work memory, a trail to find where it went wrong, and a way back."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Create a new folder for this one job and let the AI work only inside it. Have it create a rules file it reads before every task (what to avoid, where data lives, how to read it), a memory file of decisions and goals, a log of what was asked and changed, and a backups folder it writes to regularly. Add the brand facts, product images and customer profiles as files.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-a-clean-project-folder",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YpMaB2S2xcs https://www.youtube.com/watch?v=dC62jXXFPYo https://www.youtube.com/watch?v=Z8idzj0x05s"
+                  ],
+                  "checks": [],
+                  "do": "In the rules file, say what the AI must never do (for example, change live pages or send to customers without approval, or make claims that cannot be backed up), and say where to find connections and data. Practice on a throwaway or small copy of the business, never on the main one.",
+                  "done_when": "The rules file lists what is forbidden, what needs approval, and where the practice copy is.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Never publish; never claim medical benefits; send drafts only; practice on the test store'. Not: 'be careful'.",
+                  "handoff": "work",
+                  "if_missing": "If no practice copy exists, make a draft-only rule so nothing live can change.",
+                  "part_of": [
+                    "workflow:set-up-an-ai-assistant-project-that-remembers-its-work"
+                  ],
+                  "step_id": "add-safety-rules",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the safety rules before the AI touches anything live",
+                  "when": "The folder exists.",
+                  "why": "Overwritten pages and unapproved claims are the common costly accidents."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "In the rules file, say what the AI must never do (for example, change live pages or send to customers without approval, or make claims that cannot be backed up), and say where to find connections and data. Practice on a throwaway or small copy of the business, never on the main one.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-safety-rules",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YpMaB2S2xcs https://www.youtube.com/watch?v=dC62jXXFPYo https://www.youtube.com/watch?v=Z8idzj0x05s"
+                  ],
+                  "checks": [],
+                  "do": "Give the AI one small real task, check the output against the result stated in step 1, and correct it in plain words. Ask it to save the lesson to memory and the action to the log.",
+                  "done_when": "One real output exists, a verdict against the stated result, and memory and log entries for it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Draft email 1 matched voice, missed the offer: corrected; memory now says always include the offer line'. Not: 'it worked'.",
+                  "handoff": "work",
+                  "if_missing": "If the output is far off, add source files (past work, customer words) and repeat.",
+                  "part_of": [
+                    "workflow:set-up-an-ai-assistant-project-that-remembers-its-work"
+                  ],
+                  "step_id": "run-a-first-task-and-check",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run one small task and check it against the result",
+                  "when": "Rules and memory are in place.",
+                  "why": "A small checked task shows what context is missing before larger work depends on it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Give the AI one small real task, check the output against the result stated in step 1, and correct it in plain words. Ask it to save the lesson to memory and the action to the log.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "run-a-first-task-and-check",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YpMaB2S2xcs https://www.youtube.com/watch?v=dC62jXXFPYo https://www.youtube.com/watch?v=Z8idzj0x05s"
+                  ],
+                  "checks": [],
+                  "do": "Raise the work in stages: give the AI past results and real data first, connect the live accounts it needs next, and only then let it take actions. At the end of each session ask it to save to memory and logs and say what to do next.",
+                  "done_when": "Each stage has a date, the added context or connection, and a check result.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Stage 2: added last 12 campaigns; stage 3: read-only connection to the store'. Not: 'connected everything'.",
+                  "handoff": "work",
+                  "if_missing": "If a connection fails, record the error and use files exported by hand meanwhile.",
+                  "part_of": [
+                    "workflow:set-up-an-ai-assistant-project-that-remembers-its-work"
+                  ],
+                  "step_id": "level-up-with-context-and-connections",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add context and live connections in stages",
+                  "when": "A first task passed the check.",
+                  "why": "Each stage adds context before power, so errors stay small."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Raise the work in stages: give the AI past results and real data first, connect the live accounts it needs next, and only then let it take actions. At the end of each session ask it to save to memory and logs and say what to do next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "level-up-with-context-and-connections",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Davie Fogarty Mentors', 3 videos; read: https://www.youtube.com/watch?v=YpMaB2S2xcs https://www.youtube.com/watch?v=dC62jXXFPYo https://www.youtube.com/watch?v=Z8idzj0x05s"
+                  ],
+                  "checks": [],
+                  "do": "Write what job the assistant does reliably, what still needs a person, the folder layout, and the single next improvement. Name no other process.",
+                  "done_when": "A short record with capability, limits, layout and one named next improvement.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Drafts weekly emails; person approves; next: read store results automatically'. Not: 'AI is set up'.",
+                  "handoff": "work",
+                  "if_missing": "If it is not reliable yet, record what failed and the next test.",
+                  "part_of": [
+                    "workflow:set-up-an-ai-assistant-project-that-remembers-its-work"
+                  ],
+                  "step_id": "record-what-the-assistant-can-do",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what the assistant can now do and what matters most next",
+                  "when": "The staged build has reached a stable point.",
+                  "why": "The record lets anyone resume the work with the same context."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write what job the assistant does reliably, what still needs a person, the folder layout, and the single next improvement. Name no other process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-the-assistant-can-do",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "capability-gap",
+                        "pursuit-start"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to set up an AI assistant project that remembers its work",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-set-up-an-ai-assistant-project-that-remembers-its-work",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:set-up-an-ai-assistant-project-that-remembers-its-work",
+                  "condition": "a part asks to set up an AI assistant project that remembers its work"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "state-the-job-and-plan-first"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow:make-one-piece-of-content-from-audience-to-publish's row in tools/workflows/recipes/workflows.json (steps and submit shapes); values worked out from the step text",
+  "drafted_from": "workflow:make-one-piece-of-content-from-audience-to-publish's row in its workflow_recipes row (steps and submit shapes); values worked out from the step text",
   "start_here": "Say to your AI: \"Run workflow:make-one-piece-of-content-from-audience-to-publish with my purpose record, the goal 'show a new baker how to learn the morning bake in one shift', for a YouTube Short, using my own records.\"",
   "lists": [],
   "no_lists_because": "The item names no list in its own words, input or steps, so it has no example rows to ship.",
@@ -60,7 +60,7 @@
       "title": "A title and a script line are checked against the person's rules",
       "ask": "Check every word of my Short against my rules.",
       "step": "check-words",
-      "given": "Read from the check-words step in tools/workflows/recipes/workflows.json: a title (title-1) and a script line (beat-2) are sent to tool:check-against-a-persons-rules-and-verdicts; beat-2 says \"You will never fail again\", which the person's rule bans as a promise it cannot keep.",
+      "given": "Read from the check-words step in its workflow_recipes row: a title (title-1) and a script line (beat-2) are sent to tool:check-against-a-persons-rules-and-verdicts; beat-2 says \"You will never fail again\", which the person's rule bans as a promise it cannot keep.",
       "hands_back": "{\"checked\":[{\"id\":\"title-1\",\"kind\":\"title\",\"status\":\"passed\"},{\"id\":\"beat-2\",\"kind\":\"script line\",\"status\":\"passed\"}],\"rewrites\":[{\"id\":\"beat-2\",\"before\":\"You will never fail again\",\"after\":\"Most new bakers get the bake right by the second morning\",\"rule\":\"no promise the material cannot keep\"}]}",
       "mcp": {
         "server": "{cli}",

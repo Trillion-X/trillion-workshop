@@ -1,0 +1,680 @@
+{
+  "about": "workflow:make-ads-from-winning-reference-ads: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:make-ads-from-winning-reference-ads",
+        "label": "Make ads from winning reference ads",
+        "job": "Reads what a saved post asks, finds paid reference ads, takes each apart, writes a brief from shared angles, makes versions, edits and checks them, shows them and reads real results. For an advertiser starting from proven ads.",
+        "produces": "A finished run hands back kept references with breakdowns, a brief citing two or more references per angle, checked variants, real per-version numbers from the platform, and a record.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to make ads from winning reference ads",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "lead-generation",
+                        "piece-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-what-the-saved-post-asks",
+            "title": "Read what the saved post asks",
+            "do": "Read the saved post in full (its text, why, kinds and any linked page it names). Write the method it asks for as parts: where the reference ads come from (which public ad library or platform, competitor pages, a single winning ad), what is made (static, video, user-made-style video, animated static), how many, what the brief holds (angles, hooks, persona, voice) and how a variant is judged. Then settle the run's settings: what the person stated wins; else what the post names; else the platform it names, static, and one per angle and hook pair.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The run has a saved post or request about making ads from reference ads.",
+            "done_when": "The method is written as parts read from the post itself, and the platforms, media and count are set.",
+            "if_missing": "If the post cannot be read, stop and name it; never describe a post from its id alone.",
+            "why": "Posts that name this work differ in platform, media and count; reading first makes the run do what that post asked.",
+            "good_answer": "Passes: parts reference source (a public library, competitor pages), make (30 persona statics), brief (angles from competitor ads), judge (on brand, one claim each). Fails: one part 'make ads'.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          },
+          {
+            "id": "find-ads-that-are-paid-for",
+            "title": "Find ads that are paid for",
+            "do": "Find ads that advertisers in the person's field keep running, using the public ad libraries the platforms publish. The person names 3 to 5 competitor brands (name, handle or library link); pull their ads as the reference set, through whatever the person has for reading a public ad library, within the person's stated budget. Libraries show no spend, so rank each competitor's ads by days running (start date to today) and by how many live copies share the same creative; an ad that keeps running is more likely to work than a new one. Keep the top ones as the winning references and hand back each with its library, how it was read, the advertiser, start date, days running, media address and ad copy as returned.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The person's field and product are known, and at least one place to read is named.",
+            "done_when": "At least three reference ads, each traced to the read that returned it, are kept with their days running.",
+            "if_missing": "If no competitor is named, use the competitors or the ad the post names; if none, stop and name the missing input. If a library shows no run time, say so and use repeats of the same ad as the signal. If a library answers nothing, try another way of reading it and say which failed.",
+            "why": "The brief is only as good as the ads it is drawn from; days running is the public sign an advertiser kept paying for an ad.",
+            "good_answer": "Passes: '12 ads from 3 competitor pages, the longest running 140 days, each with its address'. Fails: ads described from memory or from the post's screenshots.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          },
+          {
+            "id": "take-each-reference-apart",
+            "title": "Take each reference apart",
+            "do": "For each reference ad write what it shows in order, what it says, who it is for, what it offers and how long each part lasts. A video is watched through its frames and its words: the hook in the first three seconds (words and picture), each shot in order with its length, the on-screen text, who is speaking and to whom, the offer, the proof shown and the call to action; a static is looked at directly. Hand back, per ad: hook, angle (the reason to buy it argues), persona, format (talking head, demo, before and after, list, testimonial, and so on), structure (beats in order), offer, proof and call to action. Measure total length, number of cuts and the first three seconds.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The reference ads are kept.",
+            "done_when": "Every kept reference has a written breakdown with its hook, angle, format and structure, and three measures.",
+            "if_missing": "If a video cannot be played, break down what its still shows, mark the rest unread, and say the reading is from a still.",
+            "why": "A brief must come from what the ads do, measured per ad, not from a guess about why they win.",
+            "good_answer": "Passes: 'ref 3: hook \"stop paying for X\" over a face to camera, angle saves money, format talking head then demo, 11 cuts in 28 seconds'. Fails: 'a good ad about the product'.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          },
+          {
+            "id": "write-the-brief-from-what-the-references-share",
+            "title": "Write the brief from what the references share",
+            "do": "Group the readings by angle, hook pattern and format; an item goes in the brief only when two or more references share it, and it cites them. Read the product's page and keep only facts it states (what it is, who for, price, proof). Read the person's voice for ads. Write the brief: product facts, angles (each with its references), hooks, formats with their beats, persona, words to use and words to keep out, and the rules a variant must meet (for example a required claim, a word kept out, a length at most), each with a because that names the references or the product page. In a crowded niche, write the brief so the ad stops arguing the product claim and sells who the buyer gets to be, and check each variant against that.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Every reference is read.",
+            "done_when": "The brief holds shared angles, each citing two or more references, product facts from the page, and rules a judge can run.",
+            "if_missing": "If no product page is given, use the product the post names; if none, stop and name the missing input. If no two references share an angle, say so and write the brief from the longest-running ads, marked single source.",
+            "why": "Variants are judged against this brief, so it holds only what the winning ads share and what the product really says.",
+            "good_answer": "Passes: 'angle replaces a monthly fee cites refs 1, 3 and 7; rule: no claim the product page does not make'. Fails: an angle seen in one ad, or a price not on the page.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          },
+          {
+            "id": "make-the-persons-versions",
+            "title": "Make the persons versions",
+            "do": "Make the stated number of variants (else one per angle and hook pair of the brief), spread across the brief's angles, each using the person's own product facts, photos and words, and each naming the reference it came from. For each: write the copy (hook line, headline, main text, call to action) in the person's voice; make the picture with an image generator, giving the product's own pictures and the reference's layout as references; for a video, start from that picture and follow the brief's beats. Use only claims the person can prove. Read each generator's price first, stop making when the run's total spend would pass the person's budget, and follow any pending answer to its result instead of calling again. Keep each file where the person keeps files, under the post and the variant; otherwise keep the provider's address on the variant. Include a video version of every static ad that is already validated, to widen the creative range, made with an agent and a user-made-video tool.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The brief is written.",
+            "done_when": "Every variant has its copy, its angle from the brief, its reference, its picture or video, and what made it, within the budget.",
+            "if_missing": "If no budget is given, write every variant's copy and generation prompt, make none paid, and hand back the planned cost per generator so the person can set a budget. If a claim has no proof, take it out and say so.",
+            "why": "Many variants across the shared angles is the job; keeping each tied to an angle is what lets the check judge it.",
+            "good_answer": "Passes: '12 variants over 4 angles, each with copy, a 4:5 picture and its source reference, total 0.41 of a 5 budget'. Fails: 12 copies of one angle, or a variant with no file or address.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          },
+          {
+            "id": "edit-the-versions-with-an-agent-and-count-the-edits",
+            "title": "Edit the versions with an agent and count the edits",
+            "do": "Assemble and edit each variant (cut, order, text on screen, sound, size) with an agent, not by hand in a timeline. Keep the edited file with the variant. Count the edits finished today (a variant whose edit is whole counts once) and report that number; it is the measure of this step. Do not post, upload to an ad account or set any ad live.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Every variant is made (or planned when no budget was given).",
+            "done_when": "Every variant that has a file or address is edited and kept, and the number of whole edits finished today is stated.",
+            "if_missing": "If a variant is only planned (no file), list it as not edited and count it as 0.",
+            "why": "An agent edit is repeatable and fast; the count of finished edits per day shows whether the step keeps up with the number of variants.",
+            "good_answer": "Passes: '12 variants edited by the agent, 12 files kept, edits finished today 12'. Fails: a variant edited by hand, or a count that does not match the kept files.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          },
+          {
+            "id": "check-before-it-goes",
+            "title": "Check before it goes",
+            "do": "Put each variant's picture or video into words: the hook seen and heard, the claims made, the text on screen, the format and beats. Check each variant against the brief's rules, against the person's own rules and against the platform's rules, with a judge that answers per rule. Check that it does not copy another advertiser's logo, face or exact words. Keep a variant only when every check passes; list every other with the findings. Do not post, upload to an ad account or set any ad live.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Variants are edited.",
+            "done_when": "Every variant has a verdict per check, the kept list holds only passed ones, and each dropped one says why.",
+            "if_missing": "If the judge cannot run, keep nothing and hand every variant back unjudged, naming the failure. If a variant fails, change it and check again.",
+            "why": "A variant that drifts from the brief or claims what the product does not is worse than no ad; the check is what makes many variants safe to keep.",
+            "good_answer": "Passes: '9 kept; 3 dropped (one claims a free trial the page does not offer; none copies another advertiser's logo or words)'. Fails: all kept without a judge run, or a variant judged on its copy only.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          },
+          {
+            "id": "show-it-and-read-the-result",
+            "title": "Show it and read the result",
+            "do": "With the person's yes, run each approved variant small, inside the person's spend limit. After the time the platform needs to give real numbers, read them. Record which version did better than its reference or than the person's old ad, with the platform's own report as the source. A winner is named only when numbers are enough to tell; otherwise say so.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The person said yes to running some variants.",
+            "done_when": "Real numbers are kept per version, with the platform's own report as the source.",
+            "if_missing": "If the numbers are too few to tell, say so and do not call a winner.",
+            "why": "Only the platform's numbers say whether an ad worked; the person owns every spend.",
+            "good_answer": "Passes: 'version 2 cost 40 percent less per sign-up than the old ad; platform report kept'. Fails: a winner named from a few clicks.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          },
+          {
+            "id": "record-what-was-found",
+            "title": "Record what was found",
+            "do": "Record the references, the brief, the variants kept and dropped, the numbers if any, and what now matters most (the angle with the most days running that no variant has tested, or the variant that beat its reference). Keep it wherever the person keeps what they have found. Do not choose what runs next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Results are read, or the person has not said yes yet.",
+            "done_when": "One record holds the references, the brief's angles, the variants' verdicts and the most important next question.",
+            "if_missing": "If the place for the record is not known, ask the person once.",
+            "why": "The record lets the next run start from the angles that won.",
+            "good_answer": "Passes: '12 references; 4 angles; 9 variants kept, 3 dropped; variant 2 beat the old ad; most important: the savings angle is untested on the second platform'. Fails: 'ads made'.",
+            "came_from": [
+              "the person's old kept store, table workflow_recipe record:workflow-recipe:make-ads-from-winning-reference-ads, workflow_step recipe like '%\"make-ads-from-winning-reference-ads\"%' (7 rows), x_bookmarks rows where workflow='workflow:make-ads-from-winning-reference-ads' (12 rows)"
+            ],
+            "part_of": [
+              "workflow:make-ads-from-winning-reference-ads"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-ads-from-winning-reference-ads",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-ads-from-winning-reference-ads",
+                  "condition": "a part asks to make ads from winning reference ads"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-what-the-saved-post-asks"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

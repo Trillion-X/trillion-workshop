@@ -1,0 +1,959 @@
+{
+  "about": "workflow:keep-each-payment-where-the-seller-keeps-their-rows: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:33.840Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:keep-each-payment-where-the-seller-keeps-their-rows",
+        "label": "Keep each payment once, from signed calls and a daily list read",
+        "job": "Turns every completed checkout, renewal, refund and ended subscription at a payment service into one fact kept once in the seller's own records, from signed calls and from reading the service's own list. Made for a seller who takes payments at a service and needs nothing lost or doubled.",
+        "produces": "A finished run hands back the kinds of change and their ids, a call checked and kept as one fact, a list read with its count, each fact kept once on the service id, a daily catch-up count, and a record of what matters most.",
+        "source": {
+          "from": "trillion-workshop origin/main:tools/take-payments/README.md\", \"trillion-workshop origin/main:tools/take-payments/tool-rows.json\", \"trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/signed-service-calls.mjs\", \"trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/service-lists.mjs\", \"trillion-workshop origin/main:tools/paid-access/README.md\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "say-what-counts-and-where-it-is-kept",
+              "kind": "always",
+              "to": "receive-each-change-from-a-signed-call"
+            },
+            {
+              "from": "receive-each-change-from-a-signed-call",
+              "kind": "always",
+              "to": "read-the-service-list-as-the-second-road"
+            },
+            {
+              "from": "read-the-service-list-as-the-second-road",
+              "kind": "always",
+              "to": "keep-each-fact-once"
+            },
+            {
+              "from": "keep-each-fact-once",
+              "kind": "always",
+              "to": "catch-up-each-day"
+            },
+            {
+              "from": "catch-up-each-day",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/take-payments/README.md",
+                    "trillion-workshop origin/main:tools/take-payments/tool-rows.json",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/signed-service-calls.mjs",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/service-lists.mjs",
+                    "trillion-workshop origin/main:tools/paid-access/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Write down, from the seller's own words and the service's own documentation: (1) each kind of change that must become a fact: a completed checkout, a renewal, a refund, an ended subscription, and any other kind the seller names; (2) for each kind, the service's own id that never changes for that thing (the checkout id, the invoice id, the subscription id); (3) where the seller keeps their rows, as the seller says it, and how a row is kept there in that place's own way. Read the service's documentation for the id and time of each kind; never guess a path.",
+                  "done_when": "Each kind of change has a written line: its name, the service id that names it, the time it happened, and what the fact must carry (who paid, what for, how much, which refund or end it belongs to). The place the rows are kept is named in the seller's words.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Completed checkout: id = the checkout's own id, time = when it completed, carries buyer email, amount, what was bought. Refund: id = the refund's own id, carries the id of the payment it returns. Fails: \"payments\".",
+                  "if_missing": "If the service does not say which id stays the same across repeats, read one real event twice, from a call and from a list, and compare; do not go on with a guessed id.",
+                  "part_of": [
+                    "workflow:keep-each-payment-where-the-seller-keeps-their-rows"
+                  ],
+                  "step_id": "say-what-counts-and-where-it-is-kept",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say what counts as a payment fact and where the seller keeps their rows",
+                  "when": "The seller wants every payment to reach their own records.",
+                  "why": "A repeat that gets a new id keeps the payment twice; an id chosen before reading the service is a guess."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down, from the seller's own words and the service's own documentation: (1) each kind of change that must become a fact: a completed checkout, a renewal, a refund, an ended subscription, and any other kind the seller names; (2) for each kind, the service's own id that never changes for that thing (the checkout id, the invoice id, the subscription id); (3) where the seller keeps their rows, as the seller says it, and how a row is kept there in that place's own way. Read the service's documentation for the id and time of each kind; never guess a path.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "say-what-counts-and-where-it-is-kept",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/take-payments/README.md",
+                    "trillion-workshop origin/main:tools/take-payments/tool-rows.json",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/signed-service-calls.mjs",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/service-lists.mjs",
+                    "trillion-workshop origin/main:tools/paid-access/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Use tool:notice-when-something-shows-up with the signed-call waiting kind: one waiter row per service holds `verify` (the header parts, the signed text, the hash, the encoding, the replay window) and `shape` (where the kind of thing, the change, the service id and the time sit in the call). The signing secret is read from a descriptor and is never shown. Write `shape` so each kind named in the first step maps to added, changed or removed, with the service's id as the key. A call that is not signed as the row says is answered 401 and read by nobody. The answer is sent only after every change in the call was written down; one that could not be written is answered with a refusal so the service sends it again.",
+                  "done_when": "One real call from the service arrives, is checked, and becomes one fact per change with the service id as its key. A call signed wrongly becomes no fact.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Test call: one fact, place = checkout, change = added, key = the service's checkout id, at = the time in the call. Same body with one changed letter in the signature: 401, zero facts.",
+                  "if_missing": "If the service cannot call out, or the seller's computer has no public address, go on with the list read in the next step as the only road, and say so in what is recorded at the end.",
+                  "part_of": [
+                    "workflow:keep-each-payment-where-the-seller-keeps-their-rows"
+                  ],
+                  "step_id": "receive-each-change-from-a-signed-call",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Receive each change from a call the service signs",
+                  "when": "The service can call a public address, and the address reaches the seller's computer.",
+                  "why": "Money facts must come only from a call that proved who sent it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use tool:notice-when-something-shows-up with the signed-call waiting kind: one waiter row per service holds `verify` (the header parts, the signed text, the hash, the encoding, the replay window) and `shape` (where the kind of thing, the change, the service id and the time sit in the call). The signing secret is read from a descriptor and is never shown. Write `shape` so each kind named in the first step maps to added, changed or removed, with the service's id as the key. A call that is not signed as the row says is answered 401 and read by nobody. The answer is sent only after every change in the call was written down; one that could not be written is answered with a refusal so the service sends it again.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "receive-each-change-from-a-signed-call",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/take-payments/README.md",
+                    "trillion-workshop origin/main:tools/take-payments/tool-rows.json",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/signed-service-calls.mjs",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/service-lists.mjs",
+                    "trillion-workshop origin/main:tools/paid-access/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Add a waiter row of the list-reading kind of tool:notice-when-something-shows-up for the same kinds of change: the list's address, how the credential is placed, where each thing sits in the answer, and whether one read returns everything. Where a tool the person can run already lists these for their service (found by what it does: lists completed payments, or ended subscriptions, since a time), use it for the read instead. The credential is the seller's own, mounted on a descriptor, never shown. A thing missing from a later read is called removed only when the row says the list is whole.",
+                  "done_when": "A list read names each thing the service holds since a chosen time, each with its service id and time.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Read since yesterday: 14 checkouts, 2 ended subscriptions, each with its id and time. Fails: \"all payments were read\" with no count.",
+                  "if_missing": "If the service gives no list of one kind, say which kind has only the signed-call road.",
+                  "part_of": [
+                    "workflow:keep-each-payment-where-the-seller-keeps-their-rows"
+                  ],
+                  "step_id": "read-the-service-list-as-the-second-road",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the service's own list as a second road",
+                  "when": "Calls can be missed while a computer sleeps, and some services cannot call out.",
+                  "why": "The list is what is left when a call was missed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add a waiter row of the list-reading kind of tool:notice-when-something-shows-up for the same kinds of change: the list's address, how the credential is placed, where each thing sits in the answer, and whether one read returns everything. Where a tool the person can run already lists these for their service (found by what it does: lists completed payments, or ended subscriptions, since a time), use it for the read instead. The credential is the seller's own, mounted on a descriptor, never shown. A thing missing from a later read is called removed only when the row says the list is whole.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-service-list-as-the-second-road",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/take-payments/README.md",
+                    "trillion-workshop origin/main:tools/take-payments/tool-rows.json",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/signed-service-calls.mjs",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/service-lists.mjs",
+                    "trillion-workshop origin/main:tools/paid-access/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Before keeping a fact, look in the seller's rows for the same service id and the same kind. Found: do not keep it again, and say it was already kept. Not found: keep one row in the seller's place, in that place's own way, carrying the service id, the kind, the time, the amount, who paid and the id of the payment it belongs to (a refund names the payment it returns; an ended subscription names the subscription). A refund or an end is its own fact, never a change to the first fact. The same payment told by a call and by a list is one row. Use the shape the seller's other tools already read, found by what they do (the tool that says who holds paid access reads payment events), so they read these rows unchanged.",
+                  "done_when": "Each service id appears once per kind in the seller's rows, however many times it was told. A refund and an end are rows of their own.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "The same checkout told by a call and then by a list: 1 row. A refund 3 days later: a second row naming the first. Fails: 2 rows with the same service id.",
+                  "if_missing": "If the seller's place cannot be searched by the service id, say so and do not keep until it can.",
+                  "part_of": [
+                    "workflow:keep-each-payment-where-the-seller-keeps-their-rows"
+                  ],
+                  "step_id": "keep-each-fact-once",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep each fact once, on the service's own id",
+                  "when": "A fact arrived from a call or from a list.",
+                  "why": "Access and totals are worked out from these rows; a double row doubles the money."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before keeping a fact, look in the seller's rows for the same service id and the same kind. Found: do not keep it again, and say it was already kept. Not found: keep one row in the seller's place, in that place's own way, carrying the service id, the kind, the time, the amount, who paid and the id of the payment it belongs to (a refund names the payment it returns; an ended subscription names the subscription). A refund or an end is its own fact, never a change to the first fact. The same payment told by a call and by a list is one row. Use the shape the seller's other tools already read, found by what they do (the tool that says who holds paid access reads payment events), so they read these rows unchanged.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-each-fact-once",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/take-payments/README.md",
+                    "trillion-workshop origin/main:tools/take-payments/tool-rows.json",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/signed-service-calls.mjs",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/service-lists.mjs",
+                    "trillion-workshop origin/main:tools/paid-access/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Find the newest time among the kept facts for this service. List what the service says happened since a little before that time (leave an overlap of a few hours, because the service's clock and the kept time differ). Keep each thing not yet kept, through the previous step. Count: listed, already kept, newly kept. Tell what was newly kept, so a call that was missed is visible.",
+                  "done_when": "The catch-up names the time it started from, the number listed, the number already kept and the number newly kept, and every listed thing now has a row.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Since 06:00: listed 9, already kept 8, newly kept 1 (a renewal at 06:41). Fails: \"up to date\".",
+                  "if_missing": "If the list read fails, say so and keep nothing; never move the start time forward past a failed read.",
+                  "part_of": [
+                    "workflow:keep-each-payment-where-the-seller-keeps-their-rows"
+                  ],
+                  "step_id": "catch-up-each-day",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Catch up each day from the newest kept fact",
+                  "when": "Once a day, and after a computer was off.",
+                  "why": "A daily read turns a missed call into a late fact instead of a lost one."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Find the newest time among the kept facts for this service. List what the service says happened since a little before that time (leave an overlap of a few hours, because the service's clock and the kept time differ). Keep each thing not yet kept, through the previous step. Count: listed, already kept, newly kept. Tell what was newly kept, so a call that was missed is visible.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "catch-up-each-day",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/take-payments/README.md",
+                    "trillion-workshop origin/main:tools/take-payments/tool-rows.json",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/signed-service-calls.mjs",
+                    "trillion-workshop origin/main:tools/notice-when-something-shows-up/do-work/mechanisms/service-lists.mjs",
+                    "trillion-workshop origin/main:tools/paid-access/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Write down: how many facts arrived from calls and how many only from the list in this run; any call refused for its signature; any kind of change with no id or no time; and the one gap that would lose or double money first. Name no other piece of work.",
+                  "done_when": "The record states the counts, the refusals, the kinds with a problem and the gap that matters most.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Calls 12, list-only 1, refused 2 (wrong signature), renewals carry no refund id; most important: refunds that arrive before the payment they return.",
+                  "if_missing": "If nothing was found in a part, write \"none found\" with the read that shows it.",
+                  "part_of": [
+                    "workflow:keep-each-payment-where-the-seller-keeps-their-rows"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The catch-up has finished.",
+                  "why": "The next person to look should start from what is weakest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down: how many facts arrived from calls and how many only from the list in this run; any call refused for its signature; any kind of change with no id or no time; and the one gap that would lose or double money first. Name no other piece of work.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "payment-arrived",
+                        "something-changed",
+                        "money-to-keep"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to keep each payment once, from signed calls and a daily list read",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-keep-each-payment-once-from-signed-calls-and-a-daily-list-read",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:keep-each-payment-where-the-seller-keeps-their-rows",
+                  "condition": "a part asks to keep each payment once, from signed calls and a daily list read"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "say-what-counts-and-where-it-is-kept"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

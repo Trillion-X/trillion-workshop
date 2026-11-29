@@ -1,0 +1,721 @@
+{
+  "about": "workflow:make-it-perform: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:make-it-perform",
+        "label": "Make It Perform Mode",
+        "job": "Improve discoverability, conversion and useful performance across search, answer engines, social channels and the live experience using current evidence.",
+        "produces": "Changes to search, answer engine, social and live performance, and their observed outcomes.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "scope",
+            "constraints",
+            "authorized_actions"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "maxLength": 30000
+            },
+            "scope": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "maxLength": 5000
+            },
+            "constraints": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "authorized_actions": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "source_id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "maxLength": 1000
+            }
+          }
+        },
+        "source": {
+          "from": "Previously published execution-mode definition, restored into the current account workflow owner",
+          "mode_id": "mode:make-it-perform",
+          "version": 1,
+          "aliases": [
+            "Make It Perform Mode",
+            "Improve discovery and performance"
+          ],
+          "by_default": false,
+          "source_owner": "quintillion-mode-records.json before removal after account publication",
+          "restoration": "Original stage instructions and requirement schemas retained. Source references and private quotations remain in the private recovery evidence. Existing runs retain their original identities and definitions.",
+          "current_route": "Named legacy operations are resolved through the current account capability owner. Source incorporation is reused for applicable outside/shared material, never forced on unrelated work."
+        },
+        "fires_when": [
+          {
+            "label": "after publication",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "published"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Moved onto this workflow's own row from list tree-branches row record:tree-branches:make-it-perform and list tree-branch-conditions row record:tree-branch-conditions:make-it-perform--from-fires-when (lane one-tree-any-input), 2026-11-13, when every workflow became a candidate branch (lane every-workflow-is-a-branch)."
+          }
+        ],
+        "steps": [
+          {
+            "id": "discover",
+            "title": "Research how people find it",
+            "do": "Current owner route: discover each named legacy operation through the account's available MCP or CLI catalog and inspect its actual schema before acting; use the current equivalent in the existing owner rather than assuming an old API still exists. A listed recipe runs through that catalog; any recipe runs on the workflow engine with tool:run-workflow-definition (its workflow id as row, or the recipe itself). Keep the run it hands back and preserve its ordered steps, schemas, checks and source identity while doing the work. A paused run is not an executed step or checked outcome. Keep an unavailable operation open with its exact gap, existing owner, next action and recovery event; never weaken a requirement to pass. When this work encounters outside or shared material that warrants application, reuse workflow:turn-something-shared-into-what-you-can-use as the common source-to-application path and reuse its existing source-bound result. That process is not a mandatory extra run for unrelated work, and a nested application must not restart the same source/request recursively.\n\nThis mode adds no permissions. Respect platform terms, privacy, accessibility, publication rights and audience preferences. Never promise rankings, placement, impressions or conversion. Apply the exact request and its exclusions. A required but blocked step stays open; record the wall with the run, never submit invented completion. Evidence admission checks structure and references, not the truth of an external observation.\n\nresearch: Research relevant SEO, GEO, AEO, LLMO and social discovery as open domains. For Google AI features, check current official guidance at https://developers.google.com/search/docs/appearance/ai-features and apply ordinary Search fundamentals; do not invent special AI markup requirements. For YouTube, check current official guidance at https://support.google.com/youtube/answer/16559650?hl=en. Also inspect actual queries, source-backed audience language, competitors and complaints. Search available Marketplace tools and workflows and reuse licensed capable owners; do not assume any channel or tactic is universally relevant.\n\nbaseline: Capture the current surface, query or channel baseline, measurement source, time window and known limitations. Separate observed data from estimates and hypotheses; rankings are not a promised result.\n\ncapability-review-discover: At this stage search the current Marketplace, Yours and Everyone's, for useful tools, workflows, data and connected MCP capabilities. Always review REA, 21st.dev and Mobbin alongside other discovered capabilities: keep the must-review set distinct from the open set of useful capabilities. Describe each relevant candidate's actual job, inputs, licence, running place and observed results, then use the capable licensed owner when it fits. Reuse already verified output when the underlying state is unchanged. Record the exact unavailable route, lost evidence and available equivalent; never claim a tool was used without its actual output. Improve a missing generic capability through its owner rather than hardcoding the example.",
+            "submit": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "summary",
+                "evidence",
+                "requirements"
+              ],
+              "properties": {
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "evidence": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "source",
+                      "observed"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      },
+                      "observed": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      }
+                    }
+                  }
+                },
+                "requirements": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "research",
+                    "baseline",
+                    "capability-review-discover"
+                  ],
+                  "properties": {
+                    "research": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "what_happened",
+                        "evidence_refs"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "completed"
+                          ]
+                        },
+                        "what_happened": {
+                          "type": "string",
+                          "minLength": 12,
+                          "pattern": "\\S"
+                        },
+                        "evidence_refs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    },
+                    "baseline": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "what_happened",
+                        "evidence_refs"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "completed"
+                          ]
+                        },
+                        "what_happened": {
+                          "type": "string",
+                          "minLength": 12,
+                          "pattern": "\\S"
+                        },
+                        "evidence_refs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    },
+                    "capability-review-discover": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "what_happened",
+                        "evidence_refs"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "completed"
+                          ]
+                        },
+                        "what_happened": {
+                          "type": "string",
+                          "minLength": 12,
+                          "pattern": "\\S"
+                        },
+                        "evidence_refs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "requirements",
+                  "research",
+                  "evidence_refs",
+                  "*"
+                ],
+                "of": [
+                  "this",
+                  "evidence",
+                  "*",
+                  "id"
+                ],
+                "says": "Every completed requirement cites evidence kept in this step. A citation is not independent verification of its claim."
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "requirements",
+                  "baseline",
+                  "evidence_refs",
+                  "*"
+                ],
+                "of": [
+                  "this",
+                  "evidence",
+                  "*",
+                  "id"
+                ],
+                "says": "Every completed requirement cites evidence kept in this step. A citation is not independent verification of its claim."
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "requirements",
+                  "capability-review-discover",
+                  "evidence_refs",
+                  "*"
+                ],
+                "of": [
+                  "this",
+                  "evidence",
+                  "*",
+                  "id"
+                ],
+                "says": "Every completed requirement cites evidence kept in this step. A citation is not independent verification of its claim."
+              }
+            ]
+          },
+          {
+            "id": "improve",
+            "title": "Improve the whole path",
+            "do": "This mode adds no permissions. Respect platform terms, privacy, accessibility, publication rights and audience preferences. Never promise rankings, placement, impressions or conversion. Apply the exact request and its exclusions. A required but blocked step stays open; record the wall with the run, never submit invented completion. Evidence admission checks structure and references, not the truth of an external observation.\n\nimprove: Fix the actual bottleneck across content relevance, technical access, clarity, speed, accessibility and next action as applicable. For social, test audience appeal, engagement quality and satisfaction using real responses rather than promising reach. Apply workflow:x-mode through the actual workflow:x-mode run and read back its result for this applicable stage.\n\nreplay: For a user-facing change, find the existing workflow by the job 'do real user testing', inspect its published identity, and verify the real task through the interface; repair every touched failure before closing.\n\ncapability-review-improve: At this stage search the current Marketplace, Yours and Everyone's, for useful tools, workflows, data and connected MCP capabilities. Always review REA, 21st.dev and Mobbin alongside other discovered capabilities: keep the must-review set distinct from the open set of useful capabilities. Describe each relevant candidate's actual job, inputs, licence, running place and observed results, then use the capable licensed owner when it fits. Reuse already verified output when the underlying state is unchanged. Record the exact unavailable route, lost evidence and available equivalent; never claim a tool was used without its actual output. Improve a missing generic capability through its owner rather than hardcoding the example.",
+            "submit": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "summary",
+                "evidence",
+                "requirements"
+              ],
+              "properties": {
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "evidence": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "source",
+                      "observed"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      },
+                      "observed": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      }
+                    }
+                  }
+                },
+                "requirements": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "improve",
+                    "replay",
+                    "capability-review-improve"
+                  ],
+                  "properties": {
+                    "improve": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "what_happened",
+                        "evidence_refs"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "completed"
+                          ]
+                        },
+                        "what_happened": {
+                          "type": "string",
+                          "minLength": 12,
+                          "pattern": "\\S"
+                        },
+                        "evidence_refs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    },
+                    "replay": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "what_happened",
+                        "evidence_refs"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "completed",
+                            "not_applicable"
+                          ]
+                        },
+                        "what_happened": {
+                          "type": "string",
+                          "minLength": 12,
+                          "pattern": "\\S"
+                        },
+                        "evidence_refs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    },
+                    "capability-review-improve": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "what_happened",
+                        "evidence_refs"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "completed"
+                          ]
+                        },
+                        "what_happened": {
+                          "type": "string",
+                          "minLength": 12,
+                          "pattern": "\\S"
+                        },
+                        "evidence_refs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "requirements",
+                  "improve",
+                  "evidence_refs",
+                  "*"
+                ],
+                "of": [
+                  "this",
+                  "evidence",
+                  "*",
+                  "id"
+                ],
+                "says": "Every completed requirement cites evidence kept in this step. A citation is not independent verification of its claim."
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "requirements",
+                  "replay",
+                  "evidence_refs",
+                  "*"
+                ],
+                "of": [
+                  "this",
+                  "evidence",
+                  "*",
+                  "id"
+                ],
+                "says": "Every completed requirement cites evidence kept in this step. A citation is not independent verification of its claim."
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "requirements",
+                  "capability-review-improve",
+                  "evidence_refs",
+                  "*"
+                ],
+                "of": [
+                  "this",
+                  "evidence",
+                  "*",
+                  "id"
+                ],
+                "says": "Every completed requirement cites evidence kept in this step. A citation is not independent verification of its claim."
+              }
+            ]
+          },
+          {
+            "id": "measure",
+            "title": "Measure observed outcomes",
+            "do": "This mode adds no permissions. Respect platform terms, privacy, accessibility, publication rights and audience preferences. Never promise rankings, placement, impressions or conversion. Apply the exact request and its exclusions. A required but blocked step stays open; record the wall with the run, never submit invented completion. Evidence admission checks structure and references, not the truth of an external observation.\n\nmeasure: Compare fresh, source-backed observations over a stated window with the baseline. Attribute results cautiously, retain failed or unavailable measurements, and choose the next intervention only from a demonstrated remaining bottleneck.\n\ncapability-review-measure: At this stage search the current Marketplace, Yours and Everyone's, for useful tools, workflows, data and connected MCP capabilities. Always review REA, 21st.dev and Mobbin alongside other discovered capabilities: keep the must-review set distinct from the open set of useful capabilities. Describe each relevant candidate's actual job, inputs, licence, running place and observed results, then use the capable licensed owner when it fits. Reuse already verified output when the underlying state is unchanged. Record the exact unavailable route, lost evidence and available equivalent; never claim a tool was used without its actual output. Improve a missing generic capability through its owner rather than hardcoding the example.",
+            "submit": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "summary",
+                "evidence",
+                "requirements"
+              ],
+              "properties": {
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "evidence": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "source",
+                      "observed"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      },
+                      "observed": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S"
+                      }
+                    }
+                  }
+                },
+                "requirements": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "measure",
+                    "capability-review-measure"
+                  ],
+                  "properties": {
+                    "measure": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "what_happened",
+                        "evidence_refs"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "completed"
+                          ]
+                        },
+                        "what_happened": {
+                          "type": "string",
+                          "minLength": 12,
+                          "pattern": "\\S"
+                        },
+                        "evidence_refs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    },
+                    "capability-review-measure": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "state",
+                        "what_happened",
+                        "evidence_refs"
+                      ],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "completed"
+                          ]
+                        },
+                        "what_happened": {
+                          "type": "string",
+                          "minLength": 12,
+                          "pattern": "\\S"
+                        },
+                        "evidence_refs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "requirements",
+                  "measure",
+                  "evidence_refs",
+                  "*"
+                ],
+                "of": [
+                  "this",
+                  "evidence",
+                  "*",
+                  "id"
+                ],
+                "says": "Every completed requirement cites evidence kept in this step. A citation is not independent verification of its claim."
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "requirements",
+                  "capability-review-measure",
+                  "evidence_refs",
+                  "*"
+                ],
+                "of": [
+                  "this",
+                  "evidence",
+                  "*",
+                  "id"
+                ],
+                "says": "Every completed requirement cites evidence kept in this step. A citation is not independent verification of its claim."
+              }
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--after-publication",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-it-perform",
+                  "condition": "after publication"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "discover"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:set-and-change-the-price-of-a-product: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:21.851Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:set-and-change-the-price-of-a-product",
+        "label": "Set a first price and change it safely",
+        "job": "Settles value and alternatives, picks a first price to learn from, chooses the value metric and tiers, and rolls out changes in stages. For an owner pricing anything.",
+        "produces": "Business, value and alternatives written, a first price with reasons, a value metric and tiers, an audited pricing page, a staged rollout and a dated pricing decision with the next test.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "learn-the-business-value-and-competition",
+              "kind": "always",
+              "to": "pick-a-first-price-you-can-learn-from"
+            },
+            {
+              "from": "pick-a-first-price-you-can-learn-from",
+              "kind": "always",
+              "to": "choose-the-value-metric-and-the-packaging"
+            },
+            {
+              "from": "choose-the-value-metric-and-the-packaging",
+              "kind": "always",
+              "to": "research-willingness-to-pay"
+            },
+            {
+              "from": "research-willingness-to-pay",
+              "kind": "always",
+              "to": "build-and-audit-the-pricing-page"
+            },
+            {
+              "from": "build-and-audit-the-pricing-page",
+              "kind": "always",
+              "to": "roll-out-a-price-change-safely"
+            },
+            {
+              "from": "roll-out-a-price-change-safely",
+              "kind": "always",
+              "to": "record-and-name-the-next-price-test"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='pricing'"
+                  ],
+                  "checks": [],
+                  "do": "Read any product-marketing notes first. Settle: what type of product (software, marketplace, store, service); the current pricing, if any; the target market (small business, mid-market, enterprise) and the go-to-market motion (self-serve, sales-led, hybrid); the primary value delivered; the alternatives customers consider and how competitors price; current performance (conversion rate, revenue per user, churn, feedback on price); and goals (growth, revenue or profit; moving up or down market). Price from value, not cost: the customer's perceived value is the ceiling, the next best alternative is the floor for differentiation, and cost to serve is only a baseline. Do not anchor on a competitor's price (it copies their strategy, not their economics; it is a data point) or on cost (a floor, never the basis).",
+                  "done_when": "The business, value, alternatives, performance and goals are written, with price bounds between alternative and perceived value.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Perceived value 200 a month; next best alternative 80; cost 15; range 80 to 200.",
+                  "if_missing": "If the alternatives are unknown, find them before choosing a number.",
+                  "part_of": [
+                    "workflow:set-and-change-the-price-of-a-product"
+                  ],
+                  "step_id": "learn-the-business-value-and-competition",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what is known, then settle the business, the value and the alternatives",
+                  "when": "Someone wants to set pricing and packaging, or asks what to charge, whether to raise prices, or how to move existing customers.",
+                  "why": "Price between the alternative and the value, not at cost."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read any product-marketing notes first. Settle: what type of product (software, marketplace, store, service); the current pricing, if any; the target market (small business, mid-market, enterprise) and the go-to-market motion (self-serve, sales-led, hybrid); the primary value delivered; the alternatives customers consider and how competitors price; current performance (conversion rate, revenue per user, churn, feedback on price); and goals (growth, revenue or profit; moving up or down market). Price from value, not cost: the customer's perceived value is the ceiling, the next best alternative is the floor for differentiation, and cost to serve is only a baseline. Do not anchor on a competitor's price (it copies their strategy, not their economics; it is a data point) or on cost (a floor, never the basis).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "learn-the-business-value-and-competition",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='pricing'"
+                  ],
+                  "checks": [],
+                  "do": "On day one there is no price to optimize, only a bet to place, and the goal of the first price is learning. Pick the order of magnitude that matches who is served: about 10 a month for individuals with high volume and low touch, about 100 a month for a small-business or team tool, about 1,000 a month for mid-market, business-critical or sales-assisted use, then move within the bucket fast with signal. Resist ultra-low pricing (about 9 a month): it creates false traction (signups from people who would never pay a real price) and traps you, since it is far harder to raise a price five to ten times later and the cheapest customers churn most and complain loudest. Ship a number and let real buyers say if it is wrong; if people pay without flinching, raise it; if nobody bites, a week taught something, not a quarter.",
+                  "done_when": "A first price is chosen by bucket with the reason and a plan to read buyer reactions.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Team tool; bucket 100 a month; start at 120; review after 20 trials.",
+                  "if_missing": "If a price already has data, skip this step.",
+                  "part_of": [
+                    "workflow:set-and-change-the-price-of-a-product"
+                  ],
+                  "step_id": "pick-a-first-price-you-can-learn-from",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "On day one, pick a price you can learn from",
+                  "when": "There is no existing price or none with data.",
+                  "why": "A price that teaches is better than a price that is precise."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "On day one there is no price to optimize, only a bet to place, and the goal of the first price is learning. Pick the order of magnitude that matches who is served: about 10 a month for individuals with high volume and low touch, about 100 a month for a small-business or team tool, about 1,000 a month for mid-market, business-critical or sales-assisted use, then move within the bucket fast with signal. Resist ultra-low pricing (about 9 a month): it creates false traction (signups from people who would never pay a real price) and traps you, since it is far harder to raise a price five to ten times later and the cheapest customers churn most and complain loudest. Ship a number and let real buyers say if it is wrong; if people pay without flinching, raise it; if nobody bites, a week taught something, not a quarter.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-a-first-price-you-can-learn-from",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='pricing'"
+                  ],
+                  "checks": [],
+                  "do": "The value metric is what is charged for and should scale with the value customers receive, be easy to understand, scale as the customer grows and be hard to game. Ask: as a customer uses more of this, do they get more value? If yes it is a good metric; if no, price does not align with value. Examples: per user for collaboration tools, per usage for variable consumption, per feature for modular products, per contact or record for tools that store them, per transaction for payments and marketplaces, a flat fee for simple products. The metric picks the model (flat, usage, tier, user, feature, credit, outcome or a hybrid). The three axes are packaging (what each tier includes), the pricing metric (what is charged for) and the price point. Tier shape: an entry tier with core features and low price, a recommended middle tier at the anchor price with full features and reasonable limits, and a premium tier with everything at two to three times the middle price. Tiers differ by feature gating, usage limits, support level or access (programming interface, single sign-on, custom branding). Choose the number of tiers, differentiate them clearly, plan an enterprise or custom tier and an annual discount strategy.",
+                  "done_when": "The value metric passes the \"more use, more value\" question, and tiers are defined with what differs.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Metric: per active project; three tiers differing by limits and support.",
+                  "if_missing": "If no metric scales with value, price flat and say why.",
+                  "part_of": [
+                    "workflow:set-and-change-the-price-of-a-product"
+                  ],
+                  "step_id": "choose-the-value-metric-and-the-packaging",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose the value metric, then the model and the tiers",
+                  "when": "The first price or current price is known.",
+                  "why": "Charging for a measure customers do not value makes growth hurt them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "The value metric is what is charged for and should scale with the value customers receive, be easy to understand, scale as the customer grows and be hard to game. Ask: as a customer uses more of this, do they get more value? If yes it is a good metric; if no, price does not align with value. Examples: per user for collaboration tools, per usage for variable consumption, per feature for modular products, per contact or record for tools that store them, per transaction for payments and marketplaces, a flat fee for simple products. The metric picks the model (flat, usage, tier, user, feature, credit, outcome or a hybrid). The three axes are packaging (what each tier includes), the pricing metric (what is charged for) and the price point. Tier shape: an entry tier with core features and low price, a recommended middle tier at the anchor price with full features and reasonable limits, and a premium tier with everything at two to three times the middle price. Tiers differ by feature gating, usage limits, support level or access (programming interface, single sign-on, custom branding). Choose the number of tiers, differentiate them clearly, plan an enterprise or custom tier and an annual discount strategy.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-value-metric-and-the-packaging",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='pricing'"
+                  ],
+                  "checks": [],
+                  "do": "Use a four-question survey to find an acceptable price range: at what price it is too expensive to consider, too cheap to trust, expensive but still considered, and a bargain. The intersections show perceived price acceptability and candidates to test; the \"optimal\" point is a survey intersection, not proof of revenue or profit maximization, and the four questions do not estimate conversion, churn or demand at a new price. Use best-worst questions to learn which features customers value most, by showing sets of features and asking the most and least important; the results inform tier packaging.",
+                  "done_when": "The survey results give a candidate range, flagged as a range to test, and feature priorities inform the tiers.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Acceptable range 40 to 90; candidates 49, 59, 79 to test.",
+                  "if_missing": "If there are too few respondents, say how many are needed and treat results as indicative.",
+                  "part_of": [
+                    "workflow:set-and-change-the-price-of-a-product"
+                  ],
+                  "step_id": "research-willingness-to-pay",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Research willingness to pay and feature value",
+                  "when": "Candidates exist and evidence is wanted.",
+                  "why": "A survey narrows candidates; only buyers confirm a price."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use a four-question survey to find an acceptable price range: at what price it is too expensive to consider, too cheap to trust, expensive but still considered, and a bargain. The intersections show perceived price acceptability and candidates to test; the \"optimal\" point is a survey intersection, not proof of revenue or profit maximization, and the four questions do not estimate conversion, churn or demand at a new price. Use best-worst questions to learn which features customers value most, by showing sets of features and asking the most and least important; the results inform tier packaging.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "research-willingness-to-pay",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='pricing'"
+                  ],
+                  "checks": [],
+                  "do": "Above the fold: a clear tier comparison, the recommended tier highlighted, a monthly and annual toggle, a button for each tier. Also: a feature comparison, who each tier is for, questions and answers, an annual discount callout (17 to 20 percent), a money-back guarantee, customer logos or trust signals. Psychology: anchoring (show the higher-priced option first), the decoy effect (the middle tier is the best value), charm pricing (49 rather than 50 for value-focused products) or round pricing (50 for premium). To audit an existing page for clarity, transparency and machine readability, score it on two axes and return prioritized fixes: the human buyer experience (value clarity, plan differentiation, cognitive load, trust, pricing psychology, price transparency) and AI-agent readiness (whether the assistants that shortlist and compare tools can read and quote the prices: prices in text, not an image or behind \"contact us\"; extractable questions and answers; per-tier detail in text; structured data). A fast check: give the pricing address to a browsing-capable assistant, or paste the rendered text, and ask what the plans and prices are; a clean miss means agents will struggle too (a heuristic, not proof). Fixes for machine readability are usually high-impact and low-effort (put prices in text, add structured offer data).",
+                  "done_when": "The page has the above-the-fold parts and the audit lists scored fixes for both axes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Audit: human 7 of 10; machine 3 of 10 because prices are in an image; fix: text prices and structured data.",
+                  "if_missing": "If the page cannot be fetched, audit from a saved copy and say so.",
+                  "part_of": [
+                    "workflow:set-and-change-the-price-of-a-product"
+                  ],
+                  "step_id": "build-and-audit-the-pricing-page",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build the pricing page, and audit it for people and for AI readers",
+                  "when": "Prices and tiers are chosen.",
+                  "why": "A page that machines cannot read loses the buyers who ask them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Above the fold: a clear tier comparison, the recommended tier highlighted, a monthly and annual toggle, a button for each tier. Also: a feature comparison, who each tier is for, questions and answers, an annual discount callout (17 to 20 percent), a money-back guarantee, customer logos or trust signals. Psychology: anchoring (show the higher-priced option first), the decoy effect (the middle tier is the best value), charm pricing (49 rather than 50 for value-focused products) or round pricing (50 for premium). To audit an existing page for clarity, transparency and machine readability, score it on two axes and return prioritized fixes: the human buyer experience (value clarity, plan differentiation, cognitive load, trust, pricing psychology, price transparency) and AI-agent readiness (whether the assistants that shortlist and compare tools can read and quote the prices: prices in text, not an image or behind \"contact us\"; extractable questions and answers; per-tier detail in text; structured data). A fast check: give the pricing address to a browsing-capable assistant, or paste the rendered text, and ask what the plans and prices are; a clean miss means agents will struggle too (a heuristic, not proof). Fixes for machine readability are usually high-impact and low-effort (put prices in text, add structured offer data).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-and-audit-the-pricing-page",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='pricing'"
+                  ],
+                  "checks": [],
+                  "do": "Know when to raise prices. Market signals: competitors raised prices, prospects do not flinch, \"it is so cheap\" feedback. Business signals: very high conversion (over 40 percent), very low churn (under 3 percent a month), strong unit economics. Product signals: significant value added since the last pricing, more mature and stable product. Treat a change as a rollout, not a switch. First test on new customers only and watch conversion, since they have no anchor and no relationship at stake. Do not reflexively grandfather forever: do the math (a customer paying 50 a month who should pay 250 is a 2,400 a year gap, and 200 a month subsidized across the base); grandfather for a stated period or until a trigger. Then move 5 to 10 percent of existing customers first, watch churn and support volume for a cycle, and expand in staggered waves, which contain the damage and give an exit if churn spikes. Communicate the why, months ahead (usually that more value was shipped), with a generous offer: lock the old price if upgrading to annual now, an extended grace window, or a one-time credit. Alternatives: delay the increase announced three to six months out, tie it to added value, or restructure the plans. Expect and accept some churn; those who leave over a justified increase are usually the least profitable, highest support, most price-sensitive accounts.",
+                  "done_when": "The signs are checked, the rollout stages are written with waves and measures, and the message is drafted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Wave 1: new customers 4 weeks; wave 2: 8 percent of existing; announce 3 months ahead with an annual lock.",
+                  "if_missing": "If churn spikes in a wave, pause and read the reasons before the next wave.",
+                  "part_of": [
+                    "workflow:set-and-change-the-price-of-a-product"
+                  ],
+                  "step_id": "roll-out-a-price-change-safely",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Roll out a price change in stages",
+                  "when": "A price change is being considered.",
+                  "why": "A staged change can be undone; a switch cannot."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Know when to raise prices. Market signals: competitors raised prices, prospects do not flinch, \"it is so cheap\" feedback. Business signals: very high conversion (over 40 percent), very low churn (under 3 percent a month), strong unit economics. Product signals: significant value added since the last pricing, more mature and stable product. Treat a change as a rollout, not a switch. First test on new customers only and watch conversion, since they have no anchor and no relationship at stake. Do not reflexively grandfather forever: do the math (a customer paying 50 a month who should pay 250 is a 2,400 a year gap, and 200 a month subsidized across the base); grandfather for a stated period or until a trigger. Then move 5 to 10 percent of existing customers first, watch churn and support volume for a cycle, and expand in staggered waves, which contain the damage and give an exit if churn spikes. Communicate the why, months ahead (usually that more value was shipped), with a generous offer: lock the old price if upgrading to annual now, an extended grace window, or a one-time credit. Alternatives: delay the increase announced three to six months out, tie it to added value, or restructure the plans. Expect and accept some churn; those who leave over a justified increase are usually the least profitable, highest support, most price-sensitive accounts.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "roll-out-a-price-change-safely",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='pricing'"
+                  ],
+                  "checks": [],
+                  "do": "Check the pricing checklist: personas defined, competitor pricing researched, value metric identified, willingness to pay researched, features mapped to tiers, number of tiers chosen and differentiated, price points set from research, annual discount strategy created, enterprise or custom tier planned. Keep the decision, reasons and numbers wherever the person keeps this pursuit's rows, in that store's own way, with the date, and say which price question matters most to test next.",
+                  "done_when": "The checklist is complete or lists what is open, and the decision is kept with the date.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Open: enterprise tier. Next test: 59 versus 79 for the middle tier.",
+                  "if_missing": "If a checklist item is open, list it as an open decision.",
+                  "part_of": [
+                    "workflow:set-and-change-the-price-of-a-product"
+                  ],
+                  "step_id": "record-and-name-the-next-price-test",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the pricing decision and name the next test",
+                  "when": "The price and page are set.",
+                  "why": "A recorded price decision shows later what was learned."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check the pricing checklist: personas defined, competitor pricing researched, value metric identified, willingness to pay researched, features mapped to tiers, number of tiers chosen and differentiated, price points set from research, annual discount strategy created, enterprise or custom tier planned. Keep the decision, reasons and numbers wherever the person keeps this pursuit's rows, in that store's own way, with the date, and say which price question matters most to test next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-and-name-the-next-price-test",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "pricing-question",
+                        "price-test-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to set a first price and change it safely",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-set-a-first-price-and-change-it-safely",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:set-and-change-the-price-of-a-product",
+                  "condition": "a part asks to set a first price and change it safely"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "learn-the-business-value-and-competition"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

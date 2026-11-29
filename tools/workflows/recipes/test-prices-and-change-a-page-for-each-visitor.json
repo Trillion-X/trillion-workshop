@@ -1,0 +1,3028 @@
+{
+  "about": "workflow:test-prices-and-change-a-page-for-each-visitor: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T06:59:30.392Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:test-prices-and-change-a-page-for-each-visitor",
+        "label": "Test prices and change a page for each visitor",
+        "job": "Run price tests and A/B tests on a page for as long as the person wants, and change the page per visitor: write each part of the page that changes (a price card, a headline, an offer) as a set of versions with a rule that picks one, make a tracked link for every place the page is shared so each visit says where it came from, show each visitor one version and keep showing them the same one, credit sign-ups and payments to the version each person saw, and every week read which version did best by source. A price test may hold one price; adding a price or a version is adding one row. The person approves every price, every version's words and every change to what visitors see; the AI drafts and counts.",
+        "produces": "Price and A/B tests run on the page, versions shown per visitor, and each change settled with the person's yes.",
+        "source": {
+          "from": "Workshop tools",
+          "name": "tools/run-experiments (choose what a visitor sees, read results, credit outcomes) and tools/traffic-attribution (tracked links, visits and sales by source)",
+          "note": "Built from the tools' own rows. NOT ADOPTED, with the reason: (1) showing two visitors different prices for the same thing at the same moment without saying the price is being tested, where a place's consumer rules forbid it, so the person names the places the test runs in and the page states the price each visitor will be charged before they pay; (2) reading facts about a visitor that the person has no right to, so a rule reads only facts the person's own tracking and enrichment tools recorded, under the trust names the person lists; (3) changing a live price or a live page without the person's yes, so every change is a draft until the person approves it."
+        },
+        "input_schema": {
+          "properties": {
+            "channels": {
+              "description": "The places the page is shared, for example a newsletter or an ad account",
+              "items": {
+                "minLength": 2,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "known_facts": {
+              "description": "What the person's tracking and enrichment tools record about a visitor that a rule may read, for example company size",
+              "items": {
+                "minLength": 2,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "outcomes": {
+              "description": "What counts as a result, for example signed up or paid",
+              "items": {
+                "minLength": 2,
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "page": {
+              "description": "The address of the page that changes",
+              "minLength": 3,
+              "type": "string"
+            },
+            "parts": {
+              "description": "Each part of the page that changes, with its versions",
+              "items": {
+                "properties": {
+                  "part": {
+                    "description": "The part of the page that changes, for example the plan card or the headline",
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "versions": {
+                    "description": "The versions of that part: a price, an offer or words. One version is allowed",
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "part",
+                  "versions"
+                ],
+                "type": "object"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "page",
+            "parts"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "write-the-versions",
+              "kind": "always",
+              "to": "write-the-versions#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "write-the-versions#checks",
+              "kind": "on_result",
+              "to": "write-the-versions#wrong"
+            },
+            {
+              "from": "write-the-versions#wrong",
+              "kind": "always",
+              "to": "write-the-versions#refused"
+            },
+            {
+              "from": "make-tracked-links",
+              "kind": "always",
+              "to": "choose-per-visitor"
+            },
+            {
+              "from": "choose-per-visitor",
+              "kind": "always",
+              "to": "credit-and-read"
+            },
+            {
+              "from": "credit-and-read",
+              "kind": "always",
+              "to": "next-round"
+            },
+            {
+              "from": "next-round",
+              "kind": "always",
+              "to": "next-round#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "next-round#checks",
+              "kind": "on_result",
+              "to": "next-round#wrong"
+            },
+            {
+              "from": "next-round#wrong",
+              "kind": "always",
+              "to": "next-round#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "write-the-versions#checks",
+              "kind": "on_result",
+              "to": "write-the-versions#answer"
+            },
+            {
+              "from": "write-the-versions#answer",
+              "kind": "always",
+              "to": "pair-ad-with-page"
+            },
+            {
+              "from": "write-the-versions#refused",
+              "kind": "on_failure",
+              "to": "write-the-versions#again"
+            },
+            {
+              "from": "write-the-versions#again",
+              "kind": "always",
+              "to": "write-the-versions#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "write-the-versions#again#checks",
+              "kind": "on_result",
+              "to": "write-the-versions#again#wrong"
+            },
+            {
+              "from": "write-the-versions#again#wrong",
+              "kind": "always",
+              "to": "write-the-versions#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "write-the-versions#again#checks",
+              "kind": "on_result",
+              "to": "write-the-versions#answer"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "next-round#checks",
+              "kind": "on_result",
+              "to": "next-round#answer"
+            },
+            {
+              "from": "next-round#refused",
+              "kind": "on_failure",
+              "to": "next-round#again"
+            },
+            {
+              "from": "next-round#again",
+              "kind": "always",
+              "to": "next-round#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "next-round#again#checks",
+              "kind": "on_result",
+              "to": "next-round#again#wrong"
+            },
+            {
+              "from": "next-round#again#wrong",
+              "kind": "always",
+              "to": "next-round#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "next-round#again#checks",
+              "kind": "on_result",
+              "to": "next-round#answer"
+            },
+            {
+              "from": "pair-ad-with-page",
+              "kind": "always",
+              "to": "make-tracked-links"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "count": 1,
+                      "kind": "distinct-at-least",
+                      "path": [
+                        "this",
+                        "surfaces"
+                      ],
+                      "says": "At least one part of the page has versions"
+                    }
+                  ],
+                  "do": "For each input part, write one selection-surface record (entity_type selection-surface, address = the input page plus # and the part, one candidate per version with a candidate_id and a material_ref naming the version's record) and one decider record, in the shapes of tools/run-experiments/data/one-price-test.example.json and personalize-by-where-they-came-from.example.json. A part with versions to test gets a sticky_hash split keyed by { fact_path: [observer, id] } with a weight per version. A rule that changes the part per visitor reads only the input known_facts and visit fields (utm_source, utm_campaign, referrer) under trust names the person lists, and falls back to the split. Show the person every version's words and every rule in plain words with workflow:tell-the-person and keep only what they approve.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "write-the-versions",
+                  "submit": {
+                    "properties": {
+                      "approved": {
+                        "type": "boolean"
+                      },
+                      "surfaces": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidates": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "decider_id": {
+                              "type": "string"
+                            },
+                            "reads_facts": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "candidates",
+                            "decider_id"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "surfaces",
+                      "approved"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write each changing part as versions and a rule"
+                },
+                "input": {
+                  "checks": [
+                    "At least one part of the page has versions"
+                  ],
+                  "do": "For each input part, write one selection-surface record (entity_type selection-surface, address = the input page plus # and the part, one candidate per version with a candidate_id and a material_ref naming the version's record) and one decider record, in the shapes of tools/run-experiments/data/one-price-test.example.json and personalize-by-where-they-came-from.example.json. A part with versions to test gets a sticky_hash split keyed by { fact_path: [observer, id] } with a weight per version. A rule that changes the part per visitor reads only the input known_facts and visit fields (utm_source, utm_campaign, referrer) under trust names the person lists, and falls back to the split. Show the person every version's words and every rule in plain words with workflow:tell-the-person and keep only what they approve.",
+                  "submit": {
+                    "properties": {
+                      "approved": {
+                        "type": "boolean"
+                      },
+                      "surfaces": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidates": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "decider_id": {
+                              "type": "string"
+                            },
+                            "reads_facts": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "candidates",
+                            "decider_id"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "surfaces",
+                      "approved"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-versions",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 1
+                          },
+                          "op": "op:core.ge"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "write-the-versions",
+                        "surfaces"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "write-the-versions#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "write-the-versions#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "At least one part of the page has versions",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "write-the-versions",
+                          "surfaces"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "write-the-versions#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "write-the-versions#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "write-the-versions#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "count": 1,
+                      "kind": "distinct-at-least",
+                      "path": [
+                        "this",
+                        "surfaces"
+                      ],
+                      "says": "At least one part of the page has versions"
+                    }
+                  ],
+                  "corrects": "write-the-versions",
+                  "do": "For each input part, write one selection-surface record (entity_type selection-surface, address = the input page plus # and the part, one candidate per version with a candidate_id and a material_ref naming the version's record) and one decider record, in the shapes of tools/run-experiments/data/one-price-test.example.json and personalize-by-where-they-came-from.example.json. A part with versions to test gets a sticky_hash split keyed by { fact_path: [observer, id] } with a weight per version. A rule that changes the part per visitor reads only the input known_facts and visit fields (utm_source, utm_campaign, referrer) under trust names the person lists, and falls back to the split. Show the person every version's words and every rule in plain words with workflow:tell-the-person and keep only what they approve.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "write-the-versions#again",
+                  "submit": {
+                    "properties": {
+                      "approved": {
+                        "type": "boolean"
+                      },
+                      "surfaces": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidates": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "decider_id": {
+                              "type": "string"
+                            },
+                            "reads_facts": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "candidates",
+                            "decider_id"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "surfaces",
+                      "approved"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write each changing part as versions and a rule: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "At least one part of the page has versions"
+                  ],
+                  "do": "For each input part, write one selection-surface record (entity_type selection-surface, address = the input page plus # and the part, one candidate per version with a candidate_id and a material_ref naming the version's record) and one decider record, in the shapes of tools/run-experiments/data/one-price-test.example.json and personalize-by-where-they-came-from.example.json. A part with versions to test gets a sticky_hash split keyed by { fact_path: [observer, id] } with a weight per version. A rule that changes the part per visitor reads only the input known_facts and visit fields (utm_source, utm_campaign, referrer) under trust names the person lists, and falls back to the split. Show the person every version's words and every rule in plain words with workflow:tell-the-person and keep only what they approve.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "write-the-versions#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "approved": {
+                        "type": "boolean"
+                      },
+                      "surfaces": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidates": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "decider_id": {
+                              "type": "string"
+                            },
+                            "reads_facts": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "candidates",
+                            "decider_id"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "surfaces",
+                      "approved"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-versions#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 1
+                          },
+                          "op": "op:core.ge"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "write-the-versions#again",
+                        "surfaces"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "write-the-versions#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "write-the-versions#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "At least one part of the page has versions",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "write-the-versions#again",
+                          "surfaces"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "write-the-versions#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "write-the-versions#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "write-the-versions#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "write-the-versions#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "write-the-versions",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "write-the-versions#answer",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "When the input has ad variants, give each ad variant its own version of the landing page, as a set: the ad and its page version are one pair with a pair name. Write a picking rule that shows a visitor the page version of the ad they came from (read from utm_campaign or the tracked link), and falls back to the default page version when the ad is not known. Keep the pairs in the same selection-surface records the write-the-versions step makes, one candidate per pair. Show the person every pair in plain words with workflow:tell-the-person and keep only the pairs they approve. From here the test runs on the pairs: the ad and the page are tested together, never one alone.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "pair-ad-with-page",
+                  "submit": {
+                    "properties": {
+                      "approved": {
+                        "type": "boolean"
+                      },
+                      "fallback": {
+                        "type": "string"
+                      },
+                      "pairs": {
+                        "items": {
+                          "properties": {
+                            "ad": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "page_version": {
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ad",
+                            "page_version"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "pairs",
+                      "fallback",
+                      "approved"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give each ad variant its own page version and test the pairs"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the input has ad variants, give each ad variant its own version of the landing page, as a set: the ad and its page version are one pair with a pair name. Write a picking rule that shows a visitor the page version of the ad they came from (read from utm_campaign or the tracked link), and falls back to the default page version when the ad is not known. Keep the pairs in the same selection-surface records the write-the-versions step makes, one candidate per pair. Show the person every pair in plain words with workflow:tell-the-person and keep only the pairs they approve. From here the test runs on the pairs: the ad and the page are tested together, never one alone.",
+                  "submit": {
+                    "properties": {
+                      "approved": {
+                        "type": "boolean"
+                      },
+                      "fallback": {
+                        "type": "string"
+                      },
+                      "pairs": {
+                        "items": {
+                          "properties": {
+                            "ad": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "page_version": {
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ad",
+                            "page_version"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "pairs",
+                      "fallback",
+                      "approved"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pair-ad-with-page",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "For each input channel call tool:make-tracked-link with { destination: the input page, source: the channel, medium, campaign } and give the person the links to use in that place. A visit through a link carries its source, so a rule and the weekly reading can split by it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "make-tracked-links",
+                  "submit": {
+                    "properties": {
+                      "links": {
+                        "items": {
+                          "properties": {
+                            "channel": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "format": "uri",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "channel",
+                            "url"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "links"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make a tracked link for every place the page is shared"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each input channel call tool:make-tracked-link with { destination: the input page, source: the channel, medium, campaign } and give the person the links to use in that place. A visit through a link carries its source, so a rule and the weekly reading can split by it.",
+                  "submit": {
+                    "properties": {
+                      "links": {
+                        "items": {
+                          "properties": {
+                            "channel": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "format": "uri",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "channel",
+                            "url"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "links"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-tracked-links",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Where the page is drawn, for each visit and each surface call tool:choose-what-a-visitor-sees with { surface, decider, facts, visitor }: visitor is the visitor's stable mark, facts are the visit's signals as tools/traffic-attribution captured them, each as { path: [visit, key], value, trust_ref: trust:observer-supplied }, and the input known_facts the person's tools hold for that visitor, each with its trust_ref. Draw the chosen candidate's material. Keep each choice as an assignment record { visitor, surface address, candidate_id, at }; a visitor already assigned reads their assignment back. Report how many visitors each version was shown so far.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "choose-per-visitor",
+                  "submit": {
+                    "properties": {
+                      "shown": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidate_id": {
+                              "type": "string"
+                            },
+                            "visitors": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "candidate_id",
+                            "visitors"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "shown"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show each visitor one version, the same one every time"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Where the page is drawn, for each visit and each surface call tool:choose-what-a-visitor-sees with { surface, decider, facts, visitor }: visitor is the visitor's stable mark, facts are the visit's signals as tools/traffic-attribution captured them, each as { path: [visit, key], value, trust_ref: trust:observer-supplied }, and the input known_facts the person's tools hold for that visitor, each with its trust_ref. Draw the chosen candidate's material. Keep each choice as an assignment record { visitor, surface address, candidate_id, at }; a visitor already assigned reads their assignment back. Report how many visitors each version was shown so far.",
+                  "submit": {
+                    "properties": {
+                      "shown": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidate_id": {
+                              "type": "string"
+                            },
+                            "visitors": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "candidate_id",
+                            "visitors"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "shown"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-per-visitor",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Call tool:credit-outcomes-to-candidates with the assignment records, the outcome records for the input outcomes (sign-ups, and payments read from the person's payment records) and a join written as data. Then call tool:read-experiment-results for each surface with the credited facts and a rate per outcome over views, and tool:break-down-visits-and-sales with break_down_by utm_source. Write what each version got with its counts. A rate from fewer than 100 views per version is reported as too early, not as a winner.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "credit-and-read",
+                  "submit": {
+                    "properties": {
+                      "by_source": {
+                        "items": {
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "results": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidates": {
+                              "type": "object"
+                            },
+                            "leader": {
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "candidates"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "too_early": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "results",
+                      "too_early"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Every week, credit results to versions and read which did best"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Call tool:credit-outcomes-to-candidates with the assignment records, the outcome records for the input outcomes (sign-ups, and payments read from the person's payment records) and a join written as data. Then call tool:read-experiment-results for each surface with the credited facts and a rate per outcome over views, and tool:break-down-visits-and-sales with break_down_by utm_source. Write what each version got with its counts. A rate from fewer than 100 views per version is reported as too early, not as a winner.",
+                  "submit": {
+                    "properties": {
+                      "by_source": {
+                        "items": {
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "results": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidates": {
+                              "type": "object"
+                            },
+                            "leader": {
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "candidates"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "too_early": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "results",
+                      "too_early"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "credit-and-read",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "excludes-words",
+                      "path": [
+                        "this",
+                        "reason"
+                      ],
+                      "says": "The proposal does not promise an outcome",
+                      "words": [
+                        "guaranteed",
+                        "will definitely",
+                        "proven winner"
+                      ]
+                    }
+                  ],
+                  "do": "Propose one change per surface: move all weight to a clear leader, add a new version (a new price or new words, as one more candidate and one more weight), take away a version that lost, or keep the test running. Tell the person with workflow:tell-the-person, with the counts behind it. Change the surface and decider records only after the person says yes; a new price goes live only once the person's payment provider holds it. Then go back to choose-per-visitor.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "next-round",
+                  "submit": {
+                    "properties": {
+                      "proposals": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidate_id": {
+                              "type": "string"
+                            },
+                            "change": {
+                              "enum": [
+                                "settle",
+                                "add-version",
+                                "remove-version",
+                                "keep"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "change"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "reason": {
+                        "minLength": 5,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "proposals",
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Settle, add a version or keep going, with the person's yes"
+                },
+                "input": {
+                  "checks": [
+                    "The proposal does not promise an outcome"
+                  ],
+                  "do": "Propose one change per surface: move all weight to a clear leader, add a new version (a new price or new words, as one more candidate and one more weight), take away a version that lost, or keep the test running. Tell the person with workflow:tell-the-person, with the counts behind it. Change the surface and decider records only after the person says yes; a new price goes live only once the person's payment provider holds it. Then go back to choose-per-visitor.",
+                  "submit": {
+                    "properties": {
+                      "proposals": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidate_id": {
+                              "type": "string"
+                            },
+                            "change": {
+                              "enum": [
+                                "settle",
+                                "add-version",
+                                "remove-version",
+                                "keep"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "change"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "reason": {
+                        "minLength": 5,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "proposals",
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "next-round",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": [
+                                          "guaranteed",
+                                          "will definitely",
+                                          "proven winner"
+                                        ]
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$word",
+                                            "where": [
+                                              {
+                                                "args": {
+                                                  "values": [
+                                                    {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "op": "op:core.coalesce"
+                                              },
+                                              {
+                                                "args": {
+                                                  "value": {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$word"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.lower"
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                "op": "op:core.contains"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item"
+                              },
+                              "transform": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item"
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      },
+                                      " says ",
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "guaranteed",
+                                            "will definitely",
+                                            "proven winner"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "predicate": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.filter_where"
+                                          },
+                                          {
+                                            "op": "op:core.first"
+                                          },
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.concat"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "next-round",
+                        "reason"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "next-round#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "next-round#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "The proposal does not promise an outcome",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "guaranteed",
+                                            "will definitely",
+                                            "proven winner"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "where": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "values": [
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item"
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        },
+                                        " says ",
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "literal",
+                                            "value": [
+                                              "guaranteed",
+                                              "will definitely",
+                                              "proven winner"
+                                            ]
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "item_var": "$word",
+                                                "predicate": [
+                                                  {
+                                                    "args": {
+                                                      "values": [
+                                                        {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$item"
+                                                          },
+                                                          "transform": [
+                                                            {
+                                                              "op": "op:core.to_string"
+                                                            },
+                                                            {
+                                                              "op": "op:core.lower"
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    "op": "op:core.coalesce"
+                                                  },
+                                                  {
+                                                    "args": {
+                                                      "value": {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$word"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    "op": "op:core.contains"
+                                                  }
+                                                ]
+                                              },
+                                              "op": "op:core.filter_where"
+                                            },
+                                            {
+                                              "op": "op:core.first"
+                                            },
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "op": "op:core.concat"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "next-round",
+                          "reason"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "next-round#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "next-round#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "next-round#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "excludes-words",
+                      "path": [
+                        "this",
+                        "reason"
+                      ],
+                      "says": "The proposal does not promise an outcome",
+                      "words": [
+                        "guaranteed",
+                        "will definitely",
+                        "proven winner"
+                      ]
+                    }
+                  ],
+                  "corrects": "next-round",
+                  "do": "Propose one change per surface: move all weight to a clear leader, add a new version (a new price or new words, as one more candidate and one more weight), take away a version that lost, or keep the test running. Tell the person with workflow:tell-the-person, with the counts behind it. Change the surface and decider records only after the person says yes; a new price goes live only once the person's payment provider holds it. Then go back to choose-per-visitor.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "next-round#again",
+                  "submit": {
+                    "properties": {
+                      "proposals": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidate_id": {
+                              "type": "string"
+                            },
+                            "change": {
+                              "enum": [
+                                "settle",
+                                "add-version",
+                                "remove-version",
+                                "keep"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "change"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "reason": {
+                        "minLength": 5,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "proposals",
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Settle, add a version or keep going, with the person's yes: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "The proposal does not promise an outcome"
+                  ],
+                  "do": "Propose one change per surface: move all weight to a clear leader, add a new version (a new price or new words, as one more candidate and one more weight), take away a version that lost, or keep the test running. Tell the person with workflow:tell-the-person, with the counts behind it. Change the surface and decider records only after the person says yes; a new price goes live only once the person's payment provider holds it. Then go back to choose-per-visitor.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "next-round#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "proposals": {
+                        "items": {
+                          "properties": {
+                            "address": {
+                              "type": "string"
+                            },
+                            "candidate_id": {
+                              "type": "string"
+                            },
+                            "change": {
+                              "enum": [
+                                "settle",
+                                "add-version",
+                                "remove-version",
+                                "keep"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "address",
+                            "change"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "reason": {
+                        "minLength": 5,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "proposals",
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "next-round#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": [
+                                          "guaranteed",
+                                          "will definitely",
+                                          "proven winner"
+                                        ]
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$word",
+                                            "where": [
+                                              {
+                                                "args": {
+                                                  "values": [
+                                                    {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "op": "op:core.coalesce"
+                                              },
+                                              {
+                                                "args": {
+                                                  "value": {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$word"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.lower"
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                "op": "op:core.contains"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item"
+                              },
+                              "transform": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item"
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      },
+                                      " says ",
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "guaranteed",
+                                            "will definitely",
+                                            "proven winner"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "predicate": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.filter_where"
+                                          },
+                                          {
+                                            "op": "op:core.first"
+                                          },
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.concat"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "next-round#again",
+                        "reason"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "next-round#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "next-round#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "The proposal does not promise an outcome",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "guaranteed",
+                                            "will definitely",
+                                            "proven winner"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "where": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "values": [
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item"
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        },
+                                        " says ",
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "literal",
+                                            "value": [
+                                              "guaranteed",
+                                              "will definitely",
+                                              "proven winner"
+                                            ]
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "item_var": "$word",
+                                                "predicate": [
+                                                  {
+                                                    "args": {
+                                                      "values": [
+                                                        {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$item"
+                                                          },
+                                                          "transform": [
+                                                            {
+                                                              "op": "op:core.to_string"
+                                                            },
+                                                            {
+                                                              "op": "op:core.lower"
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    "op": "op:core.coalesce"
+                                                  },
+                                                  {
+                                                    "args": {
+                                                      "value": {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$word"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    "op": "op:core.contains"
+                                                  }
+                                                ]
+                                              },
+                                              "op": "op:core.filter_where"
+                                            },
+                                            {
+                                              "op": "op:core.first"
+                                            },
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "op": "op:core.concat"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "next-round#again",
+                          "reason"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "next-round#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "next-round#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "next-round#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "next-round#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "next-round",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "next-round#answer",
+              "kind": "return"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "pricing-question",
+                        "landing-page-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "someone wants price tests or A/B tests on a page, or a page that changes per visitor",
+            "made_by": "derived",
+            "state": "Off"
+          },
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "price-test-request",
+                        "landing-page-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "someone wants to test prices or versions of a page, or a page that changes per visitor",
+            "made_by": "broad-rewrite",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-wants-to-test-prices-or-versions-of-a-page-or-a-page-that-changes-per-visitor",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:test-prices-and-change-a-page-for-each-visitor",
+                  "condition": "someone wants to test prices or versions of a page, or a page that changes per visitor"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "write-the-versions"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

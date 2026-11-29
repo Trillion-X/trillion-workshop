@@ -1,0 +1,940 @@
+{
+  "about": "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:27.959Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast",
+        "label": "Check a new customer repays what they cost within 30 days",
+        "job": "Measures what it costs to win a customer, what one is worth, and how much cash arrives in the first 30 days, then judges whether growth can fund itself. For an owner deciding how much to spend on getting customers.",
+        "produces": "Cost to win a customer, lifetime value, the ratio, the cash collected in 30 days, a verdict on whether acquisition can be paid for from that cash, and the changes that shorten payback.",
+        "source": {
+          "from": "Alex Hormozi's method, from 20 videos (36, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "cost-to-win-one-customer",
+              "kind": "always",
+              "to": "lifetime-value-and-ratio"
+            },
+            {
+              "from": "lifetime-value-and-ratio",
+              "kind": "always",
+              "to": "cash-in-first-30-days"
+            },
+            {
+              "from": "cash-in-first-30-days",
+              "kind": "always",
+              "to": "compare-and-decide"
+            },
+            {
+              "from": "compare-and-decide",
+              "kind": "always",
+              "to": "shorten-the-payback"
+            },
+            {
+              "from": "shorten-the-payback",
+              "kind": "always",
+              "to": "record-and-name-what-matters"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 20 videos (36 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%30-day cash%' or lower(statement) like '%payback%' or lower(statement) like '%ltv%cac%' or lower(statement) like '%ltv to cac%'; quotes: https://www.youtube.com/watch?v=2nTkffKVnas https://www.youtube.com/watch?v=XwZH-lOKG9c https://www.youtube.com/watch?v=Cr0KdqZ954c https://www.youtube.com/watch?v=A_tx40lNpf8 https://www.youtube.com/watch?v=nrounb8NlFQ"
+                  ],
+                  "checks": [],
+                  "do": "Add everything spent in a period to get new customers (ads, people, tools, free work) and divide by the new customers won in the same period. Do it for each way customers arrive if the costs differ.",
+                  "done_when": "One number per way customers arrive, with the spend and the customer count it came from.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Spent 3,000 in March; 40 new customers; 75 each.",
+                  "handoff": "work",
+                  "if_missing": "If spend is not tracked per way, use the total and say it is a blend.",
+                  "part_of": [
+                    "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast"
+                  ],
+                  "step_id": "cost-to-win-one-customer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Work out what it costs to win one customer",
+                  "when": "Someone asks how much they can spend to get customers.",
+                  "why": "Alex Hormozi's method, from 20 videos: Every decision about growth rests on this cost."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add everything spent in a period to get new customers (ads, people, tools, free work) and divide by the new customers won in the same period. Do it for each way customers arrive if the costs differ.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "cost-to-win-one-customer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 20 videos (36 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%30-day cash%' or lower(statement) like '%payback%' or lower(statement) like '%ltv%cac%' or lower(statement) like '%ltv to cac%'; quotes: https://www.youtube.com/watch?v=2nTkffKVnas https://www.youtube.com/watch?v=XwZH-lOKG9c https://www.youtube.com/watch?v=Cr0KdqZ954c https://www.youtube.com/watch?v=A_tx40lNpf8 https://www.youtube.com/watch?v=nrounb8NlFQ"
+                  ],
+                  "checks": [],
+                  "do": "Estimate the gross profit one customer brings over the whole time they stay, then divide by the cost to win one. Judge the ratio against how much the business depends on people: work done by hand, with hiring and training mistakes, needs a much higher ratio than work that runs itself.",
+                  "done_when": "Lifetime gross profit, the ratio, and a statement of whether the ratio is high enough for how people-heavy the work is.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Lifetime profit 900 against 75 to win: 12 to 1. Hand-delivered work: needs more.",
+                  "handoff": "work",
+                  "if_missing": "If lifetime is unknown, use the shortest time customers have stayed and say so.",
+                  "part_of": [
+                    "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast"
+                  ],
+                  "step_id": "lifetime-value-and-ratio",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Work out what one customer is worth and the ratio to that cost",
+                  "when": "The cost to win a customer is known.",
+                  "why": "Alex Hormozi's method, from 20 videos: The ratio decides whether spending more can ever make money."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Estimate the gross profit one customer brings over the whole time they stay, then divide by the cost to win one. Judge the ratio against how much the business depends on people: work done by hand, with hiring and training mistakes, needs a much higher ratio than work that runs itself.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "lifetime-value-and-ratio",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 20 videos (36 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%30-day cash%' or lower(statement) like '%payback%' or lower(statement) like '%ltv%cac%' or lower(statement) like '%ltv to cac%'; quotes: https://www.youtube.com/watch?v=2nTkffKVnas https://www.youtube.com/watch?v=XwZH-lOKG9c https://www.youtube.com/watch?v=Cr0KdqZ954c https://www.youtube.com/watch?v=A_tx40lNpf8 https://www.youtube.com/watch?v=nrounb8NlFQ"
+                  ],
+                  "checks": [],
+                  "do": "For customers who joined, add all cash collected in their first 30 days, including extra purchases, add-ons and referrals made in that time, and subtract the cost of delivering. Leave out renewals that come later.",
+                  "done_when": "One number: net cash per customer in the first 30 days, with what was included.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "30-day net cash 82 per customer, including one add-on.",
+                  "handoff": "work",
+                  "if_missing": "If cash timing is not recorded, take a sample of 20 recent customers by hand.",
+                  "part_of": [
+                    "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast"
+                  ],
+                  "step_id": "cash-in-first-30-days",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Count the net cash collected in the first 30 days",
+                  "when": "The ratio is known.",
+                  "why": "Alex Hormozi's method, from 20 videos: Cash in 30 days is what can pay for the next customer before the bill for the last one is due."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For customers who joined, add all cash collected in their first 30 days, including extra purchases, add-ons and referrals made in that time, and subtract the cost of delivering. Leave out renewals that come later.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "cash-in-first-30-days",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 20 videos (36 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%30-day cash%' or lower(statement) like '%payback%' or lower(statement) like '%ltv%cac%' or lower(statement) like '%ltv to cac%'; quotes: https://www.youtube.com/watch?v=2nTkffKVnas https://www.youtube.com/watch?v=XwZH-lOKG9c https://www.youtube.com/watch?v=Cr0KdqZ954c https://www.youtube.com/watch?v=A_tx40lNpf8 https://www.youtube.com/watch?v=nrounb8NlFQ"
+                  ],
+                  "checks": [],
+                  "do": "If the 30-day cash equals or beats the cost to win a customer, acquisition can be financed with interest-free credit that is repaid within the grace period, so spend can grow without the owner putting in cash. If it is lower, say by how much and do not raise spend until it is closed.",
+                  "done_when": "A written verdict: pays for itself in 30 days, or short by a stated amount.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "82 against 75: pays back inside 30 days, spend can grow.",
+                  "handoff": "work",
+                  "if_missing": "If the gap is large, go to the next step before spending more.",
+                  "part_of": [
+                    "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast"
+                  ],
+                  "step_id": "compare-and-decide",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Compare 30-day cash to the cost to win and decide",
+                  "when": "The 30-day cash is counted.",
+                  "why": "Alex Hormozi's method, from 20 videos: It turns a feeling about ad spend into a yes or no."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If the 30-day cash equals or beats the cost to win a customer, acquisition can be financed with interest-free credit that is repaid within the grace period, so spend can grow without the owner putting in cash. If it is lower, say by how much and do not raise spend until it is closed.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "compare-and-decide",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 20 videos (36 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%30-day cash%' or lower(statement) like '%payback%' or lower(statement) like '%ltv%cac%' or lower(statement) like '%ltv to cac%'; quotes: https://www.youtube.com/watch?v=2nTkffKVnas https://www.youtube.com/watch?v=XwZH-lOKG9c https://www.youtube.com/watch?v=Cr0KdqZ954c https://www.youtube.com/watch?v=A_tx40lNpf8 https://www.youtube.com/watch?v=nrounb8NlFQ"
+                  ],
+                  "checks": [],
+                  "do": "List changes that bring more cash in the first 30 days: a small first purchase before a larger one, an upfront fee or onboarding charge, a discount plus extra benefits for paying ahead, a payment sooner in the journey. Pick the one with the least harm to trust and write the expected new number.",
+                  "done_when": "One change chosen with the new 30-day cash it should give, and what would show it failed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Add a paid starter session in week one: expected +20 in 30 days.",
+                  "handoff": "work",
+                  "if_missing": "If no change fits, say what customers would refuse.",
+                  "part_of": [
+                    "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast"
+                  ],
+                  "step_id": "shorten-the-payback",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Change the offer so cash comes sooner",
+                  "when": "The verdict shows a gap, or a faster payback would allow more spend.",
+                  "why": "Alex Hormozi's method, from 20 videos: A shorter payback lets the same cash buy more customers."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List changes that bring more cash in the first 30 days: a small first purchase before a larger one, an upfront fee or onboarding charge, a discount plus extra benefits for paying ahead, a payment sooner in the journey. Pick the one with the least harm to trust and write the expected new number.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "shorten-the-payback",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 20 videos (36 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%30-day cash%' or lower(statement) like '%payback%' or lower(statement) like '%ltv%cac%' or lower(statement) like '%ltv to cac%'; quotes: https://www.youtube.com/watch?v=2nTkffKVnas https://www.youtube.com/watch?v=XwZH-lOKG9c https://www.youtube.com/watch?v=Cr0KdqZ954c https://www.youtube.com/watch?v=A_tx40lNpf8 https://www.youtube.com/watch?v=nrounb8NlFQ"
+                  ],
+                  "checks": [],
+                  "do": "Keep the four numbers and the verdict wherever the person keeps this pursuit, in that place's own way, with the date. Say which number matters most to change next.",
+                  "done_when": "The numbers, the date and the one number to move next are recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Recorded 18 Nov: cost 75, ratio 12 to 1, 30-day cash 82. Move next: cash.",
+                  "handoff": "work",
+                  "if_missing": "If nothing can be recorded, hand the numbers back in the reply.",
+                  "part_of": [
+                    "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast"
+                  ],
+                  "step_id": "record-and-name-what-matters",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the numbers and what matters most next",
+                  "when": "The verdict is written.",
+                  "why": "Alex Hormozi's method, from 20 videos: Next month's check needs this month's numbers."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the four numbers and the verdict wherever the person keeps this pursuit, in that place's own way, with the date. Say which number matters most to change next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-and-name-what-matters",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "spending-decision",
+                        "numbers-to-check"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to check a new customer repays what they cost within 30 days",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-check-a-new-customer-repays-what-they-cost-within-30-days",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:check-that-a-new-customer-pays-for-their-own-acquisition-fast",
+                  "condition": "a part asks to check a new customer repays what they cost within 30 days"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "cost-to-win-one-customer"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
