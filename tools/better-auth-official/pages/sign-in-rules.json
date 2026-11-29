@@ -5,9 +5,7 @@
   "read_only_drops": [
     "wake:*",
     "sharing.*",
-    "secrets:*",
-    "secrets:names",
-    "secrets:hosts"
+    "secrets:*"
   ],
   "read_only_swaps": {
     "tools:*": "tools:list"

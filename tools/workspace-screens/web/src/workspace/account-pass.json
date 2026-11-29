@@ -6,7 +6,7 @@
   "callback": "/workspace/callback",
   "home": "/workspace",
   "resource": "/mcp",
-  "scope": "openid profile email offline_access tools:list tools:* sharing.* secrets:names secrets:hosts",
+  "scope": "openid profile email offline_access tools:list tools:* sharing.*",
   "kept": "workspace-sign-in",
   "renew_before_ms": 30000,
   "refused": "Signing in did not finish. Sign in again.",

@@ -11,10 +11,8 @@
 //   2. A listed module that is not installed is refused with what to run, never skipped.
 //   3. A folder path stays inside its repository or module: no absolute path and no "..".
 //
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { offeredRowsIn } from '../../../../tools/keep-and-wake-ai-sessions-on-this-computer/src/workspace/offered-screens.mjs';
-import { resolveLocal } from '../../../../tools/check-bundle-package-boundaries/scripts/part-side-effects.mjs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const repo = resolve(import.meta.dirname, '..');
 const inside = (path, what) => {
@@ -54,81 +52,4 @@ export function toolFolders(folders = JSON.parse(readFileSync(resolve(repo, 'rec
     return where;
   };
   return { rowFiles, packageDir };
-}
-
-function confinedPath(folder, path) {
-  const target = realpathSync(resolve(folder, path));
-  const within = relative(folder, target);
-  if (within === '..' || within.startsWith(`..${sep}`) || isAbsolute(within)) {
-    throw new Error(`The tool path ${path} leaves ${folder}.`);
-  }
-  return target;
-}
-
-/** The copies selected by an explicitly supplied git project, read in the same way as the add tool. */
-export async function projectToolFolders(folder) {
-  const { IMPORT_ROOT, RECORD_FILE, placeOf, readProjectRecord, recordPlace } = await import('../../../../tools/add-a-tool-to-a-project/read-data/record.ts');
-  const project = realpathSync(folder);
-  const place = recordPlace(project);
-  const packages = new Map();
-  const copiedFiles = new Map();
-  if (place !== null) {
-    const receipt = confinedPath(project, join(place, RECORD_FILE));
-    if (receipt !== resolve(project, place, RECORD_FILE) || !statSync(receipt).isFile()) throw new Error(`The project's tool receipt must be a regular file: ${receipt}`);
-    const { record } = readProjectRecord(resolve(project, place));
-    for (const [name, copy] of Object.entries(record.tools)) {
-      const at = confinedPath(project, placeOf(copy.at, `Where ${name} is copied`));
-      if (!statSync(at).isDirectory()) throw new Error(`The copied tool ${name} is not a folder: ${at}.`);
-      if (existsSync(join(at, 'part.json'))) confinedPath(at, 'part.json');
-      packages.set(name, at);
-      copiedFiles.set(name, copy.files);
-    }
-  }
-  const screenPackages = new Map();
-  const offered = offeredRowsIn(packages, project).filter(({ id, screen, offeredBy }) => {
-    if (screen.kind !== 'module') return true;
-    const name = screen.module?.package;
-    if (!name || !screen.module.entry) throw new Error(`The project screen ${id} must name its package and entry.`);
-    const at = packages.get(offeredBy);
-    const entry = placeOf(screen.module.entry, `Entry for ${id}`);
-    const files = copiedFiles.get(offeredBy);
-    // A registry may copy only a dependency's shared files and leave its own screen behind.
-    if (files && !Object.hasOwn(files, entry) && !existsSync(join(at, entry))) return false;
-    if (!entry || !statSync(confinedPath(at, entry)).isFile()) throw new Error(`The project screen ${id} must name a file in ${at}.`);
-    if (screenPackages.has(name) && screenPackages.get(name) !== at) throw new Error(`Two copied tools offer screen modules in package ${name}.`);
-    screenPackages.set(name, at);
-    return true;
-  });
-  const isWithin = file => file === project || file.startsWith(project + sep);
-  return {
-    offered,
-    rowFiles: [],
-    packageDir(name) {
-      const at = screenPackages.get(name);
-      if (!at) throw new Error(`The project has no screen package ${name}.`);
-      return at;
-    },
-    owns: isWithin,
-    imports: {
-      name: 'project-tool-imports',
-      setup(builder) {
-        builder.onResolve({ filter: /^trillion-workshop\/tools\// }, args => {
-          if (!isWithin(args.importer)) return undefined;
-          const [name, ...path] = args.path.slice(IMPORT_ROOT.length).split('/');
-          const at = packages.get(name);
-          if (!at) throw new Error(`The project does not hold the tool ${name}.`);
-          const asked = resolveLocal(join(at, ...path));
-          if (!asked) throw new Error(`The project's copy of ${name} does not hold ${path.join('/')}.`);
-          return { path: confinedPath(at, asked) };
-        });
-        builder.onResolve({ filter: /^(\.\.?\/|\/)/ }, args => {
-          if (!isWithin(args.importer)) return undefined;
-          const asked = resolve(args.resolveDir, args.path);
-          if (!isWithin(asked)) throw new Error(`The screen import ${args.path} leaves its project.`);
-          const target = resolveLocal(asked);
-          return target ? { path: confinedPath(project, target) } : undefined;
-        });
-      },
-    },
-  };
 }

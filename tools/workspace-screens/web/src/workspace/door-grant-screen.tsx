@@ -148,10 +148,10 @@ function DoorGrant({ first, computer, request }: { first: Grants; computer: stri
   );
 }
 
-export function mountDoorGrantScreen(element: HTMLElement, props?: { surfaceInput?: Record<string, unknown> }): () => void {
-  const address = new URLSearchParams(element.ownerDocument.location?.search);
-  const computer = typeof props?.surfaceInput?.computer === 'string' ? props.surfaceInput.computer : address.get('computer') ?? '';
-  const request = address.has('ask') && (address.get('computer') ?? '') === computer ? requestOf(address.get('ask') ?? '') : null;
+export function mountDoorGrantScreen(element: HTMLElement): () => void {
+  const address = new URLSearchParams(location.search);
+  const computer = address.get('computer') ?? '';
+  const request = address.has('ask') ? requestOf(address.get('ask') ?? '') : null;
   let unmount: (() => void) | null = null;
   const screen = loadScreen(element, {
     loading: { label: words.loading, layout: 'rows' },

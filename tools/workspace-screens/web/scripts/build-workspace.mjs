@@ -6,7 +6,6 @@
 // the Worker lets a browser keep it for a year); files.json names the current script, stylesheet and the files to
 // fetch alongside them, and the Worker writes those names into the page.
 //   WORKSPACE_OUT=<folder> node scripts/build-workspace.mjs      (default dist/workspace-assets)
-//   Set WORKSPACE_PROJECT_FOLDER to build a git project's installed screen offers.
 // The bundle may take from a part only what its part.json declares public; a crossing stops the build.
 // A name a module asks of a local file that the file does not export stops the build (esbuild drops it silently).
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,9 +30,9 @@ import { partSideEffectsPlugin } from '../../../../tools/check-bundle-package-bo
 import { barrelImportsPlugin } from '../../../../tools/check-bundle-package-boundaries/scripts/barrel-imports.mjs';
 import { jsonFieldsPlugin } from './json-fields.mjs';
 import { buildScreenModules, filesOfBundle, formerNameShims, importMap, savedScreenSharedModules, screenModuleSpecs, SHARED_NAMESPACE, sharedEntries, writeScreenModules } from './screen-modules.mjs';
-import { projectToolFolders, toolFolders } from './tool-folders.mjs';
+import { toolFolders } from './tool-folders.mjs';
 import { threadCoverHtml } from '../../../../tools/ui/show/thread-cover/thread-cover.mjs';
-import { assertNoOwnerGate, noOwnerAddressesIn, scanNoOwnerAddresses, writeReport } from './no-owner-gate.mjs';
+import { assertNoOwnerGate, scanNoOwnerAddresses, writeReport } from './no-owner-gate.mjs';
 import { offeredRows, offeredScreens as screensToolsOffer } from '../../../../tools/keep-and-wake-ai-sessions-on-this-computer/src/workspace/offered-screens.mjs';
 import { firstLoadInputs } from './workspace-screen-sizes.mjs';
 import { writeHarnessSetupAssets } from './harness-setup-assets.mjs';
@@ -54,8 +53,6 @@ const root = resolve(dirname(fileURLToPath(new URL(import.meta.url))), '..');
 // The Workshop's own folder, and the node_modules that holds the build's other packages (scripts/installed-modules.mjs).
 const workshop = workshopRoot(root);
 const modules = installedModules(root);
-const project = process.env.WORKSPACE_PROJECT_FOLDER ? await projectToolFolders(process.env.WORKSPACE_PROJECT_FOLDER) : null;
-const offers = project?.offered ?? offeredRows(workshop);
 const out = resolve(root, process.env.WORKSPACE_OUT ?? 'dist/workspace-assets', 'workspace');
 // The content-named files: rebuilt whole each time, so no earlier build's names linger beside the current ones.
 const NAMED = 'named';
@@ -69,7 +66,7 @@ const partsAreTools = partsAreToolsPlugin(root, parts);
 // Imports of a part's index become imports of the files it names, so the first load carries only what it uses.
 const barrels = barrelImportsPlugin(parts);
 // A Workshop tool's import of a file the web shell keeps is answered with that file (scripts/workshop-shell-imports.mjs).
-const workshopShell = workshopShellImportsPlugin(root, { modules, workshop, projectOwns: project?.owns });
+const workshopShell = workshopShellImportsPlugin(root, { modules, workshop });
 // A JSON file the page reads only some fields of carries only those fields (scripts/browser-json-fields.json). It is
 // listed before the part plugin in every build, which answers every relative import inside a part (a part's own JSON
 // file included) and would otherwise hand the page the whole file.
@@ -135,7 +132,7 @@ const pageBuild = (extraEntries = {}, extraPlugins = [], write = true) => build(
       // Its default is the screens to offer; `rows` are the rows themselves, which a tool's own screen opens from
       // (src/workspace/offered-rows.ts), since a screen a tool offers is not one of the account's catalogue tools.
       builder.onLoad({ filter: /.*/, namespace: 'offered-screen-rows' }, () => ({ loader: 'js', contents:
-        `export default ${JSON.stringify(screensToolsOffer(workshop, offers).surfaces)};\nexport const rows = ${JSON.stringify(offers.map(({ offeredBy, ...row }) => ({ id: row.id, label: row.label, description: row.description, job: row.job, screen: row.screen })))};` }));
+        `export default ${JSON.stringify(screensToolsOffer(workshop).surfaces)};\nexport const rows = ${JSON.stringify(offeredRows(workshop).map(({ offeredBy, ...row }) => ({ id: row.id, label: row.label, description: row.description, job: row.job, screen: row.screen })))};` }));
     },
   }, walkthroughsPlugin({ publicNamed: PUBLIC_NAMED, toursName, walkthroughFiles, root }), ...extraPlugins],
 });
@@ -144,28 +141,17 @@ const pageBuild = (extraEntries = {}, extraPlugins = [], write = true) => build(
 const probe = await pageBuild({}, [], false);
 // Only Trillion's own files name icons by name; an installed package's files (Lucide's own index names every icon) do not.
 firstLoadSources.files = firstLoadInputs(probe.metafile, undefined, root).filter(file => !file.split('/').includes('node_modules')).map(file => resolve(root, file)).filter(file => existsSync(file));
-const folders = project ?? toolFolders(undefined, root, modules, { 'trillion-workshop': workshop });
-const specs = screenModuleSpecs(folders.rowFiles, offers.filter(row => {
-  try { return folders.packageDir(row.screen?.module?.package ?? ''); } catch { return false; }
-}));
-if (project) for (const spec of specs) spec.optional = false;
+const folders = toolFolders(undefined, root, modules, { 'trillion-workshop': workshop });
 const toolScreens = await buildScreenModules({
-  root, specs, packageDir: folders.packageDir,
+  root, specs: screenModuleSpecs(folders.rowFiles, offeredRows(workshop).filter(row => { try { return folders.packageDir(row.screen?.module?.package ?? ''); } catch { return false; } })), packageDir: folders.packageDir,
   pageFiles: filesOfBundle(probe.metafile, root),
-  options: { target: 'es2022', minify: true, jsx: 'automatic', logLevel: 'warning', legalComments: 'none', define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.css': 'css' }, ...(project ? { nodePaths: [modules] } : {}) },
-  plugins: [namedIconsPlugin(root, iconFolders), jsonFields, ...(project ? [project.imports] : []), partSideEffectsPlugin(parts), workshopShell, partsAreTools, barrels.plugin, walkthroughsPlugin({ publicNamed: PUBLIC_NAMED, toursName, walkthroughFiles, root })],
+  options: { target: 'es2022', minify: true, jsx: 'automatic', logLevel: 'warning', legalComments: 'none', define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.css': 'css' } },
+  plugins: [namedIconsPlugin(root, iconFolders), jsonFields, partSideEffectsPlugin(parts), workshopShell, partsAreTools, barrels.plugin, walkthroughsPlugin({ publicNamed: PUBLIC_NAMED, toursName, walkthroughFiles, root })],
 });
 // The no-owner gate: what the bundled screens read is a door address, or the build stops (scripts/no-owner-gate.mjs).
 const noOwner = scanNoOwnerAddresses({ workshop });
 writeReport(noOwner);
 assertNoOwnerGate(noOwner);
-if (project) {
-  const files = new Set(toolScreens.modules.flatMap(module => module.sources)
-    .filter(file => project.owns(file) && /\.(m?[jt]sx?|json)$/.test(file)));
-  const added = [...files].flatMap(file => noOwnerAddressesIn(readFileSync(file, 'utf8'))
-    .map(({ address }) => `${file} ${address}`));
-  assertNoOwnerGate({ added, gone: [] });
-}
 const shared = await sharedEntries(savedScreenSharedModules(toolScreens.asked), root, [partsAreTools, workshopShell]);
 const bundled = keepBundleNames(await pageBuild(shared.entryPoints, [shared.plugin], false),
   { root, outdir: named, publicPath: PUBLIC_NAMED });
@@ -227,7 +213,7 @@ if (nodeImports.length) throw new Error(`Browser bundles may not import Node mod
 
 // Every class the bundled parts can ask for, read from their own source, so the stylesheet holds exactly those.
 // A screen module's looks live in this stylesheet too, so its classes are read with the page's.
-const sources = [...new Set([...Object.keys(bundled.metafile.inputs), ...Object.keys(fileView.metafile.inputs), ...Object.keys(shareView.metafile.inputs), ...Object.keys(deviceCopyWorker.metafile.inputs)].map(input => filePathOfBundleInput(input, root)).concat(toolScreens.modules.flatMap(module => module.sources)))].filter(file => file && (file.startsWith(`${parts}/`) || file.startsWith(join(root, 'src/workspace/')) || project?.owns(file) || toolScreens.modules.some(module => file.startsWith(`${module.folder}/`))));
+const sources = [...new Set([...Object.keys(bundled.metafile.inputs), ...Object.keys(fileView.metafile.inputs), ...Object.keys(shareView.metafile.inputs), ...Object.keys(deviceCopyWorker.metafile.inputs)].map(input => filePathOfBundleInput(input, root)).concat(toolScreens.modules.flatMap(module => module.sources)))].filter(file => file && (file.startsWith(`${parts}/`) || file.startsWith(join(root, 'src/workspace/')) || toolScreens.modules.some(module => file.startsWith(`${module.folder}/`))));
 // A class may carry single quotes in its arbitrary value ([grid-template-areas:'bin_player']), so each source is read
 // both split at single quotes (a class inside a '...' string) and kept whole (the quotes inside a class).
 const classWords = text => [...(text.match(/[^\s"'`]+/g) ?? []), ...(text.match(/[^\s"`{}]+/g) ?? [])];
@@ -331,7 +317,6 @@ writeFileSync(join(out, 'files.json'), `${JSON.stringify({
   preload: firstLoad.filter(file => file !== entryOutput[0]).map(addressOf),
   first_load_script_bytes: firstLoad.reduce((sum, file) => sum + bundled.metafile.outputs[file].bytes, 0),
   screens: screenFiles,
-  ...(project ? { project_surfaces: offers.map(row => row.screen.surface).filter(Boolean) } : {}),
   import_map: screenImportMap,
 }, null, 2)}\n`);
 // The page of the signed-in workspace any computer serves as files (src/workspace/account-workspace.ts): /workspace and its

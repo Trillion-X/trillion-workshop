@@ -73,17 +73,14 @@ export function screenPageRoutes(program = JSON.parse(readFileSync(PROGRAM, 'utf
   ];
 }
 
-/** The workspace's pages for `origin` and its site. A page owner can name the git folder whose installed tools it serves. */
-export function workspacePages(origin, site, { projectFolder } = {}) {
+/** The workspace's pages for `origin` and its site `{ name }`. */
+export function workspacePages(origin, site) {
   const url = URL.canParse(origin) ? new URL(origin) : null;
   const loopback = url && url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
   if (!url || (url.protocol !== 'https:' && !loopback) || url.origin !== origin) throw new Error(`${origin} is not an origin (https://host, no path)`);
   // The build writes its own records two folders above the pages (build-workspace.mjs), so the pages sit two deep in the run's folder.
   const out = join(mkdtempSync(join(tmpdir(), 'workspace-pages-')), 'build', 'pages');
-  const built = spawnSync(process.execPath, [BUILD], {
-    env: { ...process.env, WORKSPACE_OUT: out, WORKSPACE_ORIGIN: origin, WORKSPACE_NAME: site?.name ?? '', WORKSPACE_PROJECT_FOLDER: projectFolder ?? '' },
-    encoding: 'utf8', maxBuffer: 1 << 26,
-  });
+  const built = spawnSync(process.execPath, [BUILD], { env: { ...process.env, WORKSPACE_OUT: out, WORKSPACE_ORIGIN: origin, WORKSPACE_NAME: site?.name ?? '' }, encoding: 'utf8', maxBuffer: 1 << 26 });
   if (built.status !== 0) throw new Error(`the workspace did not build: ${(built.stderr || built.stdout).trim().split('\n').slice(-5).join(' ')}`);
   const pages = readdirSync(out, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile())
@@ -93,7 +90,6 @@ export function workspacePages(origin, site, { projectFolder } = {}) {
   const modules = [...readScreenModules(dirname(out)).values()].flatMap(({ bundle, bytes }) =>
     untarGz(bytes, { withBytes: true }).map(file => ({ page: decodeURIComponent(moduleAddress(bundle, file.name)).slice(1), bytes: Buffer.from(file.bytes) })));
   const workspace = pages.find(({ page }) => page === 'workspace.html');
-  const surfaces = projectFolder ? JSON.parse(readFileSync(join(out, 'workspace/files.json'), 'utf8')).project_surfaces : undefined;
-  const aliases = workspace ? screenPageRoutes(undefined, surfaces).map(({ page }) => ({ page, bytes: workspace.bytes })) : [];
+  const aliases = workspace ? screenPageRoutes().map(({ page }) => ({ page, bytes: workspace.bytes })) : [];
   return [...pages, ...aliases, ...modules].sort((a, b) => (a.page < b.page ? -1 : 1));
 }
