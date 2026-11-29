@@ -294,11 +294,12 @@
   user-select: none;
 }
 
-/* A row's picture is a small rounded 16:10 window the still fills (cover, no bars), centred against the row's words, with no edge.
+/* A row's picture is a small rounded 16:9 window the still fills (cover), centred against the row's words, with no edge. A still
+   is often a 4:3 frame holding a 16:9 picture between baked-in black bands (480x360 with 45px bands): 16:9 crops exactly those.
    Its height comes from its width and ratio, never from the row: the row selector outranks the media frame's fill height (h-full). */
 .libraryItem .itemThumb {
   align-self: center;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   border-radius: 7px;
   height: auto;
 }
