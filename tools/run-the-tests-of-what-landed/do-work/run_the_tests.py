@@ -25,7 +25,8 @@ def git(*args, check=True):
     return subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True, check=check).stdout
 
 
-MAP = json.load(open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "read-data", "module-map.json")))
+with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "read-data", "module-map.json")) as file:
+    MAP = json.load(file)
 CLI_PATH = os.path.expanduser(sys.argv[3])  # the calling site names its command and database; this shared tool names neither
 DATABASE = sys.argv[4]
 JOB = MAP["job"]
@@ -43,21 +44,46 @@ if SINCE == COMMIT:
     raise SystemExit(0)
 
 changed = [p for p in git("diff", "--name-only", SINCE, COMMIT, "--", "*.rs").splitlines() if p]
+# Cargo knows which packages are members and which source file starts each test
+# target. Read it from the tested commit, since the layout can change between
+# commits and path dependencies may belong to different workspaces.
+library_roots, entry_paths, integration_tests = set(), set(), {}
+export = None
+if changed:
+    export = os.path.expanduser(f"{MAP['export_folder']}/{COMMIT[:9]}-{int(time.time())}")
+    os.makedirs(export)
+    archive = subprocess.run(["git", "-C", REPO, "archive", COMMIT], capture_output=True, check=True).stdout
+    subprocess.run(["tar", "-x", "-C", export], input=archive, check=True)
+    env = {**os.environ, "CARGO_TARGET_DIR": os.path.expanduser(MAP["cargo_target"])}
+    manifest = json.loads(subprocess.run(
+        ["cargo", "metadata", "--locked", "--offline", "--no-deps", "--format-version", "1"],
+        cwd=export, env=env, capture_output=True, text=True, check=True).stdout)
+    members = set(manifest["workspace_members"])
+    for package in manifest["packages"]:
+        if package["id"] not in members:
+            continue
+        for target in package["targets"]:
+            source = os.path.relpath(target["src_path"], export)
+            entry_paths.add(source)
+            if "lib" in target["kind"]:
+                library_roots.add(os.path.dirname(source) + "/")
+            if "test" in target["kind"]:
+                integration_tests[source] = target["name"]
+
 keys, unmapped = [], []
+roots = sorted(library_roots, key=len, reverse=True)
 for path in changed:
-    if path in MAP["skip_paths"]:
-        unmapped.append(path)
-        continue
-    if path.startswith(MAP["source_root"]) and path.endswith(".rs"):
-        segments = path[len(MAP["source_root"]):-3].split("/")
+    source_root = next((root for root in roots if path.startswith(root)), None)
+    if path in integration_tests:
+        key = "test:" + integration_tests[path]
+    elif source_root is not None and path not in entry_paths:
+        segments = path[len(source_root):-3].split("/")
         if segments[-1] in MAP["drop_last_segments"]:
             segments = segments[:-1]
         if not segments:
             unmapped.append(path)
             continue
         key = "::".join(segments)
-    elif path.startswith(MAP["test_root"]) and path.count("/") == 1:
-        key = "test:" + path[len(MAP["test_root"]):-3]
     else:
         unmapped.append(path)
         continue
@@ -66,13 +92,7 @@ for path in changed:
 
 lane = next((line[6:] for line in git("log", "-1", "--format=%B", COMMIT).splitlines() if line.startswith("Lane: ")), "")
 results = []
-export = None
 if keys:
-    export = os.path.expanduser(f"{MAP['export_folder']}/{COMMIT[:9]}-{int(time.time())}")
-    os.makedirs(export)
-    archive = subprocess.run(["git", "-C", REPO, "archive", COMMIT], capture_output=True, check=True).stdout
-    subprocess.run(["tar", "-x", "-C", export], input=archive, check=True)
-    env = {**os.environ, "CARGO_TARGET_DIR": os.path.expanduser(MAP["cargo_target"])}
     for key in keys:
         args = ["--test", key[5:]] if key.startswith("test:") else ["--lib", key]
         started = time.monotonic()
