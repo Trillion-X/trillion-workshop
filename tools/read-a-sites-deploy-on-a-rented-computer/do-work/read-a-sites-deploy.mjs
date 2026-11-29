@@ -196,7 +196,8 @@ export async function readASitesDeploy(input, options = {}) {
   if (!whole(minutes, 1, 1440)) return refused('window_minutes was refused: give a whole number of minutes from 1 to 1440.');
   const run = options.run ?? sshRunner(host, options.keyFile);
   const readOnce = after => {
-    const got = run(readScript(site, { minutes, after }));
+    let got;
+    try { got = run(readScript(site, { minutes, after })); } catch (error) { return { why: `${name} could not be read over SSH: ${error.message}` }; }
     return got.status === 0 && got.stdout.includes(`${MARK}end`) ? { read: parseRead(got.stdout, site) } : { why: `${name} could not be read over SSH: ${lastLine(got)}.` };
   };
   if (mode === 'before') {

@@ -107,6 +107,8 @@ test('a deploy that never comes in is answered with what did not hold once the w
 test('a computer that cannot be read, and refused modes, commits and waits, are answered read: false with why', async () => {
   const silent = computer({ status: 255, stdout: '', stderr: 'ssh: connect to host 192.0.2.9 port 22: Connection refused' });
   assert.match((await readASitesDeploy({ ...HOST }, options(silent))).why, /could not be read over SSH: ssh: connect/);
+  const throws = { run: () => { throw new Error('ENOENT: no such file or directory, open \'/run/held/key\''); }, now: () => clock, wait: async () => {} };
+  assert.match((await readASitesDeploy({ ...HOST }, throws)).why, /could not be read over SSH: ENOENT/);
   const box = computer(answer());
   assert.match((await readASitesDeploy({ ...HOST, mode: 'push' }, options(box))).why, /mode is/);
   assert.match((await readASitesDeploy({ ...HOST, mode: 'after', commit: 'main', deploy_logs_before: [] }, options(box))).why, /commit was refused/);
