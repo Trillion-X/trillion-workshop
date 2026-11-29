@@ -6,6 +6,7 @@ The person's asks file says what to ask for and how the reply is shaped; this mo
 JSON object, its rows are in asks["rows_key"], each row names its part in asks["part_field"], and its quote is in asks["quote_field"].
 Every other field of a row is the person's and is carried as it is.
 """
+from bisect import bisect_left, bisect_right
 import difflib
 import json
 import re
@@ -194,9 +195,12 @@ def rows_from_values(values, rows_key):
 
 
 def _number_or_word(token):
-    """A content word as it is compared: a number keeps its digits and point ("$1,200" and "1200" match), a word is folded."""
+    """Fold words; keep attached numeric letters and percent signs. "$1,200" still matches "1200".
+
+    This is lexical comparison, not quantity conversion or semantic support.
+    """
     if re.search(r"\d", token):
-        return re.sub(r"[^\d.]", "", token).strip(".")
+        return _norm(re.sub(r"[^\w.%]", "", token).strip("."))
     return _norm(re.sub(r"[^\w'’]", "", token).replace("’", "'"))
 
 
@@ -214,8 +218,18 @@ def content_words(rule, statement):
     return found
 
 
+def _support_spans(text):
+    """Raw token spans preserve attached numeric suffixes that Captions.words omits (for example 62%)."""
+    for match in re.finditer(r"[\w'’$.,%]+", (text or "").replace("’", "'")):
+        token = match.group(0).strip(".,")
+        word = _number_or_word(token)
+        if word:
+            start = match.start() + len(match.group(0)) - len(match.group(0).lstrip(".,"))
+            yield start, start + len(token), word
+
+
 def _support_tokens(text):
-    return {_number_or_word(m.group(0)) for m in re.finditer(r"[\w'’$.,%]+", (text or "").replace("’", "'"))} - {""}
+    return {word for _, _, word in _support_spans(text)}
 
 
 def carried(rule, statement, captions, placed, within, video):
@@ -237,23 +251,46 @@ def carried(rule, statement, captions, placed, within, video):
     n = rule.get("neighbour_lines", 1)
     lo, hi = captions.word_range(max(0, first - n), min(len(captions.starts), last + n + 1))
     lo, hi = max(lo, within[0]), min(hi, within[1])
-    said = [_number_or_word(captions.text[s:e]) for s, e, _ in captions.words[lo:hi]]
+    # Map whole support tokens to the existing caption-word indices. A comma-formatted number may
+    # cover two caption words; it must fit entirely inside the part, and counts as two for the cap.
+    starts = [s for s, _, _ in captions.words]
+    ends = [e for _, e, _ in captions.words]
+    spans = []
+    for s, e, word in _support_spans(captions.text):
+        first_word, end_word = bisect_right(ends, s), bisect_left(starts, e)
+        if lo <= first_word < end_word <= hi:
+            spans.append((s, e, word, first_word, end_word))
+    said = [word for _, _, word, _, _ in spans]
     most, best = rule.get("most_words", 25), None
-    for left in range(len(said)):
+    for left in range(len(spans)):
         seen = set()
-        for right in range(left, min(len(said), left + most)):
+        for right in range(left, len(spans)):
+            size = spans[right][4] - spans[left][3]
+            if size > most:
+                break
             if said[right] in wanted:
                 seen.add(said[right])
             if len(seen) == len(set(wanted)):
-                if best is None or right - left < best[1] - best[0]:
-                    best = (left, right)
+                if best is None or size < best[2]:
+                    best = (left, right, size)
                 break
     if best is None:
         return None, [word for word in wanted if word not in said]
-    left, right = best
-    while right - left + 1 < rule.get("least_words", 8) and (left > 0 or right < len(said) - 1):
-        left, right = max(0, left - 1), min(len(said) - 1, right + 1)
-    s, e = captions.words[lo + left][0], captions.words[lo + right][1]
+    first_span, last_span, _ = best
+    left, right = spans[first_span][3], spans[last_span][4] - 1
+    least = min(rule.get("least_words", 8), most)
+    while right - left + 1 < least and (left > lo or right < hi - 1):
+        if left > lo:
+            left -= 1
+        if right - left + 1 < least and right < hi - 1:
+            right += 1
+    s, e = captions.words[left][0], captions.words[right][1]
+    # Retain the raw edges of complete selected tokens (including a terminal percent sign).
+    for raw_start, raw_end, _, first_word, end_word in spans:
+        if first_word == left and end_word <= right + 1:
+            s = min(s, raw_start)
+        if end_word == right + 1 and first_word >= left:
+            e = max(e, raw_end)
     t, t_end = captions.seconds(s, e)
     return {"quote": captions.text[s:e], "t": t, "t_end": t_end, "match": placed["match"], "requoted": True}, []
 

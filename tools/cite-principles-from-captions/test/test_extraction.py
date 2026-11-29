@@ -70,7 +70,7 @@ class CarriedTest(unittest.TestCase):
     def test_a_number_said_nowhere_near_the_quote_sets_the_row_aside_with_the_missing_words(self):
         placed = self.placed("which changed everything for the brand")
         kept, missing = x.carried(CARRIED, "The brand grew 200x after the move.", self.captions, placed, self.everything, self.video)
-        self.assertEqual((kept, missing), (None, ["200"]))
+        self.assertEqual((kept, missing), (None, ["200x"]))
 
     def test_a_capital_that_starts_a_sentence_is_not_a_name(self):
         self.assertEqual(x.content_words(CARRIED, "Move early. Then Porto helps, says Ana."), ["porto", "ana"])
