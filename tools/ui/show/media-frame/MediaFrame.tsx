@@ -285,6 +285,8 @@ export function MediaFrame({
       </div>
     );
   }
+  /* The caller's transform styles the <img> as it styles a <video> (keepAspectRatio: false gives a cover fill). */
+  const imgStyle: React.CSSProperties = { ...(transform ? transformToStyle(transform) : {}), ...(imgFilter ? { filter: imgFilter } : {}) };
   return (
     <div className={cn(shell, className)}>
       <img
@@ -292,7 +294,7 @@ export function MediaFrame({
         alt={label}
         className={media}
         draggable={false}
-        style={imgFilter ? { filter: imgFilter } : undefined}
+        style={Object.keys(imgStyle).length ? imgStyle : undefined}
       />
     </div>
   );

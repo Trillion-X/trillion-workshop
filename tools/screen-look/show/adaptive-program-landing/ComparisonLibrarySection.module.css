@@ -255,7 +255,7 @@
   cursor: pointer;
   display: grid;
   gap: 10px;
-  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr);
   padding: 8px;
   text-align: left;
   transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
@@ -294,12 +294,13 @@
   user-select: none;
 }
 
-.itemThumb {
+/* A row's picture is a small rounded 16:10 window the still fills (cover, no bars), centred against the row's words, with no edge.
+   Its height comes from its width and ratio, never from the row: the row selector outranks the media frame's fill height (h-full). */
+.libraryItem .itemThumb {
+  align-self: center;
   aspect-ratio: 16 / 10;
-  background-position: center;
-  background-size: cover;
   border-radius: 7px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
+  height: auto;
 }
 
 .itemCopy {

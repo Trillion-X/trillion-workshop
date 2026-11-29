@@ -93,7 +93,7 @@ export function View({ intro, introHighlight, tabs, entries, selectedTab, select
           <Text as="div" aria-label={listLabel} className={styles.libraryList}>
             {shelf.map(entry => (
               <Button key={entry.id} variant="ghost" className={styles.libraryItem} aria-pressed={entry.id === chosen?.id} data-active={entry.id === chosen?.id ? 'true' : 'false'} data-library-entry={entry.id} onClick={() => onSelectEntry?.(entry.id)}>
-                {entry.still ? <MediaFrame url={entry.still} mediaType="image/jpeg" label="" className={styles.itemThumb} fill /> : null}
+                {entry.still ? <MediaFrame url={entry.still} mediaType="image/jpeg" label="" className={styles.itemThumb} fill transform={{ keepAspectRatio: false }} /> : null}
                 <Text as="span" className={styles.itemCopy}>
                   <Text as="strong">{entry.title}</Text>
                   {entry.meta ? <Text as="span">{entry.meta}</Text> : null}

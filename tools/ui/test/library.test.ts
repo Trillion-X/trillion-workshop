@@ -49,3 +49,9 @@ test('the chosen entry draws a shade under its title', async () => {
   const html = await renderAView(entry, { tabs, entries });
   assert.match(html, /previewShade/);
 });
+
+// A side-list row's still fills its small frame (cover), so it is never letterboxed with bars.
+test('a list row still covers its frame', async () => {
+  const html = await renderAView(entry, { tabs, entries });
+  assert.match(html, /<img src="\/e2\.jpg"[^>]*style="object-fit:cover"/);
+});
