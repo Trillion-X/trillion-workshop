@@ -97,6 +97,14 @@ test('the self-driving screen draws the intro of the page it is given from plain
   assert.doesNotMatch(html, /Go on/);
 });
 
+test('a notice from the site is drawn on the intro as its error line, and the intro can still be started', async () => {
+  const screen = new URL('../show/FormPageScreen.tsx', import.meta.url).pathname;
+  const html = await renderAView(screen, { page: 'assessment', title: 'Assessment', words, questions: 3, notice: 'The sign-in did not answer. Try again in a minute.' });
+  assert.match(html, /role="alert"[^>]*>The sign-in did not answer\. Try again in a minute\./);
+  assert.match(html, /<button[^>]*>Begin</);
+  assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>Begin</);
+});
+
 test('a rating question (a 1 to 10 scale) draws a number box bounded by its range, not a text box, and the check takes a number in range', async () => {
   const rating = { questionId: 'q1', questionTypeId: 'rating', min: 1, max: 10 };
   const html = await renderAView(entry, { screen: question({ question: rating }), info, answer: '7' });

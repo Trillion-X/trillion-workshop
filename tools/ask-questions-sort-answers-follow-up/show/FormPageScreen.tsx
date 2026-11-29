@@ -18,7 +18,9 @@
 //      `error` when it is not; a database or network failure shows the page's `words.failed`, never its own text.
 //   3. The sitting's id is kept in this browser under a key made from the page name, so a page opened again goes on where it
 //      was; a sitting that is already kept is let go of.
-//   4. Props are plain JSON: `page`, `title`, `words`, `questions`, `keep_on`, `signed_in`, `api_base`. A step drawn after another
+//   4. Props are plain JSON: `page`, `title`, `words`, `questions`, `keep_on`, `signed_in`, `notice`, `api_base`. `notice` is a
+//      line the site draws as the page's first error (a check it made before drawing failed, such as its sign-in not answering):
+//      the intro is still drawn and can be started. A step drawn after another
 //      opens at the top of the page (./step-pieces.ts useStepOpensAtTop); the first step stays where the page put it.
 //   5. Only a step that needs the server's fact waits: the question after one that depends on earlier answers, and the result. It
 //      waits inside the Next button (its loading mark), the question still drawn. An answer the step tool refuses takes the visitor
@@ -47,10 +49,12 @@ export type FormPageScreenProps = {
   /** The site whose sign-in keeps a visitor's answers. */
   keep_on?: string | null;
   signed_in?: boolean;
+  /** A line shown on the first screen as its error, when the site could not finish a check before drawing (see invariant 4). */
+  notice?: string | null;
   api_base?: string;
 };
 
-export function View({ page, title = null, words, questions, keep_on = null, signed_in = false, api_base = '/target' }: FormPageScreenProps) {
+export function View({ page, title = null, words, questions, keep_on = null, signed_in = false, notice = null, api_base = '/target' }: FormPageScreenProps) {
   const failed = words.failed ?? '';
   const info: PageInfo = { title, words, questions, keep_on, signed_in };
   const sittingKey = `form-page:${page}:sitting`;
@@ -59,7 +63,7 @@ export function View({ page, title = null, words, questions, keep_on = null, sig
   useStepOpensAtTop(screen.kind === 'question' ? `question:${screen.next.position}` : screen.kind);
   const [answer, setAnswer] = useState<Answer>(null);
   const [email, setEmail] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(notice ?? '');
   const [sending, setSending] = useState(false);
   const [answers, setAnswers] = useState<Reviewed[]>([]);
   // The furthest step reached, by the pieces: the intro is 0, a question its place, then the review and the result.
