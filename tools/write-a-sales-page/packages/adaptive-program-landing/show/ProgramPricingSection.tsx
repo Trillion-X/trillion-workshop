@@ -369,7 +369,7 @@ function OfferCard({ offerId, copy, card, idSuffix, flatSurfaces }: {
       {next == null ? (
         <div className="grid gap-3" role="alert">
           <p className="m-0 text-[15px] leading-[1.5]">Live pricing for this offer is unavailable right now.</p>
-          <Button onClick={() => window.location.reload()} size="md" type="button" variant="primary">
+          <Button fullWidth onClick={() => window.location.reload()} size="lg" type="button" variant="primary">
             Try again
           </Button>
         </div>
@@ -380,11 +380,11 @@ function OfferCard({ offerId, copy, card, idSuffix, flatSurfaces }: {
           <Button
             aria-controls={showMoreAmounts ? `program-pricing-more-amounts-${offerId.replace(/[^a-zA-Z0-9]+/g, '-')}${idSuffix}` : undefined}
             aria-expanded={showMoreAmounts}
-            className="program-pricing-more-toggle"
+            fullWidth
             onClick={toggleMoreAmounts}
-            size="md"
+            size="lg"
             type="button"
-            variant="ghost"
+            variant="secondary"
           >
             {showMoreAmounts ? 'Hide other amounts' : 'Want to contribute more?'}
           </Button>
@@ -462,7 +462,7 @@ function OfferCard({ offerId, copy, card, idSuffix, flatSurfaces }: {
       {next?.kind === 'voluntary' ? payButton : null}
       {next?.kind === 'checkout' ? payButton : null}
       {next?.kind === 'booking' && beforeBooking ? <BeforeBookingForm action={beforeBooking} label={copy.ctaLabel ?? 'Book a call'} /> : null}
-      {next?.kind === 'booking' && !beforeBooking ? <Button href={next.bookingUrl} size="lg" variant="primary">{copy.ctaLabel ?? 'Book a call'}</Button> : null}
+      {next?.kind === 'booking' && !beforeBooking ? <Button fullWidth href={next.bookingUrl} size="lg" variant="primary">{copy.ctaLabel ?? 'Book a call'}</Button> : null}
       {checkoutError ? (
         <p className="m-0 rounded-xl border border-red-700/25 bg-red-50 p-3 text-[15px] leading-[1.5] text-red-800" role="alert">
           {checkoutError}

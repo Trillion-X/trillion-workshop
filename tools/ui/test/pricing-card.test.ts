@@ -136,3 +136,17 @@ test('a plan with no button words of its own uses the card\'s', async () => {
   assert.ok(html.includes('Checkout - $99/month'));
   assert.ok(html.includes('$5'));
 });
+
+// Every action button in the card spans its full width at one height: the toggle that opens the amounts is as wide and as tall as Checkout.
+test('the toggle that opens the amounts is as wide and as tall as Checkout', async () => {
+  const more = { toggle: 'Want to contribute more?', field: 'amountCents', options: [{ cents: 9900, label: '$99' }] };
+  const html = await renderAView(card, { ...offer, more });
+  const classOf = (pattern: RegExp) => (html.match(pattern)?.[0].match(/class="([^"]*)"/)?.[1] ?? '').split(/\s+/);
+  const toggle = classOf(/<button[^>]*aria-expanded="false"[^>]*>/);
+  const checkout = classOf(/<button[^>]*data-pricing-cta[^>]*>/);
+  for (const part of ['w-full', 'h-[var(--button-height-lg,2.75rem)]']) {
+    assert.ok(checkout.includes(part), `Checkout has ${part}`);
+    assert.ok(toggle.includes(part), `the toggle has ${part}`);
+  }
+  assert.ok(!toggle.includes('justify-self-center'));
+});

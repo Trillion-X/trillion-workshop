@@ -114,9 +114,12 @@ export type PricingCardProps = {
   repeatCta?: boolean;
 };
 
+/** Every action button in the card (Checkout, the toggle that opens the amounts) spans the card's full width at one height. */
+const ACTION = { size: 'lg', fullWidth: true } as const;
+
 function Cta({ cta, onCheckout, pending, posts }: Pick<PricingCardProps, 'cta' | 'onCheckout' | 'pending'> & { posts: boolean }) {
   return (
-    <Button variant="primary" size="lg" fullWidth href={cta.href} disabled={pending} type={posts && !cta.href ? 'submit' : undefined} onClick={cta.href || posts ? undefined : onCheckout} data-pricing-cta>
+    <Button variant="primary" {...ACTION} href={cta.href} disabled={pending} type={posts && !cta.href ? 'submit' : undefined} onClick={cta.href || posts ? undefined : onCheckout} data-pricing-cta>
       {cta.label}
     </Button>
   );
@@ -171,7 +174,7 @@ export function View(props: PricingCardProps) {
         {more ? (
           <>
             {more.line ? <Text as="p" style={CARD_LINE} data-pricing-more>{more.line}</Text> : null}
-            <Button type="button" variant="secondary" size="md" className="justify-self-center" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? more.hide ?? more.toggle : more.toggle}</Button>
+            <Button type="button" variant="secondary" {...ACTION} aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? more.hide ?? more.toggle : more.toggle}</Button>
             {open ? (
               <Container layout="vertical" gap="sm" width="full" role="group" aria-label={more.legend}>
                 {more.legend ? <Text as="p" weight="medium" color="strong">{more.legend}</Text> : null}
