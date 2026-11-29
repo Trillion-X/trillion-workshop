@@ -1,0 +1,44 @@
+{
+  "draft": true,
+  "drafted_from": "workflow:move-a-vault-to-another-computer rendered from its row",
+  "instructions": [
+    "Identify the source and destination with their owners.",
+    "Ask your AI to run workflow:move-a-vault-to-another-computer.",
+    "Read the verification and recovery evidence the run records."
+  ],
+  "lists": [],
+  "no_lists_because": "The workflow works through the owner's own database tools and writes no list of its own.",
+  "start_here": "Say to your AI: \"Run workflow:move-a-vault-to-another-computer for the vault on old-computer.example.test and the vault on new-computer.example.test.\"",
+  "tools": [
+    "tool:make-a-login-on-every-computer",
+    "tool:run-workflow-definition",
+    "tool:start-a-computer"
+  ],
+  "worked_examples": [
+    {
+      "ask": "Run workflow:move-a-vault-to-another-computer for the vault on old-computer.example.test and the vault on new-computer.example.test.",
+      "given": "The owners of both example computers authorized listing the names held in their vaults.",
+      "hands_back": "Example first-step answer: {\"found\":[{\"what\":\"The old vault holds catalog-read\",\"evidence\":\"The names-only readback lists catalog-read\"}],\"open\":[]}",
+      "mcp": {
+        "input": {
+          "input": {
+            "input": {
+              "row": "workflow:move-a-vault-to-another-computer"
+            },
+            "tool": "tool:run-workflow-definition"
+          },
+          "method": "tools:run"
+        },
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account"
+      },
+      "step": "list-both-vaults",
+      "title": "Move a vault to another computer",
+      "workflow": "workflow:move-a-vault-to-another-computer"
+    }
+  ],
+  "workflows": [
+    "workflow:move-a-vault-to-another-computer",
+    "workflow:change-a-held-database-password-for-every-holder"
+  ]
+}

@@ -1,0 +1,1466 @@
+{
+  "about": "workflow:move-a-vault-to-another-computer: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-29T20:20:40.759Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:move-a-vault-to-another-computer",
+        "label": "Move a vault to another computer",
+        "job": "Move a person's held keys from one computer's vault to another's with no value outside the two vaults: list and sort the names, make fresh what can be made fresh, carry the rest sealed to the new computer's receive key (secrets:seal-to, secrets:receive) from a list only the old computer's row writes, prove each by a real use there, plan the switch of unpinned calls as a row, and remove the old copies at switch-off.",
+        "produces": "Each needed key held on the new computer, proved by a real use, with its road and time recorded.",
+        "source": {},
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "list-both-vaults",
+              "kind": "always",
+              "to": "sort-each-name"
+            },
+            {
+              "from": "sort-each-name",
+              "kind": "always",
+              "to": "read-the-receive-key"
+            },
+            {
+              "from": "read-the-receive-key",
+              "kind": "always",
+              "to": "list-it-in-the-old-row"
+            },
+            {
+              "from": "list-it-in-the-old-row",
+              "kind": "always",
+              "to": "make-fresh-what-can-be"
+            },
+            {
+              "from": "make-fresh-what-can-be",
+              "kind": "always",
+              "to": "carry-each-name"
+            },
+            {
+              "from": "carry-each-name",
+              "kind": "always",
+              "to": "prove-each-by-a-real-use"
+            },
+            {
+              "from": "prove-each-by-a-real-use",
+              "kind": "always",
+              "to": "plan-the-switch-of-unpinned-calls"
+            },
+            {
+              "from": "plan-the-switch-of-unpinned-calls",
+              "kind": "always",
+              "to": "remove-at-switch-off"
+            },
+            {
+              "from": "remove-at-switch-off",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "Each list names the computer that answered (the answer's `computer`)",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Read the names on the computer the vault leaves and on the one it goes to: `{cli} op --pin <computer> secrets:names '{}'` for each. Names only.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "list-both-vaults",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List both vaults by name",
+                  "why": "A move starts from what each vault holds, read, not remembered."
+                },
+                "input": {
+                  "checks": [
+                    "Each list names the computer that answered (the answer's `computer`)",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Read the names on the computer the vault leaves and on the one it goes to: `{cli} op --pin <computer> secrets:names '{}'` for each. Names only.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-both-vaults",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "Each name has one group and the file:line or row that puts it there",
+                    "A dead name is never removed in this run",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Sort every name into: needed on the new computer (something that runs there uses it: its row's vault_readers, the tool rows whose wakes run there, account_stores); only for the old computer until it is switched off (its own carrier key, its share grants door-grant-/door-key-/door-used-, keys its own units read); kept, not moved (old databases kept until the person says go); dead (nothing names it, checked by grep across the tool source and both computer rows). For each needed name say fresh or carry: a database login is made fresh per computer (tool:make-a-login-on-every-computer), a value the vault can make is made there (secrets:put make), a key its service can rotate is rotated; only a value with no other road is carried. A unit's credentials come from the applier's vault at apply time and need no move. A login to a database that stays on the old computer (its Postgres stays there) is carried under its own name with seal-to, not made fresh on the new computer: a password made in the new computer's vault would have to reach that Postgres, a value leaving a vault again; a second role made on the old computer and carried would need a second held name that every reader of <db>-connection would have to learn. Shared only until the old computer is switched off, then rotate it with workflow:change-a-held-database-password-for-every-holder. Make a login fresh (secrets:put make pinned to the computer that holds it, read there through runs.vault_read) only where its role is made on that same computer or the database moves with it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "sort-each-name",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Sort each name",
+                  "when": "After 'List both vaults by name'.",
+                  "why": "Moving less is safer than moving well."
+                },
+                "input": {
+                  "checks": [
+                    "Each name has one group and the file:line or row that puts it there",
+                    "A dead name is never removed in this run",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Sort every name into: needed on the new computer (something that runs there uses it: its row's vault_readers, the tool rows whose wakes run there, account_stores); only for the old computer until it is switched off (its own carrier key, its share grants door-grant-/door-key-/door-used-, keys its own units read); kept, not moved (old databases kept until the person says go); dead (nothing names it, checked by grep across the tool source and both computer rows). For each needed name say fresh or carry: a database login is made fresh per computer (tool:make-a-login-on-every-computer), a value the vault can make is made there (secrets:put make), a key its service can rotate is rotated; only a value with no other road is carried. A unit's credentials come from the applier's vault at apply time and need no move. A login to a database that stays on the old computer (its Postgres stays there) is carried under its own name with seal-to, not made fresh on the new computer: a password made in the new computer's vault would have to reach that Postgres, a value leaving a vault again; a second role made on the old computer and carried would need a second held name that every reader of <db>-connection would have to learn. Shared only until the old computer is switched off, then rotate it with workflow:change-a-held-database-password-for-every-holder. Make a login fresh (secrets:put make pinned to the computer that holds it, read there through runs.vault_read) only where its role is made on that same computer or the database moves with it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "sort-each-name",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "The id is the one its start logs as computer-id",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "On the new computer: `{cli} op --pin <new> secrets:receiver '{}'` answers {computer, receive_key}. Its engine must hold the vault carry (trillion-rust src/secrets/carry.rs).",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "read-the-receive-key",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the new computer's receive key",
+                  "when": "After 'Sort each name'.",
+                  "why": "A value is sealed to the receive key, which is public."
+                },
+                "input": {
+                  "checks": [
+                    "The id is the one its start logs as computer-id",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "On the new computer: `{cli} op --pin <new> secrets:receiver '{}'` answers {computer, receive_key}. Its engine must hold the vault carry (trillion-rust src/secrets/carry.rs).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-receive-key",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "The old engine's config file lists exactly the computers the row lists",
+                    "The apply recorded its Workshop commit",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Read the old computer's receive key too (secrets:receiver pinned there). Add the new computer's {computer, receive_key} to the old computer's engine unit settings.vault_seals_to, and the old computer's to the new one's settings.vault_receives_from, in their record:computer rows, and apply each with tool:start-a-computer (apply-a-computer-row.mjs). Never edit a config on the box.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "list-it-in-the-old-row",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List each computer in the other's row",
+                  "when": "After 'Read the new computer's receive key'.",
+                  "why": "Only the computer's own install decides where its vault may seal to, so no door caller can redirect a value."
+                },
+                "input": {
+                  "checks": [
+                    "The old engine's config file lists exactly the computers the row lists",
+                    "The apply recorded its Workshop commit",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Read the old computer's receive key too (secrets:receiver pinned there). Add the new computer's {computer, receive_key} to the old computer's engine unit settings.vault_seals_to, and the old computer's to the new one's settings.vault_receives_from, in their record:computer rows, and apply each with tool:start-a-computer (apply-a-computer-row.mjs). Never edit a config on the box.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-it-in-the-old-row",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "A rotated key's old value is revoked at its service only after the new one is proved",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "For each needed name marked fresh: make it on the new computer (a database login, a made value, a rotated service key), read the name back there, and prove it by a real use from a tool pinned to the new computer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "make-fresh-what-can-be",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make fresh what can be made fresh",
+                  "when": "After 'List each computer in the other's row'.",
+                  "why": "A new value never has to travel."
+                },
+                "input": {
+                  "checks": [
+                    "A rotated key's old value is revoked at its service only after the new one is proved",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "For each needed name marked fresh: make it on the new computer (a database login, a made value, a rotated service key), read the name back there, and prove it by a real use from a tool pinned to the new computer.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-fresh-what-can-be",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "The receive answer names the name, the old computer and the hosts",
+                    "already_held true is a retry, never a different value",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "For each needed name marked carry: `{cli} op --pin <old> secrets:seal-to '{\"name\":N,\"computer\":<new id>}'` answers {sealed}, a document only the new computer opens; hand it to `{cli} op --pin <new> secrets:receive '{\"sealed\":...}'`, which keeps it create-only with its hosts. A program does the handing, never a person typing it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "carry-each-name",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Carry each remaining name",
+                  "when": "After 'Make fresh what can be made fresh'.",
+                  "why": "The sealed document holds no value any reader can open."
+                },
+                "input": {
+                  "checks": [
+                    "The receive answer names the name, the old computer and the hosts",
+                    "already_held true is a retry, never a different value",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "For each needed name marked carry: `{cli} op --pin <old> secrets:seal-to '{\"name\":N,\"computer\":<new id>}'` answers {sealed}, a document only the new computer opens; hand it to `{cli} op --pin <new> secrets:receive '{\"sealed\":...}'`, which keeps it create-only with its hosts. A program does the handing, never a person typing it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "carry-each-name",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "One real use per name, or the name stays open",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Run a tool that reads each moved name, pinned to the new computer, and keep its answer and time. A read of the name list is not a proof.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "prove-each-by-a-real-use",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Prove each by a real use",
+                  "when": "After 'Carry each remaining name'.",
+                  "why": "A held name that no tool can use is not moved."
+                },
+                "input": {
+                  "checks": [
+                    "One real use per name, or the name stays open",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Run a tool that reads each moved name, pinned to the new computer, and keep its answer and time. A read of the name list is not a proof.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "prove-each-by-a-real-use",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "Nothing is flipped in this step",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Unpinned calls are ranked at the meeting point by the gateway row's meeting.rank (pins, then answer time, trillion-rust src/tool_runs/reach.rs) among computers that hold the call's doors; vault and wake-list calls are refused unpinned. Say what moves calls to the new computer (the old one switched off, or its row no longer carried) as a row change through its owner, and tell the lead before it changes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "plan-the-switch-of-unpinned-calls",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Plan the switch of unpinned calls",
+                  "when": "After 'Prove each by a real use'.",
+                  "why": "A switch is a row, changed by its owner."
+                },
+                "input": {
+                  "checks": [
+                    "Nothing is flipped in this step",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Unpinned calls are ranked at the meeting point by the gateway row's meeting.rank (pins, then answer time, trillion-rust src/tool_runs/reach.rs) among computers that hold the call's doors; vault and wake-list calls are refused unpinned. Say what moves calls to the new computer (the old one switched off, or its row no longer carried) as a row change through its owner, and tell the lead before it changes.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "plan-the-switch-of-unpinned-calls",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "A name is removed only after its proof on the new computer",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "When the old computer is switched off, remove each carried name there (secrets:remove) and revoke at its service any key that was copied rather than made fresh, once the new one is proved.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "remove-at-switch-off",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Remove the old copies at switch-off",
+                  "when": "After 'Plan the switch of unpinned calls'.",
+                  "why": "A copy left behind is a second place a key can leak from."
+                },
+                "input": {
+                  "checks": [
+                    "A name is removed only after its proof on the new computer",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "When the old computer gives up a name another computer keeps (switched off, or no longer the name's home), remove it there in one write that says where it lives on: `{cli} op --pin <old> secrets:remove '{\"name\":N,\"kept_on\":[<the computer that keeps it>]}'` (trillion-rust secrets.rs remove_kept_on): the value goes and the old computer's secret row secret-row-N keeps it on that computer, so a call there is refused naming that computer (tools_tool_credential_needs_computer) and the shell door sends an unpinned call on to it once, never refused as not held. An engine that refuses kept_on (original_input_refused, before the build that carries remove_kept_on) removed nothing: put the row first (secrets:put {name: secret-row-N, value: {\"copies\":[<that computer>]} as text}), then the plain remove. Prove it with one unpinned call from the old computer that names N and is answered by the computer that keeps it. Never a plain remove of a name another computer still keeps. Then revoke at its service any key that was copied rather than made fresh, once the new one is proved.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "remove-at-switch-off",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    "A hand change is turned into a step or a row, not only a note",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Record each name's group, road (fresh, carried, stays, dead), proof and time, and anything that needed a hand change, as rows the next run reads.",
+                  "flags": [
+                    "public"
+                  ],
+                  "if_missing": "When a step needs what only the person holds (a dashboard sign-in, a payment), put it in open with exactly what is needed and stop before changing anything.",
+                  "part_of": [
+                    "workflow:move-a-vault-to-another-computer"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found",
+                  "when": "After 'Remove the old copies at switch-off'.",
+                  "why": "The next vault move should not rediscover what this one learned."
+                },
+                "input": {
+                  "checks": [
+                    "A hand change is turned into a step or a row, not only a note",
+                    "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
+                    "Every time is in the person's local time zone"
+                  ],
+                  "do": "Record each name's group, road (fresh, carried, stays, dead), proof and time, and anything that needed a hand change, as rows the next run reads.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
