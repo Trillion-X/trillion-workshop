@@ -4,7 +4,7 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { BUILD_SCRIPT_FILES } from '../build/compiled-modules.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -127,6 +127,64 @@ async function waitFor(check, message) {
     await delay(10);
   }
 }
+
+test('primary build qualification checks the dependency closure, not unrelated native peers', async () => {
+  const f = fixture();
+  const engine = join(f.sandbox, 'trillion-rust'), needed = join(engine, 'crates/needed');
+  const git = (...args) => execFileSync('git', ['-C', engine, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  try {
+    mkdirSync(join(needed, 'src'), { recursive: true });
+    mkdirSync(join(engine, 'crates/native/src'), { recursive: true });
+    mkdirSync(join(engine, '.cargo'));
+    writeFileSync(join(needed, 'Cargo.toml'), '[package]\nname = "needed"\nversion = "0.1.0"\n');
+    writeFileSync(join(needed, 'src/lib.rs'), '// dependency bytes\n');
+    writeFileSync(join(needed, '.gitignore'), 'ignored-input.rs\n');
+    writeFileSync(join(engine, 'crates/native/src/lib.rs'), '// unrelated native bytes\n');
+    writeFileSync(join(engine, 'crates/Cargo.toml'), '[workspace]\nmembers = ["needed", "native"]\n');
+    writeFileSync(join(engine, 'crates/Cargo.lock'), 'version = 4\n\n[[package]]\nname = "needed"\nversion = "0.1.0"\n');
+    writeFileSync(join(engine, '.cargo/config.toml'), '[build]\njobs = 2\n');
+    git('init', '-b', 'main');
+    git('config', 'user.name', 'Module fixture'); git('config', 'user.email', 'module@example.invalid');
+    git('add', '.'); git('commit', '-m', 'synthetic module source closure');
+    const commit = git('rev-parse', 'HEAD');
+    const fingerprint = async (strict = true) => {
+      const code = `import{crateSourceFingerprint}from'./${BUILD}/compiled-modules.mjs';console.log(await crateSourceFingerprint(
+        ['../../trillion-rust/crates/needed'],[],{'../../trillion-rust/crates':${JSON.stringify(commit)}},{verifyWorkingTree:${strict}}));`;
+      return f.run(['--input-type=module', '-e', code]).ended;
+    };
+    const clean = await fingerprint(); assert.equal(clean.code, 0, clean.output);
+    writeFileSync(join(engine, 'crates/native/src/lib.rs'), '// live native peer, outside this dependency closure\n');
+    writeFileSync(join(engine, 'crates/.DS_Store'), 'unrelated metadata');
+    const outside = await fingerprint(); assert.equal(outside.code, 0, outside.output); assert.equal(outside.output, clean.output);
+
+    writeFileSync(join(needed, 'src/lib.rs'), '// unqualified dependency bytes\n');
+    // A committed-source identity alone still matches: it is insufficient to qualify what Cargo actually reads.
+    const projection = await fingerprint(false); assert.equal(projection.code, 0, projection.output); assert.equal(projection.output, clean.output);
+    const changed = await fingerprint(); assert.notEqual(changed.code, 0); assert.match(changed.output, /input differs from recorded commit/);
+    writeFileSync(join(needed, 'src/lib.rs'), '// dependency bytes\n');
+
+    for (const name of ['untracked.rs', 'ignored-input.rs']) {
+      const file = join(needed, name); writeFileSync(file, '// extra input\n');
+      const added = await fingerprint(); assert.notEqual(added.code, 0); assert.match(added.output, /input file set differs/);
+      rmSync(file);
+    }
+    for (const [file, bytes] of [
+      [join(engine, 'crates/Cargo.toml'), '[workspace]\nmembers = ["needed", "native"]\n# changed workspace input\n'],
+      [join(engine, 'crates/Cargo.lock'), 'version = 4\n# changed lock input\n'],
+      [join(engine, '.cargo/config.toml'), '[build]\nrustflags = ["--cfg", "different"]\n'],
+    ]) {
+      const prior = readFileSync(file); writeFileSync(file, bytes);
+      const refused = await fingerprint(); assert.notEqual(refused.code, 0); assert.match(refused.output, /differs from recorded commit/);
+      writeFileSync(file, prior);
+    }
+    const config = join(engine, 'crates/rust-toolchain.toml'); writeFileSync(config, '[toolchain]\nchannel = "different"\n');
+    const newConfiguration = await fingerprint(); assert.notEqual(newConfiguration.code, 0); assert.match(newConfiguration.output, /Uncommitted compiled-module configuration/);
+    rmSync(config);
+    const restored = await fingerprint(); assert.equal(restored.code, 0, restored.output); assert.equal(restored.output, clean.output);
+    assert.equal(f.log().length, 0, 'source qualification never dispatches a compiler or creates module output');
+    assert.equal(existsSync(f.built), false);
+  } finally { await f.done(); }
+});
 
 test('ordinary prepare holds one published generation while a producer waits to replace it', async () => {
   const f = fixture();
