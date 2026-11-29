@@ -9,20 +9,23 @@ const props = JSON.parse(JSON.stringify({
   questions: [{ position: 0, prompt: 'What is your goal?', required: true }, { position: 1, prompt: 'Anything else?', required: false }],
 }));
 
-test('the server draws the first step: the email, with the plain words and a continue button', async () => {
+test('the server draws the first step: the welcome, which says the answers are saved and how to go on later, with Start', async () => {
   const html = await renderAView(entry, props);
-  assert.match(html, /Start with your email/);
-  assert.match(html, /Your email/);
-  assert.match(html, /name="email"/);
-  assert.match(html, />Continue</);
+  assert.match(html, /Welcome to your booking/);
+  assert.match(html, /You answer 2 questions/);
+  assert.match(html, /saved the moment you press Next/);
+  assert.match(html, /type the same email/);
+  assert.match(html, />Start</);
+  assert.doesNotMatch(html, /name="email"/);
+  assert.doesNotMatch(html, />Back</, 'the welcome is the first step: nothing to go back to');
   assert.doesNotMatch(html, /<script/);
 });
 
 test('words given by the page replace the defaults', async () => {
-  const html = await renderAView(entry, { ...props, words: { email_title: 'Tell us where to write', continue: 'Go on' } });
-  assert.match(html, /Tell us where to write/);
+  const html = await renderAView(entry, { ...props, words: { welcome_title: 'Hello there', start: 'Go on' } });
+  assert.match(html, /Hello there/);
   assert.match(html, />Go on</);
-  assert.doesNotMatch(html, /Start with your email/);
+  assert.doesNotMatch(html, /Welcome to your booking/);
 });
 
 const pageRow = { slug: 'application', title: 'Program application', duration_minutes: 30, timezone: 'America/Chicago', windows: [{ days: [1] }], horizon_days: 14, min_notice_minutes: 60, form_id: 'f1' };

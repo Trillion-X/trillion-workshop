@@ -69,15 +69,17 @@ test('an answer that names its question is kept for it; the same answer sent aga
   assert.equal((await kept(db, started.attemptId)).length, 1);
 });
 
-test('an answer for a question the sitting is not waiting at is refused unless it repeats the one kept; it is never kept for another question', async () => {
+test('an answer for a question the sitting is not waiting at replaces the one kept for that question, and is refused for a question not reached; it is never kept for another question', async () => {
   const { db, store, ids } = await freshDb();
   const started = await startSitting(store, { slug: 'check' }, clock(ids));
   await answerFormQuestion(store, { attemptId: started.attemptId, value: '12', questionId: 'hours' });
-  // A different value for a question already kept, a question not reached yet and a question the form does not have.
-  await assert.rejects(answerFormQuestion(store, { attemptId: started.attemptId, value: '30', questionId: 'hours' }), /out of order/);
+  // A different value for a question already kept replaces it in place (the person went back); the sitting still waits at 'ready'.
+  const again = await answerFormQuestion(store, { attemptId: started.attemptId, value: '30', questionId: 'hours' });
+  assert.equal(again.next?.key, 'question:1');
+  // A question not reached yet and a question the form does not have are refused.
   await assert.rejects(answerFormQuestion(store, { attemptId: started.attemptId, value: { picked: ['no'] }, questionId: 'why' }), /out of order/);
   await assert.rejects(answerFormQuestion(store, { attemptId: started.attemptId, value: 'x', questionId: 'nothing' }), /out of order/);
-  assert.deepEqual((await kept(db, started.attemptId)).map(row => [row.question, row.value]), [['hours', 12]]);
+  assert.deepEqual((await kept(db, started.attemptId)).map(row => [row.question, row.value]), [['hours', 30]]);
 });
 
 test('answers sent together are kept one after the other; the first refused ends the call and the ones before it stay kept', async () => {

@@ -19,6 +19,9 @@
 //   2. `opensAtTop(before, now)` is true only when a step was drawn before and the step now drawn is another one.
 //   3. `useStepOpensAtTop(stepKey)` is the one place a page's host takes the page to the top: after it is mounted, in an effect,
 //      never while it renders.
+//   4. `runsOf(count)` names the steps each piece stands for ({ first, last }), in the same runs `piecesOf` draws: one step per
+//      piece up to `MAX_PIECES`, equal runs past it. A piece can be gone back to when the first step of its run has been
+//      reached (`first <= reached`): the person may go back to any step and forward again only as far as they have answered.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { useEffect, useRef } from 'react';
@@ -43,6 +46,13 @@ export function piecesOf(at: number, count: number): Piece[] {
   }
   const state = progressState(Math.min(Math.max(at, 0), count - 1), count);
   return segmentFills(state).map((filled, index) => (at >= count || (filled && index < state.index) ? 'done' : index === state.index ? 'current' : 'ahead'));
+}
+
+/** The steps each piece stands for, piece by piece, in the runs `piecesOf` draws (see invariant 4). */
+export function runsOf(count: number): { first: number; last: number }[] {
+  if (count <= 0) return [];
+  if (count <= MAX_PIECES) return Array.from({ length: count }, (_, step) => ({ first: step, last: step }));
+  return Array.from({ length: MAX_PIECES }, (_, piece) => ({ first: Math.floor((piece * count) / MAX_PIECES), last: Math.floor(((piece + 1) * count) / MAX_PIECES) - 1 }));
 }
 
 /** Whether a newly drawn step opens at the top of the page (see invariant 2). */

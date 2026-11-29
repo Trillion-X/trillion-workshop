@@ -54,15 +54,18 @@ test('the email opens the booking and hands over the questions with how each ans
   assert.equal(questions[1]!.check.coerce, 'number');
 });
 
-test('answers that name their question are kept in order; sent again they are kept once, and one out of order is refused', async () => {
+test('answers that name their question are kept in order; sent again they are kept once; an answered question takes a new answer in its place; one not reached is refused', async () => {
   const { db, store, clock } = await freshDb();
   const { attemptId } = await startBooking(store, { slug: SLUG, email: EMAIL }, clock);
+  await assert.rejects(answerBookingQuestion(store, { attemptId, value: '3', questionId: 'hours' }, clock), /out of order/);
   const both = await answerBookingQuestion(store, { attemptId, answers: [{ questionId: 'goal', value: 'Win my league.' }, { questionId: 'hours', value: '' }] }, clock);
   assert.equal(both.next?.key, 'slot');
   assert.deepEqual(await answerBookingQuestion(store, { attemptId, value: 'Win my league.', questionId: 'goal' }, clock), { answered: 'goal', next: both.next });
-  await assert.rejects(answerBookingQuestion(store, { attemptId, value: 'Something else.', questionId: 'goal' }, clock), /out of order/);
-  const kept = (await db.query("SELECT value ->> 'questionId' AS question FROM form_rows WHERE type = 'answer-fact' ORDER BY 1")).rows.map((row: any) => row.question);
-  assert.deepEqual(kept, ['goal', 'hours']);
+  // The person went back (or edited it from the review): the new answer replaces the old one, and the booking stays at its time.
+  assert.deepEqual(await answerBookingQuestion(store, { attemptId, value: 'Something else.', questionId: 'goal' }, clock), { answered: 'goal', next: both.next });
+  await assert.rejects(answerBookingQuestion(store, { attemptId, value: 'many', questionId: 'hours' }, clock), /valid value/);
+  const kept = (await db.query("SELECT value ->> 'questionId' AS question, value ->> 'value' AS answer FROM form_rows WHERE type = 'answer-fact' ORDER BY 1")).rows.map((row: any) => [row.question, row.answer]);
+  assert.deepEqual(kept, [['goal', 'Something else.'], ['hours', '']]);
 });
 
 test('a time taken since the times were read is refused with the tool\'s words, kept as chosen by no one, and the times are read again', async () => {

@@ -33,17 +33,33 @@ test('a question shows its place, its prompt, and Next waits for a required answ
   assert.match(typed, /value="Ten years"/);
 });
 
-test('an optional question offers Skip and its optional help', async () => {
+test('a question has Back on the left and Next on the right; an optional one offers Skip beside Next and no small help line', async () => {
   const html = await renderAView(entry, { screen: question({ required: false }), info });
-  assert.match(html, /Skip/);
-  assert.match(html, /You may skip this\./);
+  assert.match(html, /data-step-actions[\s\S]*>Back<[\s\S]*>Skip<[\s\S]*>Next</);
+  assert.doesNotMatch(html, /You may skip this\./);
+  assert.doesNotMatch(html, /Your answer</, 'the question is the heading; the field label is for a screen reader only');
+  assert.match(html, /class="sr-only"[^>]*>How long have you played\?</);
 });
 
-test('a picks question draws its options with the one-or-many help', async () => {
-  const html = await renderAView(entry, { screen: question({ question: { questionId: 'q1', questionTypeId: 'picks', multiple: true, options: [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }] } }), info });
-  assert.match(html, /Alpha/);
-  assert.match(html, /Beta/);
-  assert.match(html, /Pick all that fit\./);
+test('a pick-several question says so under its heading in the body size; a pick-one question says nothing', async () => {
+  const many = await renderAView(entry, { screen: question({ question: { questionId: 'q1', questionTypeId: 'picks', multiple: true, options: [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }] } }), info });
+  assert.match(many, /Alpha/);
+  assert.match(many, /Beta/);
+  assert.match(many, /<h1[^>]*>How long have you played\?<\/h1><p[^>]*>Pick all that fit\.<\/p>/);
+  const one = await renderAView(entry, { screen: question({ question: { questionId: 'q1', questionTypeId: 'picks', options: [{ value: 'a', label: 'Alpha' }] } }), info });
+  assert.doesNotMatch(one, /Pick one\./);
+});
+
+test('the review lists every answer in words with Edit, and goes on to the result', async () => {
+  const answers = [
+    { next: { key: 'q0', kind: 'question', position: 0, prompt: 'Surface?', question: { questionId: 'q0', questionTypeId: 'picks', options: [{ value: 'clay', label: 'Clay' }] } }, value: { picked: ['clay'] } },
+    { next: { key: 'q1', kind: 'question', position: 1, prompt: 'Anything else?', question: { questionId: 'q1', questionTypeId: 'text' } }, value: '' },
+  ];
+  const html = await renderAView(entry, { screen: { kind: 'review' }, info, answers, reached: 4 });
+  assert.match(html, /Check your answers/);
+  assert.match(html, /Surface\?[\s\S]*Clay[\s\S]*aria-label="Edit: Surface\?"/);
+  assert.match(html, /Anything else\?[\s\S]*Skipped/);
+  assert.match(html, />Back<[\s\S]*>See my result</);
 });
 
 test('a visitor\'s result asks for an email to keep the answers; a kept result links to where they are kept', async () => {
@@ -113,7 +129,7 @@ test('a choice draws its answers and answers the one picked as its value, which 
   const html = await renderAView(entry, { screen: question({ question: choice }), info, answer: 'clay' });
   assert.match(html, /Clay/);
   assert.match(html, /Grass/);
-  assert.match(html, /Pick one\./);
+  assert.doesNotMatch(html, /Pick one\./);
   assert.doesNotMatch(html, /<textarea/);
   const { checkAnswers } = await import('../do-work/check-answers.mjs');
   assert.equal(checkAnswers({ questions: [{ questionId: 'q1', questionTypeId: 'choice', label: 'Surface', required: true }], answers: { q1: 'clay' } }).all_valid, true);

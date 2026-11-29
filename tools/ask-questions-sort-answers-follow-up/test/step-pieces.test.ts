@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderAView } from '../../compare-two-movements-side-by-side/tests/render-a-view.ts';
-import { MAX_PIECES, opensAtTop, piecesOf } from '../show/step-pieces.ts';
+import { MAX_PIECES, opensAtTop, piecesOf, runsOf } from '../show/step-pieces.ts';
 
 const piecesIn = (html: string) => [...html.matchAll(/data-step-piece="(\w+)"/g)].map(match => match[1][0]).join('');
 
@@ -53,6 +53,16 @@ test('past 30 steps a piece is done when every step in its run is done, current 
   assert.equal(piecesOf(0, 124)[0], 'current');
 });
 
+test('each piece names the steps it stands for: one each up to 30, equal runs past it that cover every step once', () => {
+  assert.deepEqual(runsOf(3), [{ first: 0, last: 0 }, { first: 1, last: 1 }, { first: 2, last: 2 }]);
+  const long = runsOf(125);
+  assert.equal(long.length, MAX_PIECES);
+  assert.equal(long[0].first, 0);
+  assert.equal(long.at(-1)?.last, 124);
+  for (let index = 1; index < long.length; index += 1) assert.equal(long[index].first, long[index - 1].last + 1);
+  assert.deepEqual(runsOf(0), []);
+});
+
 test('a new step opens at the top of the page; the first step and the same step again do not move it', () => {
   assert.equal(opensAtTop(null, 'email'), false);
   assert.equal(opensAtTop('email', 'question:0'), true);
@@ -64,19 +74,21 @@ test('a new step opens at the top of the page; the first step and the same step 
 const words = { intro_title: 'Find your level', intro_lead: '{count} short questions.', start: 'Begin', question_of: 'Question {number} of {count}', answer_label: 'Your answer', next: 'Next', result_title: 'Your result' };
 const info = { title: 'Assessment', words, questions: 3, keep_on: null, signed_in: false };
 
-test('the form page draws its progress as pieces: the intro, each question, the result', async () => {
+test('the form page draws its progress as pieces: the intro, each question, the review, the result', async () => {
   const entry = new URL('../show/FormPage.tsx', import.meta.url).pathname;
   const intro = await renderAView(entry, { screen: { kind: 'intro', resumable: false }, info });
-  assert.equal(piecesIn(intro), 'caaaa');
+  assert.equal(piecesIn(intro), 'caaaaa');
   const second = await renderAView(entry, { screen: { kind: 'question', next: { key: 'q1', kind: 'question', position: 1, prompt: 'How long?', required: true, question: { questionId: 'q1', questionTypeId: 'text' } } }, info });
-  assert.equal(piecesIn(second), 'ddcaa');
+  assert.equal(piecesIn(second), 'ddcaaa');
   assert.match(second, /role="progressbar"/);
   assert.doesNotMatch(second, /width:\s*\d+%;\s*height:\s*100%/, 'no continuous bar filled to a width');
 });
 
-test('the booking page draws its progress as pieces: the email, each question, the time, the confirmation', async () => {
+test('the booking page draws its progress as pieces: the welcome, the email, each question, the review, the time, the confirmation', async () => {
   const entry = new URL('../../take-a-booking-one-step-at-a-time/show/BookingPage.tsx', import.meta.url).pathname;
   const html = await renderAView(entry, { page: 'p', title: 'A call', timezone: 'America/Chicago', duration_minutes: 15, questions: [{ position: 0, prompt: 'Why?', required: true }, { position: 1, prompt: 'When?', required: false }] });
-  assert.equal(piecesIn(html), 'caaaa');
+  assert.equal(piecesIn(html), 'caaaaaa');
+  assert.match(html, /<button[^>]*aria-label="Welcome"[^>]*aria-current="step"|<button[^>]*aria-current="step"[^>]*aria-label="Welcome"/);
+  assert.equal((html.match(/aria-disabled="true"/g) ?? []).length, 7, 'nothing is reached yet: no piece takes a press');
   assert.doesNotMatch(html, /width:\s*\d+%;\s*height:\s*100%/, 'no continuous bar filled to a width');
 });

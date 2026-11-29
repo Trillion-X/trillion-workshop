@@ -11,11 +11,15 @@
 //   1. Everything here is pure over a Store (store.ts): no login, no client, no table name outside the store's own statements.
 //   2. A refusal says its reason in plain words and never repeats what the person gave.
 //   3. An answer is checked by the step rules before it is kept; the same question answered again in the same sitting replaces its
-//      answer; the sitting's step moves in the same write.
+//      answer; the sitting's step moves in the same write. A question already answered may be answered again at any time (the
+//      person went back, or edited it from the review): its new answer replaces the old one in place, checked by that question's
+//      own rules. A question not reached yet takes no answer.
+//   5. `answeredOf` is what a sitting has answered, question by question in the form's order, each with the question as it is
+//      asked now (stepView) and its kept value, so a page taken up again can list and go back to every answer.
 //   4. No form, question, page or word is named here: they are rows.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import { nextStepOf, askedStep, checkAnswer, checkAgainst, checkSpecOf, stepsOf } from '../../take-a-booking-one-step-at-a-time/read-data/booking-steps.mjs';
+import { nextStepOf, askedStep, checkAgainst, checkSpecOf, stepsOf } from '../../take-a-booking-one-step-at-a-time/read-data/booking-steps.mjs';
 import { answerFactId, ANSWER_FACT_KIND } from '../do-work/answer-fact-writes.ts';
 import { questionSequenceId } from '../do-work/save-question-sequence.ts';
 import { refusal } from '../../run-sql-in-my-database/do-work/run-sql.mjs';
@@ -126,14 +130,34 @@ export function definitionOf(page: Page) {
   };
 }
 
-// An answer sent for a question the sitting is no longer waiting at: it is the same answer sent again (a retry after a lost
-// reply), which changes nothing, or it is refused; it is never kept as the answer to another question.
-function sentAgain(page: Page, progress: Progress, questionId: string, value: unknown, refusals: Refusals) {
+// What the sitting has answered, in the form's order: each question as it is asked now and its kept value (invariant 5).
+export function answeredOf(page: Page, progress: Progress) {
+  return stepsOf(page)
+    .filter((step: any) => step.kind === 'question' && progress.answers[step.position] !== undefined)
+    .map((step: any) => ({ next: stepView(page, step, progress), value: progress.answers[step.position] }));
+}
+
+// An answer sent for a question the sitting is not waiting at. A question already answered takes it in place of its old answer
+// (invariant 3), checked by its own rules: the same answer sent again (a retry after a lost reply) changes nothing, another one
+// replaces it. A question not answered yet is refused: it is never kept as the answer to another question.
+async function answeredAgain(store: Store, sitting: Sitting, page: Page, progress: Progress, questionId: string, value: unknown, refusals: Refusals, now: () => string) {
   const asked = stepsOf(page).find((step: any) => step.kind === 'question' && step.question.questionId === questionId);
-  const checked = asked ? checkAnswer(asked, value) : null;
   const kept = asked ? progress.answers[asked.position] : undefined;
-  if (!checked?.ok || kept === undefined || JSON.stringify(kept) !== JSON.stringify(checked.value)) throw refusal(refusals.out_of_order ?? 'That answer came out of order.', REFUSAL_STATUS.out_of_order);
-  return { answered: questionId, next: stepView(page, nextStepOf(page, progress), progress) };
+  if (!asked || kept === undefined) throw refusal(refusals.out_of_order ?? 'That answer came out of order.', REFUSAL_STATUS.out_of_order);
+  const checked = checkAgainst(asked.question, checkSpecOf(asked), value);
+  if (!checked.ok) throw refusal(checked.reason, 400);
+  if (JSON.stringify(kept) !== JSON.stringify(checked.value)) await store.apply([{ kind: 'upsert', id: answerFactId(sitting.formId, sitting.respondentId, questionId, sitting.submissionId), type: ANSWER_FACT_KIND, value: answerFact(page, asked, progress, sitting, checked, now) }]);
+  const later = { ...progress, answers: { ...progress.answers, [asked.position]: checked.value } };
+  return { answered: questionId, next: stepView(page, nextStepOf(page, later), later) };
+}
+
+// The answer fact of one question: what was given, in words, as it was asked, and when.
+function answerFact(page: Page, step: any, progress: Progress, sitting: Sitting, checked: { value?: unknown; text?: unknown }, now: () => string) {
+  const asked = askedStep(page, step, progress);
+  return {
+    kind: ANSWER_FACT_KIND, formId: sitting.formId, respondentId: sitting.respondentId, submissionId: sitting.submissionId, questionId: step.question.questionId,
+    value: checked.value, words: checked.text, asked: asked.prompt, answered_at: now(), ...(asked.about ? { about: asked.about } : {}),
+  };
 }
 
 // One question: the answer is for the step the sitting is waiting at, checked, and kept as its own answer fact before the next
@@ -148,19 +172,14 @@ export async function answerQuestion(
   const page = await pageOf(sitting);
   const progress = await progressOf(store, page, sitting);
   const step = nextStepOf(page, progress);
-  if (named && (step?.kind !== 'question' || step.question.questionId !== named)) return sentAgain(page, progress, named, value, refusals);
+  if (named && (step?.kind !== 'question' || step.question.questionId !== named)) return answeredAgain(store, sitting, page, progress, named, value, refusals, now);
   if (step?.kind !== 'question') throw refused(refusals, 'not_answering');
   // A question step's check is checkAgainst (what checkAnswer does for kind 'question'), whose answer always names `text`.
   const checked = checkAgainst(step.question, checkSpecOf(step), value);
   if (!checked.ok) throw refusal(checked.reason, 400);
-  const asked = askedStep(page, step, progress);
   const { questionId } = step.question;
-  const fact = {
-    kind: ANSWER_FACT_KIND, formId: sitting.formId, respondentId: sitting.respondentId, submissionId: sitting.submissionId, questionId,
-    value: checked.value, words: checked.text, asked: asked.prompt, answered_at: now(), ...(asked.about ? { about: asked.about } : {}),
-  };
   await store.apply([
-    { kind: 'upsert', id: answerFactId(sitting.formId, sitting.respondentId, questionId, sitting.submissionId), type: ANSWER_FACT_KIND, value: fact },
+    { kind: 'upsert', id: answerFactId(sitting.formId, sitting.respondentId, questionId, sitting.submissionId), type: ANSWER_FACT_KIND, value: answerFact(page, step, progress, sitting, checked, now) },
     { kind: 'merge', id: sittingId(sitting.submissionId), changes: { lastStep: step.key } },
   ]);
   const later = { ...progress, answers: { ...progress.answers, [step.position]: checked.value } };

@@ -77,8 +77,10 @@ const buttonVariants = cva(
         primary: 'border-[color:var(--button-primary-border-color,transparent)] border-[length:var(--button-primary-border-width,0px)] font-[number:var(--button-font-weight,600)] bg-[var(--button-primary-bg)] text-[var(--button-primary-text)] hover:bg-[var(--button-primary-bg-hover)] bg-[image:var(--button-sheen)] shadow-[var(--button-highlight),var(--button-shadow)] active:shadow-[var(--button-pressed-highlight)]',
         /** Secondary: the primary's own face (the look's sheen, edge, top light, drop and corner) on a light fill, the look's
          *  --button-secondary-bg (else its card colour) under --button-secondary-text (else its strongest words). Hovered, the
-         *  look's hover tint lies over the fill, so the face keeps its fill and its depth. One system, two fills. */
-        secondary: 'border-transparent font-[number:var(--button-font-weight,600)] bg-[var(--button-secondary-bg,var(--bg-surface))] text-[var(--button-secondary-text,var(--text-primary))] bg-[image:var(--button-sheen)] hover:bg-[image:linear-gradient(var(--glass-bg-hover),var(--glass-bg-hover)),var(--button-sheen)] shadow-[var(--button-highlight),var(--button-shadow)] active:shadow-[var(--button-pressed-highlight)]',
+         *  look's hover tint lies over the fill, so the face keeps its fill and its depth. One system, two fills. Its edge is the
+         *  sheen's inset line, as the primary's is: it names its own border width (--button-secondary-border-width, else none),
+         *  so the kit's 1px border default for a button never draws a light rim around the face (a box around the button). */
+        secondary: 'border-transparent border-[length:var(--button-secondary-border-width,0px)] font-[number:var(--button-font-weight,600)] bg-[var(--button-secondary-bg,var(--bg-surface))] text-[var(--button-secondary-text,var(--text-primary))] bg-[image:var(--button-sheen)] hover:bg-[image:linear-gradient(var(--glass-bg-hover),var(--glass-bg-hover)),var(--button-sheen)] shadow-[var(--button-highlight),var(--button-shadow)] active:shadow-[var(--button-pressed-highlight)]',
         ghost: 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]',
         plain: 'border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-transparent hover:text-[var(--text-primary)]',
         chevron: 'border-transparent bg-[var(--glass-bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]',

@@ -96,10 +96,14 @@
 /* Defaults, never overrides: zero specificity like Coss's own base layer, so a
    component's border utilities (border-transparent on ghost and link buttons,
    border-0) win. At class specificity these repainted every ghost button and
-   filter-chip remove icon with a visible box. */
+   filter-chip remove icon with a visible box. The whole selector sits inside
+   :where(), the slot names too: an attribute outside it counts as a class, so
+   the 1px border out-ranked a Button's own border-[length:...0px] (it comes
+   later in the page than the utilities) and drew a light rim between the face's
+   inset edge and its outside: a box around every secondary button and time. */
 :where(.coss-ui) *, :where(.coss-ui) *::before, :where(.coss-ui) *::after {box-sizing:border-box;border-color:var(--color-input)}
-:where(.coss-ui) [data-slot] {border-style:solid;border-width:0}
-:where(.coss-ui) :is([data-slot=dialog-popup],[data-slot=input-control],[data-slot=textarea-control],[data-slot=checkbox],[data-slot=radio],[data-slot=button]) {border-width:1px}
+:where(.coss-ui [data-slot]) {border-style:solid;border-width:0}
+:where(.coss-ui :is([data-slot=dialog-popup],[data-slot=input-control],[data-slot=textarea-control],[data-slot=checkbox],[data-slot=radio],[data-slot=button])) {border-width:1px}
 :where(.coss-ui [data-slot=input]) {font:inherit}
 .coss-ui [data-slot=input] {background:transparent;color:inherit;border:0;transition:none}
 .coss-ui [data-slot=input-control]>[data-slot=input] {width:100%;max-width:none;min-width:0;flex:1;background:transparent}

@@ -15,6 +15,19 @@
 //      the range when the question gives none), line, long. Nothing here branches on a type's name. A step with no control
 //      shows "No control for type <type>." and no box, so an answer the server would refuse is never typed.
 //   3. `answered` is the one rule for whether Next may be pressed on a required question.
+//   4. `Step` is the one frame of a step on every page asked one step at a time: the pieces, the place ("Question 2 of 5"), the
+//      heading and its lead, then what the step asks. The question is the heading; the field's own label is kept for a screen
+//      reader only (`Labelled` with `labelHidden`), never drawn as a small word over the box. A pick-several question says so in
+//      its lead under the heading, in the page's body size; a pick-one question says nothing (its round marks say it).
+//   5. The pieces name their step on hover and focus (the shared Tooltip) and, when the page gives `onJump`, each piece whose
+//      step has been reached is pressed to go back to it, or forward again up to the furthest step reached; a piece past it
+//      is drawn but takes no press.
+//   6. `StepActions` is the one row of a step's buttons, where multi-step forms put them (Zillow, HubSpot, Webflow, 21st's
+//      Multi Step Form): Back on the left in the secondary face, the step's own action on the right in the primary face, and a
+//      Skip, when the step may be left empty, in the secondary face just before it.
+//   7. `Review` lists every answer given, in the order asked: the question, the answer in words (`answerWords`), and an Edit
+//      button that goes to that question; under it the page's own way on. It is drawn from the steps the page holds, so every
+//      form has it; nothing in it names a form.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React from 'react';
@@ -23,8 +36,10 @@ import { Text } from '../../ui/show/text/Text.tsx';
 import { Input } from '../../ui/show/coss/ui/input.tsx';
 import { Textarea, FieldPrimitive } from '../../ui/show/coss/ui/textarea.tsx';
 import { ChoiceRows, type ChoiceRowsValue } from '../../ui/show/coss/choice-rows.tsx';
+import { Button } from '../../ui/show/coss/ui/button.tsx';
+import { Tooltip } from '../../ui/show/tooltip/Tooltip.tsx';
 import { controlFor, noControlWords } from '../read-data/step-controls.ts';
-import { piecesOf, type Piece } from './step-pieces.ts';
+import { piecesOf, runsOf, type Piece } from './step-pieces.ts';
 
 export type Option = { value: string; label: string };
 // What the program says a question needs drawn: its type, its options and other option, its words and bounds.
@@ -33,10 +48,10 @@ export type Next = { key: string; kind: string; position?: number; prompt?: stri
 export type Answer = string | ChoiceRowsValue | null;
 
 // One labelled field: the label above, the control, then its refusal or its help line.
-export function Labelled({ label, help, error, labelStyle, fieldStyle, children }: { label: string; help?: string; error?: string; /** The label's own type, when the page that draws it sets one. */ labelStyle?: React.CSSProperties; /** The field's own spacing (the room between its label and its box), when the page that draws it sets one. */ fieldStyle?: React.CSSProperties; children: React.ReactNode }) {
+export function Labelled({ label, help, error, labelStyle, fieldStyle, labelHidden = false, children }: { label: string; help?: string; error?: string; /** The label's own type, when the page that draws it sets one. */ labelStyle?: React.CSSProperties; /** The field's own spacing (the room between its label and its box), when the page that draws it sets one. */ fieldStyle?: React.CSSProperties; /** The label is read by a screen reader only: the step's heading already says what is asked (invariant 4). */ labelHidden?: boolean; children: React.ReactNode }) {
   return (
     <FieldPrimitive.Root className="flex w-full flex-col items-start gap-2" invalid={Boolean(error)} style={fieldStyle}>
-      <FieldPrimitive.Label className="font-medium text-base text-foreground sm:text-sm" style={labelStyle}>{label}</FieldPrimitive.Label>
+      <FieldPrimitive.Label className={labelHidden ? 'sr-only' : 'font-medium text-base text-foreground sm:text-sm'} style={labelStyle}>{label}</FieldPrimitive.Label>
       {children}
       {error ? <Text as="p" role="alert" variant="caption" className="text-destructive-foreground text-xs">{error}</Text> : help ? <FieldPrimitive.Description className="text-muted-foreground text-xs">{help}</FieldPrimitive.Description> : null}
     </FieldPrimitive.Root>
@@ -86,14 +101,106 @@ export function answered(value: Answer): boolean {
 
 const PIECE_LOOK: Record<Piece, string> = { done: 'bg-foreground', current: 'bg-foreground/45', ahead: 'bg-foreground/12' };
 
+/** What a step is called where it is named on its own (a piece's hover words, a review row): one name per step, in order. */
+export type StepName = string;
+
 // The progress of a page asked one step at a time: one piece per step across the full width (past 30 steps, one piece per
 // equal run of steps), the steps done solid, the current one half, the rest faint (./step-pieces.ts piecesOf). Each piece says
-// what it shows in `data-step-piece`. The row and each piece may shrink to nothing (min-w-0), so it never sets the page wider
-// than the screen.
-export function StepPieces({ at, count, label }: { at: number; count: number; label: string }) {
+// what it shows in `data-step-piece`, names its step on hover and focus, and, when the page gives `onJump`, is pressed to go to
+// its step while that step has been reached (`reached`, the furthest step reached; invariant 5). The row and each piece may
+// shrink to nothing (min-w-0), so it never sets the page wider than the screen; each piece is as tall as a pressable target
+// (24px) with its thin bar in the middle.
+export function StepPieces({ at, count, label, names = [], reached = -1, onJump }: { at: number; count: number; label: string; names?: StepName[]; reached?: number; onJump?: (step: number) => void }) {
+  const runs = runsOf(count);
   return (
     <Container layout="horizontal" gap="xs" width="full" className="min-w-0" role="progressbar" aria-valuemin={0} aria-valuemax={count} aria-valuenow={Math.min(at, count)} aria-label={label}>
-      {piecesOf(at, count).map((piece, index) => <Container key={index} as="span" gap="none" data-step-piece={piece} className={`h-1 min-w-0 flex-1 rounded-full ${PIECE_LOOK[piece]}`} />)}
+      {piecesOf(at, count).map((piece, index) => {
+        const run = runs[index] ?? { first: index, last: index };
+        const named = run.first === run.last ? names[run.first] : [names[run.first], names[run.last]].filter(Boolean).join(' – ');
+        const open = Boolean(onJump) && run.first <= reached && run.first !== at;
+        const bar = <Container as="span" gap="none" aria-hidden className={`h-1 w-full rounded-full ${PIECE_LOOK[piece]}`} />;
+        const pressable = (
+          <Button
+            type="button"
+            variant="plain"
+            data-step-piece={piece}
+            aria-label={named || `${run.first + 1}`}
+            aria-current={run.first <= at && at <= run.last ? 'step' : undefined}
+            aria-disabled={open ? undefined : true}
+            className={`h-6 min-h-6 min-w-0 flex-1 border-0 px-0 shadow-none ${open ? '' : 'cursor-default'}`}
+            onClick={() => { if (open) onJump?.(run.first); }}
+          >
+            {bar}
+          </Button>
+        );
+        return named ? <Tooltip key={index} label={named} delayDuration={150}>{pressable}</Tooltip> : <React.Fragment key={index}>{pressable}</React.Fragment>;
+      })}
+    </Container>
+  );
+}
+
+// One step of a page asked one step at a time, flat on the page (invariant 4): the pieces, the place, the heading and its lead,
+// then what the step asks. `pieces` is the page's whole run of steps: where this step stands (`at`), the names, how far the
+// person has reached and where a pressed piece goes.
+export type Pieces = { count: number; names: StepName[]; reached: number; onJump?: (step: number) => void };
+export function Step({ at, pieces, progress, title, lead, children, mark }: { at: number; pieces: Pieces; progress?: string; title: string; lead?: string; children?: React.ReactNode; /** The data attribute a page's own check finds its step by. */ mark: string }) {
+  return (
+    <Container as="section" layout="vertical" gap="lg" width="full" className="max-w-xl text-left" {...{ [`data-${mark}`]: '' }}>
+      <StepPieces at={at} count={pieces.count} label={progress ?? title} names={pieces.names} reached={pieces.reached} onJump={pieces.onJump} />
+      {progress ? <Text as="p" variant="label" color="secondary" data-form-progress>{progress}</Text> : null}
+      <Container layout="vertical" gap="sm" width="full">
+        <Text as="h1" variant="heading-xl" color="strong" className="leading-tight text-balance">{title}</Text>
+        {lead ? <Text as="p" variant="body" color="secondary" className="text-pretty">{lead}</Text> : null}
+      </Container>
+      {children ? <Container layout="vertical" gap="lg" width="full">{children}</Container> : null}
+    </Container>
+  );
+}
+
+// A step's buttons (invariant 6): Back on the left, then on the right Skip (when given) and the step's own action. A step with
+// no way back keeps its action on the right all the same, so the action is in one place on every step.
+export function StepActions({ back, skip, children }: { back?: { label: string; onPress: () => void; disabled?: boolean }; skip?: { label: string; onPress: () => void; disabled?: boolean }; /** The step's own action: its primary Button. */ children: React.ReactNode }) {
+  return (
+    <Container layout="horizontal" justifyContent="between" alignItems="center" gap="sm" width="full" data-step-actions>
+      {back ? <Button type="button" size="lg" variant="secondary" disabled={back.disabled} onClick={back.onPress}>{back.label}</Button> : <Container as="span" gap="none" aria-hidden />}
+      <Container layout="horizontal" alignItems="center" gap="sm">
+        {skip ? <Button type="button" size="lg" variant="secondary" disabled={skip.disabled} onClick={skip.onPress}>{skip.label}</Button> : null}
+        {children}
+      </Container>
+    </Container>
+  );
+}
+
+// An answer in the words the person picked or typed: the labels of the answers picked (and the words typed for the other
+// answer), a single pick's label, or the text as it was given. Nothing given is `empty`.
+export function answerWords(asked: Asked | undefined, value: unknown, empty: string): string {
+  const labelOf = (picked: string) => (asked?.other && picked === asked.other.value ? null : asked?.options?.find(option => option.value === picked)?.label ?? picked);
+  if (value && typeof value === 'object' && Array.isArray((value as ChoiceRowsValue).picked)) {
+    const { picked, other } = value as ChoiceRowsValue;
+    const words = [...picked.map(labelOf).filter((item): item is string => Boolean(item)), ...(other && other.trim() ? [other.trim()] : [])];
+    return words.length ? words.join(', ') : empty;
+  }
+  if (typeof value === 'number') return String(value);
+  if (typeof value !== 'string' || value.trim() === '') return empty;
+  return labelOf(value) ?? value;
+}
+
+/** One answer the review lists: the question as it was asked and the answer given to it. */
+export type Reviewed = { next: Next; value: unknown };
+
+// Every answer given, in the order asked (invariant 7): the question, the answer in words and an Edit button that goes to it.
+export function Review({ answers, words, onEdit }: { answers: Reviewed[]; words: { edit: string; empty: string }; onEdit: (questionId: string) => void }) {
+  return (
+    <Container as="ol" layout="vertical" gap="none" width="full" className="divide-y divide-[var(--border-primary)] border-y border-[var(--border-primary)]" data-review>
+      {answers.map(({ next, value }) => (
+        <Container as="li" key={next.question?.questionId ?? next.key} layout="horizontal" justifyContent="between" alignItems="start" gap="md" width="full" className="py-4">
+          <Container layout="vertical" gap="xs" className="min-w-0 flex-1">
+            <Text as="p" variant="body" color="secondary" className="text-pretty">{next.prompt ?? ''}</Text>
+            <Text as="p" variant="body" color="strong" weight="medium" className="text-pretty break-words">{answerWords(next.question, value, words.empty)}</Text>
+          </Container>
+          <Button type="button" size="sm" variant="secondary" aria-label={`${words.edit}: ${next.prompt ?? ''}`} onClick={() => onEdit(next.question?.questionId ?? next.key)}>{words.edit}</Button>
+        </Container>
+      ))}
     </Container>
   );
 }

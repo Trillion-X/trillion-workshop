@@ -67,7 +67,7 @@ test('a visitor answers first as the sitting itself; a question asked only when 
   assert.equal(where.form?.questions.length, 3);
 });
 
-test('the same question answered again replaces its answer; a refused answer keeps nothing and does not repeat the value', async () => {
+test('the same question answered again replaces its answer, in its place; a refused answer keeps nothing and does not repeat the value', async () => {
   const { db, store, ids } = await freshDb();
   const { attemptId } = await startSitting(store, { slug: 'check' }, clock(ids));
   await assert.rejects(answerFormQuestion(store, { attemptId, value: 'many' }), (error: Error & { status?: number }) => !error.message.includes('many') && error.status === 400);
@@ -76,7 +76,25 @@ test('the same question answered again replaces its answer; a refused answer kee
   assert.equal((await rowsOf(db, 'answer-fact', `visitor:${attemptId}`)).length, 1);
   await assert.rejects(answerFormQuestion(store, { attemptId: 'nothing', value: '1' }), said(/not known/, 404));
   await assert.rejects(answerFormQuestion(store, { attemptId, answers: [] }), (error: Error & { status?: number }) => error.status === 400);
-  await assert.rejects(answerFormQuestion(store, { attemptId, questionId: 'hours', value: '13' }), said(/out of order/, 409));
+  // A question answered before takes a new answer in its place (the person went back to it); the sitting still waits where it was.
+  const again = await answerFormQuestion(store, { attemptId, questionId: 'hours', value: '13' });
+  assert.equal(again.next?.key, 'question:1');
+  const facts = await rowsOf(db, 'answer-fact', `visitor:${attemptId}`);
+  assert.deepEqual(facts.map(({ value }) => [value.questionId, value.value]), [['hours', 13]]);
+  // Its own rules check the new answer: a refused one keeps the old answer.
+  await assert.rejects(answerFormQuestion(store, { attemptId, questionId: 'hours', value: 'many' }), (error: Error & { status?: number }) => !error.message.includes('many') && error.status === 400);
+  assert.deepEqual((await rowsOf(db, 'answer-fact', `visitor:${attemptId}`)).map(({ value }) => value.value), [13]);
+  // A question not reached yet takes no answer.
+  await assert.rejects(answerFormQuestion(store, { attemptId, questionId: 'why', value: 'Money' }), said(/out of order/, 409));
+});
+
+test('a sitting taken up again names every answer it has, in the form order, with the question as asked', async () => {
+  const { store, ids } = await freshDb();
+  const { attemptId } = await startSitting(store, { slug: 'check' }, clock(ids));
+  await answerFormQuestion(store, { attemptId, value: '12' });
+  await answerFormQuestion(store, { attemptId, value: { picked: ['no'] } });
+  const where = await sittingNext(store, { attemptId });
+  assert.deepEqual(where.answered?.map(({ next, value }: any) => [next.question.questionId, next.prompt, value]), [['hours', 'Hours a week', 12], ['ready', 'Ready?', { picked: ['no'] }]]);
 });
 
 test('the result is the form rules\' segment with its follow-up; it is not kept until an email is proven', async () => {

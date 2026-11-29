@@ -24,11 +24,15 @@
 //      waits inside the Next button (its loading mark), the question still drawn. An answer the step tool refuses takes the visitor
 //      back to its question with the tool's words, every answer given kept; leaving the page sends the answers not yet kept in
 //      one call (a beacon, else a keepalive fetch).
+//   6. After the last question comes the review, not the result: every answer held (show/use-optimistic-form.ts `answered`,
+//      with the answers a sitting taken up again already had, `form.next`'s `answered`), each with Edit; the result is read
+//      when the person goes on from the review. Back goes to the step before; a progress piece goes to any step reached, and
+//      forward again only as far as the furthest step reached.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React, { useEffect, useRef, useState } from 'react';
 import { View as FormPage, type PageInfo, type Result, type Screen } from './FormPage.tsx';
-import type { Answer, Next } from './FormSteps.tsx';
+import type { Answer, Next, Reviewed } from './FormSteps.tsx';
 import { callStep as call } from './call-step.ts';
 import type { Definition } from './optimistic-run.ts';
 import { useOptimisticForm } from './use-optimistic-form.ts';
@@ -57,7 +61,12 @@ export function View({ page, title = null, words, questions, keep_on = null, sig
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [answers, setAnswers] = useState<Reviewed[]>([]);
+  // The furthest step reached, by the pieces: the intro is 0, a question its place, then the review and the result.
+  const [reached, setReached] = useState(0);
   const attempt = useRef('');
+  const reviewAt = questions + 1;
+  const reach = (step: number) => setReached(furthest => Math.max(furthest, step));
 
   const run = async (work: () => Promise<void>) => {
     setError('');
@@ -67,7 +76,14 @@ export function View({ page, title = null, words, questions, keep_on = null, sig
   const showResult = async () => {
     const result = await call<Result>(api_base, signed_in ? 'form.keep' : 'form.result', failed, { attemptId: attempt.current });
     if (result.kept) localStorage.removeItem(sittingKey);
+    reach(reviewAt + 1);
     setScreen({ kind: 'result', result });
+  };
+  const showReview = () => {
+    setAnswers(asking.answered());
+    reach(reviewAt);
+    setError('');
+    setScreen({ kind: 'review' });
   };
   // The questions are asked without waiting on the network (show/use-optimistic-form.ts); the result waits for the server's fact.
   const asking = useOptimisticForm({
@@ -76,10 +92,11 @@ export function View({ page, title = null, words, questions, keep_on = null, sig
     failed,
     attempt,
     ui: {
-      show: (next, held) => { setAnswer(held); setScreen({ kind: 'question', next }); },
+      show: (next, held) => { setAnswer(held); setAnswers(asking.answered()); reach((next.position ?? 0) + 1); setScreen({ kind: 'question', next }); },
       setError,
       setSending,
-      after: () => showResult(),
+      after: async () => showReview(),
+      review: () => showReview(),
     },
   });
 
@@ -119,12 +136,32 @@ export function View({ page, title = null, words, questions, keep_on = null, sig
     await asking.goTo(started.next);
   });
   const resume = () => run(async () => {
-    const where = await call<{ next: Next | null; form?: Definition }>(api_base, 'form.next', failed, { attemptId: attempt.current });
+    const where = await call<{ next: Next | null; form?: Definition; answered?: Reviewed[] }>(api_base, 'form.next', failed, { attemptId: attempt.current });
     asking.begin(where.form);
+    asking.remember(where.answered ?? []);
+    for (const { next } of where.answered ?? []) reach((next.position ?? 0) + 1);
     await asking.goTo(where.next);
   });
   const send = (given: Answer) => {
     if (!sending && screen.kind === 'question') asking.send(screen.next.question, given);
+  };
+  // Back: from a question to the one before it (the intro from the first), from the review to the last question.
+  const back = () => {
+    asking.stopEditing();
+    if (screen.kind === 'question' && !asking.back(screen.next.position ?? 0)) setScreen({ kind: 'intro', resumable: true });
+    if (screen.kind === 'review') {
+      const last = asking.answered().pop();
+      if (last?.next.question) asking.showQuestion(last.next.question.questionId);
+    }
+  };
+  // A piece pressed: the intro, a question answered, the review or the result, as far as the person has reached.
+  const jump = (step: number) => {
+    if (step > reached || sending) return;
+    asking.stopEditing();
+    if (step === 0) return setScreen({ kind: 'intro', resumable: true });
+    if (step === reviewAt) return showReview();
+    if (step > reviewAt) return void run(showResult);
+    asking.showAt(step - 1);
   };
   // The answers are kept on the site the row names: its sign-in proves the email, then sends the person back here with the sitting.
   const keep = (given: string) => {
@@ -144,6 +181,12 @@ export function View({ page, title = null, words, questions, keep_on = null, sig
       onResume={() => void resume()}
       onChange={setAnswer}
       onSend={send}
+      onBack={back}
+      answers={answers}
+      reached={reached}
+      onJump={jump}
+      onEdit={questionId => asking.edit(questionId)}
+      onReview={() => void run(showResult)}
       onEmailChange={setEmail}
       onKeep={keep}
     />
