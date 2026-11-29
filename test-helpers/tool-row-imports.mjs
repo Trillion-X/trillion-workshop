@@ -237,6 +237,8 @@ const pythonClosure = (name, out = new Set()) => {
 // left every row that reaches move-records-through-declared-states without the formula engine, and each run stopped with
 // ERR_MODULE_NOT_FOUND (Cannot find package 'trillion-workshop').
 const selfName = JSON.parse(text('package.json') ?? '{}').name ?? null;
+// Where a tool's files are laid when they are reached through that name: /opt/node_modules/<name>/tools.
+const OWN_ROOT = () => `/opt/${MODULES}${selfName}/tools`;
 
 // The Workshop module a bare name resolves to: the lockfile's pinned version and the lockfile keys of its tree. A module the row
 // declares by name may run its install script (the owner chose it by declaring it, so its tree is kept); one the row only
@@ -289,6 +291,9 @@ function toWorkshop(installed, covers) {
     if ((installed === root || installed.startsWith(root + '/')) && (!best || root.length > best.root.length)) best = { ...c, root };
   }
   if (best) return { pkg: best.pkg, ws: path.posix.join('tools', best.pkg, best.rel, installed.slice(best.root.length)), declared: true };
+  // A place under the folder the Workshop's own package name is laid at is that tool's file, as at /opt/<pkg>.
+  const own = selfName && installed.startsWith(`${OWN_ROOT()}/`) ? installed.slice(OWN_ROOT().length + 1).match(/^([^/]+)\/(.*)$/) : null;
+  if (own) return { pkg: own[1], ws: path.posix.join('tools', own[1], own[2]), declared: false };
   const m = installed.match(/^\/opt\/([^/]+)\/(.*)$/);
   if (m) return { pkg: m[1], ws: path.posix.join('tools', m[1], m[2]), declared: false };
   return null;
@@ -454,12 +459,12 @@ function checkRow(rowFile, desc) {
     const dir = path.posix.join('tools', c.pkg, c.rel);
     // A Python file of a declared folder is packed with it; it is walked only where a program loads or imports it.
     const hits = fileSet.has(dir) ? [dir] : codeFiles.filter((f) => f.startsWith(dir + '/') && !PY.test(f));
-    for (const h of hits) queue.push({ ws: h, from: 'declared' });
+    for (const h of hits) queue.push({ ws: h, from: 'declared', at: path.posix.join(c.at, h.slice(`tools/${c.pkg}/`.length)) });
   }
   for (const a of programOf(desc.invoke)) {
     if (typeof a !== 'string' || !a.startsWith('/opt/')) continue;
     const w = toWorkshop(a, covers);
-    if (w && fileSet.has(w.ws)) queue.push({ ws: w.ws, from: 'argv' });
+    if (w && fileSet.has(w.ws)) queue.push({ ws: w.ws, from: 'argv', at: a });
     else if (w && !w.declared) findings.push({ kind: 'argv-target-not-in-tree', target: a });
     // An entry program is a code file in the tree; an output or input path (out, sealed.bin) is not packed.
     if (w && fileSet.has(w.ws) && /\.(mjs|js|cjs|py|sh)$/.test(w.ws) && !mountedAt(covers, w.pkg, w.ws.split('/').slice(2).join('/'))) findings.push({ kind: 'argv-not-declared', target: a, pkg: w.pkg, needs: w.ws });
@@ -468,6 +473,23 @@ function checkRow(rowFile, desc) {
   const readFiles = new Set();
   const needed = new Map();
   const ownFolders = new Map();
+  // Each file is walked from the place it is laid at, and a relative import resolves from there (as Node resolves it): a file
+  // reached through the Workshop's own name lives under OWN_ROOT, so its siblings are laid under OWN_ROOT too, static and lazy
+  // imports alike. Before Nov 29 2026 such a file was walked as if at /opt/<package>, and the siblings of its lazy imports
+  // (query-and-change-list-rows list-refusals.mjs -> ../../shared-code) were laid where it never looks.
+  const walked = new Set();
+  const plain = new Set();
+  const ownReached = new Set();
+  const placeOf = (ws, at) => at ?? '/opt/' + ws.replace(/^tools\//, '');
+  // The folder that holds the tool folders a file is laid among: /opt, /opt/parts, or OWN_ROOT. A relative import that leaves its
+  // tool lands in another tool's folder under that same root, never under /opt unless the importer is there.
+  const rootOf = (place, ws) => { const tail = `/${ws.replace(/^tools\//, '')}`; return place.endsWith(tail) ? place.slice(0, -tail.length) || '/' : '/opt'; };
+  const others = new Map(); // root (not /opt, not OWN_ROOT) -> Map(package -> Set(rel))
+  const foldersAt = (root) => (selfName && root === OWN_ROOT() ? ownFolders : (others.get(root) ?? others.set(root, new Map()).get(root)));
+  const laidAtPlace = (place) => covers.some((c) => { const root = c.rel === '.' ? c.at : `${c.at}/${c.rel}`; return place === root || place.startsWith(`${root}/`); })
+    || [[selfName ? OWN_ROOT() : null, ownFolders], ...others].some(([root, folders]) => root && [...folders].some(([pkg, rels]) => [...rels].some((rel) => {
+      const laid = `${root}/${pkg}${rel === '.' ? '' : `/${rel}`}`; return place === laid || place.startsWith(`${laid}/`); })));
+  const layAt = (root, pkg, rel) => { const folders = foldersAt(root); if (!folders.has(pkg)) folders.set(pkg, new Set()); folders.get(pkg).add(rel); };
   // Python: the packages a row's Python files import, each at the folder its entry program runs from (Python finds a module in the
   // folder of its script), and the files a Python file reaches by name in the tree (reachPy).
   // The Python program the row runs: its first run word ending in .py, relative to the row's workdir (else its own folder).
@@ -501,30 +523,41 @@ function checkRow(rowFile, desc) {
     else readFiles.add(hit);
   };
   while (queue.length) {
-    const { ws, from } = queue.shift();
-    if (visited.has(ws)) continue;
+    const { ws, from, at } = queue.shift();
+    const installed = placeOf(ws, at);
+    if (walked.has(installed)) continue;
+    walked.add(installed);
     visited.add(ws);
+    const root = rootOf(installed, ws);
+    (root === '/opt' ? plain : ownReached).add(ws);
     const src = text(ws);
     if (src === null) continue;
-    const installed = '/opt/' + ws.replace(/^tools\//, '');
     const pyFile = PY.test(ws);
     for (const spec of pyFile ? pySpecsOf(src) : specsOf(src)) {
       if (spec.startsWith('.') || spec.startsWith('/')) {
-        const target = spec.startsWith('/') ? spec : resolveRel(installed.replace(/^\/opt\//, '/opt/'), spec);
-        const w = toWorkshop(target, covers);
+        const target = spec.startsWith('/') ? spec : resolveRel(installed, spec);
+        let w = toWorkshop(target, covers);
+        if ((!w || !w.declared) && root !== '/opt' && target.startsWith(`${root}/`)) {
+          const m = target.slice(root.length + 1).match(/^([^/]+)\/(.*)$/);
+          if (m) w = { pkg: m[1], ws: path.posix.join('tools', m[1], m[2]), declared: false };
+        }
         if (!w) continue;
         const candidates = [w.ws, w.ws + '.mjs', w.ws + '.js', w.ws + '.ts', w.ws + '.py', w.ws + '/index.mjs', w.ws + '/index.js'];
         const hit = candidates.find((c) => fileSet.has(c));
         if (!hit) { findings.push({ kind: 'dangling-in-tree', from: ws, spec, target: w.ws }); continue; }
         const rel = hit.split('/').slice(2).join('/');
+        const hitPlace = target + hit.slice(w.ws.length);
+        const hitRoot = rootOf(hitPlace, hit);
+        const own = hitRoot !== '/opt';
         if (pyFile) { reachPy(ws, spec, hit); continue; }
-        if (!mountedAt(covers, w.pkg, rel)) {
+        if (own ? !laidAtPlace(hitPlace) : !mountedAt(covers, w.pkg, rel)) {
           const key = `${ws}|${spec}`;
           if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'missing-relative-import', from: ws, spec, needs: hit, pkg: w.pkg, declared_pkg: w.declared }); }
           // Keep walking the missing file so chains show up.
+          if (own) layAt(hitRoot, w.pkg, rel);
         }
-        if (!/\.(mjs|js|cjs|ts)$/.test(hit)) readFiles.add(hit);
-        else if (!visited.has(hit)) queue.push({ ws: hit, from: ws });
+        if (!/\.(mjs|js|cjs|ts)$/.test(hit)) { readFiles.add(hit); (own ? ownReached : plain).add(hit); }
+        else queue.push({ ws: hit, from: ws, at: hitPlace });
       } else if (pyFile) {
         if (PYTHON_STDLIB.has(spec)) continue;
         const sibling = path.posix.join(path.posix.dirname(ws), `${spec}.py`);
@@ -563,7 +596,8 @@ function checkRow(rowFile, desc) {
             if (!ownFolders.has(pkg)) ownFolders.set(pkg, new Set());
             ownFolders.get(pkg).add(dir);
           }
-          if (/\.(mjs|js|cjs|ts|py)$/.test(target)) { if (!visited.has(target)) queue.push({ ws: target, from: ws }); }
+          // Walked from where it is laid, so its own relative imports resolve under the same folder.
+          if (/\.(mjs|js|cjs|ts|py)$/.test(target)) queue.push({ ws: target, from: ws, at: `${at}/${rel}` });
           else readFiles.add(target);
           continue;
         }
@@ -592,7 +626,7 @@ function checkRow(rowFile, desc) {
         const w = toWorkshop(literal, covers);
         if (!w) continue;
         if (fileSet.has(w.ws)) {
-          if (/\.(mjs|js|cjs|ts|py)$/.test(w.ws)) { if (!visited.has(w.ws)) queue.push({ ws: w.ws, from: ws }); }
+          if (/\.(mjs|js|cjs|ts|py)$/.test(w.ws)) queue.push({ ws: w.ws, from: ws, at: literal });
           else readFiles.add(w.ws);
         } else {
           // A folder is the place the program loads its files from by name: the files load as laid out, and the files those
@@ -612,7 +646,7 @@ function checkRow(rowFile, desc) {
         if (literal === path.posix.basename(ws)) continue;
         const named = (codeByBase.get(literal) ?? []).filter((f) => f !== ws && (PY.test(ws) || toolOf(f) === toolOf(ws)));
         const hit = named.find((f) => path.posix.dirname(f) === path.posix.dirname(ws)) ?? (named.length === 1 ? named[0] : null);
-        if (hit && !PY.test(ws)) { if (!visited.has(hit)) queue.push({ ws: hit, from: ws }); }
+        if (hit && !PY.test(ws)) queue.push({ ws: hit, from: ws, at: root !== '/opt' ? `${root}/${hit.slice('tools/'.length)}` : undefined });
         else if (hit) reachPy(ws, literal, hit);
         else if (PY.test(ws)) {
           const key = `load|${ws}|${literal}`;
@@ -630,26 +664,35 @@ function checkRow(rowFile, desc) {
       const file = path.posix.normalize(path.posix.join(path.posix.dirname(ws), read));
       if (!fileSet.has(file) || /\.(mjs|js|cjs|ts)$/.test(file)) continue;
       const [, pkg, ...rest] = file.split('/');
-      if (!mountedAt(covers, pkg, rest.join('/'))) {
+      const place = path.posix.normalize(path.posix.join(path.posix.dirname(installed), read));
+      const placeRoot = rootOf(place, file);
+      const own = placeRoot !== '/opt';
+      if (own ? !laidAtPlace(place) : !mountedAt(covers, pkg, rest.join('/'))) {
         const key = `read|${ws}|${read}`;
         if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'read-file-not-packed', from: ws, read, needs: file, pkg }); }
+        if (own) layAt(placeRoot, pkg, rest.join('/'));
       }
       readFiles.add(file);
+      (own ? ownReached : plain).add(file);
     }
   }
   const items = [...files];
   const extra = new Map();
   // A file under a folder a bare import lays whole at the Workshop's package name is placed there, not at /opt/<package>.
-  const laidWhole = ws => [...ownFolders].some(([name, dirs]) => [...dirs].some(dir => ws.startsWith(`tools/${name}/${dir === '.' ? '' : dir + '/'}`)));
+  // A file reached only through that name (ownReached, never at /opt/<package>) is laid only there.
+  const laidWhole = ws => [ownFolders, ...others.values()].some(folders => [...folders].some(([name, dirs]) => [...dirs].some(dir => ws === `tools/${name}/${dir}` || ws.startsWith(`tools/${name}/${dir === '.' ? '' : dir + '/'}`))));
   for (const ws of [...visited, ...readFiles].sort()) {
     const [, pkg, ...rest] = ws.split('/');
     const rel = rest.join('/');
-    if (!fileSet.has(ws) || mountedAt(covers, pkg, rel) || laidWhole(ws)) continue;
+    if (!fileSet.has(ws) || mountedAt(covers, pkg, rel) || (!plain.has(ws) && (laidWhole(ws) || ownReached.has(ws)))) continue;
     if (!extra.has(pkg)) extra.set(pkg, new Set());
     extra.get(pkg).add(rel);
   }
   for (const pkg of [...extra.keys()].sort()) items.push({ package: pkg, paths: [...extra.get(pkg)], at: `/opt/${pkg}` });
   for (const pkg of [...ownFolders.keys()].sort()) items.push({ package: pkg, paths: [...ownFolders.get(pkg)].sort(), at: `/opt/${MODULES}${selfName}/tools/${pkg}` });
+  for (const [root, folders] of [...others].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    for (const pkg of [...folders.keys()].sort()) items.push({ package: pkg, paths: [...folders.get(pkg)].sort(), at: `${root}/${pkg}` });
+  }
   // Each package of a module's tree is placed once at the folder its lockfile key names: two modules that need one package
   // share its item, and a package a declared item already places is not placed again. Placed is judged by the folder (`at`),
   // never the spelling: a row declares `split2` where the lockfile key is `node_modules/split2`, and laying both at

@@ -5,22 +5,49 @@ import { tempFolder } from '../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { dirname, join, posix, resolve } from 'node:path';
 import { packageFilesByRow, toolRowFindings } from '../test-helpers/tool-row-imports.mjs';
 import { PINNED_FILES } from '../test-helpers/pinned-files.mjs';
 import { judgedTree, withEnv } from '../test-helpers/judged-tree.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 
+// The layout judged is the one the engine lays each row out with: the row's items in package-files.json (packageFilesByRow,
+// written by test-helpers/write-package-files.mjs), not the card's own invoke.files.package_files. Since Nov 19 2026 the
+// generated file adds every file the walk reaches; the card lists are not kept whole, so judging them reported the lazily
+// loaded host-actions chain of tools/workflows/do-work/run-a-function.mjs as 12,176 gaps the engine never had (Nov 29 2026).
+// Judged as the engine runs it: an import resolves from each place its importer is laid, and is met when some item lays the
+// file at the path it resolves to. An entry program is met when an item lays its own path.
+const roots = items => (items || []).filter(item => item.package && item.at)
+  .flatMap(item => (item.paths || []).map(path => ({ pkg: item.package, rel: path.replace(/\/$/, ''), at: item.at })));
+const lays = (items, installed) => roots(items).some(({ rel, at }) => {
+  const root = rel === '.' ? at : `${at}/${rel}`;
+  return installed === root || installed.startsWith(`${root}/`);
+});
+const placesOf = (items, ws) => {
+  const [, pkg, ...rest] = ws.split('/');
+  const rel = rest.join('/');
+  return roots(items).filter(r => r.pkg === pkg && (r.rel === '.' || rel === r.rel || rel.startsWith(`${r.rel}/`))).map(r => `${r.at}/${rel}`);
+};
+const met = (items, f) => f.kind === 'argv-not-declared'
+  ? typeof f.target === 'string' && lays(items, f.target)
+  : Boolean(f.from && f.spec) && placesOf(items, f.from).some(place => {
+    // The same names the walker tries for an import written without its extension.
+    const target = posix.resolve(posix.dirname(place), f.spec);
+    return ['', '.mjs', '.js', '.ts', '.py', '/index.mjs', '/index.js'].some(end => lays(items, target + end));
+  });
+
 test('every tool row packs every file its entry program reaches through a relative import, and names its entry program', () => {
   const { env, ref } = judgedTree(repo);
   const { results } = withEnv(env, () => toolRowFindings({ repo, ref }));
   const gaps = results.flatMap(row => (row.findings || [])
     .filter(f => f.kind === 'missing-relative-import' || f.kind === 'argv-not-declared')
+    .filter(f => !met(row.items, f))
     .map(f => `${row.row_file} ${row.id}: ${f.kind} ${f.spec ?? f.target ?? ''} ${f.needs ?? ''}`.trim()));
-  assert.deepEqual(gaps, [], `\n${gaps.join('\n')}\n\nAdd each file to the row's invoke.files.package_files (its package's paths, at /opt/<package>).`);
+  assert.deepEqual(gaps, [], `\n${gaps.join('\n')}\n\nThe engine lays these rows out without each file named. Regenerate package-files.json (node test-helpers/write-package-files.mjs, after committing the code change) so the walk lays it; a file it still cannot lay is one the tree does not hold or the row's program does not name.`);
 });
 
 test('every package a tool row\'s package_files names is one the Workshop\'s pinned files pin, and each is placed once under its lockfile folder', () => {
@@ -100,8 +127,9 @@ test('a bare import of the Workshop by its own name is followed into the tree, a
   const row = { kind: 'ai-tool-descriptor', id: 'tool:user', status: 'live', invoke: { run: ['node', '/opt/user/do-work/run.mjs'], files: { package_files: [{ package: 'user', paths: ['do-work'], at: '/opt/user' }] } } };
   write('tools/user/what-this-tool-does-and-how-to-run-it.json', JSON.stringify({ records: [{ payload: row }] }));
   write('tools/user/do-work/run.mjs', "import { identify } from 'trillion-workshop/tools/content-identity/read-data/identity.mjs';\nimport { x } from 'trillion-workshop/test-helpers/outside.mjs';\nidentify(x);\n");
-  write('tools/content-identity/read-data/identity.mjs', "import { hash } from '" + ['.', 'hash.mjs'].join('/') + "';\nexport const identify = () => hash();\n");
+  write('tools/content-identity/read-data/identity.mjs', "import { hash } from '" + ['.', 'hash.mjs'].join('/') + "';\nexport const identify = () => hash();\nexport const words = () => import('" + ['..', '..', 'shared-words', 'say.mjs'].join('/') + "');\n");
   write('tools/content-identity/read-data/hash.mjs', 'export const hash = () => 1;\n');
+  write('tools/shared-words/say.mjs', 'export const say = () => 1;\n');
   write('test-helpers/outside.mjs', 'export const x = 1;\n');
   write('package.json', JSON.stringify({ name: 'trillion-workshop' }));
   write('tools/user/what-this-tool-does-and-how-to-run-it.json.unused', '');
@@ -111,8 +139,15 @@ test('a bare import of the Workshop by its own name is followed into the tree, a
   git(['init', '-q']);
   git(['add', '-A']);
   git(['commit', '-q', '-m', 'fixture']);
-  const found = toolRowFindings({ repo: folder, ref: 'HEAD' }).results.flatMap(r => r.findings).map(f => `${f.kind} ${f.needs ?? f.spec ?? ''}`.trim());
-  assert.deepEqual(found.sort(), ['missing-relative-import tools/content-identity/read-data/hash.mjs', 'workshop-import-outside-tools trillion-workshop/test-helpers/outside.mjs']);
+  const { results } = toolRowFindings({ repo: folder, ref: 'HEAD' });
+  const found = results.flatMap(r => r.findings).map(f => `${f.kind} ${f.needs ?? f.spec ?? ''}`.trim());
+  // hash.mjs is in the folder laid whole under the Workshop's name, so it is there; the lazy import of another tool resolves
+  // from where identity.mjs is laid, so it is laid under that name too, never at /opt/shared-words.
+  assert.deepEqual(found.sort(), ['missing-relative-import tools/shared-words/say.mjs', 'workshop-import-outside-tools trillion-workshop/test-helpers/outside.mjs']);
+  assert.deepEqual(results.find(r => r.id === 'tool:user').items.filter(item => item.package !== 'user'), [
+    { package: 'content-identity', paths: ['read-data'], at: '/opt/node_modules/trillion-workshop/tools/content-identity' },
+    { package: 'shared-words', paths: ['say.mjs'], at: '/opt/node_modules/trillion-workshop/tools/shared-words' },
+  ]);
 });
 
 // The engine copies each path a row lays from the row's package into the run's folder before the program starts, and refuses the
@@ -228,4 +263,36 @@ test('every package a tool row lays has each dependency its laid code imports la
     }
   }
   assert.deepEqual(unlaid, [], `\n${unlaid.join('\n')}\n\nAdd { packages: ["node_modules/<dependency>"], paths, at: "/opt/node_modules/<dependency>" } to the row's invoke.files.package_files.`);
+});
+
+// Lays one row out as the engine does (container.rs: each item copied at its own `at`, a folder standing for `/`), from the tree's
+// files, and answers the folder.
+function layOut(items, folder) {
+  for (const item of items) {
+    if (!item.package) continue;
+    for (const path of item.paths || []) {
+      const from = join(repo, 'tools', item.package, path === '.' ? '' : path);
+      if (!existsSync(from)) continue;
+      cpSync(from, join(folder, item.at, path === '.' ? '' : path), { recursive: true, dereference: true });
+    }
+  }
+  return folder;
+}
+
+// A lazy import from a file laid under the Workshop's own name resolves under that name too. tool:read-form-results reaches
+// query-and-change-list-rows/src/list-aggregates.mjs through `trillion-workshop/tools/...`; its aggregateRows loads
+// ./list-refusals.mjs only when called, and that reaches ../../shared-code and ../../keep-lists-of-rows from there. Before Nov 29
+// 2026 those were laid at /opt/<package> only, so the first refusal stopped with ERR_MODULE_NOT_FOUND instead of refusing.
+test('a row laid out by its generated items can call a lazily loaded refusal through a file reached by the Workshop\'s own name', () => {
+  const { env, ref } = judgedTree(repo);
+  const items = withEnv(env, () => packageFilesByRow({ repo, ref }))['tool:read-form-results'];
+  assert.ok(items, 'tool:read-form-results has a layout');
+  const root = layOut(items, tempFolder(join(tmpdir(), 'tool-row-lazy-own-name-')));
+  const file = join(root, 'opt/node_modules/trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs');
+  assert.ok(existsSync(file), 'list-aggregates.mjs is laid under the Workshop\'s own name');
+  const probe = `const { aggregateRows } = await import(${JSON.stringify(pathToFileURL(file).href)});
+try { await aggregateRows({ find: async () => null }, 'list:none', {}); console.log(JSON.stringify({ answered: true })); }
+catch (error) { console.log(JSON.stringify({ code: error?.code ?? null, message: String(error?.message ?? error).slice(0, 200) })); }`;
+  const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', probe], { cwd: root }).toString().trim().split('\n').at(-1));
+  assert.notEqual(out.code, 'ERR_MODULE_NOT_FOUND', `the refusal path stopped on a module the layout lacks: ${out.message}`);
 });

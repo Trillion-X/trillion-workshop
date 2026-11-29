@@ -34,16 +34,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -52,7 +53,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -61,7 +69,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -71,21 +79,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:add-a-shared-situation": [
@@ -577,14 +571,6 @@
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-goals-and-focus",
    "paths": [
     "read-data/pursuit-hierarchy-view.mjs"
@@ -638,16 +624,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -656,7 +643,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -665,7 +659,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -675,7 +669,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   },
   {
    "package": "work-breakdown",
@@ -683,21 +677,7 @@
     "read-data/read-task-json.ts",
     "read-data/read-tasks.ts"
    ],
-   "at": "/opt/work-breakdown"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/parts/work-breakdown"
   }
  ],
  "tool:admit-attachments-to-a-message": [
@@ -993,31 +973,6 @@
    "at": "/opt/book-time"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -1027,14 +982,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
-   "package": "shared-code",
+   "package": "keep-lists-of-rows",
    "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -1042,6 +996,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:answer-a-checks-questions-with-a-model-on-this-computer": [
@@ -1258,29 +1231,20 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -1289,7 +1253,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -1299,14 +1263,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:answer-in-a-community": [
@@ -2608,17 +2565,10 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
-    "src/workshop-looks.json"
+    "src/workshop-looks.json",
+    "src/workspace/screens.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -2640,6 +2590,7 @@
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
+    "src/workshop-looks.json",
     "src/workspace"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
@@ -4985,44 +4936,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "content-identity",
-   "paths": [
-    "read-data/blake3.mjs",
-    "read-data/identity.mjs"
-   ],
-   "at": "/opt/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
-   "package": "run-sql-in-my-database",
+   "package": "query-and-change-list-rows",
    "paths": [
-    "do-work/through-the-run-proxy.mjs"
+    "src"
    ],
-   "at": "/opt/run-sql-in-my-database"
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -5031,7 +4958,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -5041,21 +4968,29 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/parts/content-identity"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/parts/run-sql-in-my-database"
   },
   {
    "package": "unit-economics",
    "paths": [
     "read-data/compute-unit-economics.ts"
    ],
-   "at": "/opt/unit-economics"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/parts/unit-economics"
   },
   {
    "packages": [
@@ -7118,17 +7053,10 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
-    "src/workshop-looks.json"
+    "src/workshop-looks.json",
+    "src/workspace/screens.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -7150,6 +7078,7 @@
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
+    "src/workshop-looks.json",
     "src/workspace"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
@@ -7311,31 +7240,6 @@
    "at": "/opt/book-time"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -7345,14 +7249,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
-   "package": "shared-code",
+   "package": "keep-lists-of-rows",
    "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -7360,6 +7263,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:check-a-bundle-against-package-boundaries": [
@@ -7427,14 +7349,6 @@
     "send-settings.json"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "records-door",
@@ -7946,14 +7860,6 @@
     "built-stored-bytes/formula-engine"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:check-a-post": [
@@ -8060,7 +7966,7 @@
     "read-data/blake3.mjs",
     "read-data/identity.mjs"
    ],
-   "at": "/opt/content-identity"
+   "at": "/opt/parts/content-identity"
   },
   {
    "packages": [
@@ -8171,14 +8077,6 @@
     "built-stored-bytes/formula-engine"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:check-a-stripe-event": [
@@ -8545,14 +8443,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:check-an-app": [
@@ -8678,29 +8568,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -8709,7 +8590,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -8719,14 +8600,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:check-community-matching-settings": [
@@ -8922,29 +8796,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -8953,7 +8818,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -8963,14 +8828,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:check-declared-places-keep-what-is-written-there": [
@@ -9233,16 +9091,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -9251,7 +9110,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -9260,7 +9126,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -9270,21 +9136,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:check-given-pages-at-every-width": [
@@ -10309,14 +10161,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:check-takes-are-complete-with-a-small-local-model": [],
@@ -10375,15 +10219,6 @@
     "src/workspace"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/workshop-looks.json",
-    "src/workspace/offered-screens.mjs",
-    "src/workspace/screens.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:check-the-model-server-and-restart-it-if-stuck": [
@@ -10903,31 +10738,6 @@
    "at": "/opt/book-time"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -10937,14 +10747,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
-   "package": "shared-code",
+   "package": "keep-lists-of-rows",
    "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -10952,6 +10761,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:choose-a-content-style": [
@@ -10968,7 +10796,7 @@
     "read-data/blake3.mjs",
     "read-data/identity.mjs"
    ],
-   "at": "/opt/content-identity"
+   "at": "/opt/parts/content-identity"
   },
   {
    "packages": [
@@ -11344,14 +11172,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:choose-the-workflows-that-fire": [
@@ -11392,14 +11212,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "records-door",
@@ -11853,6 +11665,22 @@
     "read-data/blake3.mjs"
    ],
    "at": "/opt/content-identity"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/parts/content-identity"
+  },
+  {
+   "package": "judge-words",
+   "paths": [
+    "do-work/evidence-checks.mjs",
+    "do-work/judge-words.mjs"
+   ],
+   "at": "/opt/parts/judge-words"
   },
   {
    "packages": [
@@ -12443,14 +12271,6 @@
     "do-work/branch-core.mjs"
    ],
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "keep-goals-and-focus",
@@ -13092,14 +12912,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:create-a-tidycal-booking": [],
@@ -13208,29 +13020,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -13239,7 +13042,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -13249,14 +13052,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:critique-a-public-page": [
@@ -13543,29 +13339,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -13574,7 +13361,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -13584,14 +13371,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:decide-a-video-at-ingest": [
@@ -13711,14 +13491,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:decide-in-one-pass": [
@@ -13910,14 +13682,6 @@
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-goals-and-focus",
    "paths": [
     "read-data/pursuit-hierarchy-view.mjs"
@@ -14023,14 +13787,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "pull-from-connected-accounts",
@@ -14419,13 +14175,6 @@
    "at": "/opt/pick-a-screen-as-you-type"
   },
   {
-   "package": "recently-deleted-and-storage",
-   "paths": [
-    "set-aside-live.json"
-   ],
-   "at": "/opt/recently-deleted-and-storage"
-  },
-  {
    "package": "record-log",
    "paths": [
     "do-work/record-model.mjs",
@@ -14541,6 +14290,14 @@
     "read-data"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/build-a-screen-from-patches"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
   },
   {
    "package": "formula-engine",
@@ -15146,35 +14903,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "workflows",
@@ -15188,9 +14922,26 @@
   {
    "package": "formula-engine",
    "paths": [
-    "built-stored-bytes/formula-engine"
+    "built-stored-bytes/formula-engine",
+    "rules/rule-operators.json"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+  },
+  {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -15198,6 +14949,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:draft-a-funnel": [
@@ -15212,16 +14982,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -15230,7 +15001,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -15239,7 +15017,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -15249,21 +15027,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:draft-a-post": [
@@ -15445,8 +15209,6 @@
   {
    "package": "formula-engine",
    "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/evaluation-guards.json"
    ],
    "at": "/opt/formula-engine"
@@ -15913,14 +15675,6 @@
     "do-work/branch-core.mjs"
    ],
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "keep-goals-and-focus",
@@ -17456,14 +17210,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -18568,8 +18314,6 @@
   {
    "package": "formula-engine",
    "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/evaluation-guards.json"
    ],
    "at": "/opt/formula-engine"
@@ -19004,14 +18748,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "run-sql-in-my-database",
@@ -20717,14 +20453,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -21167,14 +20895,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -21523,14 +21243,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:hash-content-with-blake3": [
@@ -22309,14 +22021,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -22435,29 +22139,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -22466,7 +22161,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -22476,14 +22171,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:hold-to-it": [
@@ -23195,14 +22883,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:join-what-is-being-worked-on-into-a-tree": [
@@ -23588,29 +23268,20 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -23619,7 +23290,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -23629,14 +23300,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:keep-a-local-file-in-my-files": [
@@ -23875,31 +23539,6 @@
    "at": "/opt/book-time"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -23909,14 +23548,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
-   "package": "shared-code",
+   "package": "keep-lists-of-rows",
    "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -23924,6 +23562,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:keep-a-mail-attachment": [
@@ -24352,35 +24009,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "starting-set",
@@ -24407,11 +24041,46 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:keep-a-show-type": [
@@ -24550,35 +24219,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "starting-set",
@@ -24605,11 +24251,46 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:keep-a-stripe-event": [
@@ -25801,29 +25482,20 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -25832,7 +25504,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -25842,14 +25514,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:keep-my-account-in-your-instructions": [],
@@ -27019,7 +26684,7 @@
    "paths": [
     "read-data/composio-call.mjs"
    ],
-   "at": "/opt/composio-connection"
+   "at": "/opt/parts/composio-connection"
   }
  ],
  "tool:lay-out-a-diagram": [
@@ -27051,14 +26716,6 @@
     "built-stored-bytes/formula-engine"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:layer-pictures-over-video": [
@@ -27311,14 +26968,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:leave-a-space": [
@@ -27399,14 +27048,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:leave-out-steps-for-devices-i-do-not-own": [
@@ -27825,14 +27466,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:list-a-spaces-posts": [
@@ -27913,14 +27546,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:list-clips-that-are-parts-of-a-series": [],
@@ -28793,14 +28418,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:list-my-stays": [
@@ -29458,16 +29075,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -29476,7 +29094,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -29485,7 +29110,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -29495,21 +29120,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:list-the-conversation-sources-on-this-computer": [
@@ -29976,14 +29587,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:list-the-longest-still-holds-of-my-video": [],
@@ -30177,35 +29780,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "workflows",
@@ -30219,9 +29799,26 @@
   {
    "package": "formula-engine",
    "paths": [
-    "built-stored-bytes/formula-engine"
+    "built-stored-bytes/formula-engine",
+    "rules/rule-operators.json"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+  },
+  {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -30229,6 +29826,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:list-webhook-events": [],
@@ -30406,35 +30022,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "workflows",
@@ -30448,9 +30041,26 @@
   {
    "package": "formula-engine",
    "paths": [
-    "built-stored-bytes/formula-engine"
+    "built-stored-bytes/formula-engine",
+    "rules/rule-operators.json"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+  },
+  {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -30458,6 +30068,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:list-writing-recipes": [
@@ -30490,6 +30119,22 @@
     "read-data/blake3.mjs"
    ],
    "at": "/opt/content-identity"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/parts/content-identity"
+  },
+  {
+   "package": "judge-words",
+   "paths": [
+    "do-work/evidence-checks.mjs",
+    "do-work/judge-words.mjs"
+   ],
+   "at": "/opt/parts/judge-words"
   },
   {
    "packages": [
@@ -30897,8 +30542,6 @@
   {
    "package": "formula-engine",
    "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/evaluation-guards.json"
    ],
    "at": "/opt/formula-engine"
@@ -31612,14 +31255,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -31653,7 +31288,7 @@
     "read-data/blake3.mjs",
     "read-data/identity.mjs"
    ],
-   "at": "/opt/content-identity"
+   "at": "/opt/parts/content-identity"
   },
   {
    "packages": [
@@ -32371,16 +32006,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -32389,7 +32025,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -32398,7 +32041,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -32408,21 +32051,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:make-sound-effect-forged-on-my-computer": [
@@ -33239,14 +32868,6 @@
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-goals-and-focus",
    "paths": [
     "read-data/pursuit-hierarchy-view.mjs"
@@ -33977,44 +33598,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "content-identity",
-   "paths": [
-    "read-data/blake3.mjs",
-    "read-data/identity.mjs"
-   ],
-   "at": "/opt/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
-   "package": "run-sql-in-my-database",
+   "package": "query-and-change-list-rows",
    "paths": [
-    "do-work/through-the-run-proxy.mjs"
+    "src"
    ],
-   "at": "/opt/run-sql-in-my-database"
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -34023,7 +33620,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -34033,14 +33630,22 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   },
   {
-   "package": "query-and-change-list-rows",
+   "package": "content-identity",
    "paths": [
-    "src"
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
    ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/parts/content-identity"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/parts/run-sql-in-my-database"
   },
   {
    "packages": [
@@ -34097,29 +33702,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -34128,7 +33724,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -34138,14 +33734,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:measure-graphics-on-the-person": [],
@@ -34402,20 +33991,12 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "workflows",
    "paths": [
     "read-data/ask-step-ids.mjs",
     "read-data/kept-piped-values.mjs"
    ],
-   "at": "/opt/workflows"
+   "at": "/opt/tools/workflows"
   }
  ],
  "tool:measure-speech-in-my-recordings": [],
@@ -35255,14 +34836,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:move-word-starts-to-where-the-voice-starts": [],
@@ -36467,14 +36040,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -36642,14 +36207,6 @@
     "computer/connections/whatsapp.mjs"
    ],
    "at": "/opt/bring-in-new-items-from-this-computer"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "run-on-a-persons-computer",
@@ -37475,14 +37032,6 @@
     "send-settings.json"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "records-door",
@@ -38804,29 +38353,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -38835,7 +38375,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -38845,14 +38385,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:pick-the-cleanest-speech-to-clone-from": [],
@@ -39282,14 +38815,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:plan-a-motion-films-soundtrack-premix": [
@@ -40317,6 +39842,14 @@
    "at": "/opt/node_modules/trillion-workshop/tools/build-a-screen-from-patches"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
+  },
+  {
    "package": "formula-engine",
    "paths": [
     "built-stored-bytes/formula-engine"
@@ -40691,14 +40224,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:post-to-slack": [],
@@ -40755,16 +40280,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -40773,7 +40299,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -40782,7 +40315,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -40792,21 +40325,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:prepare-public-content-for-discovery": [
@@ -43343,31 +42862,6 @@
    "at": "/opt/book-time"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -43377,14 +42871,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
-   "package": "shared-code",
+   "package": "keep-lists-of-rows",
    "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -43392,6 +42885,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:read-a-camera-card-index": [
@@ -43742,14 +43254,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -44094,29 +43598,20 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -44125,7 +43620,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -44135,14 +43630,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:read-a-funnel-definition": [
@@ -44157,16 +43645,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -44175,7 +43664,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -44184,7 +43680,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -44194,21 +43690,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:read-a-learners-done-lessons": [
@@ -44582,14 +44064,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:read-a-link": [
@@ -44822,14 +44296,6 @@
     "read-data/decision-records.mjs"
    ],
    "at": "/opt/decide-with-a-method"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "run-sql-in-my-database",
@@ -45929,6 +45395,14 @@
    "at": "/opt/node_modules/trillion-workshop/tools/build-a-screen-from-patches"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
+  },
+  {
    "package": "formula-engine",
    "paths": [
     "built-stored-bytes/formula-engine"
@@ -46186,56 +45660,12 @@
    "at": "/opt/content-identity"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "run-work-later-or-on-a-repeat",
-   "paths": [
-    "built-stored-bytes/timed-action/timed_action.js",
-    "built-stored-bytes/timed-action/timed_action_bg.wasm",
-    "do-work/timed-action.mjs"
-   ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "workflows",
@@ -46247,11 +45677,39 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   },
   {
    "packages": [
@@ -46594,14 +46052,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "records-door",
@@ -46962,6 +46412,14 @@
    "at": "/opt/node_modules/trillion-workshop/tools/build-a-screen-from-patches"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
+  },
+  {
    "package": "formula-engine",
    "paths": [
     "built-stored-bytes/formula-engine"
@@ -47040,29 +46498,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -47071,7 +46520,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -47081,14 +46530,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:read-form-results": [
@@ -47142,56 +46584,12 @@
    "at": "/opt/content-identity"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "run-work-later-or-on-a-repeat",
-   "paths": [
-    "built-stored-bytes/timed-action/timed_action.js",
-    "built-stored-bytes/timed-action/timed_action_bg.wasm",
-    "do-work/timed-action.mjs"
-   ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "workflows",
@@ -47203,11 +46601,39 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   },
   {
    "packages": [
@@ -47280,56 +46706,12 @@
    "at": "/opt/content-identity"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "run-work-later-or-on-a-repeat",
-   "paths": [
-    "built-stored-bytes/timed-action/timed_action.js",
-    "built-stored-bytes/timed-action/timed_action_bg.wasm",
-    "do-work/timed-action.mjs"
-   ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "workflows",
@@ -47341,11 +46723,39 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   },
   {
    "packages": [
@@ -47717,6 +47127,14 @@
     "read-data"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/build-a-screen-from-patches"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
   },
   {
    "package": "formula-engine",
@@ -49712,14 +49130,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "hand-off-jobs-between-agents",
    "paths": [
     "src/agent-tool-runs.mjs"
@@ -49924,14 +49334,6 @@
     "do-work/branch-core.mjs"
    ],
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "keep-goals-and-focus",
@@ -50304,6 +49706,14 @@
     "read-data"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/build-a-screen-from-patches"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
   },
   {
    "package": "formula-engine",
@@ -51371,7 +50781,7 @@
    "paths": [
     "read-data/composio-call.mjs"
    ],
-   "at": "/opt/composio-connection"
+   "at": "/opt/parts/composio-connection"
   }
  ],
  "tool:read-transcript-files-and-captions-into-timed-words": [],
@@ -51721,29 +51131,20 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -51752,7 +51153,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -51762,14 +51163,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:read-where-you-stand": [
@@ -52192,16 +51586,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -52210,7 +51605,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -52219,7 +51621,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -52229,21 +51631,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:record-a-demonstration": [
@@ -52590,14 +51978,6 @@
     "do-work/branch-core.mjs"
    ],
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "keep-goals-and-focus",
@@ -53299,14 +52679,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -53643,29 +53015,20 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -53674,7 +53037,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -53684,14 +53047,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:refresh-provider-prices": [
@@ -55199,14 +54555,6 @@
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-goals-and-focus",
    "paths": [
     "read-data/pursuit-hierarchy-view.mjs"
@@ -56047,29 +55395,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -56078,7 +55417,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -56088,7 +55427,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   },
   {
    "package": "work-breakdown",
@@ -56096,14 +55435,7 @@
     "read-data/read-task-json.ts",
     "read-data/read-tasks.ts"
    ],
-   "at": "/opt/work-breakdown"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/parts/work-breakdown"
   }
  ],
  "tool:route-buttons": [
@@ -57063,56 +56395,12 @@
    "at": "/opt/content-identity"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "run-work-later-or-on-a-repeat",
-   "paths": [
-    "built-stored-bytes/timed-action/timed_action.js",
-    "built-stored-bytes/timed-action/timed_action_bg.wasm",
-    "do-work/timed-action.mjs"
-   ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "workflows",
@@ -57124,11 +56412,39 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   },
   {
    "packages": [
@@ -57391,14 +56707,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:save-page": [
@@ -58096,14 +57404,6 @@
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-goals-and-focus",
    "paths": [
     "read-data/pursuit-hierarchy-view.mjs"
@@ -58453,29 +57753,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -58484,7 +57775,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -58494,14 +57785,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:score-held-out-lines-with-a-small-model": [],
@@ -58531,29 +57815,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -58562,7 +57837,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -58572,14 +57847,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:score-small-model-labels-against-my-labels": [],
@@ -58674,8 +57942,6 @@
   {
    "package": "formula-engine",
    "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/evaluation-guards.json"
    ],
    "at": "/opt/formula-engine"
@@ -58737,14 +58003,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:search-everything-in-a-small-container": [
@@ -59115,14 +58373,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:search-wikimedia-commons-files": [],
@@ -59876,17 +59126,10 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
-    "src/workshop-looks.json"
+    "src/workshop-looks.json",
+    "src/workspace/screens.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -59908,6 +59151,7 @@
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
+    "src/workshop-looks.json",
     "src/workspace"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
@@ -59978,14 +59222,6 @@
     "src/devices.mjs"
    ],
    "at": "/opt/set-up-my-devices-and-cameras"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "packages": [
@@ -60227,35 +59463,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "starting-set",
@@ -60282,11 +59495,46 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:see-where-each-customer-is": [
@@ -60317,29 +59565,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -60348,7 +59587,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -60358,14 +59597,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:see-where-the-public-door-runs": [
@@ -60607,14 +59839,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -60782,14 +60006,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:send-a-post": [
@@ -60971,14 +60187,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -61079,14 +60287,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -61180,14 +60380,6 @@
     "read-data/blake3.mjs"
    ],
    "at": "/opt/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "packages": [
@@ -61287,14 +60479,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:send-due-email-lessons": [
@@ -61383,14 +60567,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:send-live-activity-update": [
@@ -61683,16 +60859,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -61701,7 +60878,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -61710,7 +60894,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -61720,21 +60904,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:set-a-hetzner-dns-rrset": [],
@@ -62230,6 +61400,14 @@
    "at": "/opt/node_modules/trillion-workshop/tools/build-a-screen-from-patches"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
+  },
+  {
    "package": "formula-engine",
    "paths": [
     "built-stored-bytes/formula-engine"
@@ -62288,14 +61466,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:set-release-rules": [
@@ -62416,6 +61586,8 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/rule-operators.json",
     "rules/variants.json"
    ],
@@ -62656,6 +61828,14 @@
     "read-data"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/build-a-screen-from-patches"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
   },
   {
    "package": "formula-engine",
@@ -63011,14 +62191,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:settle-shared-resource-cost": [
@@ -63401,14 +62573,6 @@
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-goals-and-focus",
    "paths": [
     "read-data/pursuit-hierarchy-view.mjs"
@@ -63574,35 +62738,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "starting-set",
@@ -63629,11 +62770,46 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:share-anything": [
@@ -64408,14 +63584,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:sign-the-proof-accounts-in-with-their-kept-codes": [
@@ -64998,31 +64166,6 @@
    "at": "/opt/book-time"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -65032,14 +64175,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
-   "package": "shared-code",
+   "package": "keep-lists-of-rows",
    "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -65047,6 +64189,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:start-a-codex-run-on-this-computer": [],
@@ -65240,14 +64401,6 @@
    "at": "/opt/check-against-a-persons-rules-and-verdicts"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "keep-goals-and-focus",
    "paths": [
     "read-data/pursuit-hierarchy-view.mjs"
@@ -65426,29 +64579,20 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -65457,7 +64601,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -65467,14 +64611,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:start-a-stripe-checkout": [
@@ -66040,29 +65177,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -66071,7 +65199,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -66081,14 +65209,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:stop-an-email-course": [
@@ -66177,14 +65298,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:stop-programs-left-running": [
@@ -66381,35 +65494,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "starting-set",
@@ -66436,11 +65526,46 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:string-my-cuts-into-one-reel": [],
@@ -66496,56 +65621,12 @@
    "at": "/opt/content-identity"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "run-work-later-or-on-a-repeat",
-   "paths": [
-    "built-stored-bytes/timed-action/timed_action.js",
-    "built-stored-bytes/timed-action/timed_action_bg.wasm",
-    "do-work/timed-action.mjs"
-   ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "workflows",
@@ -66557,11 +65638,39 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   },
   {
    "packages": [
@@ -66872,35 +65981,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "starting-set",
@@ -66927,11 +66013,46 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:tag-a-stripe-subscription": [
@@ -67320,35 +66441,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "starting-set",
@@ -67375,11 +66473,46 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:take-a-show-type-away": [
@@ -67518,35 +66651,12 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/failure.mjs"
-   ],
-   "at": "/opt/shared-code"
   },
   {
    "package": "starting-set",
@@ -67573,11 +66683,46 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/lists.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "keep-lists-of-rows",
+   "paths": [
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
    "package": "query-and-change-list-rows",
    "paths": [
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:take-a-task": [
@@ -67939,14 +67084,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:take-pictures-out-of-a-zip-archive": [
@@ -68863,14 +68000,6 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -68958,14 +68087,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "run-sql-in-my-database",
@@ -69731,16 +68852,17 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
-   "at": "/opt/formula-engine"
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/lists.json"
    ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
    "package": "keep-lists-of-rows",
@@ -69749,7 +68871,14 @@
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -69758,7 +68887,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -69768,21 +68897,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:walk-a-new-person-through-first-setup": [
@@ -70391,14 +69506,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   }
  ],
  "tool:who-does-each-step": [
@@ -70601,14 +69708,14 @@
     "read-data/blake3.mjs",
     "read-data/identity.mjs"
    ],
-   "at": "/opt/content-identity"
+   "at": "/opt/parts/content-identity"
   },
   {
    "package": "paid-access",
    "paths": [
     "read-data/access-grants.mjs"
    ],
-   "at": "/opt/paid-access"
+   "at": "/opt/parts/paid-access"
   },
   {
    "packages": [
@@ -70935,31 +70042,6 @@
    "at": "/opt/book-time"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/configuration-aspects.json",
-    "read-data/configuration-values.mjs",
-    "read-data/saved-view-engine.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -70969,14 +70051,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
-   "package": "shared-code",
+   "package": "keep-lists-of-rows",
    "paths": [
-    "src/effect-outcomes.json",
-    "src/failure-codes.json",
-    "src/failure.mjs",
-    "src/platform-failures.json"
+    "read-data/configuration-aspects.json",
+    "read-data/configuration-values.mjs",
+    "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/shared-code"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
   },
   {
    "package": "query-and-change-list-rows",
@@ -70984,6 +70065,25 @@
     "src"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "built-stored-bytes/timed-action/timed_action.js",
+    "built-stored-bytes/timed-action/timed_action_bg.wasm",
+    "do-work/timed-action.mjs"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/effect-outcomes.json",
+    "src/failure-codes.json",
+    "src/failure.mjs",
+    "src/platform-failures.json"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:work-out-a-recipes-nutrients-from-fooddata-central": [
@@ -71085,29 +70185,20 @@
    "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
-    "rules/rule-operators.json"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "src/lists.json"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
    "package": "keep-lists-of-rows",
    "paths": [
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
     "read-data/saved-view-engine.mjs"
    ],
-   "at": "/opt/keep-lists-of-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/keep-lists-of-rows"
+  },
+  {
+   "package": "query-and-change-list-rows",
+   "paths": [
+    "src"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -71116,7 +70207,7 @@
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
     "do-work/timed-action.mjs"
    ],
-   "at": "/opt/run-work-later-or-on-a-repeat"
+   "at": "/opt/node_modules/trillion-workshop/tools/run-work-later-or-on-a-repeat"
   },
   {
    "package": "shared-code",
@@ -71126,14 +70217,7 @@
     "src/failure.mjs",
     "src/platform-failures.json"
    ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+   "at": "/opt/node_modules/trillion-workshop/tools/shared-code"
   }
  ],
  "tool:work-out-referral-codes": [
@@ -71210,14 +70294,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "records-door",
@@ -71339,14 +70415,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "records-door",
@@ -71633,14 +70701,6 @@
     "send-settings.json"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
   },
   {
    "package": "records-door",
