@@ -128,6 +128,8 @@ test('an own row that shares an id with an installed recipe is started from its 
   const over = door({ [HOME]: home });
   assert.equal((await route(over, change(SHOP, 'broad_condition'), { credential_name: HOME, over_installed: ['workflow:rewrite-a-broad-condition'] })).status, 'completed');
   assert.deepEqual(byKind(over, 'workflow-chosen-from-rows'), ['workflow:rewrite-a-broad-condition']);
+  assert.ok(!byKind(over, 'workflow-chosen').includes('workflow:rewrite-a-broad-condition'),
+    'an explicit row start does not also notify the installed wake for the same workflow');
 });
 
 test('the read hands back only the conditions a change could meet, so 600 rows answer in a few KB', async () => {

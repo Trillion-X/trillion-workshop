@@ -307,6 +307,22 @@
                           }
                         ]
                       }
+                    },
+                    {
+                      "op": "op:core.filter_where",
+                      "args": {
+                        "predicate": [
+                          {
+                            "op": "op:core.get_path",
+                            "args": {
+                              "path": "kept_in"
+                            }
+                          },
+                          {
+                            "op": "op:core.is_null"
+                          }
+                        ]
+                      }
                     }
                   ]
                 },
