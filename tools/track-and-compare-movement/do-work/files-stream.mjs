@@ -205,7 +205,10 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
       }
       response.end();
     } catch (error) {
+      // counted, not only kept: a reader asks whether a failure happened since it last looked, so one timed-out range
+      // fails the clip that read it, not every later clip of the recording (Nov 29 2026: one 300 s timeout failed 14)
       record.error = error.message;
+      record.failures = (record.failures ?? 0) + 1;
       if (response.headersSent) response.destroy();
       else response.writeHead(502).end();
     }

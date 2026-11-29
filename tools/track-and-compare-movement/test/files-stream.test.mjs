@@ -52,6 +52,20 @@ test('exhausted range aborts the response and records a retryable source failure
   await assert.rejects(response.arrayBuffer());
   const status = await (await fetch(root + 'status/' + identity)).json();
   assert.equal(status.error, 'Files range retries exhausted');
+  assert.equal(status.failures, 1);
+});
+
+test('a failed range is counted and a later read of the same recording is served afresh', async t => {
+  let fail = true;
+  const root = await opened(t, async (id, offset, length) => {
+    if (fail) { fail = false; throw new Error('Files range retries exhausted (read timed out)'); }
+    return { total: 40, bytes: Buffer.alloc(length, 3) };
+  });
+  await assert.rejects((await fetch(root + identity)).arrayBuffer().then(() => { throw new Error('502'); }));
+  const again = await fetch(root + identity);
+  assert.deepEqual(Buffer.from(await again.arrayBuffer()), Buffer.alloc(40, 3));
+  const status = await (await fetch(root + 'status/' + identity)).json();
+  assert.equal(status.failures, 1);
 });
 
 test('reads a recording smaller than a block without asking past its end', async t => {

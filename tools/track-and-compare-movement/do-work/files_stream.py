@@ -21,6 +21,7 @@ class FilesStreams:
         self.clips = {clip["path"]: clip["identity"] for clip in clips}
         self.process = None
         self.base = None
+        self.seen = {}  # identity -> read failures already reported by check
 
     def __enter__(self):
         # The match workflow deliberately runs on this Mac and already uses the
@@ -77,8 +78,13 @@ class FilesStreams:
             raise StreamFailure("The local Files stream reader stopped") from error
 
     def check(self, clip):
-        why = self.status(clip["identity"]).get("error")
-        if why:
+        """Fails when the recording had a read failure since the last check of it: one failed range fails the clip
+        that was reading it, and a later clip of the same recording is read afresh instead of failing with it."""
+        status = self.status(clip["identity"])
+        why, failures = status.get("error"), status.get("failures", 1 if status.get("error") else 0)
+        seen = self.seen.get(clip["identity"], 0)
+        self.seen[clip["identity"]] = failures
+        if why and failures > seen:
             raise StreamFailure(f"{clip['name']}: {why}")
 
     def restore(self, value):

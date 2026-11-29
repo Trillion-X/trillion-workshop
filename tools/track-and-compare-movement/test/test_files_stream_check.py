@@ -1,0 +1,27 @@
+"""A recording's read failure fails the clip that was reading it, not every later clip of the same recording."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "do-work"))
+import files_stream as f  # noqa: E402
+
+
+class CheckCountsFailures(unittest.TestCase):
+    def test_only_a_new_failure_fails_a_clip(self):
+        streams = f.FilesStreams({"call": ["x"]}, [{"path": "/a.mp4", "identity": "1f:a"}])
+        replies = iter([{"error": None}, {"error": "read timed out", "failures": 1},
+                        {"error": "read timed out", "failures": 1}, {"error": "read timed out", "failures": 2}])
+        streams.status = lambda identity=None: next(replies)
+        seen = []
+        for _ in range(4):
+            try:
+                streams.check({"identity": "1f:a", "name": "/a.mp4"})
+                seen.append("read")
+            except f.StreamFailure:
+                seen.append("failed")
+        self.assertEqual(seen, ["read", "failed", "read", "failed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
