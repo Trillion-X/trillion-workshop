@@ -1,6 +1,10 @@
 import * as React from 'react';
-import { Button, Card, Container, Input, Text } from '../../ui';
-import { mountReactSurface } from '../../ui/show/react-surface-mount';
+import { Button } from '../../ui/show/button';
+import { Card } from '../../ui/show/card';
+import { Container } from '../../ui/show/container';
+import { Input } from '../../ui/show/input';
+import { Text } from '../../ui/show/text';
+import { mountReactSurface } from '../../ui/show/react-surface-mount/mount-react-surface';
 
 type Ai = { client_id: string; name: string | null; ended_text: string | null; ended_by: string | null; idle_limit_days: number | null };
 type OwnerAnswer = { ais: Ai[] };

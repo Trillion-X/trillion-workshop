@@ -36,6 +36,24 @@ test('a screen drawn from a tool\'s description or inputs is refused', t => {
   assert.throws(() => offeredRows(workshop(t, { 'synthetic-tool': { offers: [row('tool:synthetic-two', 'described')] } })), /never one drawn from its description or inputs/);
 });
 
+test('a registered project page reaches the pane as an offer with its original route and scope input', t => {
+  const offer = row('tool:project-document', 'web-address');
+  delete offer.screen.module;
+  Object.assign(offer.screen, { presentation: 'project-pane', url: '/project/document' });
+  offer.screen.surface.surface_input = { project_id: 'test-project' };
+  const root = workshop(t, { 'synthetic-tool': { offers: [offer] } });
+  assert.equal(offeredRows(root)[0].screen.url, '/project/document');
+  assert.deepEqual(offeredScreens(root).surfaces[0].surface_input, { tool_id: offer.id, project_id: 'test-project' });
+});
+
+test('a link or off-origin document cannot register as a project pane', t => {
+  for (const [url, presentation] of [['/page', undefined], ['//other.test/page', 'project-pane'], ['/\\other.test/page', 'project-pane'], ['https://other.test/page', 'project-pane']]) {
+    const offer = row('tool:project-document', 'web-address');
+    Object.assign(offer.screen, { presentation, url });
+    assert.throws(() => offeredRows(workshop(t, { 'synthetic-tool': { offers: [offer] } })), /same-origin project page/);
+  }
+});
+
 test('an id offered twice, or already a screen row, is refused', t => {
   assert.throws(() => offeredScreens(workshop(t, { a: { offers: [row('tool:synthetic-three')] }, b: { offers: [row('tool:synthetic-three')] } })), /already a screen row/);
 });

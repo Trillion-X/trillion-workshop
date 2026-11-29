@@ -1,6 +1,10 @@
 import * as React from 'react';
-import { Button, Card, Container, Text, Textarea } from '../../ui';
-import { mountReactSurface } from '../../ui/show/react-surface-mount';
+import { Button } from '../../ui/show/button';
+import { Card } from '../../ui/show/card';
+import { Container } from '../../ui/show/container';
+import { Textarea } from '../../ui/show/input';
+import { Text } from '../../ui/show/text';
+import { mountReactSurface } from '../../ui/show/react-surface-mount/mount-react-surface';
 import { runWorkshopTool } from '#workspace/workshop-tool-api';
 
 type Props = { surfaceInput?: Record<string, unknown> };

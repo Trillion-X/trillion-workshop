@@ -14,7 +14,8 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. A tool offers only a screen it wrote itself: its own code (`screen.kind` module), one the page already has (`app-entry`),
 //      or a screen it declares as shared parts (`parts`, with its own `spec` of root and elements, drawn by parts-screen.tsx from
-//      shared parts only, no code). A row that names any other kind, or a parts row with no spec of its own, is refused: no
+//      shared parts only, no code), or a project document the host mounts in a pane (`web-address` with `project-pane`).
+//      A row that names another kind, or a parts row with no spec of its own, is refused: no
 //      screen is drawn from a tool's description, input_schema or field kinds.
 //   2. An id is offered once: a row repeating a screen's id, or two tools offering the same id, is refused, never shadowed.
 //   3. Node reads the Workshop folder this file sits in (tools/*/part.json); the page bundle never imports this file.
@@ -26,6 +27,8 @@ import screens, { SCREEN_TOOL_ROWS, surfaceOfScreenTool } from './screens.mjs';
 const OWN_CODE = new Set(['module', 'app-entry', 'parts']);
 /** Whether a parts row carries its own declared spec (a root and its elements), not one to be drawn from its inputs. */
 const declaresParts = screen => screen.kind !== 'parts' || (screen.spec && typeof screen.spec === 'object' && typeof screen.spec.root === 'string' && screen.spec.elements && typeof screen.spec.elements === 'object');
+const declaresProjectPage = screen => screen.kind === 'web-address' && screen.presentation === 'project-pane'
+  && typeof screen.url === 'string' && /^\/(?![/\\])[^\\\u0000-\u0020]*$/.test(screen.url);
 const WORKSHOP = fileURLToPath(new URL('../../../../', import.meta.url));
 
 /** The tool rows every tool folder of the Workshop at `root` offers in its part.json, each with the tool that offers it. */
@@ -40,7 +43,8 @@ export function offeredRows(root = WORKSHOP) {
     if (!Array.isArray(offers)) throw new Error(`tools/${entry.name}/part.json offers must be a list of screen rows.`);
     for (const row of offers) {
       if (!row || typeof row.id !== 'string') throw new Error(`tools/${entry.name}/part.json offers a row with no id.`);
-      if (!OWN_CODE.has(row.screen.kind) || !declaresParts(row.screen)) throw new Error(`${row.id} (tools/${entry.name}/part.json) offers a ${row.screen.kind} screen${row.screen.kind === 'parts' ? ' with no spec of its own' : ''}; a tool offers its own code (module), an existing screen (app-entry) or a screen it declares in shared parts (parts, with its spec), never one drawn from its description or inputs.`);
+      const screen = row.screen;
+      if (!screen || (!(OWN_CODE.has(screen.kind) && declaresParts(screen)) && !declaresProjectPage(screen))) throw new Error(`${row.id} (tools/${entry.name}/part.json) offers a ${screen?.kind ?? 'missing'} screen${screen?.kind === 'parts' ? ' with no spec of its own' : ''}; a tool offers its own code (module), an existing screen (app-entry), a screen it declares in shared parts (parts, with its spec), or a same-origin project page (web-address with project-pane), never one drawn from its description or inputs.`);
       rows.push({ ...row, offeredBy: entry.name });
     }
   }

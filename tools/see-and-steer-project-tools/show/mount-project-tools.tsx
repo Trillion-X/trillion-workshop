@@ -1,6 +1,9 @@
 import * as React from 'react';
-import { Button, Card, Container, Text } from '../../ui';
-import { mountReactSurface } from '../../ui/show/react-surface-mount';
+import { Button } from '../../ui/show/button';
+import { Card } from '../../ui/show/card';
+import { Container } from '../../ui/show/container';
+import { Text } from '../../ui/show/text';
+import { mountReactSurface } from '../../ui/show/react-surface-mount/mount-react-surface';
 import { runWorkshopTool } from '#workspace/workshop-tool-api';
 
 const tool = 'tool:keep-tool-copies-in-step';
