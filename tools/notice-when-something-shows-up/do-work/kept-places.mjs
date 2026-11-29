@@ -66,8 +66,10 @@
 //   table with a trigger of its own (a tell_row_change trigger) is refused before anything is kept: a row-changes
 //   waiter that watches the same database would tell each place move as a change, and each telling moves the place
 //   again.
-// - A store that cannot be read or written is no empty place: its error is a crash (`crash`), so the waiter is started
-//   again instead of starting from now and passing over what changed meanwhile.
+// - A lost connection is reopened without reclaiming the places this run already holds. When the connection breaks
+//   during a move, a fresh connection checks the stored version, run and place before accepting the move or trying its
+//   original compare-and-set once more. A store that still cannot be read or written is no empty place: its error is a
+//   crash (`crash`), so the waiter starts again from its kept place.
 //
 // The run reaches only the hosts every key it holds may go to (trillion-rust src/tool_runs/tools/network.rs
 // `fence_to`): places_in has to name a database whose key may go to the hosts the waiters' own keys go to (every
@@ -101,16 +103,24 @@ export const PLACES_SETUP_SQL = `CREATE TABLE IF NOT EXISTS ${PLACES_TABLE} (
   kept_by_run text NOT NULL,
   PRIMARY KEY (tool, kept_as))`;
 
-const READ_SQL = `SELECT place, version::text AS version FROM ${PLACES_TABLE} WHERE tool = $1 AND kept_as = $2`;
+const READ_SQL = `SELECT place, version::text AS version, kept_by_run FROM ${PLACES_TABLE} WHERE tool = $1 AND kept_as = $2`;
 const CLAIM_SQL = `UPDATE ${PLACES_TABLE} SET version = version + 1, kept_at = clock_timestamp(), kept_on = $4, kept_by_run = $5
   WHERE tool = $1 AND kept_as = $2 AND version = $3::bigint RETURNING version::text AS version`;
 const FIRST_SQL = `INSERT INTO ${PLACES_TABLE} (tool, kept_as, place, version, kept_on, kept_by_run) VALUES ($1, $2, $3::jsonb, 1, $4, $5)
   ON CONFLICT (tool, kept_as) DO NOTHING RETURNING version::text AS version`;
 const WRITE_SQL = `UPDATE ${PLACES_TABLE} SET place = $3::jsonb, version = version + 1, kept_at = clock_timestamp(), kept_on = $5, kept_by_run = $6
-  WHERE tool = $1 AND kept_as = $2 AND version = $4::bigint RETURNING version::text AS version`;
+  WHERE tool = $1 AND kept_as = $2 AND version = $4::bigint AND kept_by_run = $6 RETURNING version::text AS version`;
 const HOLDER_SQL = `SELECT version::text AS version, kept_at, kept_on, kept_by_run FROM ${PLACES_TABLE} WHERE tool = $1 AND kept_as = $2`;
+const READ_MOVE_SQL = `SELECT version::text AS version, kept_at, kept_on, kept_by_run, place IS NOT DISTINCT FROM $3::jsonb AS same_place
+  FROM ${PLACES_TABLE} WHERE tool = $1 AND kept_as = $2`;
 /** How many times a claim is tried while other runs move the same place between its read and its claim. */
 const MOST_CLAIMS = 5;
+const NETWORK_ERRORS = new Set(['EPIPE', 'ECONNRESET', 'ECONNABORTED', 'ENETRESET', 'ETIMEDOUT', '57P01', '57P02', '57P03']);
+
+function connectionLost(error) {
+  return NETWORK_ERRORS.has(error?.code) || /^08/.test(error?.code ?? '')
+    || /connection terminated|client has encountered a connection error/i.test(error?.message ?? '');
+}
 
 /** What parts the wake from the rest of a kept key. No wake id holds it (a copy's name is lowercase letters, digits and
  *  hyphens, trillion-rust src/wake.rs `copied`), so a key with a wake is never taken for one without. */
@@ -200,21 +210,76 @@ function unreachable(error, where) {
 /** The places of one tool (`tool`) in a database (`client`: {query(sql, params) -> {rows}}, already holding
  *  PLACES_TABLE), named `where` in what it says. `keptOn` and `run` name this run in every row it moves. `fallback` is the
  *  kept folder's store, read only for a kept key the database holds no row for, and never written. */
-export function databasePlaces({ client, tool, where, keptOn, run, fallback = folderPlaces(null) }) {
+export function databasePlaces({ client, reconnect, tool, where, keptOn, run, fallback = folderPlaces(null) }) {
   /** The version this run holds of each place it claimed. */
   const held = new Map();
   /** Each place another run took from this one, as the refusal its writes get. */
   const taken = new Map();
-  let broken = null;
-  client.on?.('error', (error) => { broken = error; });
-  const query = async (sql, params) => {
-    if (broken) throw unreachable(broken, where);
+  function track(connection) {
+    const current = { connection, broken: null, replacement: null };
+    connection.on?.('error', error => { current.broken = error; });
+    return current;
+  }
+  let active = track(client);
+  let closed = false;
+  async function replace(current) {
+    if (closed || !reconnect) throw unreachable(current.broken, where);
+    if (active !== current) return active;
+    current.replacement ??= (async () => {
+      await Promise.resolve().then(() => current.connection.end?.()).catch(() => {});
+      const next = track(await reconnect());
+      if (closed) {
+        await next.connection.end?.();
+        throw new Error('the places connection closed during reconnection');
+      }
+      active = next;
+      return next;
+    })();
     try {
-      return (await client.query(sql, params)).rows ?? [];
+      return await current.replacement;
     } catch (error) {
       throw unreachable(error, where);
     }
-  };
+  }
+  async function query(sql, params, recover) {
+    for (let attempt = 0; ; attempt += 1) {
+      const current = active.broken ? await replace(active) : active;
+      let rows;
+      try {
+        rows = (await current.connection.query(sql, params)).rows ?? [];
+      } catch (error) {
+        if (!current.broken && !connectionLost(error)) throw unreachable(error, where);
+        current.broken ??= error;
+        await replace(current);
+        const recovered = await recover?.();
+        if (recovered) return [recovered];
+        if (attempt > 0) throw unreachable(error, where);
+        continue;
+      }
+      if (attempt === 0 || rows.length > 0 || !recover) return rows;
+      const recovered = await recover();
+      if (recovered) return [recovered];
+      throw unreachable(new Error('the original compare-and-set was not accepted after reconnection'), where);
+    }
+  }
+  function refuse(keptAs, holder) {
+    const refusal = placeTaken(keptAs, holder, where);
+    taken.set(keptAs, refusal);
+    held.delete(keptAs);
+    return refusal;
+  }
+  /** After losing the answer to a mutation, only the exact committed move counts as success. The original version and
+   *  owner can still permit its original compare-and-set; a different holder never prompts a new claim. */
+  function move(keptAs, sql, params, { version, by, place }) {
+    const expectedVersion = (BigInt(version ?? '0') + 1n).toString();
+    return query(sql, params, async () => {
+      const [found] = await query(READ_MOVE_SQL, [tool, keptAs, place]);
+      if (found?.version === expectedVersion && found.kept_by_run === run && found.same_place) return found;
+      if (version === undefined ? !found : found?.version === version && found?.kept_by_run === by) return null;
+      if (found?.kept_by_run !== run) throw refuse(keptAs, found);
+      throw unreachable(new Error(`the recovered move of ${keptAs} does not match the stored version and place`), where);
+    });
+  }
   /** Claims the place of `keptAs` for this run and answers its value: the database's, or, with no row, the first place
    *  carried in, in the order the header gives: the database's row of `carriedFrom` (only read, never claimed, so every
    *  copy can carry over from it), then the kept folder's own key and its `carriedFrom`. The first row made holds what was
@@ -229,7 +294,9 @@ export function databasePlaces({ client, tool, where, keptOn, run, fallback = fo
     for (let tries = 0; tries < MOST_CLAIMS; tries += 1) {
       const [row] = await query(READ_SQL, [tool, keptAs]);
       if (row) {
-        const [claimed] = await query(CLAIM_SQL, [tool, keptAs, row.version, keptOn, run]);
+        const [claimed] = await move(keptAs, CLAIM_SQL, [tool, keptAs, row.version, keptOn, run], {
+          version: row.version, by: row.kept_by_run, place: row.place === null ? null : JSON.stringify(row.place),
+        });
         if (claimed) {
           held.set(keptAs, claimed.version);
           // A row whose place is another's is claimed, so this run's first write replaces it; until then it reads as no
@@ -239,7 +306,8 @@ export function databasePlaces({ client, tool, where, keptOn, run, fallback = fo
         continue;
       }
       const carried = await carriedIn();
-      const [first] = await query(FIRST_SQL, [tool, keptAs, carried === null ? null : JSON.stringify(carried), keptOn, run]);
+      const place = carried === null ? null : JSON.stringify(carried);
+      const [first] = await move(keptAs, FIRST_SQL, [tool, keptAs, place, keptOn, run], { place });
       if (first) {
         held.set(keptAs, first.version);
         return carried;
@@ -255,19 +323,23 @@ export function databasePlaces({ client, tool, where, keptOn, run, fallback = fo
     async write(keptAs, value) {
       if (taken.has(keptAs)) throw taken.get(keptAs);
       if (!held.has(keptAs)) await claim(keptAs);
-      const [written] = await query(WRITE_SQL, [tool, keptAs, JSON.stringify(value), held.get(keptAs), keptOn, run]);
+      const place = JSON.stringify(value);
+      const version = held.get(keptAs);
+      const [written] = await move(keptAs, WRITE_SQL, [tool, keptAs, place, version, keptOn, run], { version, by: run, place });
       if (written) {
         held.set(keptAs, written.version);
         return;
       }
       const [holder] = await query(HOLDER_SQL, [tool, keptAs]);
-      const refusal = placeTaken(keptAs, holder, where);
-      taken.set(keptAs, refusal);
-      held.delete(keptAs);
-      throw refusal;
+      throw refuse(keptAs, holder);
     },
     taken(keptAs) { return taken.get(keptAs) ?? null; },
-    async close() { await client.end?.(); },
+    async close() {
+      if (closed) return;
+      closed = true;
+      if (active.replacement) await active.replacement.catch(() => {});
+      else await active.connection.end?.();
+    },
   };
 }
 
@@ -294,7 +366,12 @@ export async function placesFor({ placesIn = null, keep = null, connection = nul
   }
   // The store listens for the connection's own errors before the first statement, so a dropped connection is a crash it
   // says, never an unheard error event that ends the process with no words.
-  const places = databasePlaces({ client, tool, where: placesIn, keptOn, run, fallback });
-  await preparePlacesTable(client, placesIn);
+  const places = databasePlaces({ client, reconnect: () => connect(connection), tool, where: placesIn, keptOn, run, fallback });
+  try {
+    await preparePlacesTable(client, placesIn);
+  } catch (error) {
+    await places.close().catch(() => {});
+    throw error;
+  }
   return places;
 }

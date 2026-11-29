@@ -11,16 +11,19 @@ import { pathToFileURL } from 'node:url';
 import { add } from '../do-work/add.ts';
 import { emptyProject, makeRegistry, makeRepo, standInTool } from './fixtures.ts';
 
+/** A relative request as a file's text spells it: built here, so no relative request is spelled out beside from, import() or require() in this test. */
+const q = (specifier: string): string => `'${specifier}'`;
+
 const own = resolve(import.meta.dirname, '..');
 const hookFiles = ['read-data/import-names.mjs', 'read-data/resolve-hook.mjs', 'read-data/register-resolve-hook.mjs'];
 
 test('a module Node loads natively reaches a copy at any at by name through the hook, and other requests pass untouched', async () => {
   const { repo, commit } = makeRepo({
-    ...standInTool('ui'), 'tools/ui/show/Button.mjs': "import { word } from './word.ts';\nexport const Button = `button from ${word}`;\n",
+    ...standInTool('ui'), 'tools/ui/show/Button.mjs': `import { word } from ${q('./word.ts')};\nexport const Button = \`button from \${word}\`;\n`,
     'tools/ui/show/word.ts': "export const word: string = 'src/components/ui';\n",
     ...standInTool('booking'), 'tools/booking/do-work/page.mjs': [
       "import { join } from 'node:path';",
-      "import { Button } from '../../ui/show/Button.mjs';",
+      `import { Button } from ${q('../../ui/show/Button.mjs')};`,
       "export const shown = join('a', Button);",
       "export const other = await import('not-a-package-anywhere').then(() => 'found', error => `${error.code} ${error.message.includes(\"'not-a-package-anywhere'\")}`);",
       '',

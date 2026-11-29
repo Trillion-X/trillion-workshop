@@ -55,7 +55,7 @@ import { fileDigest, identityOfDigests } from '../../content-identity/read-data/
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 import { BadFrom, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../../add-a-tool-to-a-project/read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched, type FileMap } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
-import { BadPlace, IMPORT_ROOT, RECORD_FILE, placeOf, readProjectRecord, recordPlaceIn, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
+import { BadPlace, RECORD_FILE, importRootOf, placeOf, readProjectRecord, recordPlaceIn, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
 import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
 import { isCode, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
@@ -272,7 +272,7 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
         registry?.address === otherLine.from.registry ? registry?.tools[otherLine.from.tool] : undefined);
       return position?.repo === upstream.repo ? [{ name: other, at: otherLine.at, source: position.path }] : [];
     });
-    const own = { at: line.at, source: upstream.path };
+    const own = { at: line.at, source: upstream.path, repo: upstream.repo };
     const placed = projectCopy(fetched, own, copies);
     const holds = new Map(copies.map(copy => [copy.source, new Set(Object.keys(record.tools[copy.name]?.files ?? {}))]));
     const missing = missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null);
@@ -318,7 +318,7 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
         for (const [path, raw, mode] of old.files) {
           if (fileDigest(raw) !== line.files[path] || mode !== baseModes.has(path)) continue;
           const bytes = line.projected_files?.[path] ?
-            projectModule(path, raw, { source: originalSource.path, at: line.at }, copies).bytes : raw;
+            projectModule(path, raw, { source: originalSource.path, at: line.at, repo: originalSource.repo }, copies).bytes : raw;
           if (fileDigest(bytes) === baseContent[path]) baseBytes.set(path, bytes);
         }
       } catch (error) {
@@ -721,7 +721,8 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     const current = fileMapOf(source.folder(origin.path).files);
     const changes = new Map<string, ProjectFile | undefined>();
     const conflicts: string[] = [];
-    const own = { source: origin.path, at: line.at };
+    const own = { source: origin.path, at: line.at, repo };
+    const importRoot = importRootOf({ repo, path: origin.path });
     const unsupported = [...specialPaths(dir, tip, line.at), ...specialPaths(source.dir, parent, origin.path),
       ...specialPaths(recordedSource.dir, line.copied_at_commit!, origin.path)];
     for (const path of selected) {
@@ -749,9 +750,9 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
           intent = { bytes, executable: local.executable };
         }
       }
-      if (intent && isCode(path) && intent.bytes.includes(IMPORT_ROOT)) {
+      if (intent && isCode(path) && intent.bytes.includes(importRoot)) {
         const sourceImports = new Set((raw ? requestsIn(raw.bytes.toString('utf8')) : []).map(request => request.specifier));
-        if (requestsIn(intent.bytes.toString('utf8')).some(request => request.specifier.startsWith(IMPORT_ROOT) && !sourceImports.has(request.specifier))) {
+        if (requestsIn(intent.bytes.toString('utf8')).some(request => request.specifier.startsWith(importRoot) && !sourceImports.has(request.specifier))) {
           conflicts.push(path);
           continue;
         }

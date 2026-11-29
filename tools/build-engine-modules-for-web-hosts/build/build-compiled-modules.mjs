@@ -73,12 +73,13 @@ await withCrateBuilds(async builds => {
   const crateDirs = [...crateDirSet].sort();
   const sourceFiles = [...sourceFileSet].sort();
   const git = (workspace, args) => execFileSync('git', args, { cwd: workspace, encoding: 'utf8' }).trim();
-  const engineCommit = git(ENGINE_REPOSITORY, ['rev-parse', 'HEAD']);
-  verifyEngineToolData(engineCommit);
   // The commit of each workspace outside the Workshop the crates came from (the engine's), by its path from tools/. The
   // fingerprint reads those crates at this commit, so the commit names exactly the sources it covers, and a release can put
   // that exact checkout beside the Workshop.
   const externalWorkspaces = new Set(crateDirs.map(dir => dirname(dir)).filter(dir => dir.startsWith('../')));
+  // The engine's tool data is checked only for a build that reads the engine's crates: a build of the Workshop's own crates names no engine commit.
+  const engineCommit = externalWorkspaces.size ? git(ENGINE_REPOSITORY, ['rev-parse', 'HEAD']) : null;
+  if (engineCommit) verifyEngineToolData(engineCommit);
   const workspace_commits = Object.fromEntries([...externalWorkspaces].map(workspace => {
     const folder = join(TOOLS, workspace);
     const engineRoot = realpathSync(ENGINE_REPOSITORY);

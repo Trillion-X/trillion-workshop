@@ -1,0 +1,176 @@
+{
+  "about": "Files moved here from the Trillion Workshop tools/add-a-tool-to-a-project at one Workshop commit; each module request that leaves the folder is written here by its bare name trillion-workshop/<path> and projected back to the Workshop sibling paths on publication, so each file lists the identity of the Workshop bytes it came from and still is there. Files the move changed in meaning (the copy's import name by its source, trillion/ as the default place, the tests that follow) are not listed. Each file names its source path and commit.",
+  "source": "Trillion-X/trillion-workshop",
+  "package": "trillion-workshop",
+  "calls": [],
+  "files": [
+    {
+      "from": "tools/add-a-tool-to-a-project/kits/add-a-tool-to-a-project.json",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/kits/add-a-tool-to-a-project.json",
+      "source_identity": "1f:f488a8b4e30223142e9e9cf38bca172e68460be5f2c7a7f98e15bfc63b2cc507",
+      "identity": "1f:f488a8b4e30223142e9e9cf38bca172e68460be5f2c7a7f98e15bfc63b2cc507"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/card.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/card.ts",
+      "source_identity": "1f:9cf28f9ac46f931f655fe7d0274fd6fc4faa2c789118fac1d1107b5b236c602d",
+      "identity": "1f:9cf28f9ac46f931f655fe7d0274fd6fc4faa2c789118fac1d1107b5b236c602d"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/diff-text.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/diff-text.ts",
+      "source_identity": "1f:9a013b2a0d74b9f1ec8fdcdc1e41a58cff060e2d363776d64c54874faf8b4d0f",
+      "identity": "1f:9a013b2a0d74b9f1ec8fdcdc1e41a58cff060e2d363776d64c54874faf8b4d0f"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/fetch-folder.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/fetch-folder.ts",
+      "source_identity": "1f:8c786fb1a2b2876b61c72784ce1f4bcdb7d104acf5d1c32a770d94adbdde93a2",
+      "identity": "1f:8c786fb1a2b2876b61c72784ce1f4bcdb7d104acf5d1c32a770d94adbdde93a2"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/git-access.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/git-access.ts",
+      "source_identity": "1f:1dd8f9a9350ff92eff13f8436a40e21ba2fb8b99ca93d3dfe96e702c1258018a",
+      "identity": "1f:1dd8f9a9350ff92eff13f8436a40e21ba2fb8b99ca93d3dfe96e702c1258018a"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/git-login.mjs",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/git-login.mjs",
+      "source_identity": "1f:13c340aecffe95f4caf5c8f8f331a655a5b70575406506b62044eb629679f036",
+      "identity": "1f:13c340aecffe95f4caf5c8f8f331a655a5b70575406506b62044eb629679f036"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/git-ssh.mjs",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/git-ssh.mjs",
+      "source_identity": "1f:cedc0dcac7eba3e90bff6ed04415d93c34f974993dd7fbf8984cfad75d4fd4a0",
+      "identity": "1f:cedc0dcac7eba3e90bff6ed04415d93c34f974993dd7fbf8984cfad75d4fd4a0"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/git-with-ssh.mjs",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/git-with-ssh.mjs",
+      "source_identity": "1f:4a4c0ddc57dcec1bc1bcb9794c65377c54741ca1c76a43a6d6185c59be8ba62a",
+      "identity": "1f:4a4c0ddc57dcec1bc1bcb9794c65377c54741ca1c76a43a6d6185c59be8ba62a"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/register-resolve-hook.mjs",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/register-resolve-hook.mjs",
+      "source_identity": "1f:2c1062761957c7c0b25b7045e360c4567857eba0c2130ac3943057d7d3cc98bc",
+      "identity": "1f:2c1062761957c7c0b25b7045e360c4567857eba0c2130ac3943057d7d3cc98bc"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/registry.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/registry.ts",
+      "source_identity": "1f:23ac8e6a0db4ee1ae54171bd55743d7d811ee22be50b0be60f134690e2aec49f",
+      "identity": "1f:23ac8e6a0db4ee1ae54171bd55743d7d811ee22be50b0be60f134690e2aec49f"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/read-data/resolve-hook.mjs",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/read-data/resolve-hook.mjs",
+      "source_identity": "1f:e37e13d55ffb9275d7aa22f5c86e45b87021d2f0616a1d0ed5e68108aa917cc3",
+      "identity": "1f:e37e13d55ffb9275d7aa22f5c86e45b87021d2f0616a1d0ed5e68108aa917cc3"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/add.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/add.test.ts",
+      "source_identity": "1f:10a4d85579e4b47f366615a62e35b29e7f95d7066c90aee7fe5522f921523877",
+      "identity": "1f:10a4d85579e4b47f366615a62e35b29e7f95d7066c90aee7fe5522f921523877"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/edited-copy.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/edited-copy.test.ts",
+      "source_identity": "1f:13c4550d9eec2dd16d365240e22f4db464211454f27d5f626fdc8c00324e92fc",
+      "identity": "1f:13c4550d9eec2dd16d365240e22f4db464211454f27d5f626fdc8c00324e92fc"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/local-clone.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/local-clone.test.ts",
+      "source_identity": "1f:43f528ea6240465262f26f1308bc143bc99c153afd1581299547030dbcfc4e0e",
+      "identity": "1f:43f528ea6240465262f26f1308bc143bc99c153afd1581299547030dbcfc4e0e"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/missing-tool.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/missing-tool.test.ts",
+      "source_identity": "1f:2b6bb0edc1eb1e37885eea2176c8a4d9868c683c707a9befd1c7c905afc4404a",
+      "identity": "1f:2b6bb0edc1eb1e37885eea2176c8a4d9868c683c707a9befd1c7c905afc4404a"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/name-clash.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/name-clash.test.ts",
+      "source_identity": "1f:fbb9fd2fbe09fd0b4b767d62714b6f22623925b2c5b785ef5dbf7420f9e41839",
+      "identity": "1f:fbb9fd2fbe09fd0b4b767d62714b6f22623925b2c5b785ef5dbf7420f9e41839"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/needs-cycle.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/needs-cycle.test.ts",
+      "source_identity": "1f:ef3aa2ec36e2728c791e816233f590057b8b76868beef5bce3f0d7552085f9c2",
+      "identity": "1f:ef3aa2ec36e2728c791e816233f590057b8b76868beef5bce3f0d7552085f9c2"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/non-registry-from.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/non-registry-from.test.ts",
+      "source_identity": "1f:af736222c6cdd15f2509bb87806497d8f8d6e9c0c98bd651ff33760bf35f1a5d",
+      "identity": "1f:af736222c6cdd15f2509bb87806497d8f8d6e9c0c98bd651ff33760bf35f1a5d"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/old-card-name.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/old-card-name.test.ts",
+      "source_identity": "1f:cf9ba89c342158d6f515b3f8da8d3da122a420495486524841209db27c9ea8b3",
+      "identity": "1f:cf9ba89c342158d6f515b3f8da8d3da122a420495486524841209db27c9ea8b3"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/prepare-is-data.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/prepare-is-data.test.ts",
+      "source_identity": "1f:0253722f1e53d2fb29723c510f0be92eefbee8b81d378451df23d1b22ef73b95",
+      "identity": "1f:0253722f1e53d2fb29723c510f0be92eefbee8b81d378451df23d1b22ef73b95"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/project-record-has-no-absolute-path.test.mjs",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/project-record-has-no-absolute-path.test.mjs",
+      "source_identity": "1f:78a6ed0a3b53df46310b4fab39769ecd5aea3ac40ad587f2e1bc61223671405b",
+      "identity": "1f:78a6ed0a3b53df46310b4fab39769ecd5aea3ac40ad587f2e1bc61223671405b"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/python-tool.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/python-tool.test.ts",
+      "source_identity": "1f:6607edebfe3637fce6effa25cbffb8cf9039021d5586fb51d23a0999aedebb01",
+      "identity": "1f:6607edebfe3637fce6effa25cbffb8cf9039021d5586fb51d23a0999aedebb01"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/test/record-changed.test.ts",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/test/record-changed.test.ts",
+      "source_identity": "1f:54c2f32a7bced2e36d578dc2e805345ad891db95dd64b8e0fda4a27c376e1381",
+      "identity": "1f:54c2f32a7bced2e36d578dc2e805345ad891db95dd64b8e0fda4a27c376e1381"
+    },
+    {
+      "from": "tools/add-a-tool-to-a-project/what-this-tool-does-and-how-to-run-it.json",
+      "commit": "75b830d8d05864778eda0580f607404031d830ab",
+      "to": "tools/add-a-tool-to-a-project/what-this-tool-does-and-how-to-run-it.json",
+      "source_identity": "1f:85080fcbc70d672dfcf2b3d035d13d3a25ea760cdb179566d30f80580ad25fc4",
+      "identity": "1f:85080fcbc70d672dfcf2b3d035d13d3a25ea760cdb179566d30f80580ad25fc4"
+    }
+  ]
+}

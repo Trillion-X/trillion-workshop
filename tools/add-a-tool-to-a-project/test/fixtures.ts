@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { importRootOf } from '../read-data/record.ts';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { manifestIdentity, tarFiles } from '../../content-identity/read-data/manifest.mjs';
 
@@ -23,13 +24,18 @@ export function withOrigin(folder: string): string {
   return address;
 }
 
+/** The import root of the tools of a stand-in repository (read-data/record.ts importRootOf): its name and its tools folder. */
+export const rootOfRepo = (repo: string): string => importRootOf({ repo: originAddress(repo), path: 'tools/x' });
+
 /** The git origin address of a stand-in folder: what a project record names it by. */
 export const originAddress = (folder: string): string =>
   execFileSync('git', ['-C', folder, 'remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim();
 
-/** A repository holding `files` (path -> text) in one commit; its folder and the commit. */
-export function makeRepo(files: Record<string, string>): { repo: string; commit: string } {
-  const repo = scratch('repo');
+/** A repository holding `files` (path -> text) in one commit; its folder and the commit. `name` is the folder's own name, which is
+ *  the name of its origin address and so of the source its tools are imported by (trillion-workshop, trillion-rust). */
+export function makeRepo(files: Record<string, string>, name?: string): { repo: string; commit: string } {
+  const repo = name === undefined ? scratch('repo') : join(scratch('named-repo'), name);
+  if (name !== undefined) mkdirSync(repo);
   const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
   git('init', '-q');
   for (const [path, text] of Object.entries(files)) {

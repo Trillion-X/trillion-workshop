@@ -238,7 +238,18 @@
             },
             "conditions_from": {
               "type": "string",
-              "description": "The vault name of the database whose workflow_recipes rows hold the conditions workflow:route-each-row-change judges (its switch's own.credential_name). A row-changes waiter that reads that database tells a change only when some wake that hears its kind has a match the change meets, or some workflow's fires_when condition (that database's rows, or an installed recipe's) could keep it, judged by tool:choose-the-workflows-that-fire; a change no one could take passes without a fact and stays in the change table for a replay. A condition that cannot be judged keeps every change told and is named. Left out, or naming another database, every change is told."
+              "deprecated": true,
+              "description": "Accepted for existing saved wake inputs. The router now applies the workflow conditions."
+            },
+            "parity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["capture", "side"],
+              "properties": {
+                "capture": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$" },
+                "side": { "enum": ["old", "shadow"] }
+              },
+              "description": "Log a digest of each projected change. The old side tells the engine. The shadow side keeps its own place and records the digest without telling the engine."
             },
             "places_in": {
               "type": "string",
@@ -281,25 +292,6 @@
                   "do-work/through-the-run-proxy.mjs"
                 ],
                 "at": "/opt/run-sql-in-my-database"
-              },
-              {
-                "package": "workflows",
-                "paths": [
-                  "read-data/choose-the-workflows-that-fire.mjs",
-                  "read-data/public-recipes.mjs",
-                  "read-data/fires-when.mjs",
-                  "recipes",
-                  "branches"
-                ],
-                "at": "/opt/workflows"
-              },
-              {
-                "package": "formula-engine",
-                "paths": [
-                  "rules",
-                  "built-stored-bytes/formula-engine"
-                ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
               },
               {
                 "packages": [

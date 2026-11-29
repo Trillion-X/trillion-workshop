@@ -19,7 +19,7 @@ const committed = (paths: string[]): Record<string, string> => Object.fromEntrie
 test('a tool\'s needs come with it and its sibling imports resolve', async () => {
   // Made-up copies of the two committed folders under the test's own temp folder, each with its card.
   const files = committed(['tools/hash-content-with-blake3', 'tools/content-identity']);
-  const { repo, commit } = makeRepo(files);
+  const { repo, commit } = makeRepo(files, 'trillion-workshop');
   const registry = makeRegistry(repo, commit, ['hash-content-with-blake3', 'content-identity']);
   const project = emptyProject();
   const whole = await add({ project, tool: 'hash-content-with-blake3', from: registry });

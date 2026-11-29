@@ -64,6 +64,10 @@ export function publishedModulesLock() {
 
 /** Run `work()` holding the published folder's lock (publishedModulesLock). */
 export const withPublishedModules = work => withFolderLock(publishedModulesLock(), work);
+/** The build owner's own files: a change to any of them makes every committed module stale, and a test's made-up Workshop copies them. */
+export const BUILD_SCRIPT_FILES = ['shared-cargo-target.mjs', 'build-crate-for-a-web-host.mjs', 'compiled-modules.mjs', 'build-compiled-modules.mjs',
+  'engine-tool-data.json', 'verify-engine-tool-data.mjs'];
+
 export async function crateSourceFingerprint(crateDirs, sourceFiles = [], workspaceCommits = {}) {
   const { readdirSync, readFileSync, statSync, lstatSync, realpathSync, openSync, fstatSync, closeSync, constants } = await import('node:fs');
   const { basename, dirname, join, relative, resolve, isAbsolute } = await import('node:path');
@@ -141,8 +145,7 @@ export async function crateSourceFingerprint(crateDirs, sourceFiles = [], worksp
   }
   // Compiler options and path remapping are source inputs too. A changed build
   // owner must invalidate its existing bytes even when no Rust source changed.
-  for (const name of ['shared-cargo-target', 'build-crate-for-a-web-host', 'compiled-modules', 'build-compiled-modules']) files.push(relative(WORKSHOP, join(BUILD_TOOL, 'build', `${name}.mjs`)));
-  for (const name of ['engine-tool-data.json', 'verify-engine-tool-data.mjs']) files.push(relative(WORKSHOP, join(BUILD_TOOL, 'build', name)));
+  for (const name of BUILD_SCRIPT_FILES) files.push(relative(WORKSHOP, join(BUILD_TOOL, 'build', name)));
   // Each workspace's manifest and lock: the one beside every crate (a crate is a child of its workspace).
   // They are measured by what a build of these crates reads from them (workspaceManifestMeasure, lockClosureMeasure): a
   // crate added to a workspace, or the engine binary's own dependencies, leave the modules current.

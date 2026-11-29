@@ -5,7 +5,7 @@
 //   each other by relative paths (../../ui/show/...), which hold only while every tool sits beside the others. A project
 //   places each copy wherever its record line's `at` says, so at copy time (tool:add-a-tool-to-a-project) and at sync time
 //   (tool:keep-tool-copies-in-step) every module request that leaves the file's own tool for another tool is written by its
-//   import name, IMPORT_ROOT + <record line> + the rest of the path (the name the record's import map reaches, read-data/
+//   import name, the source's import root + <record line> + the rest of the path (the name the record's import map reaches, read-data/
 //   record.ts importMapOf), so a copy never depends on where another copy is. A file path a module builds from its own
 //   address (`new URL('../../<tool>/...', import.meta.url)`) is no module request and no import map reaches it: it is written
 //   as the relative path from the copy's place to the other copy's place.
@@ -27,12 +27,12 @@ import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
 import type { Fetched, FileMap } from './fetch-folder.ts';
-import { IMPORT_ROOT } from './import-names.mjs';
+import { importRootOf } from './import-names.mjs';
 
 /** One copy the project records: its record line's name, its place (`at`) and its folder in the source repository. */
 export type CopyPlace = { name: string; at: string; source: string };
-/** The copy being written: its place and its folder in the source repository. */
-export type OwnPlace = { at: string; source: string };
+/** The copy being written: its place, its folder in the source repository and that repository's address (its import root). */
+export type OwnPlace = { at: string; source: string; repo: string };
 
 /** A request of a tool the project has no copy of (or more than one copy of): the file, the request as written in the
  *  source, and the tool folder it reaches. */
@@ -120,7 +120,7 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
     if (copy === null) { unplaced.push({ file, request: request.specifier, missing_tool: posix.basename(folder) }); continue; }
     reached.add(copy.name);
     const slash = path.endsWith('/') && !rest.endsWith('/') ? '/' : '';
-    const named = request.how === 'url' ? relativeFrom(projectDir, posix.join(copy.at, rest)) : `${IMPORT_ROOT}${copy.name}${rest}`;
+    const named = request.how === 'url' ? relativeFrom(projectDir, posix.join(copy.at, rest)) : `${importRootOf({ repo: own.repo, path: own.source })}${copy.name}${rest}`;
     const quote = text[request.start - 1];
     let written = JSON.stringify(named + slash + request.specifier.slice(path.length)).slice(1, -1);
     if (quote !== '"') written = written.replaceAll(quote, `\\${quote}`);

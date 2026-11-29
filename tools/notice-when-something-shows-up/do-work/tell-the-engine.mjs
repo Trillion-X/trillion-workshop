@@ -44,9 +44,7 @@ import { realpathSync } from 'node:fs';
 // - One line per fact told goes to standard error, so the session's output says what was told and what was refused.
 // - A mechanism may ask which switched-on wakes hear a kind of fact (`listening`, the door's `wake:list`, a right
 //   {at, id: <kind>, operations: ["wake:list"]}): the due-time leaf watches the schedules those wakes name in `watch`.
-//   `hearing` is the same list with the wakes that are off too (a wake's copies hear with its own `on`, and the list does
-//   not say which copies are on): the row-changes leaf tells a change only when some wake's match, or some workflow's
-//   condition, could take it, when the run's input names conditions_from (mechanisms/row-changes.mjs).
+//   `hearing` includes wakes that are off. Each copy hears with its own `on` definition.
 // - Kept open (its wake `running`), it watches until it is stopped. Given `for_seconds`, it watches that long, then
 //   answers {told, refused, not_started}: every fact it told, every one the engine refused, and every one the engine kept
 //   false because no wake that is on hears it (nothing started; it is not told again), as its last line.
@@ -60,13 +58,14 @@ import { text } from 'node:stream/consumers';
 import { runResidentEmitter, THIS_TOOL } from './emit-arrival-fact.mjs';
 import { folderPlaces, keptKeyOf, placeIsFrom, placesFor, PLACES_FD } from './kept-places.mjs';
 import { readGivenCredential } from './mechanisms/given-credential.mjs';
-import { requestKeyForEngine } from '../../content-identity/read-data/identity.mjs';
+import { makeHashCodeHexFromJson, requestKeyForEngine } from '../../content-identity/read-data/identity.mjs';
 
 const DESCRIPTOR_FD = 3;
 const ARRIVE = 'wake:arrive';
 const LIST = 'wake:list';
 /** The most payload fields one fact carries (the engine's fact inbox, trillion-rust src/wake/host-events.json max_fields). */
 const MOST_FIELDS = 8;
+const CHANGE_FIELDS = ['where', 'place', 'change', 'at', 'key', 'before', 'after', 'by'];
 /** How long one door call may take and which refusals are told again: DATA, each with its why (door-call.json). */
 const DOOR_CALL = JSON.parse(readFileSync(new URL('./door-call.json', import.meta.url), 'utf8'));
 /** The code a door call that did not answer within `DOOR_CALL.timeout_ms` is refused with. */
@@ -191,7 +190,11 @@ export function notStartedWhy(answer) {
  *  when the run names no places_in, else places_in's database, under keys that name `wake` (the wake that started the
  *  run, null for none). `keep` also holds each waiter's own folder (`folderFor`). */
 export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => console.log(line), startedAt = Date.now(), keep = null,
-  places = folderPlaces(keep), wake = null, doorTimeoutMs = DOOR_CALL.timeout_ms }) {
+  places = folderPlaces(keep), durableState = keep !== null, wake = null, parity = null, doorTimeoutMs = DOOR_CALL.timeout_ms }) {
+  if (parity !== null && (typeof parity.capture !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,127}$/.test(parity.capture)
+      || !['old', 'shadow'].includes(parity.side))) {
+    throw new Error('A watcher comparison needs a capture ID and an old or shadow side.');
+  }
   let calls = 0;
   const told = new Map();
   /** Each waiter's {payload, state}, by kept key, as this run last read or kept it. */
@@ -266,6 +269,7 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
   }
   return {
     answer,
+    durableState,
     async scanUnderPath() { return { entries: waiters }; },
     /** The waiter's place; `where` is the vault name its facts name (its connection), the only place it takes a place from. */
     async readCurrent(addressLabel, waiterRef, where = null) {
@@ -282,7 +286,19 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
       const count = told.get(record.addressLabel) ?? 0;
       told.set(record.addressLabel, count + 1);
       const eventId = record.eventKey == null ? `${record.addressLabel}#${startedAt}#${count}` : `${record.addressLabel}@${record.eventKey}`;
-      await arrive(factOf(record, eventId));
+      const fact = factOf(record, eventId);
+      const promoted = parity?.side === 'shadow' && record.comparisonDelivery === parity.capture;
+      if (parity?.side !== 'shadow' || promoted || fact.kind !== 'something-changed') await arrive(fact);
+      if (parity && !promoted && fact.kind === 'something-changed') {
+        const fields = CHANGE_FIELDS.map(name => fact.payload[name] ?? null);
+        if (!fact.payload.where || !fact.payload.key || fact.payload.key !== record.eventKey) {
+          throw new Error('A watcher comparison fact needs a source and its stable change key.');
+        }
+        say(JSON.stringify({
+          watcher_parity: 1, capture: parity.capture, side: parity.side, source: fact.payload.where,
+          key: fact.payload.key, event_id: fact.event_id, digest: makeHashCodeHexFromJson(fields).slice(3), outcome: 'accepted',
+        }));
+      }
       const state = record.state === undefined ? before?.state ?? null : record.state;
       await remember(as, { payload: record.payload, state }, record.waiterRef);
     },
@@ -358,13 +374,11 @@ if (startedAsProgram) {
     const places = await placesFor({ placesIn, keep, tool: THIS_TOOL, keptOn: hostname(), run: `${hostname()}:${process.pid}:${startedAt}`,
       connection: placesIn === null ? null : placesConnection(placesIn) });
     // Its own lines are each fact told; with for_seconds the last line is the whole answer.
-    const carrier = engineCarrier({ door: readDoor(), waiters, keep, places, wake: wakeOf(), startedAt, say: line => process.stderr.write(`${line}\n`) });
+    const carrier = engineCarrier({ door: readDoor(), waiters, keep, places, durableState: keep !== null || placesIn !== null, wake: wakeOf(), startedAt,
+      parity: input.parity ?? null, say: line => process.stderr.write(`${line}\n`) });
     // The vault name the run reads its watched thing with; a fact may name it so a reader fetches what the fact cannot hold.
     const connection = typeof input.credential_name === 'string' && input.credential_name ? input.credential_name : null;
-    // The vault name of the database whose workflow rows hold the conditions the router judges (the switch's own input): a
-    // row-changes waiter that reads that database tells only the changes some wake or condition could take.
-    const conditionsFrom = typeof input.conditions_from === 'string' && input.conditions_from ? input.conditions_from : null;
-    await runResidentEmitter({ carrier, signal: controller.signal, connection, conditionsFrom });
+    await runResidentEmitter({ carrier, signal: controller.signal, connection });
     await carrier.close();
     console.log(JSON.stringify({ result: carrier.answer }));
   } catch (error) {

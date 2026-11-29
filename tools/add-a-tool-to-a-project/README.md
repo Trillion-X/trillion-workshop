@@ -67,7 +67,9 @@ A record line (keyed by the folder's name):
    the project, by one rule (`read-data/project-files.ts` `projectModule`, which tool:keep-tool-copies-in-step imports):
    a relative request that leaves the file's own tool for another tool (static import, export from, dynamic `import()`,
    `require`, a type's `import()`) is written by import name, `../../ui/show/x.tsx` becoming
-   `<import root>ui/show/x.tsx` (the root is `IMPORT_ROOT` in `read-data/record.ts`), so a copy works wherever each copy
+   `<import root>ui/show/x.tsx` (the root is the copy's own source, `importRootOf` in `read-data/record.ts`: the source repository's
+   name and its tools folder, `trillion-workshop/tools/` for a Workshop tool, `trillion-rust/tools/` for one of trillion-rust; a
+   line with no `source` address has no import name), so a copy works wherever each copy
    is placed. A file path built with `new URL('../../<tool>/...', import.meta.url)` is no module request, so it is written
    as the relative path to that copy's `at`. Requests inside the tool, requests that leave every tool folder and words in
    comments stay. A copy whose file reaches a tool with no record line (in the record or in this add) is refused
@@ -79,7 +81,8 @@ A record line (keyed by the folder's name):
 5. Each new folder's card `prepare` (a list of words: a program and its arguments) runs in the folder, needs first.
    What it makes is never in `files`.
 6. The answer's `import_map` is the TypeScript `paths` entries that reach every recorded copy by its import name:
-   `"trillion-workshop/tools/<folder>": ["./<at>"]` and `"trillion-workshop/tools/<folder>/*": ["./<at>/*"]`
+   `"<source name>/tools/<folder>": ["./<at>"]` and `"<source name>/tools/<folder>/*": ["./<at>/*"]` (for example
+   `trillion-workshop/tools/ui`)
    (`read-data/record.ts` `importMapOf`). A bundler (Next.js,
    tsc) resolves a copy anywhere through them. Node itself resolves a bare import only through a package's `exports`,
    whose targets must stay inside that package's folder (`ERR_INVALID_PACKAGE_TARGET` otherwise), so Node takes the same

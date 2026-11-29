@@ -10,31 +10,34 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { manifestIdentity } from '../../content-identity/read-data/manifest.mjs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
-import { IMPORT_ROOT, RECORD_FILE } from '../read-data/record.ts';
-import { emptyProject, makeRegistry, makeRepo, standInTool } from './fixtures.ts';
+import { RECORD_FILE } from '../read-data/record.ts';
+import { emptyProject, makeRegistry, makeRepo, rootOfRepo, standInTool } from './fixtures.ts';
+
+/** A relative request as a file's text spells it: built here, so no relative request is spelled out beside from, import() or require() in this test. */
+const q = (specifier: string): string => `'${specifier}'`;
 
 const sources: Record<string, string> = {
   'tools/booking/show/Page.tsx': [
-    "import { Button } from '../../ui/show/button/Button.tsx';",
+    `import { Button } from ${q('../../ui/show/button/Button.tsx')};`,
     "import type { Look } from \"../../ui/read-data/look.ts\";",
-    "export { Text } from '../../ui/show/text/index.ts';",
-    "export * from '../../ui/show/cn';",
-    "import { steps } from './steps.ts';",
-    "// import { gone } from '../../ui/show/gone.tsx';",
-    "const later = () => import('../../ui/show/later.tsx');",
-    "type Lazy = import('../../ui/show/lazy.ts').Lazy;",
+    `export { Text } from ${q('../../ui/show/text/index.ts')};`,
+    `export * from ${q('../../ui/show/cn')};`,
+    `import { steps } from ${q('./steps.ts')};`,
+    `// import { gone } from ${q('../../ui/show/gone.tsx')};`,
+    `const later = () => import(${q('../../ui/show/later.tsx')});`,
+    `type Lazy = import(${q('../../ui/show/lazy.ts')}).Lazy;`,
     "export const page = { Button, steps, later };",
     '',
   ].join('\n'),
   'tools/booking/show/steps.ts': "export const steps = 1;\n",
   'tools/booking/do-work/run.mjs': [
-    "import { all } from '../../ui';",
-    "import helper from '../../../test-helpers/helper.mjs';",
+    `import { all } from ${q('../../ui')};`,
+    `import helper from ${q('../../../test-helpers/helper.mjs')};`,
     "const wasm = new URL('../../ui/built/look.wasm', import.meta.url);",
     "export { all, helper, wasm };",
     '',
   ].join('\n'),
-  'tools/booking/do-work/old.js': "const ui = require('../../ui/read-data/look.js?raw');\nmodule.exports = ui;\n",
+  'tools/booking/do-work/old.js': `const ui = require(${q('../../ui/read-data/look.js?raw')});\nmodule.exports = ui;\n`,
   'tools/booking/README.md': "Reads ../../ui/show/button/Button.tsx.\n",
 };
 
@@ -44,6 +47,7 @@ const uiFiles: Record<string, string> = Object.fromEntries(['show/button/Button.
 
 test('requests of another tool are written by import name; the rest stay; adding again is already', async () => {
   const { repo, commit } = makeRepo({ ...standInTool('ui'), ...uiFiles, ...standInTool('booking'), ...sources });
+  const IMPORT_ROOT = rootOfRepo(repo);
   const registry = makeRegistry(repo, commit, ['ui', 'booking']);
   const project = emptyProject();
   const ui = await add({ project, tool: 'ui', from: registry, into: 'src/components', prepare: false });
@@ -56,8 +60,8 @@ test('requests of another tool are written by import name; the rest stay; adding
     `import type { Look } from "${IMPORT_ROOT}ui/read-data/look.ts";`,
     `export { Text } from '${IMPORT_ROOT}ui/show/text/index.ts';`,
     `export * from '${IMPORT_ROOT}ui/show/cn';`,
-    "import { steps } from './steps.ts';",
-    "// import { gone } from '../../ui/show/gone.tsx';",
+    `import { steps } from ${q('./steps.ts')};`,
+    `// import { gone } from ${q('../../ui/show/gone.tsx')};`,
     `const later = () => import('${IMPORT_ROOT}ui/show/later.tsx');`,
     `type Lazy = import('${IMPORT_ROOT}ui/show/lazy.ts').Lazy;`,
     "export const page = { Button, steps, later };",
@@ -65,7 +69,7 @@ test('requests of another tool are written by import name; the rest stay; adding
   ].join('\n'));
   assert.equal(read('do-work/run.mjs'), [
     `import { all } from '${IMPORT_ROOT}ui';`,
-    "import helper from '../../../test-helpers/helper.mjs';",
+    `import helper from ${q('../../../test-helpers/helper.mjs')};`,
     "const wasm = new URL('../../../../src/components/ui/built/look.wasm', import.meta.url);",
     "export { all, helper, wasm };",
     '',
@@ -87,7 +91,7 @@ test('requests of another tool are written by import name; the rest stay; adding
 
 test('a request of a file the reached tool does not hold is refused, naming the file, and nothing is written', async () => {
   const { repo, commit } = makeRepo({ ...standInTool('ui'), 'tools/ui/show/Button.tsx': 'export const Button = 1;\n', ...standInTool('booking'),
-    'tools/booking/show/Page.tsx': "import { Button } from '../../ui/show/Button';\nimport { Gone } from '../../ui/show/Gone.tsx';\nexport const p = [Button, Gone];\n" });
+    'tools/booking/show/Page.tsx': `import { Button } from ${q('../../ui/show/Button')};\nimport { Gone } from ${q('../../ui/show/Gone.tsx')};\nexport const p = [Button, Gone];\n` });
   const registry = makeRegistry(repo, commit, ['ui', 'booking']);
   const project = emptyProject();
   const output = await add({ project, tool: 'booking', from: registry, prepare: false });
@@ -112,11 +116,12 @@ test('a tool the files import that the registry holds no pointer for is refused,
 
 test('two tools that import each other come in one add into an empty project', async () => {
   const { repo, commit } = makeRepo({
-    ...standInTool('ui'), 'tools/ui/show/ContactCard.tsx': "import { FormSteps } from '../../ask/show/FormSteps.tsx';\nexport const Card = FormSteps;\n",
-    ...standInTool('ask'), 'tools/ask/show/FormSteps.tsx': "import { Button } from '../../ui/show/Button.tsx';\nexport const FormSteps = Button;\n",
+    ...standInTool('ui'), 'tools/ui/show/ContactCard.tsx': `import { FormSteps } from ${q('../../ask/show/FormSteps.tsx')};\nexport const Card = FormSteps;\n`,
+    ...standInTool('ask'), 'tools/ask/show/FormSteps.tsx': `import { Button } from ${q('../../ui/show/Button.tsx')};\nexport const FormSteps = Button;\n`,
     'tools/ui/show/Button.tsx': 'export const Button = 1;\n',
   });
   const registry = makeRegistry(repo, commit, ['ui', 'ask']);
+  const IMPORT_ROOT = rootOfRepo(repo);
   const project = emptyProject();
   const output = await add({ project, tool: 'ui', from: registry, into: 'src/components', prepare: false });
   assert.deepEqual(output.refused, []);
@@ -130,8 +135,8 @@ test('two tools that import each other come in one add into an empty project', a
 
 test('a copy that takes only some files (a pointer\'s paths) brings only the tools those files import', async () => {
   const { repo, commit } = makeRepo({ ...standInTool('ui'), ...standInTool('extra'), ...standInTool('ask'),
-    'tools/ui/show/Taken.tsx': "import { a } from '../../ask/do-work/x.mjs';\nexport const t = a;\n",
-    'tools/ui/show/Left.tsx': "import { e } from '../../extra/do-work/x.mjs';\nexport const l = e;\n" });
+    'tools/ui/show/Taken.tsx': `import { a } from ${q('../../ask/do-work/x.mjs')};\nexport const t = a;\n`,
+    'tools/ui/show/Left.tsx': `import { e } from ${q('../../extra/do-work/x.mjs')};\nexport const l = e;\n` });
   const registry = makeRegistry(repo, commit, ['ui', 'ask', 'extra']);
   const pointers = join(registry, 'tools-in-this-registry.json');
   const held = JSON.parse(readFileSync(pointers, 'utf8'));

@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { add } from '../../add-a-tool-to-a-project/do-work/add.ts';
+import { importRootOf } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { emptyProject, scratch, withOrigin } from '../../add-a-tool-to-a-project/test/fixtures.ts';
 import { apply, plan, propose, type ProposalInput, type ProposalResult } from '../do-work/sync.ts';
 import { commitUpstream, git, makeUpstream, publish, refsOf, remoteOf, toolFiles, writeRegistry } from './fixtures.ts';
@@ -37,7 +38,7 @@ test('a selected project edit goes back to its source and a published pin flows 
   const subscriber = await copyProject('features/views');
   const installed = join(project, 'app/components/display', file);
   const installedText = readFileSync(installed, 'utf8');
-  assert.match(installedText, /trillion-workshop\/tools\/labels/);
+  assert.ok(installedText.includes(`'${importRootOf({ repo: upstream.bare, path: 'tools/x' })}labels/do-work/run.mjs'`));
   writeFileSync(installed, installedText.replace(' v1', ' v2'));
   writeFileSync(join(project, 'app/components/display/private-notes.txt'), 'Stays in this project.\n');
   publish(project, 'Update the installed tool');
@@ -88,7 +89,7 @@ test('a selected project edit goes back to its source and a published pin flows 
   assert.deepEqual(receipt.refused, []);
   assert.equal(receipt.waiting.length, 1);
   const copied = git(subscriber.remote.repo, 'show', `${receipt.waiting[0].commit}:features/views/display/${file}`);
-  assert.match(copied, /trillion-workshop\/tools\/labels/);
+  assert.ok(copied.includes(`'${importRootOf({ repo: upstream.bare, path: 'tools/x' })}labels/do-work/run.mjs'`));
   assert.match(copied, /" v2"/);
 
   const sourceRef = `tools/display/${file}`;

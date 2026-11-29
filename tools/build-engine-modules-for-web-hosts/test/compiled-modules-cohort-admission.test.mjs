@@ -1,6 +1,7 @@
 // Opposing-process checks use the actual builder and ordinary module consumers,
 // with synthetic compiler executables so no Rust or WASM toolchain is run.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
+import { BUILD_SCRIPT_FILES } from '../build/compiled-modules.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -28,7 +29,7 @@ function fixture() {
   mkdirSync(home);
   const built = join(home, TOOL, 'built-stored-bytes');
   mkdirSync(join(home, BUILD), { recursive: true });
-  for (const name of ['shared-cargo-target.mjs', 'build-crate-for-a-web-host.mjs', 'compiled-modules.mjs', 'build-compiled-modules.mjs']) {
+  for (const name of BUILD_SCRIPT_FILES) {
     cpSync(join(source, 'build', name), join(home, BUILD, name));
   }
   mkdirSync(join(home, 'tools/process-session/do-work'), { recursive: true });

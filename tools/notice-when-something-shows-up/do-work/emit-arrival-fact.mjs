@@ -199,6 +199,8 @@ export function readWaiterRow(row) {
     // the run holds it on (tell-the-engine.mjs waitersWithTheirCredentials), so one run watches many places.
     credential_name: nonEmpty(row.credential_name) ?? null,
     credential_fd: Number.isInteger(row.credential_fd) && row.credential_fd >= 3 ? row.credential_fd : null,
+    // A stable source name is useful when a waiter moves to another credential for the same source.
+    source_where: nonEmpty(row.source_where) ?? null,
     // The place a waiter that reads with no credential names its facts by (a linked device has no vault value to name it).
     where: nonEmpty(row.where) ?? null,
   };
@@ -368,9 +370,8 @@ export function selectPayload(changeKind, payloadFields, scope) {
 /** Assemble the value scope one transition makes available to a projection.
  *
  *  Owner fields are written last so a mechanism can never shadow one even if
- *  the contract check above were somehow bypassed. `where` (and its older name
- *  `connection`) is the vault name the run was given for what it watches (null
- *  when none), so a fact can name where its change happened. */
+ *  the contract check above were somehow bypassed. `where` names the watched
+ *  source, and `connection` names the credential the run was given. */
 export function buildScope(declared, transition, { observedAt, sequence, matched, connection = null }) {
   return {
     ...(transition?.detail ?? {}),
@@ -380,8 +381,7 @@ export function buildScope(declared, transition, { observedAt, sequence, matched
     observed_identity: transition?.observed_identity ?? {},
     matched_source_refs: matched,
     sequence,
-    // The connection the waiter reads with names the place; a waiter that reads with none may name it in its row (`where`).
-    where: connection ?? declared.where ?? null,
+    where: declared.source_where ?? connection ?? declared.where ?? null,
     connection,
   };
 }
@@ -521,9 +521,6 @@ export async function runResidentEmitter({
   // The run's one credential's vault name, null when the run was given none; left out by a caller that does not know
   // (the retired shell host), whose mechanisms read as before.
   connection = undefined,
-  // The vault name of the database whose workflow rows hold the conditions the router judges (the run's input
-  // conditions_from), null when the run names none: a mechanism that reads that database tells only what could be taken.
-  conditionsFrom = null,
 } = {}) {
   const waiterPathLabels = (env.BITFIELD_ARRIVAL_WAITER_PATH
     || "packages,notice-when-something-shows-up,waiter-descriptor")
@@ -561,7 +558,6 @@ export async function runResidentEmitter({
       signal,
       nowMs,
       connection,
-      conditionsFrom,
       onWriteOutcome(ok) {
         if (ok) consecutiveFailures = 0;
         else consecutiveFailures += 1;
@@ -642,13 +638,14 @@ async function recordRefusal(carrier, row, error, nowMs) {
 const ROOM_FULL_FIRST_WAIT_MS = 1000;
 const ROOM_FULL_MOST_WAIT_MS = 60_000;
 
-async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, connection: runs, conditionsFrom = null }) {
+async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, connection: runs }) {
   /** Full-door refusals in a row for this waiter (`ROOM_FULL_FIRST_WAIT_MS`). */
   let roomFullWaits = 0;
   const { declared, mechanism } = resolved;
   // A waiter's own credential is the place it watches; one without reads with the run's one credential, if any.
   const connection = declared.credential_name ?? runs;
   const emitted = declared.emitted_record;
+  const where = declared.source_where ?? connection ?? declared.where ?? null;
 
   let current = null;
   try {
@@ -656,7 +653,7 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     // waiter emits at where::something-changed), and one's state read as the other's made a restarted waiter take the
     // other's list as all it had seen, so every change made while it was down was never told (Nov 19 2026).
     // Its place is taken only from where it reads (`where`, as its facts name it): a place read elsewhere is no place.
-    current = await carrier.readCurrent(emitted.address_label, declared.waiter_ref, connection ?? declared.where ?? null);
+    current = await carrier.readCurrent(emitted.address_label, declared.waiter_ref, where);
   } catch (error) {
     // A place store that could not be read (places_in's database, do-work/kept-places.mjs) is no empty place: starting
     // from now would pass over what changed while it could not be read, so the waiter crashes and is started again.
@@ -694,6 +691,7 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     // (mechanisms/given-credential.mjs).
     credentialMounted: declared.credential_name ? Number.isInteger(declared.credential_fd) : runs === undefined ? undefined : Boolean(runs),
     keepState: (state) => carrier.keepState?.(emitted.address_label, state, declared.waiter_ref),
+    durableState: carrier.durableState,
     // A folder of this waiter's own that outlasts the run, when the carrier keeps one (a linked device's session lives
     // there); null otherwise.
     folder: carrier.folderFor ? carrier.folderFor(declared.waiter_ref) : null,
@@ -702,10 +700,9 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     // Every wake that hears a kind, on or off, as the engine lists them; null when this carrier cannot list them, so a
     // mechanism that tells only what some wake could hear tells everything.
     hearing: (kind) => (carrier.hearing ? carrier.hearing(kind) : Promise.resolve(null)),
-    // The kind this waiter's facts are told as, the vault name they name as `where`, and the run's conditions_from.
+    // The kind of fact this waiter tells and the source name it uses as `where`.
     kind: emitted.change_kind,
-    where: connection ?? declared.where ?? null,
-    conditionsFrom,
+    where,
     // A mechanism that cannot see what it watches (changes held back by a transaction it cannot end) says so here: told
     // once under its own event key, at an address of its own, so the waiter's kept place and sequence are not touched.
     async onTrouble(trouble) {
@@ -748,6 +745,7 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
           payload,
           eventKey: transition?.event_key ?? null,
           state: transition?.state,
+          comparisonDelivery: transition?.comparison_delivery,
         });
         previousObservedAt = observedAt;
         sequence += 1;
@@ -761,6 +759,8 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
         );
         // Another run holds this waiter's place (places_in): the mechanism is stopped at once, never asked to tell it again.
         if (error?.placeTaken) throw error;
+        // A broken place connection cannot keep the next change. Restart to reopen it at the last durable place.
+        if (error?.crash) throw error;
         // No room at the door now (owed_full): the fact is fine. It is not a failed append; the waiter waits, longer each
         // time up to ROOM_FULL_MOST_WAIT_MS, and tells it again (its mechanism keeps its place until a fact is taken). A door
         // that did not answer in time is the same (`tellAgain`, tell-the-engine.mjs door-call.json tell_again_codes).

@@ -6,6 +6,7 @@
 // lays down); the service-lists waiter reads a stand-in service. Nov 25 2026, 1:50 AM CST: a wake moved by wake:switch
 // found a place from before Nov 22 in the other computer's kept folder and told days of row changes again.
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { closeSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -255,6 +256,84 @@ test('a place store that cannot be read is a crash: the waiter is started again,
     places: { kind: 'database', read: async () => { throw Object.assign(new Error('the places in p could not be read or written: proxy 502'), { crash: true }); }, write: async () => {}, taken: () => null, close: async () => {} } });
   await assert.rejects(runWaiter(machine, ROW_WAITER, { watched }), /proxy 502/);
   assert.deepEqual(changesIn(machine.book), []);
+});
+
+test('a broken checkpoint connection resumes exactly the same ownership and recovers an uncertain commit', async (t) => {
+  const db = await placesDatabase(t);
+  const clients = [];
+  const counts = { claim: 0, first: 0, write: 0, recovered: 0 };
+  let fault;
+  const pipe = () => Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
+  const connect = async () => {
+    const client = new EventEmitter();
+    client.ended = false;
+    client.end = async () => { client.ended = true; };
+    client.query = async (sql, params) => {
+      assert.equal(client.ended, false, 'queries use the current open connection');
+      const action = sql.startsWith('UPDATE') ? (sql.includes('SET place') ? 'write' : 'claim')
+        : sql.startsWith('INSERT') ? 'first' : sql.includes('AS same_place') ? 'recovered' : 'read';
+      if (action !== 'read') counts[action] += 1;
+      const pending = fault?.action === action ? fault : null;
+      if (pending) {
+        fault = null;
+        if (pending.afterCommit) await db.query(sql, params);
+        await pending.beforeReconnect?.();
+        throw pipe();
+      }
+      return db.query(sql, params);
+    };
+    clients.push(client);
+    return client;
+  };
+  const store = await placesFor({ placesIn: PLACES_IN, tool: THIS_TOOL, keptOn: 'test', run: 'test:run', connect });
+  t.after(() => store.close());
+  const row = async (key) => (await db.query(
+    `SELECT version::text, kept_by_run, place FROM ${PLACES_TABLE} WHERE tool = $1 AND kept_as = $2`, [THIS_TOOL, key])).rows[0];
+
+  fault = { action: 'first', afterCommit: true };
+  assert.equal(await store.read('first'), null);
+  assert.deepEqual(await row('first'), { version: '1', kept_by_run: 'test:run', place: null });
+  assert.equal(counts.first, 1, 'a committed first claim is not repeated');
+
+  const saved = { payload: { where: 'one' }, state: { after: { position: '1' } } };
+  clients.at(-1).emit('error', pipe());
+  await store.write('first', saved);
+  assert.deepEqual(await row('first'), { version: '2', kept_by_run: 'test:run', place: saved });
+  assert.equal(counts.claim, 0, 'an idle disconnect does not reclaim an already-held key');
+
+  const newer = { payload: { where: 'one' }, state: { after: { position: '2' } } };
+  fault = { action: 'write', afterCommit: true };
+  await store.write('first', newer);
+  assert.deepEqual(await row('first'), { version: '3', kept_by_run: 'test:run', place: newer });
+  assert.equal(counts.write, 2, 'the exact committed version and value count as the lost reply');
+
+  fault = { action: 'write' };
+  await store.write('first', saved);
+  assert.deepEqual(await row('first'), { version: '4', kept_by_run: 'test:run', place: saved });
+  assert.equal(counts.write, 4, 'an uncommitted move is retried with its original predicate');
+  assert.equal(counts.claim, 0);
+
+  const other = await placesFor({ placesIn: PLACES_IN, tool: THIS_TOOL, keptOn: 'other', run: 'other:run', connect: async () => clientOf(db) });
+  t.after(() => other.close());
+  await other.read('claim');
+  await other.write('claim', newer);
+  fault = { action: 'claim', afterCommit: true };
+  assert.deepEqual(await store.read('claim'), newer);
+  assert.deepEqual(await row('claim'), { version: '3', kept_by_run: 'test:run', place: newer });
+  assert.equal(counts.claim, 1, 'a committed claim is not repeated');
+
+  fault = { action: 'write', beforeReconnect: () => other.read('claim') };
+  await assert.rejects(store.write('claim', newer), error => error.placeTaken && error.holder.kept_by_run === 'other:run',
+    'the exact version and value are insufficient when another run owns the place');
+  assert.deepEqual(await row('claim'), { version: '4', kept_by_run: 'other:run', place: newer });
+  assert.equal(counts.claim, 1, 'a new owner is never silently reclaimed');
+  fault = { action: 'write', afterCommit: true, beforeReconnect: () => db.query(
+    `UPDATE ${PLACES_TABLE} SET place = $1 WHERE tool = $2 AND kept_as = 'first'`, [newer, THIS_TOOL]) };
+  await assert.rejects(store.write('first', saved), error => error.crash && /does not match the stored version and place/.test(error.message),
+    'the exact version and run are insufficient when the saved value differs');
+  assert.deepEqual(await row('first'), { version: '5', kept_by_run: 'test:run', place: newer });
+  assert.equal(counts.recovered, 6, 'only interrupted mutations need a readback');
+  assert.ok(clients.slice(0, -1).every(client => client.ended), 'replaced connections are closed');
 });
 
 test('the places table is made once, a table with a trigger of its own is refused, and the row mounts places_in apart from every other credential', async (t) => {

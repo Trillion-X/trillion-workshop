@@ -13,8 +13,8 @@
 //
 //   node do-work/add.ts add GRANTED-FOLDER   < {"project", "tool", "from"?, "as"?, "into"?, "record_at"?, "prepare"?, "clones"?}
 //     prints {"added", "already", "refused", "prepared", "not_prepared", "import_map"} once; exits 1 when anything was
-//     refused. import_map is the TypeScript paths entries that reach every recorded copy by its trillion-workshop/tools/
-//     import name.
+//     refused. import_map is the TypeScript paths entries that reach every recorded copy by its source's import name
+//     (<source repo name>/<source tools folder>/<folder>, e.g. trillion-workshop/tools/ui).
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. All or nothing: when any folder of the set is refused, no folder is placed and the record is not written.
@@ -60,6 +60,13 @@ import { BadCard, OldCardName, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RecordChanged, importMapOf, placeOf, readProjectRecord, recordPlace, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
 import { foldersReached, missingTargets, projectCopy } from '../read-data/project-files.ts';
+
+/** The address a record keeps for a pointer's repository: as given when it is one every computer can reach, a local folder's git
+ *  origin address when it has one, else as given (a line whose source is no reachable address keeps no `source`). */
+const recordedAddress = (repo: string): string => {
+  if (isReachableAddress(repo)) return repo;
+  try { return addressOf(repo); } catch (error) { if (error instanceof BadFrom) return repo; throw error; }
+};
 
 export type Direct = { repo: string; path: string; commit: string };
 export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; prepare?: boolean; clones?: string[] };
@@ -262,7 +269,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
       }
       fromOf.set(wanted.folder, wanted.from);
       const line = record.tools[wanted.folder];
-      const source = { repo: 'repo' in wanted.from ? wanted.from.repo : wanted.repo, path: wanted.path };
+      const source = { repo: 'repo' in wanted.from ? wanted.from.repo : recordedAddress(wanted.repo), path: wanted.path };
       const at = line ? line.at : posix.join(into || '.', wanted.folder);
       const here = join(project, at);
       let needs: string[] = [];
@@ -348,7 +355,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
           said: `${missing.length === 1 ? '1 request' : `${missing.length} requests`} of ${member.folder} name a file its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}, which is ${missing[0].target}); nothing was written.` });
         continue;
       }
-      const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at }, places);
+      const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at, repo: member.source.repo }, places);
       if (copy.unplaced.length) {
         for (const missing of [...new Set(copy.unplaced.map(one => one.missing_tool))].sort()) {
           const reaching = copy.unplaced.filter(one => one.missing_tool === missing);

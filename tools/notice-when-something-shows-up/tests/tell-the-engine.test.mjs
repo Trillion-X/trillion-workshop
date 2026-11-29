@@ -53,6 +53,60 @@ test('a fact the door refuses is said, with the door words', async () => {
   assert.match(lines[0], /not this kind/);
 });
 
+test('comparison captures the same fact digest on both sides and only the old side calls the door', async () => {
+  const { told, fetchImpl } = door();
+  const record = {
+    addressLabel: 'where::something-changed',
+    eventKey: 'garden:20:3',
+    state: { after: '20:3' },
+    payload: {
+      kind: 'something-changed', where: 'garden-connection', place: 'flowers', change: 'changed',
+      at: '2026-11-29T09:30:00.000Z', key: 'garden:20:3', before: null, after: '{"private":"fixture"}', by: 'maker',
+    },
+  };
+  async function capture(side) {
+    const lines = [];
+    const carrier = engineCarrier({
+      door: { url: 'http://door.test/mcp', capability: 'run-capability' },
+      waiters: [], fetchImpl, parity: { capture: 'fixture', side }, say: line => lines.push(line),
+    });
+    await carrier.writeRecord(record);
+    assert.deepEqual((await carrier.readCurrent(record.addressLabel)).state, record.state);
+    const raw = lines.find(line => line.startsWith('{"watcher_parity":'));
+    assert.equal(raw.includes('private'), false);
+    const row = JSON.parse(raw);
+    assert.equal(row.side, side);
+    const { side: _side, ...fields } = row;
+    return fields;
+  }
+  const old = await capture('old');
+  const shadow = await capture('shadow');
+  assert.deepEqual(shadow, old);
+  assert.match(old.digest, /^[0-9a-f]{64}$/);
+  assert.equal(old.event_id, 'where::something-changed@garden:20:3');
+  assert.equal(old.source, 'garden-connection');
+  assert.equal(old.outcome, 'accepted');
+  assert.deepEqual(told, [factOf(record, old.event_id)]);
+});
+
+test('a shadow tells only live changes promoted by its own capture', async () => {
+  const { told, fetchImpl } = door();
+  const lines = [];
+  const carrier = engineCarrier({
+    door: { url: 'http://door.test/mcp', capability: 'run-capability' },
+    waiters: [], fetchImpl, parity: { capture: 'fixture', side: 'shadow' }, say: line => lines.push(line),
+  });
+  for (const [position, comparisonDelivery] of [[1, undefined], [2, 'another'], [3, 'fixture']]) {
+    const key = `garden:20:${position}`;
+    await carrier.writeRecord({
+      addressLabel: 'where::something-changed', eventKey: key, comparisonDelivery,
+      payload: { kind: 'something-changed', where: 'garden-connection', key },
+    });
+  }
+  assert.deepEqual(told.map(fact => fact.payload.key), ['garden:20:3']);
+  assert.equal(lines.filter(line => line.startsWith('{"watcher_parity":')).length, 2);
+});
+
 test('a record becomes a fact of at most eight text fields, nested lists left out', () => {
   const fact = factOf({ addressLabel: 'a', payload: { kind: 'k', sequence: 2, observed_at: 't', matched_source_refs: ['x'],
     observed_identity: { volume: 'Drive', a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 } } }, 'a#1#2');

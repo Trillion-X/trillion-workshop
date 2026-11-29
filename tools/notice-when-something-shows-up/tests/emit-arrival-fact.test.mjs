@@ -364,6 +364,37 @@ test("a waiter that breaks while it watches is recorded and rethrown, so the pro
   assert.equal(refusalFact.payload.observed_identity.refusal_reason, "connection-failed");
 });
 
+test("a keeper connection lost after acceptance restarts the watcher", async () => {
+  const carrier = fakeCarrier({ waiters: [CLOCK_ROW] });
+  const keptWrite = carrier.writeRecord;
+  const lostPlace = Object.assign(new Error("the kept connection closed"), { crash: true });
+  let sent = 0;
+  carrier.writeRecord = async (record) => {
+    if (record.addressLabel === "clock::tick") {
+      sent += 1;
+      throw lostPlace;
+    }
+    return keptWrite(record);
+  };
+  const clock = {
+    describeMechanism: elapsedTime.describeMechanism,
+    async watchForTransitions(_settings, handlers) {
+      await handlers.onTransition({
+        condition: CONDITIONS.reachable,
+        detail: elapsedTime.buildDetail(CLOCK_ROW.mechanism_settings, handlers.nextSequence, 1_800_000_000_000),
+        state: { next: 1 },
+      });
+    },
+  };
+  await assert.rejects(runResidentEmitter({
+    env: {},
+    carrier,
+    loadModule: loadModuleFrom({ "elapsed-time.mjs": clock }),
+  }), (error) => error === lostPlace);
+  assert.equal(sent, 1);
+  assert.ok(carrier.writes.some((write) => write.payload.observed_identity?.waiter_refused));
+});
+
 test("a listing the process is forbidden to make is an error, never an empty healthy answer", () => {
   const forbidden = () => { const error = new Error("EPERM"); error.code = "EPERM"; throw error; };
   assert.throws(() => volumeAttachment.listReachableNames("/place", { readdir: forbidden }), /cannot list \/place: EPERM/);
@@ -437,4 +468,9 @@ test("a change fact names where it happened and carries the change when it fits,
   assert.equal(carried.after, '{"topic":"tides"}');
   assert.equal(carried.key, "d:7:3");
   assert.equal(carried.by, "may_change_rows_0a1b2c3d4e5f", "who made the change rides with it");
+  const usingNewCredential = buildScope(readWaiterRow({ ...waiter, source_where: "c" }), small, {
+    observedAt: "x", sequence: 1, matched: [], connection: "read-stream",
+  });
+  assert.equal(usingNewCredential.where, "c");
+  assert.equal(usingNewCredential.connection, "read-stream");
 });
