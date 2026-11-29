@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { workshopRows } from '../read-data/workshop-tool-ids.mjs';
 import { publicRecipes } from '../read-data/public-recipes.mjs';
 import { askedSteps } from '../read-data/asked-steps.mjs';
+import { definitionOf } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
 const kit = read('../kits/the-one-tree/kit.json');
@@ -49,7 +50,7 @@ test('each of the three workflows runs from its recipe on the workflow engine, p
     const run = await runWorkflow({ recipe: byId.get(id) });
     assert.equal(run.status, 'paused', `${id}: ${run.error_message}`);
     assert.equal(run.waiting[0].step_id, askedSteps(byId.get(id))[0].id);
-    assert.deepEqual(run.definition.steps.filter(step => step.kind === 'ask').map(step => step.id), byId.get(id).definition.steps.filter(step => step.kind === 'ask').map(step => step.id));
+    assert.deepEqual(run.definition.steps.filter(step => step.kind === 'ask').map(step => step.id), definitionOf(byId.get(id)).steps.filter(step => step.kind === 'ask').map(step => step.id));
   }
 });
 
