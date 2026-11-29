@@ -12,6 +12,8 @@ page; the site holds only its rows and its server routes. The page holds no site
 | `host.ts` | The host block's reader and the transports (records, door, subject). A 401 from the subject sends the person to the sign-in. |
 | `rows.mjs` | The pure rules: a screen module's key, a sidebar row's screen key, and the host values a row takes. Browser-safe. |
 | `registry.mjs` | Finds the screen modules of the packages a site names (Node only; the build uses it). |
+| `arrangements.ts`, `screen-arrangements.sql` | App-side layout reads, writes and actions over the signed-in person's records. |
+| `arrangement-parts.mjs` | Checks the live tabs and undo snapshots against the host's allowed part and input pairs. |
 | `build.mjs` | `buildMembersPage({ out, host, packages, shell })`: builds the page for one site. |
 | `index.html`, `members-page.css` | The shell (an empty host block the build fills) and its stylesheet. |
 
@@ -40,10 +42,29 @@ page; the site holds only its rows and its server routes. The page holds no site
 A screen module exports `mount(element, props)`. The page gives it its row's input both flat (`props.<name>`) and as
 `props.surfaceInput`.
 
+## Keeping the member's arrangement
+
+Apply `screen-arrangements.sql` in the app's database. Supply `memberArrangements` with the app's parameterized query
+function, the output of `screenModulesOf` for the same package list the build used, and the catalog rows the app
+offers each person. Pass the owner's id from sign-in to every call. Layouts are scoped by owner and surface.
+
+- In the existing members records route, send layout addresses to `readLayouts` or `writeLayouts`. Use
+  `isMemberLayoutLabel` to leave remaining record addresses with their existing owners. The page and the app's
+  actions use the same arrangement row. A stale expected identity returns a conflict.
+- Expose `listScreenParts(owner)` and `saveMyLayout(owner, { surface, layout, expected_identity })` through the
+  app's existing authenticated actions. The list gives the addressable parts this member can use. Save takes the
+  arrangement owner's canonical `LayoutState`. Omit `surface` for the window, or name an offered screen to
+  arrange that screen. Part code ships with the app.
+- An app that opens parts on individual records can supply `allowsInvocation(owner, tab, parts)`. The app uses
+  its existing record authorization here. A catalog tab with added or changed inputs also needs that permission.
+
+The app supplies sign-in, its records routes, and a PostgreSQL connection. These functions run in the app's
+server. The fixture exercises the same module registry, layout validator and database readback.
+
 ## Known limits
 
 - The page's sidebar and screens are only as complete as the rows: a row whose screen the page does not carry opens the screen
   runner's empty state (`screen-runner.ts`), it is not hidden.
 - The course list opens its lesson by `lessons-and-learning-paths/course-lesson-screen-mount`; that package must be in `packages`.
 
-Tests: `tools/workspace-screens/test/members-page-rows.test.mjs`.
+Tests: `tools/workspace-screens/test/members-page-rows.test.mjs` and `tools/workspace-screens/test/member-arrangements.test.mjs`.
