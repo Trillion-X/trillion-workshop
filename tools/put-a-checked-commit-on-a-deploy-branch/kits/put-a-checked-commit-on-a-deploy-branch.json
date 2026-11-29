@@ -1,0 +1,52 @@
+{
+  "start_here": "Say to your AI: \"Find the commit of my site to check before it goes live, and once I say go, put exactly that commit on the live branch.\" It runs tool:put-a-checked-commit-on-a-deploy-branch with op settle, checks that commit, and after your go runs it with op push.",
+  "lists": [],
+  "no_lists_because": "It keeps nothing but its own clone in the folder you grant: the repository's branches are the record of what went live.",
+  "workflows": [],
+  "tools": [
+    "tool:put-a-checked-commit-on-a-deploy-branch",
+    "tool:read-a-sites-deploy-on-a-rented-computer"
+  ],
+  "instructions": [
+    "1. Keep the repository's login in your vault as one entry (its https address and an https or SSH login), and grant this tool an empty folder for its clone with use-git-in-a-folder.",
+    "2. Call tools:run with tool tool:put-a-checked-commit-on-a-deploy-branch and input {op: settle, repo, git_credential_name, computer: {use-git-in-a-folder: {folder}}, from: your work branch, onto: the live branch, author: {name, email}}.",
+    "3. Read candidate: the commit to check. merged true means the live branch held commits the work branch lacked (only_onto); they were merged in and the merge was pushed to the work branch. refused merge-conflict names the files to settle by hand.",
+    "4. Check the candidate (build it, test it, look at it). Then call it with {op: push, repo, git_credential_name, computer, commit: candidate, branch: the live branch, branch_at: onto_at}.",
+    "5. Read pushed, before and after. refused branch-moved means someone pushed the live branch since the check: settle and check again."
+  ],
+  "worked_examples": [
+    {
+      "title": "A work branch that already holds the live branch",
+      "ask": "What commit of my site do I check before it goes live?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:put-a-checked-commit-on-a-deploy-branch",
+            "input": {
+              "op": "settle",
+              "repo": "https://github.com/example/site.git",
+              "git_credential_name": "site-git",
+              "computer": {
+                "use-git-in-a-folder": {
+                  "folder": "/Users/you/site-deploy-clone"
+                }
+              },
+              "from": "next-app",
+              "onto": "live",
+              "author": {
+                "name": "Deploy workflow",
+                "email": "deploy@example.com"
+              }
+            }
+          }
+        }
+      },
+      "given": "A made-up repository whose work branch is one commit ahead of its live branch, as test/deploy-branch.test.mjs makes it.",
+      "hands_back": "{\"op\":\"settle\",\"from\":\"next-app\",\"onto\":\"live\",\"candidate\":\"<the work branch's tip>\",\"merged\":false,\"only_onto\":[],\"onto_at\":\"<the live branch's tip>\"}"
+    }
+  ],
+  "drafted_from": "tools/put-a-checked-commit-on-a-deploy-branch/what-this-tool-does-and-how-to-run-it.json and test/deploy-branch.test.mjs, Nov 29 2026"
+}

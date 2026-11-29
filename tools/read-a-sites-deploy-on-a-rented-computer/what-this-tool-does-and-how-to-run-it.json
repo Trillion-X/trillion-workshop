@@ -1,0 +1,340 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:read-a-sites-deploy-on-a-rented-computer",
+        "label": "Read a site's deploy on a rented computer",
+        "job": "read whether anyone is in the middle of something on my site before I push it, and after the push, see that the computer deployed exactly that commit once, the site came back saying what it should and every page answers",
+        "description": "For a site that one of my rented computers deploys itself when its branch is pushed (a pipeline that builds the pushed commit into the site's container). Give the computer's name, address and pinned SSH host key, and the site: its container, the front door's container, the folder the commit is checked out into, the folder of deploy logs, its names, the address its pages answer on, the pages, the quiet routes, the words of the person's own check walks, and the log checks. It signs in as the computer's administrator with the held key server-administration-ssh-key and only reads. mode before (the default): the requests that change something (any method but GET, HEAD and OPTIONS, leaving out quiet routes and check walks) that the site's container answered and its front door carried for the site's names in the last window_minutes (15 unless given), with in_flight true when there is any, and the commit the site's folder holds, the newest deploy logs and when the site's container started. mode after, given the pushed commit and the deploy logs the before read answered: it reads every 10 s for up to wait_seconds (600 unless given) until a new deploy log ends with \"Pipeline deployment completed\", the folder holds the commit, the container started after that deploy began, every log check holds and every page answers 200, then answers deployed and findings: deploy-not-finished, more-than-one-deploy (one push, two deploys), commit-not-deployed, site-not-restarted, log-check-not-holding, page-not-200. Request lines come back as method, route and status, never an address or an email address.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "address",
+            "host_key",
+            "site"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The computer's name, as its row names it."
+            },
+            "address": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The computer's address (an IPv4 address or a lowercase DNS name)."
+            },
+            "host_key": {
+              "type": "string",
+              "description": "The computer's SSH host public key, \"<type> <base64>\", pinned for this connection alone."
+            },
+            "ssh_port": {
+              "type": "integer",
+              "description": "The SSH port (22 unless given)."
+            },
+            "admin_user": {
+              "type": "string",
+              "description": "The administrator account (root unless given)."
+            },
+            "mode": {
+              "enum": [
+                "before",
+                "after"
+              ],
+              "description": "before (the default): what makes a push unsafe now. after: wait for the pushed commit's deploy and read it back."
+            },
+            "site": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "container",
+                "front_door_container",
+                "app_folder",
+                "deploy_logs",
+                "names",
+                "page_address",
+                "pages"
+              ],
+              "properties": {
+                "container": {
+                  "type": "string",
+                  "description": "The name of the container that runs the site."
+                },
+                "front_door_container": {
+                  "type": "string",
+                  "description": "The name of the container that is the computer's front door (its access log is read)."
+                },
+                "app_folder": {
+                  "type": "string",
+                  "description": "The absolute folder the pipeline checks the site's commit out into."
+                },
+                "deploy_logs": {
+                  "type": "string",
+                  "description": "The absolute folder the pipeline writes one log per deploy into."
+                },
+                "names": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The site's names, lowercase; the first is the Host the pages are read with."
+                },
+                "page_address": {
+                  "type": "string",
+                  "description": "The address and port the site answers pages on, as the computer itself reaches it (172.17.0.1:3106)."
+                },
+                "pages": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The paths of the pages that must answer 200 after a deploy."
+                },
+                "quiet_routes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Routes whose requests change nothing worth waiting for (a page-view beacon)."
+                },
+                "left_out": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Words that mark a request line as the person's own check walk (utm_content=check); such lines are left out."
+                },
+                "log_checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "say"
+                    ],
+                    "properties": {
+                      "say": {
+                        "type": "string"
+                      },
+                      "where": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "description": "What the new container's log must say after a deploy: a line that says `say`, or, with `where`, the newest line holding `where` also says `say`."
+                }
+              }
+            },
+            "window_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440,
+              "description": "How far back the requests are read (15 unless given)."
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "mode after: the full commit id that was pushed."
+            },
+            "deploy_logs_before": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "mode after: the deploy_logs the before read answered, so a new deploy log can be told from an old one."
+            },
+            "wait_seconds": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 3600,
+              "description": "mode after: how long to wait for the deploy and its checks (600 unless given)."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "address",
+            "mode",
+            "at",
+            "read"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "address": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mode": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            },
+            "read": {
+              "type": "boolean"
+            },
+            "why": {
+              "type": "string"
+            },
+            "in_flight": {
+              "type": "boolean"
+            },
+            "window_minutes": {
+              "type": "integer"
+            },
+            "deployed_commit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "deploy_logs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "site": {
+              "type": "object"
+            },
+            "changing_requests": {
+              "type": "object"
+            },
+            "front_door_changing": {
+              "type": "object"
+            },
+            "deployed": {
+              "type": "boolean"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "new_deploy_logs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "deploy_log_end": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "log_checks": {
+              "type": "array"
+            },
+            "pages": {
+              "type": "array"
+            },
+            "waited_seconds": {
+              "type": "integer"
+            },
+            "reads": {
+              "type": "integer"
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "said"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "said": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "may_reach": [],
+          "workdir": "/opt/read-a-sites-deploy-on-a-rented-computer",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/read-a-sites-deploy-on-a-rented-computer/do-work/read-a-sites-deploy.mjs",
+            "/run/held/server-administration-ssh-key"
+          ],
+          "programs": {
+            "ssh": {
+              "search": "ssh",
+              "search_path": [
+                "/usr/bin"
+              ]
+            },
+            "nc": {
+              "search": "nc",
+              "search_path": [
+                "/usr/bin"
+              ]
+            }
+          },
+          "key": [
+            {
+              "secret_name": "server-administration-ssh-key",
+              "mount_path": "/run/held/server-administration-ssh-key"
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "read-a-sites-deploy-on-a-rented-computer",
+                "paths": [
+                  "do-work",
+                  "settings.json"
+                ],
+                "at": "/opt/read-a-sites-deploy-on-a-rented-computer"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              }
+            ]
+          }
+        },
+        "result_selector": "$",
+        "needs": {
+          "expected_seconds": 240,
+          "memory_mb": 128
+        },
+        "maker": "maker:read-a-sites-deploy-on-a-rented-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Nov 29 2026: the Ethos deploy was read by hand before and after each push of its elestio branch (the in-flight read of the site's and the front door's logs, and the read-back of the deploy log, the checked-out commit, the held line, the timer and the pages); this tool is those reads, so a workflow can run them. Node's own child_process and the system ssh, through tools/administer-a-rented-host; no package."
+        }
+      }
+    }
+  ]
+}

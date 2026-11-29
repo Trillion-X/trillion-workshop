@@ -64,6 +64,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `carry-a-computer-to-a-meeting-point` | `tool:carry-a-computer-to-a-meeting-point` |
 | `carry-an-account-into-its-own-records` | `tool:check-imported-history-receipt` |
 | `challenges` | `tool:check-challenge-definitions`, `tool:enroll-an-observer-in-challenges` |
+| `check-a-commit-in-a-clean-checkout` | `tool:check-a-commit-in-a-clean-checkout` |
 | `check-a-computer-from-inside` | `tool:check-a-computer-from-inside` |
 | `check-a-computer-from-outside` | `tool:check-a-computer-from-outside` |
 | `check-a-folder-against-my-rules` | `tool:check-a-folder-against-my-rules`, `tool:check-an-archive-against-my-rules`, `tool:rewrite-control-bytes-as-escapes` |
@@ -275,6 +276,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `published-destinations` | `tool:check-a-destination-is-honest`, `tool:find-a-destination` |
 | `pull-a-time-window-from-a-stored-camera-file` | `tool:pull-a-time-window-from-a-stored-camera-file` |
 | `pull-from-connected-accounts` | `tool:link-signal-on-this-computer`, `tool:pull-my-discord-messages`, `tool:pull-my-instagram-comments`, `tool:pull-my-instagram-messages`, `tool:pull-my-messenger-messages`, `tool:pull-my-pinterest-pins`, `tool:pull-my-signal-messages`, `tool:pull-my-slack-messages`, `tool:pull-my-telegram-messages`, `tool:pull-my-x-bookmarks`, `tool:read-my-signal-messages-on-this-computer` |
+| `put-a-checked-commit-on-a-deploy-branch` | `tool:put-a-checked-commit-on-a-deploy-branch` |
 | `put-an-object-in-an-s3-store` | `tool:put-an-object-in-an-s3-store` |
 | `put-picked-options-into-a-filmcraft-project` | `tool:build-a-filmcraft-option-preview`, `tool:make-a-fresh-viewer-review-pack-of-a-preview`, `tool:make-a-working-preview-of-a-stitched-opening`, `tool:publish-a-checked-filmcraft-preview`, `tool:put-a-picked-option-into-a-filmcraft-project` |
 | `quote-untrusted-words` | `tool:quote-untrusted-words` |
@@ -283,6 +285,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `read-a-list-view` | `tool:read-a-list-view` |
 | `read-a-message-attachment-on-this-mac` | `tool:read-a-message-attachment-on-this-mac` |
 | `read-a-page-in-arc` | `tool:pull-a-page-in-arc`, `tool:read-a-page-in-arc` |
+| `read-a-sites-deploy-on-a-rented-computer` | `tool:read-a-sites-deploy-on-a-rented-computer` |
 | `read-a-videos-shape` | `tool:read-a-videos-shape` |
 | `read-and-edit-the-saved-configurations-others-shared` | `tool:answer-the-configurations-page` |
 | `read-and-write-mail` | `tool:delete-a-mail-draft`, `tool:find-mail`, `tool:find-my-mailbox`, `tool:keep-a-mail-attachment`, `tool:list-mail-drafts`, `tool:list-new-mail`, `tool:list-send-as-addresses`, `tool:organize-a-conversation`, `tool:organize-mail`, `tool:read-a-conversation`, `tool:read-a-mail`, `tool:read-a-mail-draft`, `tool:read-mail-headers`, `tool:restore-a-conversation`, `tool:restore-mail`, `tool:save-a-mail-draft`, `tool:send-a-mail-draft`, `tool:set-a-mail-signature`, `tool:trash-a-conversation`, `tool:trash-mail` |

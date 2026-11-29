@@ -1,0 +1,141 @@
+// tools/check-a-commit-in-a-clean-checkout/do-work/check-a-commit.mjs  (stdin: the input)
+//
+// Checks one commit of a project the way its author would on this computer: a clean checkout of exactly that commit, then each
+// of the steps the caller lists (install, type check, tests, build, image, pictures), one after another in that checkout, until
+// one fails. It runs as the person (use-this-computer-as-you), so a step reaches what they can: their git login, their
+// programs, the Docker daemon. Because of that it is handed no held key.
+//
+// The clone is one bare repository in clone_folder, fetched from repo at the commit each run; the checkout is a worktree of it,
+// beside the clone, made fresh for the commit (an older checkout of this tool is removed first, so only one stays). Each step
+// is { id, run: [program, ...arguments], env?, seconds? }: its words may name {checkout}, {commit}, {short} (its first 12
+// characters) and {out}, a new folder in out_folder for what the steps make (pictures), named for the commit and the time.
+// It answers each step's exit code, seconds and last lines, ok (every step ended 0), and every file left in {out}.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { text } from 'node:stream/consumers';
+
+const COMMIT = /^[0-9a-f]{40}$/;
+const REPO = /^https:\/\/[a-z0-9.-]+(?:\/[A-Za-z0-9_.-]+)+\.git$|^(?:\/[A-Za-z0-9_.-]+)+$/;
+const FOLDER = /^(?:\/[^\/\0\n]+)+$/;
+const STEP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ENV_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
+const LAST_LINES = 20;
+const DEFAULT_SECONDS = 1800;
+
+export class Refused extends Error {}
+
+/** The input as given, checked: { repo, commit, clone_folder, out_folder, steps }, or a Refused naming the field to fix. */
+export function checkedInput(input) {
+  if (!input || typeof input !== 'object') throw new Refused('The input is missing.');
+  if (typeof input.repo !== 'string' || !REPO.test(input.repo) || input.repo.includes('..')) throw new Refused('repo was refused: give the repository\'s https address ending in .git.');
+  if (typeof input.commit !== 'string' || !COMMIT.test(input.commit)) throw new Refused('commit was refused: give the full 40-character commit id to check.');
+  for (const key of ['clone_folder', 'out_folder']) {
+    if (typeof input[key] !== 'string' || !FOLDER.test(input[key]) || input[key].split('/').includes('..')) throw new Refused(`${key} was refused: give an absolute folder.`);
+  }
+  if (!Array.isArray(input.steps) || input.steps.length === 0) throw new Refused('steps was refused: give at least one step { id, run }.');
+  const ids = new Set();
+  for (const step of input.steps) {
+    if (!step || typeof step.id !== 'string' || !STEP_ID.test(step.id) || ids.has(step.id)) throw new Refused('Each step needs its own id (lowercase letters, digits and dashes).');
+    ids.add(step.id);
+    if (!Array.isArray(step.run) || step.run.length === 0 || step.run.some(word => typeof word !== 'string' || word.includes('\0'))) throw new Refused(`Step ${step.id}: run is a list of words, the program first.`);
+    if (step.env !== undefined && (typeof step.env !== 'object' || Object.entries(step.env).some(([name, value]) => !ENV_NAME.test(name) || typeof value !== 'string'))) throw new Refused(`Step ${step.id}: env maps NAMES to words.`);
+    if (step.seconds !== undefined && !(Number.isSafeInteger(step.seconds) && step.seconds > 0 && step.seconds <= 14400)) throw new Refused(`Step ${step.id}: seconds is a whole number from 1 to 14400.`);
+  }
+  return input;
+}
+
+/** A step's words with {checkout}, {commit}, {short} and {out} filled in. */
+export const filled = (word, places) => word.replaceAll(/\{(checkout|commit|short|out)\}/g, (_, name) => places[name]);
+
+function git(args, cwd) {
+  const done = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  if (done.status !== 0) throw new Refused(`git ${args[0]} answered ${done.status}: ${`${done.stderr}${done.stdout}`.trim().slice(-1200)}`);
+  return done.stdout.trim();
+}
+
+/** A clean checkout of the commit, as a worktree of the bare clone in clone_folder; older checkouts of this tool are removed. */
+export function checkoutOf({ repo, commit, clone_folder: clone }) {
+  if (!existsSync(clone)) mkdirSync(clone, { recursive: true });
+  if (!existsSync(join(clone, 'HEAD'))) {
+    if (readdirSync(clone).length) throw new Refused(`clone_folder ${clone} holds files and is not a bare git clone; give an empty folder or one this tool made.`);
+    git(['init', '--bare', '--quiet'], clone);
+  }
+  if (spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: clone }).status !== 0) git(['fetch', '--quiet', '--no-tags', '--', repo, commit], clone);
+  const checkouts = join(clone, 'checkouts');
+  mkdirSync(checkouts, { recursive: true });
+  const checkout = join(checkouts, commit);
+  for (const old of readdirSync(checkouts)) if (old !== commit) git(['worktree', 'remove', '--force', join(checkouts, old)], clone);
+  git(['worktree', 'prune'], clone);
+  if (existsSync(checkout)) git(['worktree', 'remove', '--force', checkout], clone);
+  git(['worktree', 'add', '--quiet', '--detach', checkout, commit], clone);
+  return checkout;
+}
+
+/** Runs one step to its end: { id, exit, seconds, last_lines }. A step past its seconds is stopped (exit null, timed_out). */
+function runStep(step, places) {
+  return new Promise(resolve => {
+    const began = Date.now();
+    const lines = [];
+    let partial = '';
+    const keep = chunk => {
+      const parts = (partial + chunk).split('\n');
+      partial = parts.pop();
+      for (const line of parts) { lines.push(line.slice(0, 400)); if (lines.length > LAST_LINES) lines.shift(); }
+    };
+    const env = { ...process.env, ...Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => [name, filled(value, places)])) };
+    const [program, ...args] = step.run.map(word => filled(word, places));
+    const child = spawn(program, args, { cwd: places.checkout, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    child.stdout.setEncoding('utf8').on('data', keep);
+    child.stderr.setEncoding('utf8').on('data', keep);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already ended */ } }, (step.seconds ?? DEFAULT_SECONDS) * 1000);
+    const end = exit => {
+      clearTimeout(timer);
+      if (partial) keep('\n');
+      resolve({ id: step.id, exit: timedOut ? null : exit, ...(timedOut ? { timed_out: true } : {}), seconds: Math.round((Date.now() - began) / 1000), last_lines: lines });
+    };
+    child.on('error', error => { lines.push(String(error.message)); end(null); });
+    child.on('close', code => end(code));
+  });
+}
+
+const filesIn = (folder, top = folder) => readdirSync(folder).flatMap(name => {
+  const path = join(folder, name);
+  return statSync(path).isDirectory() ? filesIn(path, top) : [{ path, bytes: statSync(path).size, name: relative(top, path) }];
+});
+
+/** Checks the commit: { commit, checkout, out, ok, steps, files } or { refused: { said } }. */
+export async function checkACommit(input, { now = () => Date.now() } = {}) {
+  try {
+    const checked = checkedInput(input);
+    const checkout = checkoutOf(checked);
+    const stamp = new Date(now()).toISOString().replaceAll(':', '-').replace(/\.\d+Z$/, 'Z');
+    const out = join(checked.out_folder, `${checked.commit.slice(0, 12)}-${stamp}`);
+    mkdirSync(out, { recursive: true });
+    const places = { checkout, commit: checked.commit, short: checked.commit.slice(0, 12), out };
+    const steps = [];
+    for (const step of checked.steps) {
+      const done = await runStep(step, places);
+      steps.push(done);
+      if (done.exit !== 0) break;
+    }
+    const ok = steps.length === checked.steps.length && steps.every(step => step.exit === 0);
+    return { commit: checked.commit, checkout, out, ok, ...(ok ? {} : { failed_step: steps.at(-1).id }), steps, files: filesIn(out) };
+  } catch (error) {
+    if (error instanceof Refused) return { commit: input?.commit ?? null, ok: false, refused: { said: error.message } };
+    throw error;
+  }
+}
+
+const startedAsProgram = (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]));
+if (startedAsProgram) {
+  try {
+    const input = JSON.parse((await text(process.stdin)) || '{}');
+    console.log(JSON.stringify({ result: await checkACommit(input) }));
+  } catch (error) {
+    console.log(JSON.stringify({ error: error.message }));
+    process.exitCode = 1;
+  }
+}

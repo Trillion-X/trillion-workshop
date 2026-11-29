@@ -1,0 +1,338 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:put-a-checked-commit-on-a-deploy-branch",
+        "label": "Put a checked commit on a deploy branch",
+        "job": "find the commit of my site to check before it goes live, merging in anything that was put straight on the live branch, then move the live branch forward to that checked commit and nothing else",
+        "description": "For a site whose computer deploys a branch when it is pushed. It keeps one bare clone in the folder you grant (use-git-in-a-folder) and fetches the repository each time, with the login held under git_credential_name (an https or SSH login for that repository). op settle: the work branch's tip (from) is the commit to check when it already holds every commit of the deploy branch (onto). When onto holds commits from lacks (a change pushed straight to the live branch), they are merged in with git merge-tree (no checkout); a clean merge is committed with the given author and pushed to from under a lease on the tip it read, and that merge is the commit to check; a merge that conflicts is refused (merge-conflict), naming the files. It answers candidate, merged, from_at, onto_at and only_onto (the commits only onto held). op push: pushes the checked commit to the deploy branch under a lease on the tip settle read (branch_at), never by force; refused when the branch moved since (branch-moved) or when the commit does not hold that tip (not-fast-forward). A branch already at the commit answers already: true and nothing is pushed. A refusal is answered as refused: {why, said}.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "repo"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "settle",
+                "push"
+              ],
+              "description": "settle: find (and if needed merge) the commit to check. push: move the deploy branch to it."
+            },
+            "repo": {
+              "type": "string",
+              "description": "The repository's https address, ending in .git."
+            },
+            "git_credential_name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Name of a vault entry holding the repository's exact https address and its https or SSH login."
+            },
+            "computer": {
+              "type": "object",
+              "description": "The capability target: {use-git-in-a-folder: {folder}}, the folder this tool keeps its bare clone in (empty the first time)."
+            },
+            "from": {
+              "type": "string",
+              "description": "settle: the work branch, where changes are made (next-app)."
+            },
+            "onto": {
+              "type": "string",
+              "description": "settle: the deploy branch the computer deploys on push."
+            },
+            "author": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "email"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                }
+              },
+              "description": "settle: who a merge commit is made by."
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "push: the checked commit (settle's candidate)."
+            },
+            "branch": {
+              "type": "string",
+              "description": "push: the deploy branch."
+            },
+            "branch_at": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "push: the deploy branch's tip when the commit was settled (settle's onto_at)."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "op"
+          ],
+          "properties": {
+            "op": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "candidate": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "merged": {
+              "type": "boolean"
+            },
+            "from": {
+              "type": "string"
+            },
+            "onto": {
+              "type": "string"
+            },
+            "from_at": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "onto_at": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "only_onto": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  "subject": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "branch": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "branch_at": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "pushed": {
+              "type": "boolean"
+            },
+            "already": {
+              "type": "boolean"
+            },
+            "before": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "after": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "refused": {
+              "type": "object",
+              "required": [
+                "why",
+                "said"
+              ],
+              "properties": {
+                "why": {
+                  "enum": [
+                    "input-refused",
+                    "folder-refused",
+                    "fetch-refused",
+                    "branch-missing",
+                    "git-refused",
+                    "merge-conflict",
+                    "push-refused",
+                    "branch-moved",
+                    "not-fast-forward"
+                  ]
+                },
+                "said": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-git-in-a-folder"
+          ],
+          "workdir": "/opt/put-a-checked-commit-on-a-deploy-branch",
+          "may_reach": [],
+          "key": [
+            {
+              "secret_name_from_input": "git_credential_name",
+              "fd": 3,
+              "only_when": {
+                "input": "git_credential_name",
+                "present": true
+              }
+            }
+          ],
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/put-a-checked-commit-on-a-deploy-branch/do-work/deploy-branch.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.use-git-in-a-folder.folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "packages": {
+            "ssh2": {
+              "version": "1.17.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/ssh2/-/ssh2-1.17.0.tgz",
+                  "blake3": "2ba17c207796a550735db2f6ba97e4b5c22f1e5e0665dcd366111fc0ad2fe0a3",
+                  "checked_against": "https://registry.npmjs.org/ssh2/1.17.0"
+                }
+              }
+            },
+            "asn1": {
+              "version": "0.2.6",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/asn1/-/asn1-0.2.6.tgz",
+                  "blake3": "bf6658bd1308566ad90de5052aa23bab921327da18925d266787b58012409631",
+                  "checked_against": "https://registry.npmjs.org/asn1/0.2.6"
+                }
+              }
+            },
+            "safer-buffer": {
+              "version": "2.1.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
+                  "blake3": "9a48faf0230607125a4ad9946abe870cfbf969cf472cdcecb5f05b32d40129d0",
+                  "checked_against": "https://registry.npmjs.org/safer-buffer/2.1.2"
+                }
+              }
+            },
+            "bcrypt-pbkdf": {
+              "version": "1.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/bcrypt-pbkdf/-/bcrypt-pbkdf-1.0.2.tgz",
+                  "blake3": "2969bdf6cca4adb960fd6fff1f475b766aef0d25c841aa98e499e3247b58c997",
+                  "checked_against": "https://registry.npmjs.org/bcrypt-pbkdf/1.0.2"
+                }
+              }
+            },
+            "tweetnacl": {
+              "version": "0.14.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/tweetnacl/-/tweetnacl-0.14.5.tgz",
+                  "blake3": "65b74adca1e9a49a8f6e9f2abbbac2ad3c5150404d695468ec677bae9a49f453",
+                  "checked_against": "https://registry.npmjs.org/tweetnacl/0.14.5"
+                }
+              }
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "put-a-checked-commit-on-a-deploy-branch",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/put-a-checked-commit-on-a-deploy-branch"
+              },
+              {
+                "package": "add-a-tool-to-a-project",
+                "paths": [
+                  "read-data/git-access.ts",
+                  "read-data/git-login.mjs",
+                  "read-data/git-ssh.mjs",
+                  "read-data/git-with-ssh.mjs"
+                ],
+                "at": "/opt/add-a-tool-to-a-project"
+              },
+              {
+                "packages": [
+                  "ssh2"
+                ],
+                "at": "/opt/node_modules/ssh2"
+              },
+              {
+                "packages": [
+                  "asn1"
+                ],
+                "at": "/opt/node_modules/asn1"
+              },
+              {
+                "packages": [
+                  "safer-buffer"
+                ],
+                "at": "/opt/node_modules/safer-buffer"
+              },
+              {
+                "packages": [
+                  "bcrypt-pbkdf"
+                ],
+                "at": "/opt/node_modules/bcrypt-pbkdf"
+              },
+              {
+                "packages": [
+                  "tweetnacl"
+                ],
+                "at": "/opt/node_modules/tweetnacl"
+              }
+            ]
+          }
+        },
+        "result_selector": "$",
+        "needs": {
+          "expected_seconds": 60,
+          "network_egress": true
+        },
+        "maker": "maker:put-a-checked-commit-on-a-deploy-branch",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Nov 29 2026: the Ethos deploy branch (elestio) was pushed by hand after the work branch was checked, and twice that day a change was pushed straight to elestio first, so the work branch had to take it before the next push. This tool is that check and that push. The system git, through the shared Git road of tools/add-a-tool-to-a-project (git-access.ts); no package of its own."
+        }
+      }
+    }
+  ]
+}

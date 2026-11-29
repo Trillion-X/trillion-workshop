@@ -1,0 +1,19 @@
+{
+  "_what": "What tool:read-a-sites-deploy-on-a-rented-computer reads and how long it waits. read.window_minutes is how far back the before read looks for requests that change something (a caller may give its own). read.most_lines caps the request lines it hands back. deploy.done_says is what the newest line of a finished deploy log says; deploy.poll_seconds is the pause between reads after a push, deploy.wait_seconds how long it waits for the deploy and every check to hold (a caller may give its own wait_seconds). quiet_methods are the request methods that change nothing. ssh holds the administrator login (the held key server-administration-ssh-key).",
+  "read": {
+    "window_minutes": 15,
+    "most_lines": 12
+  },
+  "quiet_methods": ["GET", "HEAD", "OPTIONS"],
+  "deploy": {
+    "done_says": "Pipeline deployment completed",
+    "poll_seconds": 10,
+    "wait_seconds": 600
+  },
+  "ssh": {
+    "admin_user": "root",
+    "port": 22,
+    "run_seconds": 60,
+    "connect_seconds": 10
+  }
+}

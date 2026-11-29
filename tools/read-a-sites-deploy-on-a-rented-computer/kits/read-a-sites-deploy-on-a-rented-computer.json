@@ -1,0 +1,75 @@
+{
+  "start_here": "Say to your AI: \"Is anyone booking on my site right now? If not, push it, and tell me the computer deployed exactly that commit once and every page answers.\" It runs tool:read-a-sites-deploy-on-a-rented-computer with mode before, then, after the push, with mode after, and tells you who was mid-request, which commit is live and anything that did not come back.",
+  "lists": [],
+  "no_lists_because": "It keeps nothing: it reads one site's deploy on one computer and answers what it read. The workflow that pushes the site keeps the run.",
+  "workflows": [],
+  "tools": [
+    "tool:read-a-sites-deploy-on-a-rented-computer",
+    "tool:reboot-a-computer-when-it-asks"
+  ],
+  "instructions": [
+    "1. Read the computer's row from wherever you keep it: its name, address and SSH host key. Write the site's part once: its container, the front door's container, the folder the pipeline checks the commit out into, the folder of deploy logs, its names, the address its pages answer on from the computer itself, the pages, the quiet routes, the words of your own check walks and the log lines a healthy start says.",
+    "2. Before a push, call tools:run with tool tool:read-a-sites-deploy-on-a-rented-computer and input {name, address, host_key, site} (mode before is the default). The administrator key is the held value server-administration-ssh-key; it reaches only the hosts its vault entry names.",
+    "3. Read in_flight: true means someone did something that changes data in the last window_minutes (changing_requests and front_door_changing say what, as method, route and status). Wait and read again before you push.",
+    "4. Push the commit. Then call it again with mode after, the pushed commit and deploy_logs_before set to the deploy_logs the before read answered.",
+    "5. Read deployed and findings: deploy-not-finished, more-than-one-deploy, commit-not-deployed, site-not-restarted, log-check-not-holding, page-not-200."
+  ],
+  "worked_examples": [
+    {
+      "title": "A deploy read back after its push",
+      "ask": "I pushed my site. Did it go in?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-a-sites-deploy-on-a-rented-computer",
+            "input": {
+              "name": "sites",
+              "address": "203.0.113.20",
+              "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMadeUpMadeUpMadeUpMadeUpMadeUpMadeUpMadeUp",
+              "mode": "after",
+              "commit": "c9be84809214f982d3fa9722c835a41f66091bc7",
+              "deploy_logs_before": [
+                "2026-11-29-10.42.17.414.log"
+              ],
+              "site": {
+                "container": "site-1",
+                "front_door_container": "front-door",
+                "app_folder": "/opt/app/site",
+                "deploy_logs": "/var/log/cicd/site",
+                "names": [
+                  "example.com"
+                ],
+                "page_address": "172.17.0.1:3106",
+                "pages": [
+                  "/",
+                  "/book"
+                ],
+                "quiet_routes": [
+                  "/observe/visit"
+                ],
+                "left_out": [
+                  "utm_content=check"
+                ],
+                "log_checks": [
+                  {
+                    "say": "held 9 values from the engine"
+                  },
+                  {
+                    "where": "\"wake\":\"timer\"",
+                    "say": "\"failed\":[]"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "given": "Read on Nov 29 2026 against one real computer (shown here as the documentation address 203.0.113.20, its site renamed) whose newest deploy had finished at 11:02 AM CST.",
+      "hands_back": "{\"mode\":\"after\",\"read\":true,\"deployed\":true,\"deployed_commit\":\"c9be84809214f982d3fa9722c835a41f66091bc7\",\"new_deploy_logs\":[\"2026-11-29-17.00.29.912.log\"],\"site\":{\"started_at\":\"2026-11-29T17:02:08.201485685Z\",\"status\":\"running\"},\"pages\":[{\"path\":\"/\",\"status\":200},{\"path\":\"/book\",\"status\":200}],\"findings\":[]}"
+    }
+  ],
+  "drafted_from": "tools/read-a-sites-deploy-on-a-rented-computer/what-this-tool-does-and-how-to-run-it.json and its read script run on one real computer on Nov 29 2026"
+}
