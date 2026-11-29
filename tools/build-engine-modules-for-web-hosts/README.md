@@ -16,7 +16,7 @@ The formula, workflow, noticer, and timed-action sources live under `../trillion
 | `build/shared-cargo-target.mjs` | The one cargo target folder of the computer, held by one build at a time, kept under a size ceiling, with the flags that keep the building computer's paths out of a module. |
 | `build/build-formula-evaluator.mjs` | Rebuild the formula engine from `../trillion-rust/tools/formula-engine/crates/formula-engine` and write its bindings and WASI component under `tools/formula-engine/built-stored-bytes/`. |
 | `build/build-timed-action.mjs` | Rebuild the timed-action engine from `../trillion-rust/tools/run-work-later-or-on-a-repeat/crates/timed-action` and write its bindings and WASI component under `tools/run-work-later-or-on-a-repeat/built-stored-bytes/`. |
-| `build/verify-engine-tool-data.mjs` | Regenerate or verify the distributed noticer package and shared engine JSON at a named `trillion-rust` commit. |
+| `build/verify-engine-tool-data.mjs` | Regenerate or verify every published tool folder (the list in `trillion-rust/tools/published-tools.json`) and the shared engine JSON at a named `trillion-rust` commit, read from that commit's git objects: the checkout's HEAD and working files never decide the answer, and a projection that prints nothing is a refusal. |
 | `built-stored-bytes/` | The committed modules (`composition-engine/`, `held-values/`, `screen-arrangement/`, `trigger-engine/`, `workflow-engine/`, `workflow-component/`) and `fingerprint.json`. Regenerate; never edit. |
 | `test/` | The tests of the build: the fingerprint, the published generation under interruption and under readers, the shared target folder, and the engines running in WebAssembly. |
 

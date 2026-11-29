@@ -21,7 +21,7 @@
     "screen-arrangement/crates/screen-arrangement"
   ],
   "source_files": [],
-  "fingerprint": "35632402633e84556d8779604e535e1b02120abcea3da52ec4b79e0c22b94bed",
+  "fingerprint": "3c41aa1ac6ad3ff22ed55db3ad8ee142da1b45cce2c42eb98ac6322d4f6e617c",
   "workspace_commits": {
     "../../trillion-rust/crates": "7a4bf7e307b00abcf12d8b933ef73ce2b0d92e7f",
     "../../trillion-rust/tools/shared-code/crates": "7a4bf7e307b00abcf12d8b933ef73ce2b0d92e7f",
