@@ -110,6 +110,26 @@ test('a row that applies runs, and its refusal refuses the call in its own words
   assert.doesNotMatch(stderr, /unreachable/);
 });
 
+test('native and serialized definitions run despite malformed sibling definitions', async (t) => {
+  const native = JSON.parse(ROWS[0].value.full_definition);
+  native.id = 'native-definition';
+  native.acts_on.matches = 'native-fixture';
+  const records = [
+    row('a-malformed-definition', {}, { full_definition: '{' }),
+    row('b-non-object-definition', {}, { full_definition: '["invalid"]' }),
+    row('native-definition', {}, { full_definition: native }),
+    row('z-native-non-object', {}, { full_definition: ['invalid'] }),
+    ROWS[0],
+  ];
+  const where = settings(t, await door(t, { records }));
+  for (const command of ['native-fixture', 'git commit -m x']) {
+    const { status, stderr, answer } = await call(where, { tool_name: 'Bash', tool_input: { command } }, 'made-up-key');
+    assert.equal(status, 2, answer.systemMessage ?? stderr);
+    assert.ok(stderr.split('\n').includes(`refused ${command}`), stderr);
+    assert.doesNotMatch(stderr, /unreachable/);
+  }
+});
+
 test('rows for another scope, another tool or an unmatched command do not run', async (t) => {
   const where = settings(t, await door(t));
   assert.deepEqual(await allowed(where, { tool_name: 'Bash', tool_input: { command: 'ls -la' } }, 'made-up-key'), {});
