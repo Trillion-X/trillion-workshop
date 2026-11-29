@@ -82,6 +82,9 @@
  *   replay_from         an ISO time: tell again every change committed at or after it, from the change before the first
  *                       one (the kept place is not used). Each is told under its usual event key, so the engine admits
  *                       only the ones it has not told. Remove the setting once the replay is done.
+ *   replay_after        "txid:position": start a replay after a place reached by an earlier batch
+ *   tables, batch       restrict a replay to these table names or stop after this many changes are told
+ *   dry_run             count the replay per table without telling it
  *   (run input) conditions_from  the vault name of the database whose workflow_recipes rows hold the conditions the
  *                       router judges (its switch's own.credential_name): when it is the database this waiter reads, only
  *                       a change some wake or condition could take is told (above). Any other name tells every change
@@ -102,6 +105,8 @@ export { clientOptions };
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::row-changes";
 const NAME = /^[a-z_][a-z0-9_]*$/;
+const HELD_BACK_LOOK_LIMIT = 64;
+const REPLAY_PLACE = /^(\d+):(\d+)$/;
 // A told fact holds at most 1,024 bytes a field (the engine's fact inbox, src/wake/host-events.json); a value longer than this is left out.
 export const CARRIED_BYTES = 1000;
 // A change's kind in the fact's own words: the store's INSERT, UPDATE and DELETE become added, changed and removed.
@@ -125,6 +130,7 @@ export function readSettings(settings = {}) {
   const table = typeof settings.table === "string" && NAME.test(settings.table) ? settings.table : "row_changes";
   const channel = typeof settings.channel === "string" && NAME.test(settings.channel) ? settings.channel : table;
   const replayFrom = typeof settings.replay_from === "string" && !Number.isNaN(Date.parse(settings.replay_from)) ? settings.replay_from : null;
+  const replayAfter = typeof settings.replay_after === "string" && REPLAY_PLACE.test(settings.replay_after) ? settings.replay_after : null;
   return {
     connection_fd: number(settings.connection_fd, 4),
     table,
@@ -134,15 +140,23 @@ export function readSettings(settings = {}) {
     held_back_ms: number(settings.held_back_seconds, 120) * 1000,
     from_the_start: settings.from_the_start === true,
     replay_from: replayFrom,
+    replay_after: replayAfter,
+    tables: Array.isArray(settings.tables) && settings.tables.length > 0 && settings.tables.every(name => typeof name === "string" && NAME.test(name))
+      ? settings.tables : null,
+    batch: number(settings.batch, null),
+    dry_run: settings.dry_run === true,
   };
 }
 
-/** The read that says whether committed changes wait behind a transaction running in this database: the horizon, how
- *  many changes wait at or after it, and the session holding it (pg_locks names its pid to any login; its state and
+/** The read that says whether committed changes wait behind a transaction running in this database: the horizon, a
+ *  bounded count of changes at or after it, and the session holding it (pg_locks names its pid to any login; its state and
  *  start only when this login may see them). */
 export const heldBackSql = (table) => `WITH h AS (SELECT ${horizonSql} AS horizon)
 SELECT (SELECT horizon::text FROM h) AS xmin,
-  (SELECT count(*) FROM ${table} WHERE txid >= (SELECT horizon FROM h))::int AS waiting,
+  (SELECT count(*) FROM (
+     SELECT 1 FROM ${table} c WHERE c.txid >= (SELECT horizon FROM h)
+     ORDER BY c.txid, c.position LIMIT ${HELD_BACK_LOOK_LIMIT}
+   ) pending)::int AS waiting,
   current_database() AS database,
   (SELECT json_build_object('pid', a.pid, 'database', a.datname, 'state', a.state, 'since', a.xact_start)
      FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
@@ -156,7 +170,8 @@ export function heldBackWords({ waiting, database, holder }, heldMs) {
   const who = holder?.pid
     ? `session ${holder.pid} on ${holder.database ?? 'a database this login may not name'}${seen ? ` (${seen})` : ''}`
     : 'a session this login may not see';
-  const changes = waiting === 1 ? '1 committed change has' : `${waiting} committed changes have`;
+  const changes = waiting === 1 ? '1 committed change has'
+    : `${waiting >= HELD_BACK_LOOK_LIMIT ? 'At least ' : ''}${waiting} committed changes have`;
   return `${changes} waited in ${database} for ${minutes} min behind a transaction still running: ${who}. They are told once that transaction ends (pg_terminate_backend on its pid ends it).`;
 }
 
@@ -212,16 +227,17 @@ export async function takenParts(parts, fields, { rows, wakes, choose }) {
 
 /** The place a reader with no kept place starts from: the newest change already committed below the horizon (none when the
  *  table holds none yet). */
-export const nowSql = (table) => `SELECT txid::text AS txid, position::text AS position FROM ${table}
-  WHERE txid < ${horizonSql} ORDER BY txid DESC, position DESC LIMIT 1`;
+// Qualify the sort columns: unqualified output names here refer to text, which sorts 10 before 9.
+export const nowSql = (table) => `SELECT txid::text AS txid, position::text AS position FROM ${table} c
+  WHERE txid < ${horizonSql} ORDER BY c.txid DESC, c.position DESC LIMIT 1`;
 
 /** The first change committed at or after a replay time ($1), the change a replay tells first. */
-export const firstSinceSql = (table) => `SELECT txid::text AS txid, position::text AS position FROM ${table}
-  WHERE txid < ${horizonSql} AND at >= $1::timestamptz ORDER BY txid, position LIMIT 1`;
+export const firstSinceSql = (table) => `SELECT txid::text AS txid, position::text AS position FROM ${table} c
+  WHERE txid < ${horizonSql} AND at >= $1::timestamptz ORDER BY c.txid, c.position LIMIT 1`;
 
 /** The change just before a place ($1 txid, $2 position), or none: a replay reads from there, so that place is told too. */
-export const beforeSql = (table) => `SELECT txid::text AS txid, position::text AS position FROM ${table}
-  WHERE txid < ${horizonSql} AND (txid, position) < ($1::xid8, $2::bigint) ORDER BY txid DESC, position DESC LIMIT 1`;
+export const beforeSql = (table) => `SELECT txid::text AS txid, position::text AS position FROM ${table} c
+  WHERE txid < ${horizonSql} AND (txid, position) < ($1::xid8, $2::bigint) ORDER BY c.txid DESC, c.position DESC LIMIT 1`;
 
 /** The place a replay starts after: the change before the first one at or after `replay_from`. With none at or after it,
  *  the newest change (nothing to replay); with no change before it, null (read from the table's start). */
@@ -236,10 +252,62 @@ async function replayStart(client, own) {
 }
 
 /** The read that takes the next changes after `after` ({txid, position} or null), oldest first. */
+const afterPlaceSql = `(txid, position) > (coalesce($1::xid8, '0'::xid8), coalesce($2::bigint, 0))`;
 export const readSql = (table) => `SELECT position::text AS position, txid::text AS txid, at, table_name, op, before, after, to_jsonb(c) ->> 'changed_by' AS by, current_database() AS database
   FROM ${table} c
-  WHERE txid < ${horizonSql} AND ($1::xid8 IS NULL OR (txid, position) > ($1::xid8, $2::bigint))
-  ORDER BY txid, position LIMIT $3`;
+  WHERE txid < ${horizonSql} AND ${afterPlaceSql}
+  ORDER BY c.txid, c.position LIMIT $3`;
+
+export const countSinceSql = (table) => `SELECT table_name, count(*)::int AS changes FROM ${table}
+  WHERE txid < ${horizonSql} AND ${afterPlaceSql}
+    AND ($3::text[] IS NULL OR table_name = ANY($3::text[]))
+  GROUP BY table_name ORDER BY table_name`;
+
+const placeOf = ({ txid, position }) => ({ txid, position });
+const placeText = (place) => place ? `${place.txid}:${place.position}` : null;
+
+function transitionOf(change, state) {
+  const key = `${change.database}:${change.txid}:${change.position}`;
+  return {
+    condition: "became-reachable",
+    observed_identity: { where: change.database, place: change.table_name },
+    event_key: key,
+    state,
+    detail: {
+      where: change.database, place: change.table_name, change: changeOf(change.op),
+      at: new Date(change.at).toISOString(), key,
+      before: carried(change.before), after: carried(change.after), by: change.by ?? null,
+    },
+  };
+}
+
+async function replayChanges(client, own, state, { onTransition, signal }) {
+  const resume = own.replay_after && REPLAY_PLACE.exec(own.replay_after);
+  let place = resume ? { txid: resume[1], position: resume[2] }
+    : own.replay_from ? (await replayStart(client, own)).after : state.after;
+  if (own.dry_run) {
+    const { rows } = await client.query(countSinceSql(own.table), [place?.txid ?? null, place?.position ?? null, own.tables]);
+    return { dry_run: true, from: placeText(place), changes: Object.fromEntries(rows.map(row => [row.table_name, row.changes])) };
+  }
+  let total = 0;
+  const told = new Map();
+  const result = (stopped) => ({ total, told: Object.fromEntries(told), last: placeText(place), stopped });
+  while (!signal?.aborted) {
+    const { rows } = await client.query(readSql(own.table), [place?.txid ?? null, place?.position ?? null, own.most_per_read]);
+    for (const change of rows) {
+      if (signal?.aborted) return result("aborted");
+      if (own.tables === null || own.tables.includes(change.table_name)) {
+        if (await onTransition(transitionOf(change, state)) === false) return result("refused");
+        total += 1;
+        told.set(change.table_name, (told.get(change.table_name) ?? 0) + 1);
+      }
+      place = placeOf(change);
+      if (own.batch !== null && total >= own.batch) return result("batch");
+    }
+    if (rows.length < own.most_per_read) return result("caught-up");
+  }
+  return result("aborted");
+}
 
 /** A connection that is refused, or a read that fails while the waiter watches, is a crash, not the end of the waiter: the
  *  caller exits non-zero so the supervisor restarts it with backoff. A clean return from watchForTransitions means only
@@ -320,12 +388,27 @@ export async function watchForTransitions(settings, handlers) {
   client.on?.("notification", (message) => { if (message.channel === own.channel) wake(); });
   try {
     await client.query(`LISTEN ${own.channel}`);
-    if (own.replay_from !== null) {
-      state = await replayStart(client, own);
-    } else if (state.after === null && !own.from_the_start) {
+    const replayFrom = own.replay_from !== null && own.replay_from !== state.replayed_from;
+    if (replayFrom || own.replay_after !== null || own.dry_run) {
+      // Register the historical range in the durable keeper before touching the log.
+      // A replay moves its own cursor and leaves the normal live place intact.
+      state = { ...state, retention: { replay_from: own.replay_from, replay_after: own.replay_after } };
+      await keepState(state);
+      const result = await replayChanges(client, own, state, handlers);
+      if (replayFrom && own.replay_after === null && result.stopped === "caught-up") {
+        state = { ...state, replayed_from: own.replay_from };
+      }
+      return result;
+    }
+    if ("retention" in state) {
+      const { retention, ...live } = state;
+      state = live;
+      await keepState(state);
+    }
+    if (state.after === null && !own.from_the_start) {
       const newest = (await client.query(nowSql(own.table))).rows?.[0];
       if (newest) {
-        state = { after: { txid: newest.txid, position: newest.position } };
+        state = { ...state, after: placeOf(newest) };
         await keepState(state);
       }
     }
@@ -350,17 +433,9 @@ export async function watchForTransitions(settings, handlers) {
       let passedUntold = false;
       for (const [at, change] of rows.entries()) {
         if (signal?.aborted) return;
-        const next = { after: { txid: change.txid, position: change.position } };
+        const next = { ...state, after: placeOf(change) };
         if (judged && !judged.taken[at]) { state = next; pass.not_told += 1; passedUntold = true; continue; }
-        const told = await handlers.onTransition({
-          condition: "became-reachable",
-          observed_identity: { where: change.database, place: change.table_name },
-          event_key: `${change.database}:${change.txid}:${change.position}`,
-          state: next,
-          detail: { where: change.database, place: change.table_name, change: changeOf(change.op), at: new Date(change.at).toISOString(),
-            key: `${change.database}:${change.txid}:${change.position}`,
-            before: carried(change.before), after: carried(change.after), by: change.by ?? null },
-        });
+        const told = await handlers.onTransition(transitionOf(change, next));
         if (told === false) { refused = true; break; }
         state = next;
         passedUntold = false;

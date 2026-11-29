@@ -1,0 +1,40 @@
+{
+  "start_here": "Run workflow:prune-old-row-changes with the held owner connection for my example store and its verified waiter inventory. Keep a daily wake on the computer that watches the store.",
+  "lists": [],
+  "no_lists_because": "The store keeps the change log and waiter positions. The owner supplies its complete waiter inventory to the daily wake.",
+  "workflows": ["workflow:prune-old-row-changes"],
+  "tools": ["tool:run-workflow-definition", "tool:run-sql-in-my-database"],
+  "instructions": [
+    "1. List every waiter that could resume from this store, including disabled copies and any configured replays.",
+    "2. Run the workflow with target.credential_name and target.expected_waiters. Include each kept key and its source label. Include a replay time or replay place wherever one is configured.",
+    "3. Read the deleted count and the blocked reason. If a place is missing or invalid, restore its owner-held checkpoint before running again.",
+    "4. Switch on the daily wake with the same verified inventory and check its next run."
+  ],
+  "worked_examples": [
+    {
+      "title": "An uninitialized waiter holds the whole log",
+      "ask": "Check retention for my example store while its first waiter is starting.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:run-workflow-definition",
+            "input": {
+              "row": "workflow:prune-old-row-changes",
+              "target": {
+                "credential_name": "example-store-connection",
+                "expected_waiters": [{"kept_as": "example-waiter", "where": "example-store-connection"}]
+              }
+            }
+          }
+        }
+      },
+      "workflow": "workflow:prune-old-row-changes",
+      "step": "prune",
+      "given": "The example waiter is declared and has yet to keep a position.",
+      "hands_back": "The store reports deleted 0 and blocked \"no usable place for example-waiter\"."
+    }
+  ]
+}

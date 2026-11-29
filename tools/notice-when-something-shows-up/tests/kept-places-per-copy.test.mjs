@@ -41,7 +41,7 @@ const clientOf = db => ({ query: (sql, params) => db.query(sql, params), end: as
 async function server(t) {
   const db = new PGlite();
   t.after(() => db.close());
-  const stack = readFileSync(new URL('../../workflows/sql/consent-stack.sql', import.meta.url), 'utf8').split('-- Consent stack')[0];
+  const stack = readFileSync(new URL('../../workflows/sql/consent-stack.sql', import.meta.url), 'utf8');
   await db.exec(stack);
   await db.exec(`CREATE TABLE notes (id int PRIMARY KEY);
     CREATE TRIGGER tell_row_change AFTER INSERT OR DELETE OR UPDATE ON notes FOR EACH ROW EXECUTE FUNCTION record_row_change();

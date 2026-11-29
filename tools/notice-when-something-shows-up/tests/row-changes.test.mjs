@@ -2,7 +2,8 @@
 // again, the kept place resumed after a restart, a NOTIFY waking it before look_again. Made-up rows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { carried, clientOptions, describeMechanism, heldBackSql, heldBackWords, readSettings, readSql, watchForTransitions } from '../do-work/mechanisms/row-changes.mjs';
+import { PGlite } from '@electric-sql/pglite';
+import { beforeSql, carried, clientOptions, describeMechanism, firstSinceSql, heldBackSql, heldBackWords, nowSql, readSettings, readSql, watchForTransitions } from '../do-work/mechanisms/row-changes.mjs';
 import { factOf } from '../do-work/tell-the-engine.mjs';
 import { THIS_TOOL, troublePayload } from '../do-work/emit-arrival-fact.mjs';
 
@@ -35,7 +36,7 @@ function client(changes) {
         const before = [...changes].filter(row => BigInt(row.txid) < BigInt(txid) || (row.txid === txid && BigInt(row.position) < BigInt(position))).sort((a, b) => Number(BigInt(b.txid) - BigInt(a.txid)) || Number(b.position) - Number(a.position))[0];
         return { rows: before ? [{ txid: before.txid, position: before.position }] : [] };
       }
-      if (sql.includes('ORDER BY txid DESC')) {
+      if (sql.includes('ORDER BY c.txid DESC')) {
         // The newest committed change: where a reader with no kept place starts.
         const newest = [...changes].sort((a, b) => Number(BigInt(b.txid) - BigInt(a.txid)) || Number(b.position) - Number(a.position))[0];
         asked.push('NOW');
@@ -66,16 +67,18 @@ const run = async (stand, { state = null, tell = async () => true, stopAfter = 1
 
 test('it declares its fields and reads its settings, refusing a table name that is not a plain name', () => {
   assert.deepEqual(describeMechanism().conditions, ['became-reachable']);
-  assert.deepEqual(readSettings({}), { connection_fd: 4, table: 'row_changes', channel: 'row_changes', look_again_ms: 30000, most_per_read: 500, held_back_ms: 120000, from_the_start: false, replay_from: null });
+  assert.deepEqual(readSettings({}), { connection_fd: 4, table: 'row_changes', channel: 'row_changes', look_again_ms: 30000, most_per_read: 500, held_back_ms: 120000, from_the_start: false, replay_from: null, replay_after: null, tables: null, batch: null, dry_run: false });
   assert.equal(readSettings({ from_the_start: 'yes' }).from_the_start, false, 'only true replays the table');
   assert.equal(readSettings({ replay_from: '2026-11-21T05:00:00-06:00' }).replay_from, '2026-11-21T05:00:00-06:00');
   assert.equal(readSettings({ replay_from: 'this morning' }).replay_from, null, 'a time that does not parse is no replay');
+  assert.equal(readSettings({ replay_after: '9:10' }).replay_after, '9:10');
+  assert.equal(readSettings({ replay_after: '9;10' }).replay_after, null);
   assert.equal(readSettings({ held_back_seconds: 5 }).held_back_ms, 5000);
   assert.equal(readSettings({ table: 'x; DROP TABLE y' }).table, 'row_changes');
   assert.match(readSql('row_changes'), /WHERE txid < coalesce\(\(SELECT min\(x\) FROM pg_snapshot_xip\(pg_current_snapshot\(\)\) x/, 'the horizon is this database\'s own');
   assert.match(readSql('row_changes'), /a\.datname <> current_database\(\)\)\),\s+pg_snapshot_xmax\(pg_current_snapshot\(\)\)\)/, 'only a transaction placed in another database is left out');
   assert.doesNotMatch(readSql('row_changes'), /pg_snapshot_xmin/, 'never the server\'s horizon');
-  assert.match(readSql('row_changes'), /ORDER BY txid, position/);
+  assert.match(readSql('row_changes'), /ORDER BY c\.txid, c\.position/);
   assert.match(readSql('row_changes'), /to_jsonb\(c\) ->> 'changed_by' AS by/, 'a change table with no changed_by is read the same: by is null');
 });
 
@@ -85,6 +88,37 @@ test('a replay from a time tells again each change at or after it, under the sam
   const { done, told } = await run(stand, { settings: { replay_from: '2026-11-18T15:00:00Z' }, stopAfter: 3 });
   await done;
   assert.deepEqual(told.map(item => item.event_key), ['p_made_up:9:2', 'p_made_up:9:3', 'p_made_up:10:1']);
+});
+
+test('one pass drains a burst past the default limit and seeks from the last accepted place', async () => {
+  const burst = Array.from({ length: 537 }, (_, offset) => change(19, offset + 1));
+  const stand = client(burst);
+  const { done, told, kept } = await run(stand, { stopAfter: burst.length });
+  await done;
+  assert.deepEqual(told.map(item => item.event_key), burst.map(row => `p_made_up:19:${row.position}`));
+  assert.deepEqual(stand.asked, ['LISTEN row_changes', [null, null, 500], ['19', '500', 500]]);
+  assert.deepEqual(kept(), { after: { txid: '19', position: '537' } });
+});
+
+test('the SQL orders transaction IDs and positions numerically across digit boundaries', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      CREATE TABLE notes (txid xid8, position bigint, at timestamptz, table_name text, op text, before jsonb, after jsonb);
+      INSERT INTO notes (txid, position, at) VALUES
+        ('9', 9, '2026-11-18T13:00:00Z'), ('10', 9, '2026-11-18T14:00:00Z'), ('10', 10, '2026-11-18T15:00:00Z');
+    `);
+    const newest = await db.query(nowSql('notes'));
+    assert.deepEqual(newest.rows, [{ txid: '10', position: '10' }]);
+    const first = await db.query(firstSinceSql('notes'), ['2026-11-18T12:00:00Z']);
+    assert.deepEqual(first.rows, [{ txid: '9', position: '9' }]);
+    const previous = await db.query(beforeSql('notes'), ['10', '10']);
+    assert.deepEqual(previous.rows, [{ txid: '10', position: '9' }]);
+    const read = await db.query(readSql('notes'), [null, null, 2]);
+    assert.deepEqual(read.rows.map(({ txid, position }) => [txid, position]), [['9', '9'], ['10', '9']]);
+  } finally {
+    await db.close();
+  }
 });
 
 test('a replay over changes the engine already holds admits none of them', async () => {
@@ -103,6 +137,17 @@ test('a replay over changes the engine already holds admits none of them', async
   await again.done;
   assert.deepEqual(again.told.map(item => item.event_key), ['p_made_up:9:2', 'p_made_up:9:3', 'p_made_up:10:1'], 'the same keys are told again');
   assert.deepEqual(admitted, [], 'and the engine admits none of them');
+});
+
+test('a replay batch protects its earlier place and leaves the live checkpoint intact', async () => {
+  const stand = client([change(9, 1), change(9, 2), change(9, 3)]);
+  const after = { txid: '12', position: '8' };
+  const settings = { replay_after: '9:1', batch: 1 };
+  const { done, told, kept } = await run(stand, { state: { after }, settings, stopAfter: 20 });
+  assert.deepEqual(await done, { total: 1, told: { notes: 1 }, last: '9:2', stopped: 'batch' });
+  assert.deepEqual(told.map(item => item.event_key), ['p_made_up:9:2']);
+  assert.deepEqual(told[0].state, { after, retention: { replay_from: null, replay_after: '9:1' } });
+  assert.deepEqual(kept(), told[0].state);
 });
 
 test('who made a change is told as by, and a change table that keeps no one tells null', async () => {
@@ -235,7 +280,8 @@ test('a second hold after the first ended is told again, and a look that fails c
 test('a holder this login may not see is said so, and the read names its own horizon and server-wide sessions', () => {
   assert.match(heldBackWords(holding(7, 1, null), 125000), /^1 committed change has waited in p_made_up for 2 min behind a transaction still running: a session this login may not see\./);
   assert.match(heldBackWords(holding(7, 2, { pid: 9 }), 60000), /session 9 on a database this login may not name\./);
-  assert.match(heldBackSql('row_changes'), /FROM row_changes WHERE txid >= \(SELECT horizon FROM h\)/);
+  assert.match(heldBackSql('row_changes'), /FROM row_changes c WHERE c\.txid >= \(SELECT horizon FROM h\)/);
+  assert.match(heldBackSql('row_changes'), /ORDER BY c\.txid, c\.position LIMIT 64/);
   assert.match(heldBackSql('row_changes'), /l\.transactionid::text::bigint = \(\(SELECT horizon FROM h\)::text::bigint % 4294967296\)/, 'the holder is the session whose transaction is the horizon');
 });
 
