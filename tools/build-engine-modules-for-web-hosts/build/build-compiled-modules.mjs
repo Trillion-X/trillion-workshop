@@ -88,12 +88,11 @@ await withCrateBuilds(async builds => {
         !(workspacePath === 'crates' || /^tools\/[^/]+\/crates$/.test(workspacePath))) {
       throw new Error(`${folder} is outside the engine's declared crate layout`);
     }
-    if (git(folder, ['status', '--porcelain', '--untracked-files=normal', '--', '.'])) {
-      throw new Error(`${folder} has uncommitted source. Build from the exact engine commit.`);
-    }
     return [workspace, engineCommit];
   }));
-  const fingerprint = await crateSourceFingerprint(crateDirs, sourceFiles, workspace_commits);
+  // Cargo compiles the primary working files. Qualify the selected dependency closure against its recorded commit,
+  // including manifests/configuration; unrelated native crates beside a module dependency do not enter its build.
+  const fingerprint = await crateSourceFingerprint(crateDirs, sourceFiles, workspace_commits, { verifyWorkingTree: true });
   if (await committedModulesCurrent(crateDirs, sourceFiles, fingerprint)) {
     process.stdout.write('compiled modules already match current source; reused completed output\n');
     return;
@@ -121,7 +120,7 @@ await withCrateBuilds(async builds => {
       }
       process.stdout.write(`built ${crate} into private compiled-module output\n`);
     }
-    if (await crateSourceFingerprint(crateDirs, sourceFiles, workspace_commits) !== fingerprint) {
+    if (await crateSourceFingerprint(crateDirs, sourceFiles, workspace_commits, { verifyWorkingTree: true }) !== fingerprint) {
       throw new Error('Crate sources changed during compilation; the published modules were left untouched');
     }
     // The BLAKE3 of each file built, so a Workshop exported without the crates beside it admits these bytes and no others.

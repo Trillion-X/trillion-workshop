@@ -21,7 +21,7 @@
     "screen-arrangement/crates/screen-arrangement"
   ],
   "source_files": [],
-  "fingerprint": "3c41aa1ac6ad3ff22ed55db3ad8ee142da1b45cce2c42eb98ac6322d4f6e617c",
+  "fingerprint": "d3a508b6e94a4f3faa812390c5bca9c2b78739aceaa2e227ae5dfb8453191ab6",
   "workspace_commits": {
     "../../trillion-rust/crates": "f8b3937d10f2814f16fb99287bed782f277d9f50",
     "../../trillion-rust/tools/shared-code/crates": "f8b3937d10f2814f16fb99287bed782f277d9f50",
@@ -29,14 +29,14 @@
   },
   "files": {
     "held-values/http_client.js": "b943aae9882afe502dc46d8c135ccddb649512a49e6af0849e3428b8184ecb83",
-    "held-values/http_client_bg.wasm": "b4d78f7aa05cbd858a489bc0e08709a204e9a854cad35864ddbb631360500de6",
+    "held-values/http_client_bg.wasm": "565c341b21bcc0314e82403e1ed325e67a1b0a916fb05c88fe085f9890e93fc8",
     "workflow-engine/workflow_engine.js": "fc3aff3453133f58f3fad8b098ba93219de7deebcf3d8ec1b1269e036a47390d",
-    "workflow-engine/workflow_engine_bg.wasm": "b5e53b7069fffbce353e1299bad6384181a1a9f5d38e3a220ee79317e862b04b",
+    "workflow-engine/workflow_engine_bg.wasm": "5dc34c75d4777955fe5e2da930536778bc0255c1d85c2414a2c74532a566d1bc",
     "screen-arrangement/screen_arrangement.js": "fdba8dd41246d911f133d038775ae1a564d22dac551e6ba54db757bdc3e1e573",
     "screen-arrangement/screen_arrangement_bg.wasm": "fe021c7de8ab0c6db1c8c9256b92e921f1cff8a9a7c261cdae6c0a6c09835ead",
-    "composition-engine/composition_engine.wasm": "7e3c6d3327ef485ca1fee1fbca8deb5b6c77ace93814ad5be7e5df30c1ede5b9",
+    "composition-engine/composition_engine.wasm": "8d94d02fcf8d542ac0677870c42025fa60d1a9272b903f7b3f21968bb92403b1",
     "composition-engine/composition_engine.js": "e77c96be89e4b4c3286febf0c83952300200a89b103b953153c773ae41c462f4",
-    "composition-engine/composition_engine_bg.wasm": "fda1d50baef082546c2c79da0bb59d851235a407419d4880f3eebb4c5e94bca6",
-    "workflow-component/workflow_component.wasm": "c25340ba0981802ae8e43ed721c6e2e171e365ca64d0018c380aa24634303679"
+    "composition-engine/composition_engine_bg.wasm": "616d376fe32ca1b987ddf4b0c9aff8de2158ea739393baa56ac7497d91c7c840",
+    "workflow-component/workflow_component.wasm": "db1775ccf12decd8ed32171b21da8797a34e8fccc5de1394db44bddcab65ecf4"
   }
 }
