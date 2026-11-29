@@ -18,7 +18,7 @@
         },
         "label": "Keep my project's tool copies in step",
         "job": "Compare every tool folder a project copied, wherever its record line places it, with its base and its upstream, offer each upstream change to the project as one sync/upstream branch, refuse conflicts with a diff and skip forks",
-        "description": "Give op plan or apply, and repo: the project's repository address (branch names the branch read, main when not given). The tool reads the project only from a temporary clone private to the run in the tool's state folder, fetched from repo at the tip of the branch (depth 1, blob-less, only the record and each line's at checked out); no working checkout of the project and no deploy folder is read or written. For every line of the project's one record where-each-tool-comes-from.json, wherever it is in the tip's file list (two are refused), each copy at its line's at (only the names in only, when given) it compares three versions of the tool folder: the base (the files the line says the copy started from, at copied_at_commit), the project's folder at the branch tip, and upstream (the folder at the commit the registry's pointer names now, only the pointer's paths when it names them, or the repository's HEAD for a direct pointer). Each file gets a verdict: same, project-only, upstream-only, deleted-project, deleted-upstream, renamed-project, renamed-upstream, both-clean (changed on both sides and merged cleanly by git merge-file from the base bytes) or both-conflict. The tool's state is the strongest: both-conflict, both-clean, project-only, upstream-only or none-changed; a change in a needed tool (its closure_blake3) makes the tool that needs it upstream-only; a line with synced false is forked and is not read at all (no fetch), a made-here line is skipped, and a line whose files do not hash to its copied_at_files_blake3 is local-edit and is never used as a start version. plan answers every tool's state and file verdicts and writes nothing but its own clone. apply takes plan's answer: it checks that the record and every file are still what plan read (else record-changed-meanwhile or changed-since-plan, and nothing is pushed). Each upstream change (upstream-only, both-clean, or a needed tool's change) becomes one commit on the tip of the project's branch (the tool's files and its advanced record line), pushed without force as branch sync/upstream/<record line>/<upstream commit>. That is the only ref it ever pushes: every other ref (main, a deploy branch, any other branch or tag) is refused before git starts (ref-refused); it never merges, never fast-forwards and never force-pushes. waiting answers each branch with created (the push made the ref, read from the push's own answer) and would_open: a pull request is opened only for a created branch, and while no GitHub key is held it is not opened and gap names that. Two runs of one change make one branch and one would_open. A pointer's paths bound upstream, so a file outside them is never brought and a file the pointer dropped is never added again. Project changes stay in the project (project_only) and nothing is pushed for them. Conflicts are refused with each file's unified diff and push nothing.",
+        "description": "Give op plan or apply, and repo: the project's repository address (branch names the branch read, main when not given). The tool reads the project only from a temporary clone private to the run in the tool's state folder, fetched from repo at the tip of the branch (depth 1, blob-less, only the record and each line's at checked out); no working checkout of the project and no deploy folder is read or written. For every line of the project's one record where-each-tool-comes-from.json, wherever it is in the tip's file list (two are refused), each copy at its line's at (only the names in only, when given) it compares three versions of the tool folder: the base (the files the line says the copy started from, at copied_at_commit), the project's folder at the branch tip, and upstream (the folder at the commit the registry's pointer names now, only the pointer's paths when it names them, or the repository's HEAD for a direct pointer). Each file gets a verdict: same, project-only, upstream-only, deleted-project, deleted-upstream, renamed-project, renamed-upstream, both-clean (changed on both sides and merged cleanly by git merge-file from the base bytes) or both-conflict. The tool's state is the strongest: both-conflict, both-clean, project-only, upstream-only or none-changed; a change in a needed tool (its closure_blake3) makes the tool that needs it upstream-only; a line with synced false is forked and is not read at all (no fetch), a made-here line is skipped, and a line whose files do not hash to its copied_at_files_blake3 is local-edit and is never used as a start version. plan answers every tool's state and file verdicts and writes nothing but its own clone. apply takes plan's answer: it checks that the record and every file are still what plan read (else record-changed-meanwhile or changed-since-plan, and nothing is pushed). Each upstream change (upstream-only, both-clean, or a needed tool's change) becomes one commit on the tip of the project's branch (the tool's files and its advanced record line), pushed without force as branch sync/upstream/<record line>/<upstream commit>. That is the only ref it ever pushes: every other ref (main, a deploy branch, any other branch or tag) is refused before git starts (ref-refused); it never merges, never fast-forwards and never force-pushes. waiting answers each branch with created (the push made the ref, read from the push's own answer) and would_open: a pull request is opened only for a created branch, and while no GitHub key is held it is not opened and gap names that. Two runs of one change make one branch and one would_open. A pointer's paths bound upstream, so a file outside them is never brought and a file the pointer dropped is never added again. Apply lets project changes stay in the project (project_only). Propose sends selected recorded edits to a source review branch, conditional on the exact project revision and source identity. Conflicts are refused with each file's unified diff and push nothing.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -30,9 +30,10 @@
             "op": {
               "enum": [
                 "plan",
-                "apply"
+                "apply",
+                "propose"
               ],
-              "description": "plan: say each tool's state, push nothing. apply: offer each upstream change as its sync/upstream branch."
+              "description": "plan: say each tool's state, push nothing. apply: offer each upstream change as its sync/upstream branch. propose: offer selected project edits with the expected project commit, tool, source_repo, source_branch and paths."
             },
             "repo": {
               "type": "string",
@@ -60,6 +61,14 @@
               "type": "object",
               "description": "For apply: plan's whole answer."
             },
+            "tool": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "The recorded copy to propose edits from." },
+            "project_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "The exact project revision whose edits were selected." },
+            "source_repo": { "type": "string", "minLength": 1, "description": "The source repository allowed to receive selected edits." },
+            "source_branch": { "type": "string", "minLength": 1, "description": "The source branch whose tip is used as the proposal parent." },
+            "paths": {
+              "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 },
+              "description": "Exact recorded file paths, relative to the selected tool folder."
+            },
             "clones": {
               "type": "array",
               "items": {
@@ -74,6 +83,14 @@
           "type": "object",
           "description": "plan answers record_blake3, because? and tools (name -> {state, files, upstream_commit, renames?, why?, said?, closure?}); apply answers forked, conflicts, unchanged, project_only, waiting, gap?, skipped and refused.",
           "properties": {
+            "state": { "enum": ["unchanged", "refused", "conflict", "proposed"] },
+            "repo": { "type": "string" },
+            "base": { "type": "string" },
+            "branch": { "type": "string" },
+            "commit": { "type": "string" },
+            "paths": { "type": "array", "items": { "type": "string" } },
+            "created": { "type": "boolean" },
+            "said": { "type": "string" },
             "record_blake3": {
               "type": "string"
             },

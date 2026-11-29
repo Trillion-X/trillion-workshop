@@ -7,8 +7,8 @@ project, and no deploy folder, is ever read or written. The record is the projec
 found in the tip's file list wherever it is (the add tool's `recordPlaceIn`; two are refused). For each of its lines it
 compares three versions of the folder, offers each upstream change to the project
 as one branch `sync/upstream/<record line>/<upstream commit>`, refuses conflicts with their diff, and skips forks. It
-never merges, never fast-forwards and never pushes any other ref. `workflow:keep-tool-copies-in-step` runs it when a push
-fact arrives, and once a day.
+never merges or fast-forwards a project branch. `workflow:keep-tool-copies-in-step` can run the incoming check in
+response to an event or on a configured schedule.
 
 ## The three versions
 
@@ -81,7 +81,8 @@ registry read and no fetch is made for it, it is never used as the version a cop
 - A branch's line advances to exactly the upstream version it was compared with (`copied_at_commit`,
   `copied_at_files_blake3`, `files`; `from.commit` too for a direct line), and `closure_blake3` is made again for every line
   that reaches it. A tool with a conflict gets no branch.
-- Project changes stay in the project (`project_only`); nothing is pushed for them.
+- Project changes stay in the project during `apply` (`project_only`). The separate `propose` operation offers
+  selected edits to the original source for review.
 - Fetch, hash and record code is the add tool's (`../add-a-tool-to-a-project/read-data/`), imported, never copied. A local
   clone named in `clones` (inside the state folder) that holds a commit is read instead of the network, as the add tool
   reads it; the bytes and identities are the same either way. The record names a registry only by its address (the add
@@ -96,6 +97,22 @@ registry read and no fetch is made for it, it is never used as the version a cop
 node do-work/sync.ts STATE-FOLDER < {"op":"plan","repo":"https://github.com/OWNER/PROJECT.git","only":["screen-look"],"fact":{...},"clones":["a-clone-in-the-state-folder"]}
 node do-work/sync.ts STATE-FOLDER < {"op":"apply","repo":"https://github.com/OWNER/PROJECT.git","plan":<plan's answer>}
 ```
+
+## Offering an improvement back to its source
+
+Call `propose` with the project's `repo` and `branch`, the exact `project_commit`, the copied `tool` name,
+the expected `source_repo` and `source_branch`, and the exact tool-relative `paths` to share. The paths must
+be files the copy started with that its current pointer still includes. The operation currently shares edits to
+regular files; additions, removals and mode changes require a direct change in the source.
+
+The tool verifies the recorded base, takes out any copy-time import rewrites, and merges the selected edits onto
+the named source branch's current commit. If a selected edit overlaps an import rewrite or a source change the
+tool cannot reconcile, it reports a conflict without publishing a branch. A successful run returns the exact
+source commit and proposal branch under `sync/proposal/`. Repeating the same offer reuses that branch. The
+source owner can accept it and publish a new registry pin. Existing copy sync then offers that pin to subscribers.
+
+The proposal uses Git refs and can work with a local Git repository or a remote the runner has permission to use.
+A hosting-service change notification can start the same check. Its callers can also start it from a timer.
 
 Each run makes its own clone in the tool's state folder and cleans it up when the run ends. Overlapping runs never share a checkout or Git index.
 The run needs that folder read and written, the system's git, and the network to the project's and the sources' git

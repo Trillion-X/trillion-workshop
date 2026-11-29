@@ -8,7 +8,8 @@
 //   project is read from a temporary clone in the tool's state folder, fetched from the project's repository address
 //   each run. Overlapping runs have separate clones and indexes. No working checkout is read or written. `plan` says what each
 //   tool's state is and writes nothing to the project. `apply` offers each upstream change to the project as one branch
-//   sync/upstream/<record line>/<upstream commit>, refuses conflicts with their diff, and skips forks.
+//   sync/upstream/<record line>/<upstream commit>, refuses conflicts with their diff, and skips forks. An explicit
+//   `propose` prepares selected project edits in the source repository for its owner to review.
 //
 //   node do-work/sync.ts STATE-FOLDER   < {"op": "plan", "repo", "branch"?, "only"?, "fact"?, "clones"?}
 //                                       < {"op": "apply", "repo", "branch"?, "plan": <plan's answer>, "clones"?}
@@ -34,7 +35,8 @@
 //   6. A tool's record line advances (copied_at_commit, copied_at_files_blake3, files) only in that branch commit, only for
 //      a tool with no conflict, and then to exactly the upstream version it was compared with. A pointer's `paths` bound
 //      what upstream is: a file outside them is never brought, so a file the pointer dropped is never added again.
-//   7. Project changes stay in the project: a project-only tool is reported, and nothing is pushed for it.
+//   7. Apply leaves project changes local. Propose requires explicit file selection, a pinned project revision, and
+//      agreement with the source mapping. It may only create a proposal ref and it never publishes a registry pin.
 //   8. Fetch, hash and record code is the add tool's (tools/add-a-tool-to-a-project/read-data), imported, never copied:
 //      a local clone named in `clones` that holds a commit, or whose origin is the registry address a record line names,
 //      is read instead of the network, exactly as the add tool reads it. Nothing is imported from outside the Workshop.
@@ -50,10 +52,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
-import { BadFrom, isReachableAddress, readRegistry, type Hex64, type Registry } from '../../add-a-tool-to-a-project/read-data/registry.ts';
+import { BadFrom, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../../add-a-tool-to-a-project/read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched, type FileMap } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
-import { BadPlace, RECORD_FILE, placeOf, readProjectRecord, recordPlaceIn, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
+import { BadPlace, IMPORT_ROOT, RECORD_FILE, placeOf, readProjectRecord, recordPlaceIn, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
+import { isCode, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
 import { projectCopy, projectModule, type CopyPlace } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
@@ -68,6 +71,19 @@ export type PlanResult = { record_blake3: string; because?: { where?: string; pl
 /** Where the project is: its repository address, the branch read (main when not named), and the tool's state folder. */
 export type ProjectInput = { state: string; repo: string; branch?: string };
 export type PlanInput = ProjectInput & { only?: string[]; fact?: unknown; clones?: string[] };
+export type ProposalInput = ProjectInput & {
+  tool: string;
+  project_commit: string;
+  source_repo: string;
+  source_branch: string;
+  paths: string[];
+  clones?: string[];
+};
+export type ProposalResult =
+  | { state: 'unchanged' }
+  | { state: 'refused'; said: string }
+  | { state: 'conflict'; paths: string[] }
+  | { state: 'proposed'; repo: string; base: string; branch: string; commit: string; paths: string[]; created: boolean };
 export type ApplyResult = {
   forked: string[];
   conflicts: { tool: string; path: string; diff: string }[];
@@ -126,6 +142,7 @@ type Computed = PlannedTool & {
   projected?: FileMap;
   placed?: Fetched['files'];
   commitDir?: string;
+  copies?: CopyPlace[];
   project: Map<string, ProjectFile>;
   merged: Map<string, Uint8Array>;
   diffs: Map<string, string>;
@@ -296,7 +313,7 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
     }
     computed.push({ ...plain, state: settled.tool, files: settled.files, upstream_commit: upstream.commit,
       ...(settled.renames.length ? { renames: settled.renames } : {}), upstream, fetched, placed: placed.files,
-      projected: placed.projected, commitDir, project: projectNow, merged, diffs });
+      projected: placed.projected, commitDir, copies, project: projectNow, merged, diffs });
   }
   // A change in any needed tool is an upstream change of this tool (plan 30.3, B3): its closure_blake3, made as the add
   // tool makes it over every folder it reaches, is compared with the same identity over the upstream versions.
@@ -548,10 +565,127 @@ export async function apply(input: ProjectInput & { plan: PlanResult; clones?: s
   });
 }
 
+/** Offer explicitly selected project edits back to the verified source for review. */
+export async function propose(input: ProposalInput, io: Io = realIo(input.clones)): Promise<ProposalResult> {
+  const { tool, source_repo: repo, source_branch: branch, paths } = input;
+  if (typeof tool !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(tool) ||
+    typeof input.project_commit !== 'string' || !COMMIT.test(input.project_commit) ||
+    typeof repo !== 'string' || !repo || repo.startsWith('-') ||
+    typeof branch !== 'string' || !branch || branch.startsWith('-') ||
+    !Array.isArray(paths) || !paths.length || paths.some(path => !isInsidePath(path) || path.includes('\0'))) {
+    return { state: 'refused', said: 'Name a copied tool, the expected project commit, its source repository and branch, and the exact files.' };
+  }
+  const selected = [...new Set(paths)].sort();
+  return withScratch(input.state, async scratch => {
+    const { dir, recordAt, tip } = openProject(input, scratch);
+    if (tip !== input.project_commit) return { state: 'refused', said: 'The project branch moved. Review the new commit before proposing.' };
+    const { record } = readProjectRecord(join(dir, recordAt));
+    const [one] = await compareAll(dir, record, [tool], io, scratch);
+    if (!one?.upstream || !one.line.files || !one.fetched) {
+      return { state: 'refused', said: one?.said ?? 'This copy has no active source.' };
+    }
+    const { line, upstream } = one;
+    const baseDigests = line.files!;
+    const origin = line.source ?? upstream;
+    if (origin.repo !== repo || upstream.repo !== repo || origin.path !== upstream.path) {
+      return { state: 'refused', said: 'The recorded source differs from the requested source. Review the source mapping.' };
+    }
+    if (selected.some(path => !Object.hasOwn(baseDigests, path) || !Object.hasOwn(one.fetched!.digests, path))) {
+      return { state: 'refused', said: 'Every proposed path must belong to the recorded copy and current source selection.' };
+    }
+    const edits = selected.filter(path => {
+      const local = one.project.get(path);
+      return !local || fileDigest(local.bytes) !== (line.projected_files?.[path] ?? baseDigests[path]);
+    });
+    if (!edits.length) return { state: 'unchanged' };
+    const proposalScratch = mkdtempSync(join(scratch, 'source-'));
+    const original = fileMapOf(io.fetchCommit(proposalScratch, repo, line.copied_at_commit!, 0).folder(origin.path, edits).files);
+    const ref = `refs/heads/${branch}`;
+    git(null, ['check-ref-format', ref]);
+    const [parent, found] = git(null, ['ls-remote', '--exit-code', '--refs', '--', repo, ref]).split('\t');
+    if (found !== ref || !COMMIT.test(parent)) throw new GitRefused(`The source branch ${branch} did not resolve to one commit.`);
+    const source = io.fetchCommit(proposalScratch, repo, parent, 1);
+    const current = fileMapOf(source.folder(origin.path).files);
+    const changes = new Map<string, { bytes: Uint8Array; executable: boolean }>();
+    const conflicts: string[] = [];
+    const own = { source: origin.path, at: line.at };
+    for (const path of edits) {
+      const raw = original.get(path)!;
+      const local = one.project.get(path);
+      const head = current.get(path);
+      const expected = line.projected_files?.[path] ?? baseDigests[path];
+      const projected = line.projected_files?.[path] ? projectModule(path, raw.bytes, own, one.copies!).bytes : raw.bytes;
+      if (fileDigest(raw.bytes) !== baseDigests[path] || fileDigest(projected) !== expected ||
+        (head && head.executable !== raw.executable) || (local && local.executable !== raw.executable)) {
+        conflicts.push(path);
+        continue;
+      }
+      if (!local || !head) { conflicts.push(path); continue; }
+      // Strip the installed version's import adjustments before rebasing the edit on today's source.
+      const adjusted = !raw.bytes.equals(projected);
+      const sourceEdit = adjusted ? mergeText(local.bytes, projected, raw.bytes, path) : { ok: true as const, bytes: local.bytes };
+      if (!sourceEdit.ok) { conflicts.push(path); continue; }
+      const bytes = Buffer.from(sourceEdit.bytes);
+      if (adjusted && !projectModule(path, bytes, own, one.copies!).bytes.equals(local.bytes)) {
+        conflicts.push(path);
+        continue;
+      }
+      if (isCode(path) && bytes.includes(IMPORT_ROOT)) {
+        const sourceImports = new Set(requestsIn(raw.bytes.toString('utf8')).map(request => request.specifier));
+        if (requestsIn(bytes.toString('utf8')).some(request => request.specifier.startsWith(IMPORT_ROOT) && !sourceImports.has(request.specifier))) {
+          conflicts.push(path);
+          continue;
+        }
+      }
+      if (head.bytes.equals(bytes) || bytes.equals(raw.bytes)) continue;
+      const merged = head.bytes.equals(raw.bytes) ? { ok: true as const, bytes } : mergeText(bytes, raw.bytes, head.bytes, path);
+      if (!merged.ok) { conflicts.push(path); continue; }
+      if (!head.bytes.equals(merged.bytes)) changes.set(path, { bytes: merged.bytes, executable: head.executable });
+    }
+    if (conflicts.length) return { state: 'conflict', paths: conflicts };
+    if (!changes.size) return { state: 'unchanged' };
+    return publishProposal(source.dir, repo, origin.path, parent, changes, proposalScratch);
+  });
+}
+
+function publishProposal(dir: string, repo: string, folder: string, parent: string,
+  changes: Map<string, { bytes: Uint8Array; executable: boolean }>, scratch: string): ProposalResult {
+  const env = { ...ENV, GIT_INDEX_FILE: join(scratch, 'proposal-index') };
+  git(dir, ['read-tree', parent], { env });
+  for (const [path, change] of changes) {
+    const file = `${folder}/${path}`;
+    const blob = git(dir, ['hash-object', '-w', '--stdin'], { input: change.bytes });
+    git(dir, ['update-index', '--add', '--cacheinfo', `${change.executable ? '100755' : '100644'},${blob},${file}`], { env });
+  }
+  const tree = git(dir, ['write-tree'], { env });
+  const when = git(dir, ['log', '-1', '--format=%cI', parent]);
+  const commit = git(dir, ['commit-tree', tree, '-p', parent, '-m', 'Propose changes to a copied tool'], {
+    env: { ...env, ...SIGNER, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when },
+  });
+  const branch = `sync/proposal/${fileDigest(Buffer.from(commit))}`;
+  const ref = `refs/heads/${branch}`;
+  const expected = `${commit}\t${ref}`;
+  const readBack = () => git(null, ['ls-remote', '--refs', '--', repo, ref]);
+  const present = readBack();
+  let created = false;
+  if (!present) {
+    try {
+      // An empty lease allows creation only, even if another process races this push.
+      git(dir, ['push', `--force-with-lease=${ref}:`, '--', repo, `${commit}:${ref}`]);
+      created = true;
+    } catch (error) {
+      if (!(error instanceof GitRefused) || readBack() !== expected) throw error;
+    }
+  } else if (present !== expected) {
+    throw new GitRefused('A different commit occupies the proposal branch.');
+  }
+  return { state: 'proposed', repo, base: parent, branch, commit, paths: [...changes.keys()], created };
+}
+
 async function main(): Promise<void> {
   const [state] = process.argv.slice(2);
   if (!state) throw new Error('Usage: node do-work/sync.ts STATE-FOLDER < input.json');
-  const input = JSON.parse(readFileSync(0, 'utf8')) as { op?: string; repo?: string; branch?: string; only?: string[]; fact?: unknown; plan?: PlanResult; clones?: unknown };
+  const input = JSON.parse(readFileSync(0, 'utf8')) as Partial<ProposalInput> & { op?: string; only?: string[]; fact?: unknown; plan?: PlanResult };
   // A local clone is read only from inside the state folder.
   if (input.clones !== undefined && (!Array.isArray(input.clones) || !input.clones.every(c => typeof c === 'string' && c.length > 0))) throw new Error('clones is a list of folder paths.');
   const clones = (input.clones as string[] | undefined ?? []).map(clone => projectInGrant(state, clone));
@@ -559,7 +693,9 @@ async function main(): Promise<void> {
   let output: unknown;
   if (input.op === 'plan') output = await plan({ ...where, only: input.only, fact: input.fact, clones });
   else if (input.op === 'apply') output = await apply({ ...where, plan: input.plan as PlanResult, clones });
-  else throw new Error('op is plan or apply.');
+  else if (input.op === 'propose') output = await propose({ ...where, tool: input.tool!, project_commit: input.project_commit!,
+    source_repo: input.source_repo!, source_branch: input.source_branch!, paths: input.paths!, clones });
+  else throw new Error('op is plan, apply or propose.');
   process.stdout.write(`${JSON.stringify(output)}\n`);
 }
 
