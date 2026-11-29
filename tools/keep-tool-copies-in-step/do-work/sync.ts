@@ -671,8 +671,10 @@ function publishProposal(dir: string, repo: string, folder: string, parent: stri
   if (!present) {
     try {
       // An empty lease allows creation only, even if another process races this push.
-      git(dir, ['push', `--force-with-lease=${ref}:`, '--', repo, `${commit}:${ref}`]);
-      created = true;
+      const receipt = git(dir, ['push', '--porcelain', `--force-with-lease=${ref}:`, '--', repo, `${commit}:${ref}`]);
+      const status = receipt.split('\n').find(row => row.split('\t')[1] === `${commit}:${ref}`)?.[0];
+      if (status !== '*' && status !== '=') throw new GitRefused('Git did not report whether it created the proposal branch.');
+      created = status === '*';
     } catch (error) {
       if (!(error instanceof GitRefused) || readBack() !== expected) throw error;
     }

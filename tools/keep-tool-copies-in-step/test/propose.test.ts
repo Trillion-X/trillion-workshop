@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -47,12 +47,23 @@ test('a selected project edit goes back to its source and a published pin flows 
   assert.equal((await propose({ ...input, project_commit: '0'.repeat(40) })).state, 'refused');
   assert.equal(Object.keys(refsOf(upstream.bare)).length, 1);
   const { state: _, ...request } = input;
-  const result = JSON.parse(execFileSync(process.execPath, [join(import.meta.dirname, '../do-work/sync.ts'), state], {
-    input: JSON.stringify({ ...request, op: 'propose' }), encoding: 'utf8',
-  })) as ProposalResult;
+  const cliProposal = () => new Promise<ProposalResult>((resolve, reject) => {
+    const command = spawn(process.execPath, [join(import.meta.dirname, '../do-work/sync.ts'), state]);
+    let output = '';
+    command.stdout.setEncoding('utf8').on('data', text => { output += text; });
+    command.stderr.resume();
+    command.on('error', reject);
+    command.on('close', status => {
+      if (status !== 0) return reject(new Error(output));
+      try { resolve(JSON.parse(output)); } catch (error) { reject(error); }
+    });
+    command.stdin.end(JSON.stringify({ ...request, op: 'propose' }));
+  });
+  const receipts = await Promise.all([cliProposal(), cliProposal()]);
+  const result = receipts.find(one => one.state === 'proposed' && one.created)!;
   assert.equal(result.state, 'proposed', JSON.stringify(result));
   if (result.state !== 'proposed') return;
-  assert.equal(result.created, true);
+  assert.deepEqual(receipts.filter(one => one !== result), [{ ...result, created: false }]);
   assert.equal(result.base, sourceTip);
   const proposedText = git(upstream.bare, 'show', `${result.commit}:tools/display/${file}`);
   assert.ok(proposedText.includes(importLine));
