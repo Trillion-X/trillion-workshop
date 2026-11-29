@@ -39,7 +39,7 @@ test('an upstream change waits on branch sync/upstream/<line>/<commit> made on m
   const done = await apply({ ...at, clones, plan: planned });
   const branch = `sync/upstream/greet/${next}`;
   assert.deepEqual(done.waiting.map(w => [w.tools, w.branch, w.created, w.would_open, w.pull_request]), [[['greet'], branch, true, true, null]]);
-  assert.match(done.gap!, /No GitHub key/);
+  assert.equal(done.gap, 'A review branch is available in the project repository.');
   assert.equal(refsOf(at.repo)[MAIN], main, 'main is never moved');
   assert.equal(refsOf(at.repo)[`refs/heads/${branch}`], done.waiting[0].commit);
   assert.equal(git(at.repo, 'rev-parse', `${branch}^`), main, 'the branch is one commit on the tip of main');
