@@ -37,6 +37,10 @@
 //   9. The record holds no file path: a registry and a direct pointer's repo are recorded by an address every computer
 //      can reach (read-data/registry.ts `addressOf`: a local folder is recorded as its git origin address, and one with
 //      none is refused bad-from), and each folder's locator is its `at`, relative to the project's top.
+//  10. Every copied file is written as it belongs in the project (read-data/project-files.ts projectModule): a request of
+//      another tool is written by its import name, so a copy works wherever each copy is placed. A copy whose file reaches a
+//      tool with no record line (in the record or in this add) is refused (import-reaches-no-copy, naming missing_tool) and
+//      nothing is written. A rewritten file's digest is kept in projected_files, so a fresh copy is never an edited one.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
@@ -55,8 +59,10 @@ import { projectCopy } from '../read-data/project-files.ts';
 export type Direct = { repo: string; path: string; commit: string };
 export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; prepare?: boolean; clones?: string[] };
 export type Why = 'edited-copy' | 'other-version-present' | 'name-clash' | 'not-in-registry' | 'tool-not-found-at-commit'
-  | 'identity-mismatch' | 'record-changed-meanwhile' | 'bad-from' | 'bad-card' | 'old-card-name' | 'fetch-refused' | 'bad-place';
-export type Refusal = { tool: string; why: Why; said: string; diff?: string };
+  | 'identity-mismatch' | 'record-changed-meanwhile' | 'bad-from' | 'bad-card' | 'old-card-name' | 'fetch-refused' | 'bad-place'
+  | 'import-reaches-no-copy';
+/** missing_tool: for import-reaches-no-copy, the tool a copied file imports that the project has no copy of. */
+export type Refusal = { tool: string; why: Why; said: string; diff?: string; missing_tool?: string };
 export type Added = { tool: string; commit: string; files: number; files_blake3: Hex64; closure_blake3: Hex64 };
 export type AddOutput = { added: Added[]; already: string[]; refused: Refusal[]; prepared: string[]; not_prepared: Array<{ tool: string; said: string }>;
   /** When nothing was refused: the TypeScript paths entries for every recorded copy (read-data/record.ts importMapOf). */
@@ -299,15 +305,24 @@ export async function add(input: AddInput): Promise<AddOutput> {
     }));
     for (const member of members.values()) known.set(member.folder, member);
     for (const member of fresh) {
-      const places = [...known.values()].filter(item => item.source.repo === member.source.repo)
-        .map(item => ({ at: item.at, source: item.source.path }));
+      const places = [...known].filter(([, item]) => item.source.repo === member.source.repo)
+        .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
       const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at }, places);
+      if (copy.unplaced.length) {
+        for (const missing of [...new Set(copy.unplaced.map(one => one.missing_tool))].sort()) {
+          const reaching = copy.unplaced.filter(one => one.missing_tool === missing);
+          refused.push({ tool: member.folder, why: 'import-reaches-no-copy', missing_tool: missing,
+            said: `${reaching.length === 1 ? '1 request' : `${reaching.length} requests`} of ${member.folder} reach${reaching.length === 1 ? 'es' : ''} the tool ${missing}, which the project has no copy of (first: ${reaching[0].file} imports ${reaching[0].request}). Add ${missing}, or take a pointer whose paths leave those files out; nothing was written.` });
+        }
+        continue;
+      }
       writeFolder(join(staging, 'tools', member.folder), copy.files);
       lines[member.folder] = { at: member.at, from: member.from, synced: true, copied_at_commit: member.commit, copied_at_files_blake3: member.files_blake3,
         closure_blake3: closureOf(member.folder), needs_tools: member.needs, files: member.fetched!.digests,
         ...(isReachableAddress(member.source.repo) ? { source: member.source } : {}),
         ...(Object.keys(copy.projected).length ? { projected_files: copy.projected } : {}) };
     }
+    if (refused.length) return refusedOnly(refused, already);
     const next: RecordFile = { ...record, ...(registry && !record.registry ? { registry: registry.address } : {}), tools: { ...record.tools, ...lines } };
     try {
       writeProjectRecord(recordFolder, next, expected, () => {

@@ -41,9 +41,9 @@ export type ToolRecord = {
   closure_blake3?: Hex64;
   needs_tools?: string[];
   files?: FileMap;
-  /** Source coordinates used to resolve imports between independently placed copies. */
+  /** The folder's source repository and path: which copy a relative request between source folders reaches. */
   source?: { repo: string; path: string };
-  /** Digests of the files whose references were adjusted to the project layout. */
+  /** Digests of the files whose requests of other tools were written by import name (read-data/project-files.ts). */
   projected_files?: FileMap;
 };
 export type RecordFile = { _what: string; registry?: string; tools: Record<string, ToolRecord>; [other: string]: unknown };
@@ -83,10 +83,14 @@ export function recordPlace(project: string): string | null {
   return recordPlaceIn([...new Set(done.stdout.toString('utf8').split('\0').filter(Boolean))]);
 }
 
-/** The paths entries a project's TypeScript settings give so `trillion-workshop/tools/<name>/...` imports reach each copy. */
+/** The import name every copy is reached by: IMPORT_ROOT + its record line + the path inside it (read-data/project-files.ts). */
+export const IMPORT_ROOT = 'trillion-workshop/tools/';
+
+/** The paths entries a project's TypeScript settings give so IMPORT_ROOT imports reach each copy: the copy's folder itself
+ *  (a request of its index) and every path inside it. */
 export function importMapOf(record: RecordFile): Record<string, string[]> {
   return Object.fromEntries(Object.entries(record.tools).sort(([a], [b]) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
-    .map(([name, line]) => [`trillion-workshop/tools/${name}/*`, [`./${line.at ? `${line.at}/` : ''}*`]]));
+    .flatMap(([name, line]) => [[`${IMPORT_ROOT}${name}`, [`./${line.at || '.'}`]], [`${IMPORT_ROOT}${name}/*`, [`./${line.at ? `${line.at}/` : ''}*`]]]));
 }
 
 const ABSENT = 'absent';

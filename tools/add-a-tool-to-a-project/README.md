@@ -37,8 +37,8 @@ A record line (keyed by the folder's name):
 | `needs_tools` | the folders this folder needs, each found at its own line's `at` |
 | `closure_blake3` | the manifest identity of `{folder: copied_at_files_blake3}` over this folder and every folder it reaches through `needs_tools` |
 | `files` | path (relative to the folder) to BLAKE3 hex, for every file that came from the pointer |
-| `source` | the reachable source repository and folder used to resolve imports between copied tools |
-| `projected_files` | BLAKE3 of files whose relative imports were adjusted to reach another recorded copy |
+| `source` | the reachable source repository and folder: which copy a relative request between source folders reaches |
+| `projected_files` | BLAKE3 of files as written in the project, for each file whose requests of another tool were rewritten |
 
 ## How it runs
 
@@ -58,13 +58,24 @@ A record line (keyed by the folder's name):
    names every file in it, so the files and the record are the same bytes whichever way they came.
 3. The needs of a folder are DATA: the registry pointer's `needs_tools` and the card's `needs_tools`. A direct pointer's
    needs are the sibling folders of the same commit. Needs that loop copy each folder once.
-4. Relative JavaScript and TypeScript module references between recorded copies are adjusted to the project layout.
-   Source fingerprints still describe the original bytes. The folders are written to a staging folder beside the record,
-   then moved to their `at` under the record's lock. The record is written by rename (compare-and-set on its BLAKE3).
+4. Every copied code file (.ts, .tsx, .mjs, .js and the other JavaScript and TypeScript kinds) is written as it belongs in
+   the project, by one rule (`read-data/project-files.ts` `projectModule`, which tool:keep-tool-copies-in-step imports):
+   a relative request that leaves the file's own tool for another tool (static import, export from, dynamic `import()`,
+   `require`, a type's `import()`) is written by import name, `../../ui/show/x.tsx` becoming
+   `<import root>ui/show/x.tsx` (the root is `IMPORT_ROOT` in `read-data/record.ts`), so a copy works wherever each copy
+   is placed. A file path built with `new URL('../../<tool>/...', import.meta.url)` is no module request, so it is written
+   as the relative path to that copy's `at`. Requests inside the tool, requests that leave every tool folder and words in
+   comments stay. A copy whose file reaches a tool with no record line (in the record or in this add) is refused
+   `import-reaches-no-copy`, naming `missing_tool`, and nothing is written: add that tool too, or take a pointer whose
+   `paths` leave the reaching files out. `files` keeps the source digests; each
+   rewritten file's digest is in `projected_files`, so a fresh copy is never reported as edited. The folders are written
+   to a staging folder beside the record, then moved to their `at` under the record's lock. The record is written by
+   rename (compare-and-set on its BLAKE3).
 5. Each new folder's card `prepare` (a list of words: a program and its arguments) runs in the folder, needs first.
    What it makes is never in `files`.
 6. The answer's `import_map` is the TypeScript `paths` entries that reach every recorded copy by its import name:
-   `"trillion-workshop/tools/<folder>/*": ["./<at>/*"]` (`read-data/record.ts` `importMapOf`). A bundler (Next.js,
+   `"trillion-workshop/tools/<folder>": ["./<at>"]` and `"trillion-workshop/tools/<folder>/*": ["./<at>/*"]`
+   (`read-data/record.ts` `importMapOf`). A bundler (Next.js,
    tsc) resolves a copy anywhere through them. Node itself resolves a bare import only through a package's `exports`,
    whose targets must stay inside that package's folder, so a copy that Node loads natively (not bundled) stays inside
    the folder of the package that maps it.

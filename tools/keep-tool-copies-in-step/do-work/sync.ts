@@ -38,6 +38,10 @@
 //   8. Fetch, hash and record code is the add tool's (tools/add-a-tool-to-a-project/read-data), imported, never copied:
 //      a local clone named in `clones` that holds a commit, or whose origin is the registry address a record line names,
 //      is read instead of the network, exactly as the add tool reads it. Nothing is imported from outside the Workshop.
+//   9. Upstream and base files are compared as they belong in the project, written by the add tool's one rule
+//      (read-data/project-files.ts projectModule: a request of another tool by its import name), so an upstream change
+//      comes in rewritten and the next plan finds it none-changed. An upstream file that reaches a tool the project has no
+//      copy of refuses that tool (import-reaches-no-copy) and nothing is pushed for it.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
@@ -52,11 +56,12 @@ import { BadPlace, RECORD_FILE, placeOf, readProjectRecord, recordPlaceIn, write
 import { projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
-import { projectCopy, projectModule, type ToolLocation } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
+import { projectCopy, projectModule, type CopyPlace } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
 
 export type ToolState = ToolVerdict | 'forked' | 'skipped' | 'refused' | 'local-edit';
 export type Why = 'made-here' | 'not-in-registry' | 'bad-from' | 'fetch-refused' | 'identity-mismatch' | 'no-base'
-  | 'record-changed-meanwhile' | 'changed-since-plan' | 'push-refused' | 'ref-refused' | 'local-edit' | 'needs-not-settled' | 'bad-place';
+  | 'record-changed-meanwhile' | 'changed-since-plan' | 'push-refused' | 'ref-refused' | 'local-edit' | 'needs-not-settled' | 'bad-place'
+  | 'import-reaches-no-copy';
 export type PlannedTool = { state: ToolState; files: Record<string, Verdict>; upstream_commit: string | null; renames?: Rename[]; why?: Why; said?: string;
   closure?: { recorded: Hex64; upstream: Hex64 } };
 export type PlanResult = { record_blake3: string; because?: { where?: string; place?: string; key?: string }; tools: Record<string, PlannedTool> };
@@ -235,14 +240,19 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
       continue;
     }
 
-    const locations: ToolLocation[] = Object.values(record.tools).flatMap(other => {
-      if (typeof other.at !== 'string' || other.from === 'made-here') return [];
-      const position = other.source ?? ('repo' in other.from ? other.from :
-        registry?.address === other.from.registry ? registry?.tools[other.from.tool] : undefined);
-      return position?.repo === upstream.repo ? [{ at: other.at, source: position.path }] : [];
+    const copies: CopyPlace[] = Object.entries(record.tools).flatMap(([other, otherLine]) => {
+      if (typeof otherLine.at !== 'string' || otherLine.from === 'made-here') return [];
+      const position = otherLine.source ?? ('repo' in otherLine.from ? otherLine.from :
+        registry?.address === otherLine.from.registry ? registry?.tools[otherLine.from.tool] : undefined);
+      return position?.repo === upstream.repo ? [{ name: other, at: otherLine.at, source: position.path }] : [];
     });
     const own = { at: line.at, source: upstream.path };
-    const placed = projectCopy(fetched, own, locations);
+    const placed = projectCopy(fetched, own, copies);
+    if (placed.unplaced.length) {
+      const missing = [...new Set(placed.unplaced.map(one => one.missing_tool))].sort();
+      computed.push(refused('import-reaches-no-copy', `${upstream.path} at ${upstream.commit} reaches ${missing.join(', ')}, which the project has no copy of (first: ${placed.unplaced[0].file} imports ${placed.unplaced[0].request}); nothing is brought for ${name} until the project copies ${missing.length === 1 ? 'it' : 'them'}.`));
+      continue;
+    }
     const base = { ...line.files, ...line.projected_files };
     const projectNow = projectFiles(project, line.at);
     const projectMap = digestsOf(projectNow);
@@ -260,7 +270,7 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
         for (const [path, raw] of old.files) {
           if (fileDigest(raw) !== line.files[path]) continue;
           const bytes = line.projected_files?.[path] ?
-            projectModule(path, raw, { source: source.path, at: line.at }, locations) : raw;
+            projectModule(path, raw, { source: source.path, at: line.at }, copies).bytes : raw;
           if (fileDigest(bytes) === base[path]) baseBytes.set(path, bytes);
         }
       } catch (error) {

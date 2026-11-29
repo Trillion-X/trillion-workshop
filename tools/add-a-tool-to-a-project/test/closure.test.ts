@@ -1,13 +1,15 @@
 // 7. Adding a tool also adds the sibling folders it needs, each as its own record line, so its `../../<folder>/` imports
 // resolve under the project's trillion/: hash-content-with-blake3 brings content-identity, and the copied entry hashes
 // "abc" to the published BLAKE3 vector. The stand-in repo holds the two folders exactly as this Workshop commits them.
+// content-identity's own tests import tools/workflows, which this project does not copy, so its pointer takes only the
+// files it runs (`paths`), as a registry pointer does; the whole folder is refused (import-reaches-no-copy).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, symlinkSync } from 'node:fs';
+import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { add } from '../do-work/add.ts';
-import { tarFiles } from '../../content-identity/read-data/manifest.mjs';
+import { manifestIdentity, tarFiles } from '../../content-identity/read-data/manifest.mjs';
 import { emptyProject, makeRegistry, makeRepo, originAddress } from './fixtures.ts';
 
 const workshop = resolve(import.meta.dirname, '../../..');
@@ -21,6 +23,15 @@ test('a tool\'s needs come with it and its sibling imports resolve', async () =>
   const { repo, commit } = makeRepo(files);
   const registry = makeRegistry(repo, commit, { 'hash-content-with-blake3': ['content-identity'], 'content-identity': [] });
   const project = emptyProject();
+  const whole = await add({ project, tool: 'hash-content-with-blake3', from: registry });
+  assert.deepEqual(whole.refused.map(r => [r.tool, r.why, r.missing_tool]), [['content-identity', 'import-reaches-no-copy', 'workflows']]);
+  const pointers = join(registry, 'tools-in-this-registry.json');
+  const held = JSON.parse(readFileSync(pointers, 'utf8'));
+  const folder = 'tools/content-identity/';
+  const paths = Object.keys(files).filter(path => path.startsWith(folder) && !path.startsWith(`${folder}test/`)).map(path => path.slice(folder.length)).sort();
+  held.tools['content-identity'] = { ...held.tools['content-identity'], paths,
+    files_blake3: manifestIdentity(paths.map(path => [path, Buffer.from(files[folder + path])])) };
+  writeFileSync(pointers, `${JSON.stringify(held, null, 2)}\n`);
   const output = await add({ project, tool: 'hash-content-with-blake3', from: registry });
   assert.deepEqual(output.refused, []);
   assert.deepEqual(output.added.map(a => a.tool).sort(), ['content-identity', 'hash-content-with-blake3']);

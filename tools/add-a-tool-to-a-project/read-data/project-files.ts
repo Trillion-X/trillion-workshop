@@ -1,52 +1,104 @@
+// tools/add-a-tool-to-a-project/read-data/project-files.ts
+//
+// PURPOSE
+//   The one rule for how a copied tool's code names another copied tool in a project. Inside the Workshop, tools reach
+//   each other by relative paths (../../ui/show/...), which hold only while every tool sits beside the others. A project
+//   places each copy wherever its record line's `at` says, so at copy time (tool:add-a-tool-to-a-project) and at sync time
+//   (tool:keep-tool-copies-in-step) every module request that leaves the file's own tool for another tool is written by its
+//   import name, IMPORT_ROOT + <record line> + the rest of the path (the name the record's import map reaches, read-data/
+//   record.ts importMapOf), so a copy never depends on where another copy is. A file path a module builds from its own
+//   address (`new URL('../../<tool>/...', import.meta.url)`) is no module request and no import map reaches it: it is written
+//   as the relative path from the copy's place to the other copy's place.
+//
+// NON-NEGOTIABLE INVARIANTS
+//   1. A request inside the file's own tool, one that names no relative path, and one that leaves every tool folder (a test
+//      helper of the source repository) stays byte for byte as it is.
+//   2. A request reaching a folder beside the tool's own that the project has no one copy of (by source repository and
+//      folder) is listed as Unplaced, naming that tool: the copy would not run, and the add and the sync refuse it
+//      (import-reaches-no-copy). Copying that tool, or a pointer `paths` that leaves the reaching file out, settles it.
+//   3. Only the specifier's characters change; every other byte of the file is kept (the shared import parser's offsets,
+//      tools/move-code-between-trees/read-data/imports.mjs). Comments and strings that are not requests never change.
+//   4. The same bytes, place and record give the same output, so the digest a copy is recorded with (projected_files) is
+//      the digest a fresh copy has, and a fresh copy is never reported as edited.
+//
+// AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
 import type { Fetched, FileMap } from './fetch-folder.ts';
-import { isInsidePath } from './registry.ts';
+import { IMPORT_ROOT } from './record.ts';
 
-export type ToolLocation = { source: string; at: string };
+/** One copy the project records: its record line's name, its place (`at`) and its folder in the source repository. */
+export type CopyPlace = { name: string; at: string; source: string };
+/** The copy being written: its place and its folder in the source repository. */
+export type OwnPlace = { at: string; source: string };
 
-/** Render relative module references in the project tree while leaving the verified source bytes untouched. */
-export function projectModule(file: string, bytes: Buffer, own: ToolLocation, locations: ToolLocation[]): Buffer {
-  if (!isCode(file) || !bytes.includes('../') || bytes.includes(0)) return bytes;
-  if (locations.every(location => posix.relative(own.source, location.source) === posix.relative(own.at, location.at))) return bytes;
+/** A request of a tool the project has no copy of (or more than one copy of): the file, the request as written in the
+ *  source, and the tool folder it reaches. */
+export type Unplaced = { file: string; request: string; missing_tool: string };
+export type Projected = { bytes: Buffer; unplaced: Unplaced[] };
+
+/** The tool folder beside `own` that holds `target` (its name and the rest of the path), and the one copy of it, or null
+ *  when the project has none or more than one; null altogether when `target` is in no tool folder beside `own`. */
+function copyHolding(target: string, own: OwnPlace, copies: CopyPlace[]): { tool: string; rest: string; copy: CopyPlace | null } | null {
+  const tools = posix.dirname(own.source);
+  const top = tools === '.' ? '' : `${tools}/`;
+  if (!target.startsWith(top) || target.length === top.length) return null;
+  const folder = top + target.slice(top.length).split('/')[0];
+  const tool = posix.basename(folder);
+  const holding = copies.filter(copy => copy.source === folder);
+  const named = holding.filter(copy => copy.name === tool);
+  const chosen = named.length === 1 ? named : holding;
+  return { tool, rest: target.slice(folder.length), copy: chosen.length === 1 ? chosen[0] : null };
+}
+
+/** A copied file's bytes as they belong in the project, and its requests of tools the project has no one copy of: see the
+ *  invariants above. `file` is relative to the tool folder. */
+export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies: CopyPlace[]): Projected {
+  const unplaced: Unplaced[] = [];
+  if (!isCode(file) || !bytes.includes('../') || bytes.includes(0)) return { bytes, unplaced };
   const text = bytes.toString('utf8');
-  if (!Buffer.from(text).equals(bytes)) return bytes;
+  if (!Buffer.from(text).equals(bytes)) return { bytes, unplaced };
   const sourceDir = posix.dirname(posix.join(own.source, file));
   const projectDir = posix.dirname(posix.join(own.at, file));
   const edits: Array<{ start: number; end: number; specifier: string }> = [];
   for (const request of requestsIn(text)) {
     if (!isRelative(request.specifier)) continue;
-    const [specifier] = request.specifier.split(/[?#]/u, 1);
-    const target = posix.normalize(posix.join(sourceDir, specifier));
-    if (target === own.source || target.startsWith(own.source + '/')) continue;
-    const matches = locations.filter(location => (location.at === '' || isInsidePath(location.at)) &&
-      (target === location.source || target.startsWith(location.source + '/')));
-    if (!matches.length) continue;
-    const longest = Math.max(...matches.map(location => location.source.length));
-    const destinations = new Set(matches.filter(location => location.source.length === longest)
-      .map(location => posix.join(location.at, target.slice(location.source.length))));
-    if (destinations.size > 1) throw new Error(`${file}: ${request.specifier} resolves to multiple copied tool folders.`);
-    const [destination] = destinations;
-    if (posix.normalize(posix.join(projectDir, specifier)) === destination) continue;
-    const relativePath = posix.relative(projectDir, destination);
-    const relative = relativePath.startsWith('../') ? relativePath : `./${relativePath}`;
-    const suffix = (specifier.endsWith('/') && !relative.endsWith('/') ? '/' : '') + request.specifier.slice(specifier.length);
+    const [path] = request.specifier.split(/[?#]/u, 1);
+    const target = posix.normalize(posix.join(sourceDir, path));
+    if (target === own.source || target.startsWith(`${own.source}/`)) continue;
+    const held = copyHolding(target, own, copies);
+    if (held === null) continue;
+    if (held.copy === null) unplaced.push({ file, request: request.specifier, missing_tool: held.tool });
+    if (request.how === 'url' && held.copy === null) continue;
+    const slash = path.endsWith('/') && !held.rest.endsWith('/') ? '/' : '';
+    const named = request.how === 'url'
+      ? relativeFrom(projectDir, posix.join(held.copy!.at, held.rest))
+      : `${IMPORT_ROOT}${held.copy?.name ?? held.tool}${held.rest}`;
     const quote = text[request.start - 1];
-    let written = JSON.stringify(relative + suffix).slice(1, -1);
-    if (quote !== '"') written = written.replaceAll(quote, '\\' + quote);
+    let written = JSON.stringify(named + slash + request.specifier.slice(path.length)).slice(1, -1);
+    if (quote !== '"') written = written.replaceAll(quote, `\\${quote}`);
     if (quote === '`') written = written.replaceAll('${', '\\${');
-    edits.push({ ...request, specifier: written });
+    if (written !== text.slice(request.start, request.end)) edits.push({ start: request.start, end: request.end, specifier: written });
   }
-  return edits.length ? Buffer.from(replaceRequests(text, edits)) : bytes;
+  return { bytes: edits.length ? Buffer.from(replaceRequests(text, edits)) : bytes, unplaced };
 }
 
-export function projectCopy(fetched: Fetched, own: ToolLocation, locations: ToolLocation[]): { files: Fetched['files']; projected: FileMap } {
+const relativeFrom = (from: string, to: string): string => {
+  const path = posix.relative(from, to);
+  return path.startsWith('../') ? path : `./${path}`;
+};
+
+/** Every fetched file as it belongs in the project, the digest of each one that changed (a line's projected_files), and
+ *  every request of a tool the project has no one copy of. */
+export function projectCopy(fetched: Fetched, own: OwnPlace, copies: CopyPlace[]): { files: Fetched['files']; projected: FileMap; unplaced: Unplaced[] } {
   const projected: FileMap = {};
+  const unplaced: Unplaced[] = [];
   const files: Fetched['files'] = fetched.files.map(([path, bytes, executable]) => {
-    const placed = projectModule(path, bytes, own, locations);
-    if (placed !== bytes) projected[path] = fileDigest(placed);
-    return [path, placed, executable];
+    const placed = projectModule(path, bytes, own, copies);
+    unplaced.push(...placed.unplaced);
+    if (placed.bytes !== bytes) projected[path] = fileDigest(placed.bytes);
+    return [path, placed.bytes, executable];
   });
-  return { files, projected };
+  return { files, projected, unplaced };
 }

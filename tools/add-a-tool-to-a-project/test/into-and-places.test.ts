@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
-import { RECORD_FILE } from '../read-data/record.ts';
+import { IMPORT_ROOT, RECORD_FILE } from '../read-data/record.ts';
 import { emptyProject, makeRegistry, makeRepo, scratch, standInTool } from './fixtures.ts';
 
 const recordOf = (project: string, at = '') => JSON.parse(readFileSync(join(project, at, RECORD_FILE), 'utf8'));
@@ -22,7 +22,7 @@ test('a tool added into src/components/ui lives there, and its line says so', as
   assert.equal(readFileSync(join(project, 'src', 'components', 'ui', 'ui', 'do-work', 'x.mjs'), 'utf8'), 'export const name = "ui";\n');
   const record = recordOf(project);
   assert.equal(record.tools.ui.at, 'src/components/ui/ui');
-  assert.deepEqual(output.import_map, { 'trillion-workshop/tools/ui/*': ['./src/components/ui/ui/*'] });
+  assert.deepEqual(output.import_map, { [`${IMPORT_ROOT}ui`]: ['./src/components/ui/ui'], [`${IMPORT_ROOT}ui/*`]: ['./src/components/ui/ui/*'] });
   assert.equal(existsSync(join(project, 'ui')), false, 'nothing is written at the default place');
 });
 
@@ -41,8 +41,8 @@ test('a second tool that needs the first finds it at its recorded place', async 
   assert.deepEqual(record.tools.booking.needs_tools, ['ui']);
   assert.equal(existsSync(join(project, 'lib', 'tools', 'ui')), false, 'the needed tool is not copied a second time');
   assert.deepEqual(second.import_map, {
-    'trillion-workshop/tools/booking/*': ['./lib/tools/booking/*'],
-    'trillion-workshop/tools/ui/*': ['./src/components/ui/ui/*'],
+    [`${IMPORT_ROOT}booking`]: ['./lib/tools/booking'], [`${IMPORT_ROOT}booking/*`]: ['./lib/tools/booking/*'],
+    [`${IMPORT_ROOT}ui`]: ['./src/components/ui/ui'], [`${IMPORT_ROOT}ui/*`]: ['./src/components/ui/ui/*'],
   });
 });
 

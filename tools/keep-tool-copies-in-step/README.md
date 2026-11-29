@@ -20,9 +20,13 @@ fact arrives, and once a day.
 
 ## The algebra (read-data/classify.ts)
 
-The merge compares the files as they belong in the project. Sync verifies the incoming source fingerprints, then uses
-the same import adjustment as add. A three-way merge fetches and verifies the raw base before reconstructing its recorded
-project form. If the reconstructed base differs from the recorded digest, that file stays a conflict.
+The merge compares the files as they belong in the project. Sync verifies the incoming source fingerprints, then writes
+them by the add tool's one rule (`tools/add-a-tool-to-a-project/read-data/project-files.ts` `projectModule`: a request of
+another tool by its import name), so an upstream change comes in rewritten and the plan after it is taken says
+none-changed. An upstream file that reaches a tool the project has no copy of refuses that tool
+(`import-reaches-no-copy`), and nothing is pushed for it.
+A three-way merge fetches and verifies the raw base before writing it the same way. If that base differs from the
+recorded digest, that file stays a conflict.
 
 Per file, in this order:
 
