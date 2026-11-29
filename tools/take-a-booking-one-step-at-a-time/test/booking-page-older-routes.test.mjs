@@ -20,7 +20,7 @@ const SECOND = { next: question(1, 'goal', 'What is your goal?') };
 const SLOT = { next: { key: 'slot', kind: 'slot' } };
 const SLOTS = { slots: [{ startIso: '2026-12-01T16:00:00.000Z', endIso: '2026-12-01T16:30:00.000Z' }] };
 
-async function bundle() {
+async function bundle(more = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'booking-older-'));
   const entry = join(dir, 'entry.ts');
   writeFileSync(entry, [
@@ -29,7 +29,7 @@ async function bundle() {
     `import { View } from ${JSON.stringify(`${ROOT}tools/take-a-booking-one-step-at-a-time/show/BookingPage.tsx`)};`,
     "const host = document.createElement('div');",
     'document.body.append(host);',
-    "createRoot(host).render(createElement(View, { page: 'call', title: 'A call', timezone: 'America/Chicago', duration_minutes: 30, questions: [{ position: 0, prompt: \"Player's Age\", required: true }, { position: 1, prompt: 'What is your goal?', required: true }], api_base: '/api' }));",
+    `createRoot(host).render(createElement(View, { page: 'call', title: 'A call', timezone: 'America/Chicago', duration_minutes: 30, questions: [{ position: 0, prompt: "Player's Age", required: true }, { position: 1, prompt: 'What is your goal?', required: true }], api_base: '/api', ...${JSON.stringify(more)} }));`,
   ].join('\n'));
   const built = await esbuild.build({ entryPoints: [entry], bundle: true, write: false, format: 'iife', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'error', absWorkingDir: ROOT, nodePaths: [`${ROOT}node_modules`] });
   return built.outputFiles[0].text;
@@ -62,12 +62,12 @@ test('answers with no form: the welcome, the email, every question, the review a
     const next = () => page.getByRole('button', { name: 'Next', exact: true }).click();
     const back = () => page.getByRole('button', { name: 'Back', exact: true }).click();
     const box = () => page.locator('[id^=book-answer-]').first();
-    // The welcome says the answers are saved and how to go on later; Start opens the email step, which goes back to it.
-    await heading('Welcome to your booking');
-    assert.match(await page.locator('body').innerText(), /saved the moment you press Next/);
+    // The welcome says the answers are saved; Start opens the email step, which goes back to it.
+    await heading('Before your call, tell us about yourself');
+    assert.match(await page.locator('body').innerText(), /We save each answer as soon as you give it\./);
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await back();
-    await heading('Welcome to your booking');
+    await heading('Before your call, tell us about yourself');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await page.locator('input[name=email]').fill('invented.booker@example.test');
     await page.getByRole('button', { name: 'Continue' }).click();
@@ -121,6 +121,75 @@ test('answers with no form: the welcome, the email, every question, the review a
     assert.deepEqual(urls, ['/api/book.start', '/api/book.answer', '/api/book.answer', '/api/book.answer', '/api/book.answer', '/api/book.answer', '/api/book.slots']);
     assert.deepEqual(seen.filter(([url]) => url === '/api/book.answer').map(([, body]) => [body.questionId, body.value]), [['age', '12'], ['goal', 'Win my league.'], ['age', '13'], ['goal', 'Win my league.'], ['age', '14']]);
     assert.ok(seen.every(([url, body]) => url !== '/api/book.answer' || body.attemptId === 'attempt-1'));
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('the booking made: Join and Add to calendar one under the other, each as wide as the step; the next steps in a card on a rail, the email as a chip, no numbers', async () => {
+  const script = await bundle({ after_href: '/sign-in?next=/' });
+  const answered = new Set();
+  const server = http.createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const asked = body === '' ? {} : JSON.parse(body);
+    if (request.url === '/api/book.answer') answered.add(asked.questionId);
+    const waiting = answered.has('age') ? (answered.has('goal') ? SLOT : SECOND) : START;
+    const reply = request.url === '/api/book.start' ? START : request.url === '/api/book.answer' ? waiting : request.url === '/api/book.slots' ? SLOTS
+      : request.url === '/api/book.confirm' ? { meetingLink: 'https://meet.example.test/call' } : request.method === 'POST' ? {} : null;
+    response.writeHead(200, { 'Content-Type': reply ? 'application/json' : 'text/html' });
+    response.end(reply ? JSON.stringify(reply) : '');
+  }).listen(0);
+  const browser = await launchChromium();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.addScriptTag({ content: script });
+    const heading = name => page.getByRole('heading', { name }).waitFor({ timeout: 10000 });
+    // The welcome lists its points with no order and no rail.
+    await heading('Before your call, tell us about yourself');
+    assert.equal(await page.locator('ul[data-ui=timeline] > li').count(), 2, 'the count and the saving; how to go on later is the site\'s own words');
+    // Start and, when the page gives where to sign in, the way back in: one group, each button as wide as the step.
+    assert.deepEqual(await page.locator('[data-welcome-actions] > *').evaluateAll(parts => parts.map(part => [part.textContent, part.getAttribute('data-button-face'), /(^|\s)w-full(\s|$)/.test(part.className)])),
+      [['Start', 'primary', true]]);
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await page.locator('input[name=email]').fill('invented.booker@example.test');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await heading("Player's Age");
+    await page.locator('[id^=book-answer-]').first().fill('12');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await heading('What is your goal?');
+    await page.locator('[id^=book-answer-]').first().fill('Win my league.');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('button', { name: 'Pick a time' }).click();
+    await heading('Pick a time');
+    await page.getByRole('radio').first().click();
+    await page.getByRole('button', { name: 'Book this time' }).click();
+    await heading('You are booked');
+    assert.match(await page.locator('body').innerText(), /We sent the video call link to invented\.booker@example\.test\./);
+    // Both buttons as wide as the step (the shared Button's fullWidth), Join first and the primary. This bundle carries no
+    // style sheet, so the widths drawn are read on the site's own pictures; here the parts and their faces are read.
+    const join = page.getByRole('link', { name: 'Join the video call' });
+    const calendar = page.getByRole('link', { name: 'Add to calendar' });
+    assert.deepEqual(await page.locator('[data-booked-actions] > a').allInnerTexts(), ['Join the video call', 'Add to calendar']);
+    for (const link of [join, calendar]) assert.match(await link.getAttribute('class'), /(^|\s)w-full(\s|$)/);
+    assert.notEqual(await join.getAttribute('data-button-face'), 'secondary');
+    assert.equal(await calendar.getAttribute('data-button-face'), 'secondary');
+    // The next steps: a card, an ordered list on a rail, the email as a chip, a full-width button to where the page says.
+    const card = page.locator('[data-after-booking]');
+    assert.equal(await card.getAttribute('data-slot'), 'card');
+    assert.deepEqual((await card.locator('ol[data-ui=timeline] > li').allInnerTexts()).map(text => text.replace(/\s+/g, ' ')), ['Open the app', 'Enter the code we email you invented.booker@example.test', 'Finish your profile']);
+    assert.equal(await card.locator('[data-slot=badge]').textContent(), 'invented.booker@example.test');
+    assert.deepEqual(await card.locator('[data-slot=badge] > span').evaluateAll(parts => parts.map(part => [part.textContent, part.className.includes('whitespace-nowrap')])),
+      [['invented.booker@', true], ['example.test', true]], 'the chip breaks only after its @, each part kept whole');
+    assert.doesNotMatch(await card.innerText(), /\d\./, 'order is the rail, never a drawn number');
+    const open = card.getByRole('link', { name: 'Open the app' });
+    assert.equal(await open.getAttribute('href'), '/sign-in?next=/');
+    assert.match(await open.getAttribute('class'), /(^|\s)w-full(\s|$)/);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
     server.close();

@@ -1,6 +1,6 @@
 # timeline/
 
-A vertical connected timeline — ordered steps on a connecting rail, each a glowing icon badge with a time label, title, and detail (Vibecode / Alan / Hers anatomy), driven entirely by DATA items.
+A vertical timeline — ordered steps on a connecting rail (or, unconnected, points with no order), each a glowing icon badge with a time label, title, and detail (Vibecode / Alan / Hers anatomy), driven entirely by DATA items.
 
 ## Files
 
@@ -8,14 +8,13 @@ A vertical connected timeline — ordered steps on a connecting rail, each a glo
 |------|---------|
 | `Timeline.tsx` | The component + `TimelineItemView` type: paints resolved items as a vertical rail — each step an `IconTile` badge (with `glow`) or a plain dot, connected by a 1px rail, beside a time + title + detail. The last step draws no trailing rail. |
 | `index.ts` | Barrel — exports `Timeline` and `TimelineItemView`. |
-| `Timeline.test.tsx` | Tests: one row per item in order, the connecting rail count (N items → N-1 rails), badge vs dot, a different domain from items alone, empty. |
 
 ## Key Types / Functions
 
 | Type / Function | Signature / Shape | Role |
 |-----------------|-------------------|------|
-| `TimelineItemView` | `{ id: string; icon?: LucideIcon; tone?: IconTileTone; time?: string; title: string; detail?: string }` | One already-resolved step. `icon` absent → a plain dot marker (never a fabricated icon). |
-| `Timeline` | `({ items: TimelineItemView[]; className? }) → JSX` | The timeline. Paints the items; knows no domain. |
+| `TimelineItemView` | `{ id: string; icon?: LucideIcon; tone?: IconTileTone; time?: string; title: string; detail?: ReactNode }` | One already-resolved step. `icon` absent → a plain dot marker (never a fabricated icon). `detail` is words (drawn muted) or a part the caller draws, such as a chip holding an email. |
+| `Timeline` | `({ items: TimelineItemView[]; connected?: boolean; className? }) → JSX` | The timeline. Paints the items; knows no domain. `connected` (default) draws steps in order on a rail as an `ol`; `connected={false}` draws points with no order and no rail as a `ul`, each title level with its badge. A title is a line of text, never a heading; order is the rail, never a drawn number. |
 
 ## Dependencies
 

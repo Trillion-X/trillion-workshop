@@ -45,8 +45,9 @@ import { Icon } from '../icon';
 // tone read as a flat/invisible square next to a neutral tile's visible surface
 // (inconsistent depth across sibling option cards); one uniform surface kills
 // that category for every current and future tone (L063).
+// A look that names no nested surface (a site's paper look) still draws the tile: a faint wash of its own ink.
 const iconTileVariants = cva(
-  'flex items-center justify-center shrink-0 rounded-2xl bg-[var(--surface-nested)]',
+  'flex items-center justify-center shrink-0 rounded-2xl bg-[var(--surface-nested,color-mix(in_srgb,var(--text-primary)_6%,transparent))]',
   {
     variants: {
       size: {

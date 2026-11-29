@@ -40,6 +40,9 @@ import { Button } from '../../ui/show/coss/ui/button.tsx';
 import { Tooltip } from '../../ui/show/tooltip/Tooltip.tsx';
 import { controlFor, noControlWords } from '../read-data/step-controls.ts';
 import { piecesOf, runsOf, type Piece } from './step-pieces.ts';
+import { Timeline, type TimelineItemView } from '../../ui/show/timeline/Timeline.tsx';
+import { FormAlert } from '../../ui/show/form-alert/FormAlert.tsx';
+import { Card, CardPanel } from '../../ui/show/coss/ui/card.tsx';
 
 export type Option = { value: string; label: string };
 // What the program says a question needs drawn: its type, its options and other option, its words and bounds.
@@ -140,21 +143,45 @@ export function StepPieces({ at, count, label, names = [], reached = -1, onJump 
 }
 
 // One step of a page asked one step at a time, flat on the page (invariant 4): the pieces, the place, the heading and its lead,
-// then what the step asks. The lead keeps the line breaks it is given (a question's help can list its examples one per line). `pieces` is the page's whole run of steps: where this step stands (`at`), the names, how far the
+// then what the step asks. A lead of one line is the heading's second line; a lead of several lines (a question's help that lists
+// its examples one per line) keeps its first line there and draws the rest as a list in a muted card, never as a grey paragraph.
+// `pieces` is the page's whole run of steps: where this step stands (`at`), the names, how far the
 // person has reached and where a pressed piece goes.
 export type Pieces = { count: number; names: StepName[]; reached: number; onJump?: (step: number) => void };
 export function Step({ at, pieces, progress, title, lead, children, mark }: { at: number; pieces: Pieces; progress?: string; title: string; lead?: string; children?: React.ReactNode; /** The data attribute a page's own check finds its step by. */ mark: string }) {
+  const [first, ...more] = (lead ?? '').split('\n').map(line => line.trim()).filter(Boolean);
   return (
     <Container as="section" layout="vertical" gap="lg" width="full" className="max-w-xl text-left" {...{ [`data-${mark}`]: '' }}>
       <StepPieces at={at} count={pieces.count} label={progress ?? title} names={pieces.names} reached={pieces.reached} onJump={pieces.onJump} />
       {progress ? <Text as="p" variant="label" color="secondary" data-form-progress>{progress}</Text> : null}
       <Container layout="vertical" gap="sm" width="full">
         <Text as="h1" variant="heading-xl" color="strong" className="leading-tight text-balance">{title}</Text>
-        {lead ? <Text as="p" variant="body" color="secondary" className="whitespace-pre-line text-pretty">{lead}</Text> : null}
+        {first ? <Text as="p" variant="body" color="secondary" className="text-pretty">{first}</Text> : null}
       </Container>
+      {more.length ? (
+        <Card className="w-full bg-muted/60 shadow-none" data-step-lead-more>
+          <CardPanel className="p-4">
+            <Points items={more.map((line, index) => ({ id: `${index}`, title: line }))} />
+          </CardPanel>
+        </Card>
+      ) : null}
       {children ? <Container layout="vertical" gap="lg" width="full">{children}</Container> : null}
     </Container>
   );
+}
+
+// What went wrong on a step, or what the page could not check, as the shared inline alert (an icon and the words in a bordered
+// block), never a line of coloured text; nothing when there is nothing to say.
+export function StepAlert({ error }: { error: string }) {
+  return error ? <FormAlert title={error} /> : null;
+}
+
+// Points beside icons, or steps on a rail (the shared ui Timeline): what a welcome lists, what comes after a step. A point whose
+// words the page leaves empty is not drawn, and with none the list is not drawn; badges are neutral, so the page's one accent stays on its buttons; order is the
+// rail, never a drawn number.
+export function Points({ items, connected = false }: { items: TimelineItemView[]; connected?: boolean }) {
+  const named = items.filter(item => item.title).map(item => ({ tone: 'neutral' as const, ...item }));
+  return named.length ? <Timeline connected={connected} items={named} /> : null;
 }
 
 // A step's buttons (invariant 6): Back on the left, then on the right Skip (when given) and the step's own action. A step with

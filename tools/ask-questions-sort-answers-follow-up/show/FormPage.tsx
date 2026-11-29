@@ -19,6 +19,10 @@
 //      (`onJump`), forward only as far as `reached`.
 //   5. Every question has Back (to the question before, or the intro from the first). After the last question comes the review
 //      (./FormSteps.tsx Review): every answer with Edit, and `words.see_result` to go on to the result.
+//   6. What a block explains is a shared part, never a grey paragraph: the intro lists its points (`words.intro_count`, with
+//      `{count}`, `intro_time`, `intro_saved`, `intro_result`), each an icon beside one line, and a point the row does not give
+//      is not drawn; the result's next steps sit on the Timeline's rail, in order, with no number drawn (./FormSteps.tsx Points).
+//      The intro's buttons are one group, each as wide as the step: go on (or start), then start again under it.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React from 'react';
@@ -28,7 +32,8 @@ import { Form } from '../../ui/show/form/Form.tsx';
 import { Input } from '../../ui/show/coss/ui/input.tsx';
 import { Button } from '../../ui/show/coss/ui/button.tsx';
 import { SectionShell, TextColumn } from '../../ui/show/marketing-page/MarketingPagePrimitives.tsx';
-import { AnswerControl, Labelled, Review, Step, StepActions, answered, type Answer, type Next, type Pieces, type Reviewed } from './FormSteps.tsx';
+import { Clock, Flag, ListChecks, Save } from 'lucide-react';
+import { AnswerControl, Labelled, Points, Review, Step, StepActions, StepAlert, answered, type Answer, type Next, type Pieces, type Reviewed } from './FormSteps.tsx';
 
 export type Words = Record<string, string | undefined>;
 export type PageInfo = { title: string | null; words: Words; questions: number; keep_on: string | null; signed_in: boolean };
@@ -73,7 +78,7 @@ const fill = (words: string | undefined, values: Record<string, unknown>) => (wo
 
 /** The plain words of the parts a form's row may not name yet; any word the row gives replaces its default (invariant 2). */
 export const WORDS: Words = {
-  back: 'Back', review_title: 'Check your answers', review_lead: 'Edit any answer before you see your result.', edit: 'Edit', no_answer: 'Skipped',
+  back: 'Back', review_title: 'Check your answers', review_lead: 'Change anything that is not right before you see your result.', edit: 'Edit', no_answer: 'Skipped',
   see_result: 'See my result', review_step: 'Your answers', result_step: 'Your result', intro_step: 'Welcome',
 };
 
@@ -83,10 +88,6 @@ export const stepNameOf = (place: number, prompt: string | undefined) => {
   const words = (prompt ?? '').trim();
   return `${place}. ${words.length > SHORT ? `${words.slice(0, SHORT - 1).trimEnd()}…` : words}`;
 };
-
-function Alert({ error }: { error: string }) {
-  return error ? <Text as="p" role="alert" variant="body" className="text-destructive-foreground">{error}</Text> : null;
-}
 
 function Body({ screen, info, answer = null, email = '', error = '', sending = false, answers = [], reached = 0, onStart, onResume, onChange, onSend, onEmailChange, onKeep, onBack, onJump, onEdit, onReview }: FormPageProps) {
   if (screen.kind === 'loading') return null;
@@ -102,11 +103,17 @@ function Body({ screen, info, answer = null, email = '', error = '', sending = f
   if (screen.kind === 'intro') {
     return (
       <Step mark="form-step" at={0} pieces={pieces} title={words.intro_title ?? info.title ?? ''} lead={fill(words.intro_lead, { count: info.questions })}>
-        <StepActions>
-          {screen.resumable ? <Button type="button" size="lg" variant="secondary" disabled={sending} onClick={() => onStart?.()}>{words.start_over}</Button> : null}
-          <Button type="button" size="lg" disabled={sending} onClick={() => (screen.resumable ? onResume : onStart)?.()}>{screen.resumable ? words.resume : words.start}</Button>
-        </StepActions>
-        <Alert error={error} />
+        <Points items={[
+          { id: 'count', icon: ListChecks, title: fill(words.intro_count, { count: info.questions }) },
+          { id: 'time', icon: Clock, title: words.intro_time ?? '' },
+          { id: 'saved', icon: Save, title: words.intro_saved ?? '' },
+          { id: 'result', icon: Flag, title: words.intro_result ?? '' },
+        ]} />
+        <Container layout="vertical" gap="sm" width="full" data-intro-actions>
+          <Button type="button" size="lg" fullWidth disabled={sending} onClick={() => (screen.resumable ? onResume : onStart)?.()}>{screen.resumable ? words.resume : words.start}</Button>
+          {screen.resumable ? <Button type="button" size="lg" variant="secondary" fullWidth disabled={sending} onClick={() => onStart?.()}>{words.start_over}</Button> : null}
+        </Container>
+        <StepAlert error={error} />
       </Step>
     );
   }
@@ -139,7 +146,7 @@ function Body({ screen, info, answer = null, email = '', error = '', sending = f
         <StepActions back={{ label: words.back ?? '', onPress: () => onBack?.(), disabled: sending }}>
           <Button type="button" size="lg" loading={sending} disabled={sending} onClick={() => onReview?.()}>{words.see_result}</Button>
         </StepActions>
-        <Alert error={error} />
+        <StepAlert error={error} />
       </Step>
     );
   }
@@ -152,16 +159,14 @@ function Body({ screen, info, answer = null, email = '', error = '', sending = f
       {steps.length ? (
         <Container layout="vertical" gap="sm" width="full">
           <Text as="h2" variant="heading" color="strong">{words.next_steps}</Text>
-          <Container as="ol" layout="vertical" gap="xs" width="full" className="list-decimal pl-5">
-            {steps.map(step => <Container as="li" key={step} className="list-item"><Text variant="body" color="strong">{step}</Text></Container>)}
-          </Container>
+          <Points connected items={steps.map(step => ({ id: step, title: step }))} />
         </Container>
       ) : null}
       {result.kept ? (
         <Container layout="vertical" gap="md" width="full">
           <Text as="p" variant="body" color="secondary">{words.kept_lead}</Text>
           {result.keep_at ? <Container layout="horizontal"><Button size="lg" href={result.keep_at}>{words.open_kept}</Button></Container> : null}
-          <Alert error={error} />
+          <StepAlert error={error} />
         </Container>
       ) : (
         <Form onSubmit={keep} className="flex flex-col gap-5">

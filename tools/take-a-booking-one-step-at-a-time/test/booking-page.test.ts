@@ -9,11 +9,12 @@ const props = JSON.parse(JSON.stringify({
   questions: [{ position: 0, prompt: 'What is your goal?', required: true }, { position: 1, prompt: 'Anything else?', required: false }],
 }));
 
-test('the server draws the first step: the welcome, which says the answers are saved, with Start', async () => {
+test('the server draws the first step: the welcome, its points each an icon beside one line, with Start', async () => {
   const html = await renderAView(entry, props);
-  assert.match(html, /Welcome to your booking/);
-  assert.match(html, /You answer 2 questions/);
-  assert.match(html, /saved the moment you press Next/);
+  assert.match(html, /Before your call, tell us about yourself/);
+  assert.match(html, /<ul[^>]*data-ui="timeline"[^>]*data-connected="false"/);
+  assert.match(html, /You answer 2 questions, one on each screen\./);
+  assert.match(html, /We save each answer as soon as you give it\./);
   assert.match(html, />Start</);
   assert.doesNotMatch(html, /name="email"/);
   assert.doesNotMatch(html, />Back</, 'the welcome is the first step: nothing to go back to');
@@ -22,14 +23,15 @@ test('the server draws the first step: the welcome, which says the answers are s
 
 test('words given by the page replace the defaults; how to go on later is drawn only in the site\'s own words', async () => {
   assert.doesNotMatch(await renderAView(entry, props), /go on later/);
+  assert.equal((await renderAView(entry, props)).match(/data-timeline-item=/g)?.length, 2, 'a point the page leaves empty is not drawn');
   const html = await renderAView(entry, { ...props, words: { welcome_title: 'Hello there', start: 'Go on', welcome_later: 'To go on later, sign in with this email.' } });
   assert.match(html, /To go on later, sign in with this email\./);
-  assert.doesNotMatch(html, /Already started\?/, 'no sign-in link unless the site gives where it goes');
+  assert.doesNotMatch(html, /Sign in to pick up where you left off/, 'no sign-in link unless the site gives where it goes');
   const linked = await renderAView(entry, { ...props, continue_href: '/sign-in?next=%2Fbook' });
-  assert.match(linked, /<a[^>]*href="\/sign-in\?next=%2Fbook"[^>]*>Already started\? Sign in to continue<\/a>/);
+  assert.match(linked, /data-welcome-actions[\s\S]*>Start<[\s\S]*<a[^>]*data-button-face="secondary"[^>]*href="\/sign-in\?next=%2Fbook"[^>]*>Sign in to pick up where you left off<\/a>/, 'the way back in is a secondary button under Start');
   assert.match(html, /Hello there/);
   assert.match(html, />Go on</);
-  assert.doesNotMatch(html, /Welcome to your booking/);
+  assert.doesNotMatch(html, /Before your call, tell us about yourself/);
 });
 
 const pageRow = { slug: 'application', title: 'Program application', duration_minutes: 30, timezone: 'America/Chicago', windows: [{ days: [1] }], horizon_days: 14, min_notice_minutes: 60, form_id: 'f1' };

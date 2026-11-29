@@ -18,9 +18,19 @@ test('the intro fills the count into its lead and offers a start; a resumable si
   assert.match(fresh, /3 short questions\./);
   assert.match(fresh, />Begin</);
   assert.doesNotMatch(fresh, /Go on/);
+  assert.doesNotMatch(fresh, /data-ui="timeline"/, 'a row that names no point draws none');
   const again = await renderAView(entry, { screen: { kind: 'intro', resumable: true }, info });
   assert.match(again, /Go on/);
   assert.match(again, /Start again/);
+});
+
+test('the intro lists the points its row names, each an icon beside one line, the count filled in; a point not named is not drawn', async () => {
+  const pointed = { ...info, words: { ...words, intro_lead: '', intro_count: '{count} questions about your game.', intro_saved: 'We save each answer as you give it.', intro_result: 'At the end you see your next step.' } };
+  const html = await renderAView(entry, { screen: { kind: 'intro', resumable: false }, info: pointed });
+  assert.match(html, /<ul[^>]*data-ui="timeline"[^>]*data-connected="false"/);
+  assert.deepEqual([...html.matchAll(/data-timeline-item="([^"]+)"/g)].map(match => match[1]), ['count', 'saved', 'result']);
+  assert.match(html, /3 questions about your game\./);
+  assert.match(html, /<svg[^>]*lucide-list-checks/);
 });
 
 test('a question shows its place, its prompt, and Next waits for a required answer', async () => {
@@ -47,7 +57,8 @@ test('a pick-several question says so under its heading in the body size; a pick
   assert.match(many, /Beta/);
   assert.match(many, /<h1[^>]*>How long have you played\?<\/h1><p[^>]*>Pick all that fit\.<\/p>/);
   const examples = await renderAView(entry, { screen: question({ question: { questionId: 'q1', questionTypeId: 'long-text', help: 'For example:\nOne\nTwo' } }), info });
-  assert.match(examples, /<p[^>]*whitespace-pre-line[^>]*>For example:\nOne\nTwo<\/p>/, 'a help with examples keeps its lines');
+  assert.match(examples, /<h1[^>]*>How long have you played\?<\/h1><p[^>]*>For example:<\/p>/, 'the first line of a help is the heading\'s second line');
+  assert.match(examples, /data-slot="card"[^>]*data-step-lead-more[\s\S]*<ul[^>]*data-ui="timeline"[\s\S]*>One<[\s\S]*>Two</, 'the examples are a list in a card, never a grey paragraph');
   const one = await renderAView(entry, { screen: question({ question: { questionId: 'q1', questionTypeId: 'picks', options: [{ value: 'a', label: 'Alpha' }] } }), info });
   assert.doesNotMatch(one, /Pick one\./);
 });
@@ -70,6 +81,8 @@ test('a visitor\'s result asks for an email to keep the answers; a kept result l
   assert.match(visitor, /Intermediate/);
   assert.match(visitor, /Take a lesson/);
   assert.match(visitor, /Read the guide/);
+  assert.match(visitor, /<ol[^>]*data-ui="timeline"[^>]*data-connected="true"[\s\S]*Take a lesson[\s\S]*Read the guide/, 'the next steps in order on the rail');
+  assert.doesNotMatch(visitor, /list-decimal/, 'order is the rail, never a drawn number');
   assert.match(visitor, /name="email"/);
   const kept = await renderAView(entry, { screen: { kind: 'result', result: { ...result, kept: true, keep_at: '/members' } }, info });
   assert.match(kept, /href="\/members"/);
@@ -79,7 +92,7 @@ test('a visitor\'s result asks for an email to keep the answers; a kept result l
 test('a closed form says why; loading draws nothing; an error shows as an alert', async () => {
   assert.match(await renderAView(entry, { screen: { kind: 'closed', message: 'This form is closed.' }, info: null }), /This form is closed\./);
   assert.doesNotMatch(await renderAView(entry, { screen: { kind: 'loading' }, info: null }), /data-form-step/);
-  assert.match(await renderAView(entry, { screen: { kind: 'intro', resumable: false }, info, error: 'Try again.' }), /role="alert"[^>]*>Try again\./);
+  assert.match(await renderAView(entry, { screen: { kind: 'intro', resumable: false }, info, error: 'Try again.' }), /role="alert"[\s\S]*?<strong[^>]*>Try again\./);
 });
 
 test('the screen is pure: it draws no script', async () => {
@@ -100,7 +113,7 @@ test('the self-driving screen draws the intro of the page it is given from plain
 test('a notice from the site is drawn on the intro as its error line, and the intro can still be started', async () => {
   const screen = new URL('../show/FormPageScreen.tsx', import.meta.url).pathname;
   const html = await renderAView(screen, { page: 'assessment', title: 'Assessment', words, questions: 3, notice: 'The sign-in did not answer. Try again in a minute.' });
-  assert.match(html, /role="alert"[^>]*>The sign-in did not answer\. Try again in a minute\./);
+  assert.match(html, /role="alert"[\s\S]*?<strong[^>]*>The sign-in did not answer\. Try again in a minute\./);
   assert.match(html, /<button[^>]*>Begin</);
   assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>Begin</);
 });

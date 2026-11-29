@@ -1,11 +1,11 @@
 // tools/take-a-booking-one-step-at-a-time/show/BookingPage.tsx
 //
 // PURPOSE
-//   The screen of tool:read-a-booking-page: a booking made one step at a time. It welcomes the person and says, in plain words,
-//   that each answer is saved as they go and, in the site's own words (`words.welcome_later`, drawn only when the site gives
-//   them: only the site knows how its people sign in), how to go on later; it asks for the email, then each question of the page, then
+//   The screen of tool:read-a-booking-page: a booking made one step at a time. It welcomes the person with three points, each
+//   an icon beside one line (how many questions, that each answer is saved as it is given, how to go on later after stopping;
+//   the shared ui Timeline, unconnected); it asks for the email, then each question of the page, then
 //   lists every answer to check and edit (the review), then offers the open times from the page's calendar, asks the person to confirm one, and shows the booking, flat on the
-//   page (no card, no drop shadow), one thing on the screen at a time, under one progress piece per step (../../ask-questions-sort-answers-follow-up/show/step-pieces.ts), each
+//   page (no card around a step, no drop shadow), one thing on the screen at a time, under one progress piece per step (../../ask-questions-sort-answers-follow-up/show/step-pieces.ts), each
 //   new step opening at the top of the page. The site's
 //   booking routes say what comes next; this screen draws the step it is given. It does not wait on the network between questions:
 //   the booking's start hands over the page's questions with how each answer is checked, and the answers are checked here, the next
@@ -30,10 +30,13 @@
 //      end. Each has Back (../../ask-questions-sort-answers-follow-up/show/FormSteps.tsx StepActions) but the welcome and the
 //      booking made; a piece goes to any step reached and forward only as far as the furthest step reached. The review lists
 //      every answer held (use-optimistic-form.ts `answered`, with a resumed booking's `answered`) with Edit; its way on reads the
-//      times. The booking made says what comes next: `after_href` (the place the person finishes setting up, a page's prop)
-//      with its words, drawn only when the page gives it; `continue_href` (where someone who already started signs in to go on)
-//      is a small link under the welcome, drawn only when the page gives it.
-//   5. Everything drawn is a shared part (Container, Text, Button, the Coss Input and TimeSlotPicker); no raw HTML, no inline
+//      times. The booking made has its two buttons one under the other, each as wide as the step: Join the video call (the
+//      primary) and Add to calendar (secondary). Then, only when the page gives `after_href` (the place the person finishes
+//      setting up), a card says what comes next as steps on the shared Timeline's rail (open the app, enter the code sent to
+//      the email, drawn as a chip, finish the profile), with a full-width button to `after_href`. Order shows by the rail,
+//      never by a number. `continue_href` (where someone who already started signs in to go on) is a full-width secondary button under the
+//      welcome's full-width Start, drawn only when the page gives it. A point or step whose words the page leaves empty is not drawn.
+//   5. Everything drawn is a shared part (Container, Text, Button, Badge, Card, Timeline, the Coss Input and TimeSlotPicker); no raw HTML, no inline
 //      styling. The progress is one piece per step (the shared FormSteps StepPieces, step-pieces.ts piecesOf: done solid, current half, ahead faint), never one
 //      continuous bar, and each piece carries `data-step-piece` with what it shows.
 //   6. A step drawn after another opens at the top of the page (step-pieces.ts useStepOpensAtTop); the first step stays where the
@@ -50,8 +53,11 @@ import { Form } from '../../ui/show/form/Form.tsx';
 import { Input } from '../../ui/show/coss/ui/input.tsx';
 import { Button } from '../../ui/show/coss/ui/button.tsx';
 import { TimeSlotPicker } from '../../ui/show/coss/time-slot-picker.tsx';
+import { Badge } from '../../ui/show/coss/ui/badge.tsx';
+import { Card, CardFooter, CardHeader, CardPanel } from '../../ui/show/coss/ui/card.tsx';
+import { ListChecks, LogIn, Mail, Save, Smartphone, UserRound } from 'lucide-react';
 import { SectionShell, TextColumn } from '../../ui/show/marketing-page/MarketingPagePrimitives.tsx';
-import { AnswerControl, Labelled, Review, Step, StepActions, answered, type Answer, type Next as AskedNext, type Pieces, type Reviewed } from '../../ask-questions-sort-answers-follow-up/show/FormSteps.tsx';
+import { AnswerControl, Labelled, Points, Review, Step, StepActions, StepAlert, answered, type Answer, type Next as AskedNext, type Pieces, type Reviewed } from '../../ask-questions-sort-answers-follow-up/show/FormSteps.tsx';
 import { stepNameOf } from '../../ask-questions-sort-answers-follow-up/show/FormPage.tsx';
 import { callStep as call } from '../../ask-questions-sort-answers-follow-up/show/call-step.ts';
 import type { Definition } from '../../ask-questions-sort-answers-follow-up/show/optimistic-run.ts';
@@ -77,18 +83,20 @@ export type BookingPageProps = {
 
 const WORDS: BookingWords = {
   failed: 'Something went wrong. Try again.',
-  welcome_title: 'Welcome to your booking', welcome_lead: 'You answer {count} questions, one on each screen, then you check your answers and pick a time for your call.',
-  welcome_saved: 'Each answer is saved the moment you press Next, so nothing is lost if you close this page.',
-  welcome_later: '', welcome_link: 'Already started? Sign in to continue',
+  welcome_title: 'Before your call, tell us about yourself',
+  welcome_count: 'You answer {count} questions, one on each screen.',
+  welcome_saved: 'We save each answer as soon as you give it.',
+  welcome_later: '',
+  welcome_link: 'Sign in to pick up where you left off',
   start: 'Start', back: 'Back', welcome_step: 'Welcome', email_step: 'Your email', review_step: 'Your answers', time_step: 'Your time', confirm_step: 'Confirm',
-  email_title: 'Start with your email', email_lead: 'Each question comes next, one at a time.', email_label: 'Your email', email_help: 'Your confirmation goes to this address.', email_placeholder: 'you@example.com', continue: 'Continue',
+  email_title: 'Start with your email', email_lead: 'Your confirmation goes to this address.', email_label: 'Your email', email_help: '', email_placeholder: 'you@example.com', continue: 'Continue',
   question_of: 'Question {number} of {count}', answer_label: 'Your answer', next: 'Next', skip: 'Skip', pick_many: 'Select all that apply.',
-  review_title: 'Check your answers', review_lead: 'Edit any answer, then pick a time for your call.', edit: 'Edit', no_answer: 'Skipped', pick_time: 'Pick a time',
-  time_title: 'Pick a time', time_lead: 'Times are in {zone}. Each session is {minutes} minutes.', open_times: 'Open times', nothing_open: 'Nothing is open in the coming days. Try again later.',
-  resume_title: 'Pick up where you left off', resume_lead: 'You have a booking in progress: {done} of {count} steps done.', resume: 'Resume', start_new: 'Start a new booking',
-  confirm_title: 'Confirm your time', confirm_lead: '{title}, {minutes} minutes, with a video call.', book: 'Book this time', another: 'Another time', to: 'to',
-  booked_title: 'You are booked', booked_lead: '{title}. A confirmation with the video call is sent to your email.', join: 'Join the video call', add_to_calendar: 'Add to calendar', calendar_details: 'Video call: link in your confirmation.',
-  after_title: 'Next: finish setting up your account', after_lead: 'Open the app and sign in with {email}. A code is sent to that address: type it in, then finish setting up your account.', after_button: 'Open the app',
+  review_title: 'Check your answers', review_lead: 'Change anything that is not right before you pick a time.', edit: 'Edit', no_answer: 'Skipped', pick_time: 'Pick a time',
+  time_title: 'Pick a time', time_lead: 'Each call is {minutes} minutes, and the times are in {zone}.', open_times: 'Open times', nothing_open: 'Nothing is open in the coming days, so try again in a day or two.',
+  resume_title: 'Pick up where you left off', resume_lead: 'You have a booking in progress with {done} of {count} steps done.', resume: 'Resume', start_new: 'Start a new booking',
+  confirm_title: 'Confirm your time', confirm_lead: '{title}, a {minutes} minute video call.', book: 'Book this time', another: 'Another time', to: 'to',
+  booked_title: 'You are booked', booked_lead: 'We sent the video call link to {email}.', join: 'Join the video call', add_to_calendar: 'Add to calendar', calendar_details: 'The video call link is in your confirmation email.',
+  after_title: 'Set up your account', after_open: 'Open the app', after_code: 'Enter the code we email you', after_profile: 'Finish your profile', after_button: 'Open the app',
 };
 
 type Next = AskedNext & { kind: 'email' | 'question' | 'slot' | 'confirm' };
@@ -114,6 +122,17 @@ const zoneWords = (timezone: string) => formatter(timezone, { timeZoneName: 'lon
 function calendarLinkOf(title: string, details: string, slot: Slot, timezone: string) {
   const stamp = (iso: string) => iso.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${stamp(slot.startIso)}/${stamp(slot.endIso)}&ctz=${encodeURIComponent(timezone)}&details=${encodeURIComponent(details)}`;
+}
+
+// An email as a chip: on one line, and when it cannot fit, broken only after its @ (each part is kept whole), never mid-word.
+function EmailChip({ email }: { email: string }) {
+  const at = email.lastIndexOf('@') + 1;
+  const parts = at > 0 ? [email.slice(0, at), email.slice(at)] : [email];
+  return (
+    <Badge variant="outline" size="lg" className="h-auto max-w-full flex-wrap justify-start gap-0 self-start py-1" data-booked-email>
+      {parts.map(part => <Text key={part} as="span" variant="body" className="whitespace-nowrap">{part}</Text>)}
+    </Badge>
+  );
 }
 
 function When({ slot, timezone, to }: { slot: Slot; timezone: string; to: string }) {
@@ -298,20 +317,23 @@ export function View({ page, title, timezone, duration_minutes, questions, words
       throw new Error(message);
     }
   });
-  const alert = error ? <Text as="p" role="alert" variant="body" className="text-destructive-foreground">{error}</Text> : null;
+  const alert = <StepAlert error={error} />;
 
   let body: React.ReactNode = null;
   if (screen.kind === 'welcome') {
     body = (
-      <Step mark="booking-step" at={0} pieces={pieces} title={words.welcome_title} lead={fill(words.welcome_lead, { count: questions.length })}>
-        <Container layout="vertical" gap="sm" width="full">
-          <Text as="p" variant="body" color="strong" className="text-pretty">{words.welcome_saved}</Text>
-          {words.welcome_later ? <Text as="p" variant="body" color="strong" className="text-pretty">{words.welcome_later}</Text> : null}
-          {continue_href ? <Container layout="horizontal"><Button variant="plain" size="sm" className="px-0 underline underline-offset-4" href={continue_href}>{words.welcome_link}</Button></Container> : null}
+      <Step mark="booking-step" at={0} pieces={pieces} title={words.welcome_title}>
+        <Container layout="vertical" gap="lg" width="full">
+          <Points items={[
+            { id: 'count', icon: ListChecks, title: fill(words.welcome_count, { count: questions.length }) },
+            { id: 'saved', icon: Save, title: words.welcome_saved },
+            { id: 'later', icon: LogIn, title: words.welcome_later },
+          ]} />
         </Container>
-        <StepActions>
-          <Button type="button" size="lg" loading={sending} disabled={sending} onClick={begin}>{words.start}</Button>
-        </StepActions>
+        <Container layout="vertical" gap="sm" width="full" data-welcome-actions>
+          <Button type="button" size="lg" fullWidth loading={sending} disabled={sending} onClick={begin}>{words.start}</Button>
+          {continue_href ? <Button size="lg" variant="secondary" fullWidth href={continue_href}>{words.welcome_link}</Button> : null}
+        </Container>
         {alert}
       </Step>
     );
@@ -398,21 +420,30 @@ export function View({ page, title, timezone, duration_minutes, questions, words
     );
   } else {
     const { slot, meetingLink } = screen;
+    const email = startedWith.current || value;
     body = (
-      <Step mark="booking-step" at={count} pieces={pieces} title={words.booked_title} lead={fill(words.booked_lead, { title })}>
+      <Step mark="booking-step" at={count} pieces={pieces} title={words.booked_title} lead={fill(words.booked_lead, { title, email })}>
         <When slot={slot} timezone={timezone} to={words.to} />
-        <Container layout="horizontal" gap="sm" className="flex-wrap">
-          {meetingLink ? <Button size="lg" variant={after_href ? 'secondary' : 'primary'} href={meetingLink}>{words.join}</Button> : null}
-          <Button size="lg" variant="secondary" href={calendarLinkOf(title, words.calendar_details, slot, timezone)}>{words.add_to_calendar}</Button>
+        <Container layout="vertical" gap="sm" width="full" data-booked-actions>
+          {meetingLink ? <Button size="lg" fullWidth href={meetingLink}>{words.join}</Button> : null}
+          <Button size="lg" variant="secondary" fullWidth href={calendarLinkOf(title, words.calendar_details, slot, timezone)}>{words.add_to_calendar}</Button>
         </Container>
         {after_href ? (
-          <Container layout="vertical" gap="md" width="full" className="border-t border-[var(--border-primary)] pt-6" data-after-booking>
-            <Container layout="vertical" gap="xs" width="full">
+          <Card className="w-full" data-after-booking>
+            <CardHeader>
               <Text as="h2" variant="heading-lg" color="strong">{words.after_title}</Text>
-              <Text as="p" variant="body" color="secondary" className="text-pretty">{fill(words.after_lead, { email: startedWith.current || value })}</Text>
-            </Container>
-            <Container layout="horizontal"><Button size="lg" href={after_href}>{words.after_button}</Button></Container>
-          </Container>
+            </CardHeader>
+            <CardPanel>
+              <Points connected items={[
+                { id: 'open', icon: Smartphone, title: words.after_open },
+                { id: 'code', icon: Mail, title: words.after_code, detail: email ? <EmailChip email={email} /> : undefined },
+                { id: 'profile', icon: UserRound, title: words.after_profile },
+              ]} />
+            </CardPanel>
+            <CardFooter>
+              <Button size="lg" fullWidth href={after_href}>{words.after_button}</Button>
+            </CardFooter>
+          </Card>
         ) : null}
       </Step>
     );
