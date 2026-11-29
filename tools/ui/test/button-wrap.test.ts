@@ -24,11 +24,23 @@ test('a button with emphasis cta takes its weight from the look\'s cta weight', 
   assert.doesNotMatch(plain, /--cta-font-weight/);
 });
 
-// The strong face fills with the look's strongest ink, and `arrow` draws a trailing arrow after the label.
-test('a strong button wears the strongest ink and an arrow follows its label when asked', async () => {
-  const strong = await renderAView(entry, { children: 'Checkout', variant: 'strong', arrow: true });
-  assert.match(strong, /--button-strong-bg/);
-  assert.match(strong, /<svg/);
-  const plain = await renderAView(entry, { children: 'Checkout', variant: 'strong' });
+// `arrow` draws a trailing arrow after the label.
+test('an arrow follows a button label only when asked', async () => {
+  const arrowed = await renderAView(entry, { children: 'Checkout', variant: 'primary', arrow: true });
+  assert.match(arrowed, /<svg/);
+  const plain = await renderAView(entry, { children: 'Checkout', variant: 'primary' });
   assert.doesNotMatch(plain, /<svg/);
+});
+
+// One system, two fills: the secondary wears the primary's sheen, edge, top light and drop on its light fill, and the
+// coss kit's outline is that secondary. No face is flat.
+test('the secondary and the outline wear the primary face on a light fill', async () => {
+  for (const variant of ['primary', 'secondary', 'outline']) {
+    const html = await renderAView(entry, { children: 'Book a call', variant });
+    assert.match(html, /bg-\[image:var\(--button-sheen\)\]/, `${variant} wears the sheen`);
+    assert.match(html, /shadow-\[var\(--button-highlight\),var\(--button-shadow\)\]/, `${variant} wears the edge, top light and drop`);
+  }
+  const secondary = await renderAView(entry, { children: 'Book a call', variant: 'outline' });
+  assert.match(secondary, /data-button-face="secondary"/);
+  assert.match(secondary, /--button-secondary-bg,var\(--bg-surface\)/);
 });

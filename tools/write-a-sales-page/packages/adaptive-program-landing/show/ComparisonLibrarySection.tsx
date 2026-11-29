@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Button } from '../../../../ui/show/button/Button';
 import { LANDING_SOLID_HIGHLIGHT_COLOR } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import styles from '../../../../screen-look/show/adaptive-program-landing/ComparisonLibrarySection.module.css';
 import { useProgramLandingData } from './ProgramLandingData';
@@ -33,9 +34,9 @@ export function ComparisonLibrarySection({ showComparison = true }: { showCompar
 
         <div aria-label={copy.selectorAriaLabel} className={styles.librarySelector} role="group">
           {libraryNames.map((library) => (
-            <button
+            <Button
               aria-pressed={selectedLibrary === library}
-              className={styles.librarySelectorButton}
+              variant={selectedLibrary === library ? 'primary' : 'secondary'}
               data-active={selectedLibrary === library ? 'true' : 'false'}
               data-library-selector={library}
               key={library}
@@ -47,7 +48,7 @@ export function ComparisonLibrarySection({ showComparison = true }: { showCompar
               type="button"
             >
               {library}
-            </button>
+            </Button>
           ))}
         </div>
 

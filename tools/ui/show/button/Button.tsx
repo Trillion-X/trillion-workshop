@@ -75,16 +75,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'border-[color:var(--button-primary-border-color,transparent)] border-[length:var(--button-primary-border-width,0px)] font-[number:var(--button-font-weight,600)] bg-[var(--button-primary-bg)] text-[var(--button-primary-text)] hover:bg-[var(--button-primary-bg-hover)] bg-[image:var(--button-sheen)] shadow-[var(--button-highlight),var(--button-shadow)] active:shadow-[var(--button-pressed-highlight)]',
-        secondary: 'border-transparent bg-[var(--glass-bg-subtle)] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]',
+        /** Secondary: the primary's own face (the look's sheen, edge, top light, drop and corner) on a light fill, the look's
+         *  --button-secondary-bg (else its card colour) under --button-secondary-text (else its strongest words). Hovered, the
+         *  look's hover tint lies over the fill, so the face keeps its fill and its depth. One system, two fills. */
+        secondary: 'border-transparent font-[number:var(--button-font-weight,600)] bg-[var(--button-secondary-bg,var(--bg-surface))] text-[var(--button-secondary-text,var(--text-primary))] bg-[image:var(--button-sheen)] hover:bg-[image:linear-gradient(var(--glass-bg-hover),var(--glass-bg-hover)),var(--button-sheen)] shadow-[var(--button-highlight),var(--button-shadow)] active:shadow-[var(--button-pressed-highlight)]',
         ghost: 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]',
         plain: 'border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-transparent hover:text-[var(--text-primary)]',
         chevron: 'border-transparent bg-[var(--glass-bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]',
-        outline: 'border border-[var(--border-primary)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]',
-        /** Quiet: the second choice beside the strong action, the face a site's sign-in page gives "Sign in with a
-         *  passkey": the page's card colour, the look's firmer line and its words, no sheen and no drop. */
-        /** Strong: the look's strongest ink as the fill (a checkout beside softer choices), the page's ground as its words. */
-        strong: 'border-[color:var(--button-strong-border-color,transparent)] border-[length:var(--button-strong-border-width,0px)] bg-[var(--button-strong-bg,var(--text-primary))] bg-[image:var(--button-strong-sheen,none)] text-[var(--button-strong-text,var(--bg-primary))] shadow-[var(--button-strong-shadow,0_0_0_0_transparent)] hover:opacity-90',
-        quiet: 'border border-[var(--border-secondary)] bg-[var(--button-quiet-bg,var(--bg-surface))] text-[var(--button-quiet-text,var(--text-primary))] font-[number:var(--button-font-weight,600)] hover:bg-[var(--glass-bg-hover)]',
         /** Destructive: the look's danger colour in the words and edge on a neutral face, never a fill, so it can never
          *  be mistaken for the strong action, which wears the look's accent (one-look-rules `destructive-is-never-a-fill`). */
         danger: 'border border-status-error/40 bg-transparent text-status-error font-semibold hover:bg-status-error/10',
@@ -177,7 +174,7 @@ const ACTIVE_CLASS = 'bg-[var(--glass-bg-active)] text-[var(--text-primary)] sha
 // The coss kit (../coss/ui/button.tsx, now this Button) named its faces and sizes its own way. Each of its names is a row
 // here pointing at this Button's own face or size, so a part written against either set of words draws the one face.
 const NAMES_FROM_OTHER_KITS = {
-  variant: { default: 'primary', destructive: 'danger', 'destructive-outline': 'danger', link: 'plain' },
+  variant: { default: 'primary', outline: 'secondary', destructive: 'danger', 'destructive-outline': 'danger', link: 'plain' },
   size: { default: 'md', xl: 'lg', 'icon-sm': 'icon', 'icon-lg': 'icon', 'icon-xl': 'icon' },
 } as const;
 

@@ -60,8 +60,6 @@ export type PricingAttempt = { id_field: string; started_field: string; /** The 
 export type PricingCardProps = {
   /** The card draws its own surface (see CARD_FRAME) instead of sitting on the page's card. */
   framed?: boolean;
-  /** The face of the Checkout button: the strong action (default) or the look's strongest ink. */
-  ctaVariant?: 'primary' | 'strong';
   /** The fields the post carries its attempt in (see PricingAttempt); none when the page that receives the post asks for none. */
   attempt?: PricingAttempt;
   /** The amounts a buyer may pay instead of the price shown (see invariant 1). */
@@ -92,16 +90,16 @@ export type PricingCardProps = {
   repeatCta?: boolean;
 };
 
-function Cta({ cta, onCheckout, pending, posts, variant = 'primary' }: Pick<PricingCardProps, 'cta' | 'onCheckout' | 'pending'> & { posts: boolean; variant?: 'primary' | 'strong' }) {
+function Cta({ cta, onCheckout, pending, posts }: Pick<PricingCardProps, 'cta' | 'onCheckout' | 'pending'> & { posts: boolean }) {
   return (
-    <Button variant={variant} size="lg" fullWidth href={cta.href} disabled={pending} type={posts && !cta.href ? 'submit' : undefined} onClick={cta.href || posts ? undefined : onCheckout} data-pricing-cta>
+    <Button variant="primary" size="lg" fullWidth href={cta.href} disabled={pending} type={posts && !cta.href ? 'submit' : undefined} onClick={cta.href || posts ? undefined : onCheckout} data-pricing-cta>
       {cta.label}
     </Button>
   );
 }
 
 export function View(props: PricingCardProps) {
-  const { id, name, price: given, cadence, note, amounts, features = [], cta: ctaGiven, onCheckout, action, hiddenFields: fields, pending, error, footnote, more, attempt, framed, ctaVariant, repeatCta = features.length > 2 } = props;
+  const { id, name, price: given, cadence, note, amounts, features = [], cta: ctaGiven, onCheckout, action, hiddenFields: fields, pending, error, footnote, more, attempt, framed, repeatCta = features.length > 2 } = props;
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<{ cents: number; label: string } | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
@@ -141,13 +139,13 @@ export function View(props: PricingCardProps) {
         {more ? (
           <>
             {more.line ? <Text as="p" style={CARD_LINE} data-pricing-more>{more.line}</Text> : null}
-            <Button type="button" variant="quiet" size="md" className="justify-self-center" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? more.hide ?? more.toggle : more.toggle}</Button>
+            <Button type="button" variant="secondary" size="md" className="justify-self-center" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? more.hide ?? more.toggle : more.toggle}</Button>
             {open ? (
               <Container layout="vertical" gap="sm" width="full" role="group" aria-label={more.legend}>
                 {more.legend ? <Text as="p" weight="medium" color="strong">{more.legend}</Text> : null}
                 <Container layout="horizontal" gap="sm" className="flex-wrap">
                   {more.options.map(option => (
-                    <Button key={option.cents} type="button" variant="outline" size="md" aria-pressed={picked?.cents === option.cents} onClick={() => { setTyped(null); setPicked(option); }}>
+                    <Button key={option.cents} type="button" variant="secondary" size="md" aria-pressed={picked?.cents === option.cents} onClick={() => { setTyped(null); setPicked(option); }}>
                       {`${typed === null && picked?.cents === option.cents ? '✓ ' : ''}${option.label}`}
                     </Button>
                   ))}
@@ -169,7 +167,7 @@ export function View(props: PricingCardProps) {
             ) : null}
           </>
         ) : null}
-        <Cta cta={cta} onCheckout={onCheckout} pending={pending || blocked} posts={posts} variant={ctaVariant} />
+        <Cta cta={cta} onCheckout={onCheckout} pending={pending || blocked} posts={posts} />
       </Text>
       {error ? <Text as="p" role="alert" color="error">{error}</Text> : null}
       {features.length === 0 ? null : (
@@ -182,7 +180,7 @@ export function View(props: PricingCardProps) {
           ))}
         </Text>
       )}
-      {repeatCta ? <Cta cta={cta} onCheckout={onCheckout} pending={pending || blocked} posts={posts} variant={ctaVariant} /> : null}
+      {repeatCta ? <Cta cta={cta} onCheckout={onCheckout} pending={pending || blocked} posts={posts} /> : null}
       {footnote ? <Text as="p" variant="caption" color="muted">{footnote}</Text> : null}
     </>
   );

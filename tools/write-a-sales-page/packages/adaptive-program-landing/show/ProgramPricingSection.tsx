@@ -400,7 +400,7 @@ function OfferCard({ offerId, copy, card, idSuffix, flatSurfaces }: {
                   onClick={() => chooseSuggestedAmount(amountCents)}
                   size="md"
                   type="button"
-                  variant="quiet"
+                  variant="secondary"
                 >
                   {!customEditing && selectedCents === amountCents ? '✓ ' : ''}
                   {formatMoneyCents(amountCents, policy!.currency)}

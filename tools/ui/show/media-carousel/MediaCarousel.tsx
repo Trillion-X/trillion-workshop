@@ -1,12 +1,14 @@
 // bitfield/packages/ui/show/media-carousel/MediaCarousel.tsx
 //
 // Canonical horizontal media carousel. The component owns the scroll rail,
-// keyboard behavior, arrows, pagination dots, opacity edge fade, and the
+// keyboard behavior, arrows (the one Button's secondary face), pagination dots, opacity edge fade, and the
 // shadow-safe padding around each item. Media and optional labels are DATA.
 
 'use client';
 
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from '../button/Button';
 
 export type MediaCarouselItem = {
   id?: string;
@@ -186,19 +188,13 @@ export const MediaCarousel = forwardRef<HTMLDivElement, MediaCarouselProps>(
           .bf-media-carousel__label strong { color: var(--media-carousel-ink); font-size: .9375rem; line-height: 1.45; }
           .bf-media-carousel__label span { color: #64748b; font-size: .9375rem; line-height: 1.5; }
           .bf-media-carousel__controls { align-items: center; display: grid; gap: 14px; grid-template-columns: 38px auto 38px; justify-content: center; }
-          .bf-media-carousel__arrow { align-items: center; background: rgba(255,255,255,.94); border: 1px solid rgba(49,92,73,.25); border-radius: 999px; box-shadow: 0 2px 8px rgba(15,23,42,.05); color: var(--media-carousel-accent); cursor: pointer; display: inline-flex; height: 38px; justify-content: center; padding: 0; transition: background 160ms ease,border-color 160ms ease,box-shadow 160ms ease,opacity 160ms ease,transform 160ms ease; width: 38px; }
-          .bf-media-carousel__arrow::before { border-right: 1.8px solid currentColor; border-top: 1.8px solid currentColor; content: ''; display: block; height: 8px; width: 8px; }
-          .bf-media-carousel__arrow[data-direction="previous"]::before { transform: translateX(2px) rotate(-135deg); }
-          .bf-media-carousel__arrow[data-direction="next"]::before { transform: translateX(-2px) rotate(45deg); }
-          .bf-media-carousel__arrow:hover:not(:disabled) { background: rgba(49,92,73,.08); border-color: var(--media-carousel-accent); box-shadow: 0 3px 12px rgba(49,92,73,.12); transform: translateY(-1px); }
-          .bf-media-carousel__arrow:disabled { background: transparent; box-shadow: none; cursor: default; opacity: .35; }
           .bf-media-carousel__dots { align-items: center; display: flex; gap: 8px; justify-content: center; }
           .bf-media-carousel__dot { background: rgba(15,23,42,.2); border: 0; border-radius: 999px; cursor: pointer; height: 8px; padding: 0; transition: background 160ms ease,transform 160ms ease,width 160ms ease; width: 8px; }
           .bf-media-carousel__dot[data-active="true"] { background: var(--media-carousel-accent); width: 22px; }
-          .bf-media-carousel__arrow:focus-visible,.bf-media-carousel__dot:focus-visible { outline: 2px solid var(--media-carousel-accent); outline-offset: 3px; }
+          .bf-media-carousel__dot:focus-visible { outline: 2px solid var(--media-carousel-accent); outline-offset: 3px; }
           .bf-media-carousel__sr { clip: rect(0 0 0 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
           @media (max-width:760px) { .bf-media-carousel__rail { padding-inline: 26px; scroll-padding-inline: 26px; } .bf-media-carousel__item { flex-basis: min(82vw,340px); } }
-          @media (prefers-reduced-motion:reduce) { .bf-media-carousel__arrow,.bf-media-carousel__dot { transition: none; } }
+          @media (prefers-reduced-motion:reduce) { .bf-media-carousel__dot { transition: none; } }
           @media (forced-colors:active) { .bf-media-carousel__rail { -webkit-mask-image: none!important; mask-image: none!important; } }
         `}</style>
         <div
@@ -238,13 +234,13 @@ export const MediaCarousel = forwardRef<HTMLDivElement, MediaCarouselProps>(
         </div>
         {showControls && items.length > 1 && hasOverflow ? (
           <div className="bf-media-carousel__controls">
-            <button aria-label="Show previous media item" className="bf-media-carousel__arrow" data-direction="previous" disabled={!canMoveBack} onClick={() => scrollToItem(activeIndex - 1)} type="button" />
+            <Button aria-label="Show previous media item" variant="secondary" size="icon" className="h-9 w-9" data-direction="previous" disabled={!canMoveBack} onClick={() => scrollToItem(activeIndex - 1)} type="button"><ChevronLeft aria-hidden="true" /></Button>
             <div aria-label="Choose media item" className="bf-media-carousel__dots" role="group">
               {items.map((item, index) => (
                 <button aria-label={`Show ${item.alt}`} aria-pressed={activeIndex === index} className="bf-media-carousel__dot" data-active={activeIndex === index ? 'true' : 'false'} key={item.id ?? index} onClick={() => scrollToItem(index)} type="button" />
               ))}
             </div>
-            <button aria-label="Show next media item" className="bf-media-carousel__arrow" data-direction="next" disabled={!canMoveForward} onClick={() => scrollToItem(activeIndex + 1)} type="button" />
+            <Button aria-label="Show next media item" variant="secondary" size="icon" className="h-9 w-9" data-direction="next" disabled={!canMoveForward} onClick={() => scrollToItem(activeIndex + 1)} type="button"><ChevronRight aria-hidden="true" /></Button>
           </div>
         ) : null}
         <span aria-live="polite" className="bf-media-carousel__sr">Item {activeIndex + 1} of {items.length}: {items[activeIndex]?.alt}</span>

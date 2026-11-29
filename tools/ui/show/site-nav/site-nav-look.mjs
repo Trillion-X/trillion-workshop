@@ -23,7 +23,10 @@
 //      the two renderers cannot drift.
 //   4. The visible gap between a menu button and its card is 8px. The invisible hover bridge across that gap is no
 //      wider than the card, so page margins beside the card never hold a menu open.
-//   5. The script only flips `aria-expanded` on buttons that name what they open (`aria-controls`);
+//   5. In a page drawn by React every action and the Menu toggle is the one Button (../button/Button.tsx): the call to action
+//      its primary face, every other action and the toggle its secondary face. The `.site-nav__action` and unmarked
+//      `.site-nav__toggle` rules below paint only the server-sent page's plain links, which carry no Button.
+//   6. The script only flips `aria-expanded` on buttons that name what they open (`aria-controls`);
 //      the CSS draws the open state from that attribute, so a page without the script still opens
 //      its menus on hover and focus, and shows the whole nav on a narrow screen.
 
@@ -133,7 +136,8 @@ export const SITE_NAV_CSS = `
 .site-nav__action:hover{color:var(--words-accent, var(--thread))}
 .site-nav__action--primary{padding:var(--site-nav-primary-padding,11px 20px);border:0;border-radius:var(--site-nav-primary-radius,999px);background:var(--ground-accent, var(--thread));color:var(--words-on-accent, var(--on-accent));font-weight:var(--site-nav-primary-weight,600)}
 .site-nav__action--primary:hover{color:var(--words-on-accent, var(--on-accent));background:var(--thread-deep,var(--ground-accent, var(--thread)))}
-.site-nav__toggle{display:none;margin-left:auto;padding:9px 14px;border:1px solid var(--grey-soft);border-radius:999px;background:var(--ground-card, var(--paper-tint));font:inherit;font-size:14px;color:var(--words-primary, var(--ink));cursor:pointer}
+.site-nav__toggle{display:none;margin-left:auto}
+.site-nav__toggle:not([data-button-face]){padding:9px 14px;border:1px solid var(--grey-soft);border-radius:999px;background:var(--ground-card, var(--paper-tint));font:inherit;font-size:14px;color:var(--words-primary, var(--ink));cursor:pointer}
 @keyframes site-nav-in{from{opacity:0;transform:translate3d(0,-6px,0)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.site-nav__menu,.site-nav__chevron{animation:none!important;transition:none}}
 @media (max-width:1400px){

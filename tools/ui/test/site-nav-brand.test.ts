@@ -29,3 +29,14 @@ test('the nav\'s bar and actions read the site\'s tokens, and without them draw 
   const html = await renderAView(entry, { nav: { ...nav, actions: [{ label: 'Log in', href: '/in' }, { label: 'Go', href: '#p', primary: true }] }, icons: {} });
   for (const token of ['--site-nav-bar-bg', '--site-nav-bar-border', '--site-nav-bar-radius', '--site-nav-bar-padding', '--site-nav-padding', '--site-nav-action-border', '--site-nav-action-radius', '--site-nav-action-height', '--site-nav-action-padding', '--site-nav-action-size', '--site-nav-action-weight', '--site-nav-primary-radius', '--site-nav-primary-weight']) assert.ok(html.includes(`var(${token},`), token);
 });
+
+// The nav draws no button face of its own: its actions and its Menu toggle are the one Button, the call to action the
+// primary face and every other action and the toggle the secondary face, so a nav button is never a flat fill, an outline
+// or bare words.
+test('the nav\'s actions and its Menu toggle are the one Button', async () => {
+  const html = await renderAView(entry, { nav: { ...nav, actions: [{ label: 'Log in', href: '/in' }, { label: 'Pricing', href: '#pricing', primary: true }] }, icons: {} });
+  assert.match(html, /<a[^>]*data-button-face="secondary"[^>]*>Log in<\/a>/);
+  assert.match(html, /<a[^>]*data-button-face="primary"[^>]*>Pricing<\/a>/);
+  assert.match(html, /<button[^>]*class="[^"]*site-nav__toggle[^"]*"[^>]*data-button-face="secondary"[^>]*>Menu<\/button>/);
+  assert.doesNotMatch(html.slice(html.indexOf('</style>')), /site-nav__action[ "-]/, "no action draws the nav's own face");
+});

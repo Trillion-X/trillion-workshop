@@ -225,7 +225,7 @@ export function SiteHeader({ brand, brandHref = '/', brandLabel, brandLogoAlt, b
         {brandContent}
         <div className="bitfield-site-header-actions" style={{ alignItems: 'center', display: 'flex', gap: 16, minWidth: 0 }}>
           <span className="bitfield-site-header-direct-links" style={{ alignItems: 'center', display: 'flex', gap: 16 }}>
-            {distinctNavLinks.map((link: SiteHeaderLink) => <Button className="bitfield-site-header-link" href={link.href} key={link.href} size="lg" variant="quiet">{link.label}</Button>)}
+            {distinctNavLinks.map((link: SiteHeaderLink) => <Button className="bitfield-site-header-link" href={link.href} key={link.href} size="lg" variant="secondary">{link.label}</Button>)}
           </span>
           {ctaHref && ctaText ? <Button className="bitfield-site-header-cta" href={ctaHref} size="lg" variant="primary">{ctaText}</Button> : null}
           <Button className="bitfield-site-header-menu-toggle" aria-expanded={menuOpen} aria-label={menuOpen ? 'Close menu' : 'Open menu'} onClick={() => setMenuOpen(!menuOpen)} size="icon" type="button" variant="ghost">

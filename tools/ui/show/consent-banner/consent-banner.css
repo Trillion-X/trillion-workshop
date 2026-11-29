@@ -29,14 +29,29 @@
   gap: 8px;
 }
 
+/* Accept and Decline wear the one Button's secondary face (tools/ui/show/button/Button.tsx), read from the same look names: the
+   light fill under the look's sheen, edge, top light and drop, at its control corner. Both answers wear the same face, so neither
+   is easier to choose. This bar is plain DOM put on the page before any script, so it cannot draw the Button itself. */
 .consent-banner-button {
   font: inherit;
+  font-weight: var(--button-font-weight, 600);
   padding: 8px 14px;
-  border-radius: 11px;
-  border: 1px solid var(--consent-banner-ink, var(--text-primary, #191919));
-  background: transparent;
-  color: var(--consent-banner-ink, var(--text-primary, #191919));
+  border: 0;
+  border-radius: var(--radius-control, 11px);
+  background-color: var(--button-secondary-bg, var(--bg-surface, #ffffff));
+  background-image: var(--button-sheen, linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.1)));
+  box-shadow: var(--button-highlight, inset 0 0 0 1px rgba(0, 0, 0, 0.22)), var(--button-shadow, 0 1px 1px rgba(25, 25, 25, 0.16));
+  color: var(--button-secondary-text, var(--text-primary, #191919));
   cursor: pointer;
+}
+
+.consent-banner-button:hover {
+  background-image: linear-gradient(var(--glass-bg-hover, rgba(0, 0, 0, 0.05)), var(--glass-bg-hover, rgba(0, 0, 0, 0.05))), var(--button-sheen, none);
+}
+
+.consent-banner-button:active {
+  box-shadow: var(--button-pressed-highlight, inset 0 0 0 1px rgba(0, 0, 0, 0.22));
+  transform: scale(var(--button-pressed-scale, 0.98));
 }
 
 .consent-banner-button:focus-visible {

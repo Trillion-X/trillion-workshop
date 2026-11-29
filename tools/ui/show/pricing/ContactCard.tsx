@@ -30,8 +30,8 @@ export type ContactField = { name: string; label: string; type?: 'text' | 'email
 export type ContactCardProps = {
   /** The card draws its own surface (see CARD_FRAME) instead of sitting on the page's card. */
   framed?: boolean;
-  /** The face of the send button: the strong action (default), the quiet outline, or the look's strongest ink. */
-  buttonVariant?: 'primary' | 'quiet' | 'strong';
+  /** The face of the send button: the strong action (default) or the second choice beside it (secondary). */
+  buttonVariant?: 'primary' | 'secondary';
   title: string;
   /** A line under the heading. */
   lead?: string;

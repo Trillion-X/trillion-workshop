@@ -109,9 +109,7 @@ test('a card that names its attempt fields carries them, empty, in its form, and
 });
 
 test('the checkout and the contact button wear the face the row names', async () => {
-  const strong = await renderAView(card, { ...offer, ctaVariant: 'strong' });
-  assert.match(strong, /data-button-face="strong"/);
-  assert.doesNotMatch(await renderAView(card, offer), /data-button-face="strong"/);
-  const sent = await renderAView(contact, { title: 'Book a call', fields: [], button: 'Send', buttonVariant: 'quiet' });
-  assert.match(sent, /data-button-face="quiet"/);
+  assert.match(await renderAView(card, offer), /data-pricing-cta[^>]*data-button-face="primary"|data-button-face="primary"[^>]*data-pricing-cta/);
+  const sent = await renderAView(contact, { title: 'Book a call', fields: [], button: 'Send', buttonVariant: 'secondary' });
+  assert.match(sent, /data-button-face="secondary"/);
 });

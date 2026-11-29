@@ -8,7 +8,7 @@ One top navigation for a whole site, drawn from one nav DATA row, so a page draw
 |---|---|
 | `site-nav-look.mjs` | `siteNavEntries` (the one reading of the nav DATA both renderers draw from), `siteNavItems` (every destination in reading order, what a test compares), `siteNavHover` (the mouse-hover timing and pointer path, the one copy both renderers run), `SITE_NAV_CSS` (the look, theme role tokens only), `SITE_NAV_SCRIPT` (open and close on server-sent pages; carries `siteNavHover`'s source) |
 | `site-nav-look.d.mts` | Types for `site-nav-look.mjs` |
-| `SiteNav.tsx` | The React renderer: same classes, same `data-nav-item` marks, same CSS; the caller gives the brand and may draw the primary action in its own look |
+| `SiteNav.tsx` | The React renderer: same classes, same `data-nav-item` marks, same CSS; the caller gives the brand. Every action and the Menu toggle is the one Button (`../button/Button.tsx`): the call to action its primary face, the others its secondary face |
 
 The server-sent renderer is `headerHtml` in `../document-page/document-page-html.mjs` (only that folder writes tags for server pages).
 
@@ -19,7 +19,7 @@ The server-sent renderer is `headerHtml` in `../document-page/document-page-html
 | nav DATA | `{ label, items: [{ label, href } \| { label, menu: { heading, items: [{ id, name, line, icon, href, preview: { src, alt, width, height } }], footer: { label, line, href } } }], actions: [{ label, href, primary }] }` | An entry with `menu` opens a menu of feature rows with an icon and one plain line; rows with a `preview` also show a picture beside the list; `footer` is the menu's closing link (e.g. all new features). `primary: true` marks the call to action. |
 | `siteNavEntries(nav)` | nav -> `{ label, items, actions }` | Drops rows missing a name or address; gives each menu its element id |
 | `siteNavItems(nav)` | nav -> `[{ label, href }]` | Menu button (href `null`), its features, its footer, links, actions, in reading order |
-| `SiteNav` | `{ nav, icons: { name: [[shape, attributes]] }, brand?, brand_image?: { src, alt, width, height }, renderPrimary?, toggleLabel? }` | React navbar; `brand_image` is the brand as plain data, so a page row (JSON only) can give it |
+| `SiteNav` | `{ nav, icons: { name: [[shape, attributes]] }, brand?, brand_image?: { src, alt, width, height }, toggleLabel?, foldBelow? }` | React navbar; `brand_image` is the brand as plain data, so a page row (JSON only) can give it |
 | `siteNavHover(item, api, delays?)` | element, `{ isOpen, isSoft, show, hide }` -> `{ cancel, destroy }` | Mouse hover for one menu item: opens softly after 120 ms of rest, closes a softly opened menu 180 ms after the pointer leaves, and keeps waiting while the pointer is inside the triangle from where it left to the card's top edge. Whole in itself, so the script can carry its source. |
 | `SITE_NAV_CSS` / `SITE_NAV_SCRIPT` | strings | The shared look; the server page's open-and-close script |
 
@@ -30,6 +30,7 @@ A text brand marked `data-brand-text="wordmark"` uses the shared display font at
 ## Invariants
 
 - No item kinds in code: a new link, feature, preview or action is a DATA row.
+- No button face of its own in React: an action or the Menu toggle is the one Button, painted by the worn look. The `.site-nav__action` rules and the unmarked `.site-nav__toggle` rule paint only the server-sent page's plain links (`../document-page`), which run no React.
 - Every colour is a theme role token (`--ink`, `--thread`, `--grey-strong`, `--grey-soft`, `--surface-base`, `--paper-tint`, `--on-accent`, `--focus-ring`).
 - Open state lives only in `aria-expanded` on a button that names what it opens; without the script a server page still opens menus on hover and focus and shows the whole nav on a narrow screen.
 - A link to a section of a page (`/#pricing`) glides there: on the same page the click scrolls smoothly instead of jumping, and arriving from another page the scroll follows the section while the page above it finishes drawing, stopping the moment the person scrolls, presses a key or touches the page (`useSectionLinks` in `SiteNav.tsx`). Reduced motion jumps instead of gliding. Each link and action underlines in the thread colour on hover and keyboard focus.

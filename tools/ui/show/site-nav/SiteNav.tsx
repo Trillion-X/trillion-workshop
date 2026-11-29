@@ -2,7 +2,8 @@
 // The site's top navigation for a page drawn in React. It reads the nav DATA through the same
 // `siteNavEntries` the server-sent pages use (`../document-page/document-page-html.mjs`), writes the
 // same classes and `data-nav-item` marks, and wears the same `SITE_NAV_CSS`, so a landing page and an
-// article page show one navbar. Only the brand and the look of the call to action are the caller's.
+// article page show one navbar. Only the brand is the caller's: every action and the Menu toggle is the one Button
+// (`../button/Button.tsx`), the call to action its primary face and the others its secondary face.
 //
 // Behaviour matches the server-sent pages: a menu opens on mouse hover (after a short wait, so a pointer passing
 // over does not open it; it closes after a short wait, and stays while the pointer heads for the card along a
@@ -16,6 +17,7 @@
 // in place while pictures and later sections still settle, until the reader scrolls themself (`useSectionLinks`).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from '../button/Button';
 import { SITE_NAV_CSS, siteNavEntries, siteNavHover } from './site-nav-look.mjs';
 
 // A shape row as JSON gives it ([element, attributes]); IconShapes draws only rows that really have that form.
@@ -32,8 +34,6 @@ export interface SiteNavProps {
   readonly brand?: ReactNode;
   /** The brand mark as plain data (a page row can only give JSON): drawn at its own width and height, linking home. */
   readonly brand_image?: { readonly src: string; readonly alt: string; readonly width: number; readonly height: number };
-  /** Draws the primary action in the page's own look; the plain filled link when left out. */
-  readonly renderPrimary?: (action: { label: string; href: string }) => ReactNode;
   readonly toggleLabel?: string;
   /** The width (px) under which the nav folds behind the Menu button: 1400 when left out, as every server-sent page folds. A
    *  page whose nav is short (a few links and two actions) names a smaller width so they stay on the bar. */
@@ -226,7 +226,7 @@ function useSectionLinks() {
   }, []);
 }
 
-export function SiteNav({ nav, icons, brand, brand_image, renderPrimary, toggleLabel = 'Menu', foldBelow }: SiteNavProps) {
+export function SiteNav({ nav, icons, brand, brand_image, toggleLabel = 'Menu', foldBelow }: SiteNavProps) {
   const fold = Number.isInteger(foldBelow) && (foldBelow as number) > 0 ? (foldBelow as number) : 1400;
   const entries = siteNavEntries(nav) as { label: string; items: ({ label: string; href: string } | MenuEntry)[]; actions: { label: string; href: string; primary: boolean }[] };
   const rootRef = useRef<HTMLElement>(null);
@@ -255,9 +255,9 @@ export function SiteNav({ nav, icons, brand, brand_image, renderPrimary, toggleL
         </a>
         {hasPanel ? (
           <>
-            <button className="site-nav__toggle" type="button" aria-expanded={panelOpen} aria-controls="site-nav-panel" onClick={() => setPanelOpen((value) => !value)}>
+            <Button className="site-nav__toggle" variant="secondary" type="button" aria-expanded={panelOpen} aria-controls="site-nav-panel" onClick={() => setPanelOpen((value) => !value)}>
               {toggleLabel}
-            </button>
+            </Button>
             <nav className="site-nav__panel" id="site-nav-panel" aria-label={entries.label}>
               <ul className="site-nav__list">
                 {entries.items.map((entry) => ('menu' in entry ? (
@@ -279,11 +279,9 @@ export function SiteNav({ nav, icons, brand, brand_image, renderPrimary, toggleL
               </ul>
               {entries.actions.length ? (
                 <div className="site-nav__actions">
-                  {entries.actions.map((action) => (action.primary && renderPrimary ? (
-                    <span className="site-nav__action-slot" key={action.href} data-nav-item={action.href}>{renderPrimary(action)}</span>
-                  ) : (
-                    <a key={action.href} className={`site-nav__action${action.primary ? ' site-nav__action--primary' : ''}`} href={action.href} data-nav-item={action.href}>{action.label}</a>
-                  )))}
+                  {entries.actions.map((action) => (
+                    <Button key={action.href} variant={action.primary ? 'primary' : 'secondary'} href={action.href} data-nav-item={action.href}>{action.label}</Button>
+                  ))}
                 </div>
               ) : null}
             </nav>

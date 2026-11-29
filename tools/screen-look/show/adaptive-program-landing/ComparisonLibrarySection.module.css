@@ -126,30 +126,6 @@
   gap: 8px;
 }
 
-.librarySelectorButton {
-  appearance: none;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  border-radius: 999px;
-  color: var(--swing-ink);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
-  padding: 9px 13px;
-}
-
-.librarySelectorButton[data-active='true'] {
-  background: var(--swing-accent);
-  border-color: var(--swing-accent);
-  color: #fff;
-}
-
-.librarySelectorButton:focus-visible {
-  outline: 3px solid rgba(49, 92, 73, 0.3);
-  outline-offset: 2px;
-}
-
 .browserToolbar {
   align-items: center;
   background: rgba(246, 247, 246, 0.96);
