@@ -1,0 +1,654 @@
+{
+  "about": "workflow:review-a-launch-video-against-its-checks: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:01.952Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:review-a-launch-video-against-its-checks",
+        "label": "Check a launch video against its written checks",
+        "job": "Writes what happens in a video second by second, judges it against the person's written checks and proposes one fix per failed check. For a person who is about to publish a video.",
+        "produces": "A timed account of the video, a status with second and evidence for each check, one fix per failed check, and the person's choice of which fixes to make.",
+        "source": {
+          "from": "the person's old kept store, table workflow_step recipe record:workflow-recipe:review-a-launch-video-against-its-checksstep check-the-video, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "watch-the-video",
+              "kind": "always",
+              "to": "check-the-video"
+            },
+            {
+              "from": "check-the-video",
+              "kind": "always",
+              "to": "write-the-fixes"
+            },
+            {
+              "from": "write-the-fixes",
+              "kind": "always",
+              "to": "show-the-person"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:review-a-launch-video-against-its-checksstep watch-the-video"
+                  ],
+                  "checks": [],
+                  "do": "Put the video into words with a second for every item: watch the picture itself, and for a video file use a video-understanding model. Write the length in seconds, who appears and when (and whether the founder is shown and named), the music (original, generated or stock), the text on screen with the seconds it is shown, the first second the product is on screen, the first bold statement of why the viewer should care and who should care, any credentials said or shown, and the camera quality and color grading.",
+                  "done_when": "The length is given and every item is written with a second, or says it is not in the video.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Product first on screen at 31 s; founder appears 0 to 4 s and 40 to 52 s; music is stock; the claim (for heads of sales) comes at 22 s'. Fails: 'Looks fine'.",
+                  "if_missing": "If the video cannot be read, stop and say which address or file failed; do not judge from the title.",
+                  "part_of": [
+                    "workflow:review-a-launch-video-against-its-checks"
+                  ],
+                  "step_id": "watch-the-video",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Watch the video and write down what happens when",
+                  "when": "The person names a launch video.",
+                  "why": "A check can only be judged against what the video really shows and says, with its time."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put the video into words with a second for every item: watch the picture itself, and for a video file use a video-understanding model. Write the length in seconds, who appears and when (and whether the founder is shown and named), the music (original, generated or stock), the text on screen with the seconds it is shown, the first second the product is on screen, the first bold statement of why the viewer should care and who should care, any credentials said or shown, and the camera quality and color grading.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "watch-the-video",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:review-a-launch-video-against-its-checksstep check-the-video"
+                  ],
+                  "checks": [],
+                  "do": "Judge what was written down against each check, giving the check, passed or failed, the second it concerns and the evidence. Use the person's own written list. When the person holds none, start from these checks and add any the person names: the founder is on camera and named; the music is not stock and not cookie-cutter; each text line is on screen long enough to read; a bold line early says who should care and why; the maker's credentials are said or shown; the product is on screen within the first few seconds (few viewers reach 35 seconds, so a product first shown at 30 seconds fails); the problem is set up well before the solution; camera quality and color grading are good, and shots, grading or scoring borrowed from film raise it; the first second makes a viewer stop. Pass no check without evidence.",
+                  "done_when": "Every check has a status, a second and evidence, and every check the person added has its own entry.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'product early: failed at 31 s, product first on screen at 31 s, limit 5 s'. Fails: 'product early: ok' with no second.",
+                  "if_missing": "If a check cannot be judged from what was written down, mark it not judged and say what is missing.",
+                  "part_of": [
+                    "workflow:review-a-launch-video-against-its-checks"
+                  ],
+                  "step_id": "check-the-video",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the video against the written checks",
+                  "when": "The video is written down.",
+                  "why": "One written list makes two reviews of the same video agree."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Judge what was written down against each check, giving the check, passed or failed, the second it concerns and the evidence. Use the person's own written list. When the person holds none, start from these checks and add any the person names: the founder is on camera and named; the music is not stock and not cookie-cutter; each text line is on screen long enough to read; a bold line early says who should care and why; the maker's credentials are said or shown; the product is on screen within the first few seconds (few viewers reach 35 seconds, so a product first shown at 30 seconds fails); the problem is set up well before the solution; camera quality and color grading are good, and shots, grading or scoring borrowed from film raise it; the first second makes a viewer stop. Pass no check without evidence.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-video",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:review-a-launch-video-against-its-checksstep write-the-fixes"
+                  ],
+                  "checks": [],
+                  "do": "For each check that failed or was not judged, write one fix: what to change, at which second, and whether it is an edit of the video as it is or a new shot (for example: add the founder on camera for the first 5 seconds; replace the stock track; hold each text line 1 second longer; move the product shot before second 5; open with one bold line on who should care and why). Order the fixes by how much each one changes whether a viewer stays.",
+                  "done_when": "Every failed or not-judged check has exactly one fix with a second and a kind, and no passed check has a fix.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'product early: move the product shot from 31 s to before 5 s (edit)'. Fails: 'make the video better'.",
+                  "if_missing": "If every check passed, hand back an empty list of fixes and say so.",
+                  "part_of": [
+                    "workflow:review-a-launch-video-against-its-checks"
+                  ],
+                  "step_id": "write-the-fixes",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write one fix for each failed check",
+                  "when": "The checks are judged.",
+                  "why": "A failed check with no fix leaves the person to work out the next step alone."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each check that failed or was not judged, write one fix: what to change, at which second, and whether it is an edit of the video as it is or a new shot (for example: add the founder on camera for the first 5 seconds; replace the stock track; hold each text line 1 second longer; move the product shot before second 5; open with one bold line on who should care and why). Order the fixes by how much each one changes whether a viewer stays.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-fixes",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:review-a-launch-video-against-its-checksstep show-the-person"
+                  ],
+                  "checks": [],
+                  "do": "Show the person, where they are working, each check with its status, second and evidence, then each fix in order. Ask which of these fixes they want made, and wait for the answer. Write what the person chose and what they left out, and say which fix matters most. Make no edit, post nothing and send nothing: the person decides, and any edit is separate work.",
+                  "done_when": "The person's answer is written, each fix is marked chosen or left out, and nothing was posted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Chosen: product early, bold statement. Left out: music (the person owns the track)'. Fails: all fixes marked chosen with no answer from the person.",
+                  "if_missing": "If the person does not answer, mark every fix as waiting and say so.",
+                  "part_of": [
+                    "workflow:review-a-launch-video-against-its-checks"
+                  ],
+                  "step_id": "show-the-person",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show the person the result and take their choice",
+                  "when": "The fixes are written.",
+                  "why": "The person owns their launch video and what it says; the AI only reads and checks it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Show the person, where they are working, each check with its status, second and evidence, then each fix in order. Ask which of these fixes they want made, and wait for the answer. Write what the person chose and what they left out, and say which fix matters most. Make no edit, post nothing and send nothing: the person decides, and any edit is separate work.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "show-the-person",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "video-edit-request",
+                        "launch-announcement"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to check a launch video against its written checks",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-check-a-launch-video-against-its-written-checks",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:review-a-launch-video-against-its-checks",
+                  "condition": "a part asks to check a launch video against its written checks"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "watch-the-video"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,796 @@
+{
+  "about": "workflow:train-a-sales-team-with-a-script-and-daily-practice: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:32.310Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:train-a-sales-team-with-a-script-and-daily-practice",
+        "label": "Train a sales team with a script and daily practice",
+        "job": "Writes the sales conversation as parts, has each person memorize it until it sounds natural, practices one part a day with feedback, and moves to live practice. For an owner who needs others to sell.",
+        "produces": "A scripted conversation in parts, a memorized and natural delivery, daily practice records, and a live run with feedback.",
+        "source": {
+          "from": "Alex Hormozi's method, from 96 videos (176, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "write-the-script-in-parts",
+              "kind": "always",
+              "to": "memorize-until-natural"
+            },
+            {
+              "from": "memorize-until-natural",
+              "kind": "always",
+              "to": "practice-one-part-daily"
+            },
+            {
+              "from": "practice-one-part-daily",
+              "kind": "always",
+              "to": "ride-along-and-correct"
+            },
+            {
+              "from": "ride-along-and-correct",
+              "kind": "always",
+              "to": "record-and-name-what-matters"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 96 videos (176 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%script%' or lower(statement) like '%roleplay%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=BYpTRiRqS1Y https://www.youtube.com/watch?v=sGakuNs9mT4 https://www.youtube.com/watch?v=wWNSkQKqie8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=mOEkXLyxQCc"
+                  ],
+                  "checks": [],
+                  "do": "Write the sales conversation in parts: the opening, finding out the problem, the offer, answers to objections, and returning to the offer. If the owner is the expert, design the script so a new person finds the problem and hands off to the expert instead of acting as the expert.",
+                  "done_when": "A script with each part written and the handoff to an expert if there is one.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Five parts, opening to second ask.",
+                  "handoff": "work",
+                  "if_missing": "If the owner sells by feel, record three real calls and write from them.",
+                  "part_of": [
+                    "workflow:train-a-sales-team-with-a-script-and-daily-practice"
+                  ],
+                  "step_id": "write-the-script-in-parts",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the conversation as parts",
+                  "when": "Someone other than the owner must sell.",
+                  "why": "Alex Hormozi's method, from 96 videos: A script lets many people say what works."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the sales conversation in parts: the opening, finding out the problem, the offer, answers to objections, and returning to the offer. If the owner is the expert, design the script so a new person finds the problem and hands off to the expert instead of acting as the expert.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-script-in-parts",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 96 videos (176 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%script%' or lower(statement) like '%roleplay%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=BYpTRiRqS1Y https://www.youtube.com/watch?v=sGakuNs9mT4 https://www.youtube.com/watch?v=wWNSkQKqie8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=mOEkXLyxQCc"
+                  ],
+                  "checks": [],
+                  "do": "Read the script aloud repeatedly while crossing out words step by step until it can be said from memory in the person's own voice.",
+                  "done_when": "Each person says it from memory without sounding like reading.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Rep says it with no notes, 2 minutes.",
+                  "if_missing": "If it sounds stiff, shorten the lines.",
+                  "part_of": [
+                    "workflow:train-a-sales-team-with-a-script-and-daily-practice"
+                  ],
+                  "step_id": "memorize-until-natural",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Memorize it until it sounds natural",
+                  "when": "The script is written.",
+                  "why": "Alex Hormozi's method, from 96 videos: Sounding natural keeps trust."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the script aloud repeatedly while crossing out words step by step until it can be said from memory in the person's own voice.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "memorize-until-natural",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 96 videos (176 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%script%' or lower(statement) like '%roleplay%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=BYpTRiRqS1Y https://www.youtube.com/watch?v=sGakuNs9mT4 https://www.youtube.com/watch?v=wWNSkQKqie8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=mOEkXLyxQCc"
+                  ],
+                  "checks": [],
+                  "do": "Run a short daily role play. Rotate the focus to the hardest part. Give feedback on the spot. Use realistic conditions, such as a door to knock on for door-to-door.",
+                  "done_when": "A daily practice with the focus part named and feedback recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Monday: objections; two fixes noted.",
+                  "if_missing": "If time is short, practice only the focus part.",
+                  "part_of": [
+                    "workflow:train-a-sales-team-with-a-script-and-daily-practice"
+                  ],
+                  "step_id": "practice-one-part-daily",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Practice daily with one part in focus",
+                  "when": "The script is memorized.",
+                  "why": "Alex Hormozi's method, from 96 videos: Frequent practice under pressure makes the script work live."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run a short daily role play. Rotate the focus to the hardest part. Give feedback on the spot. Use realistic conditions, such as a door to knock on for door-to-door.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "practice-one-part-daily",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 96 videos (176 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%script%' or lower(statement) like '%roleplay%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=BYpTRiRqS1Y https://www.youtube.com/watch?v=sGakuNs9mT4 https://www.youtube.com/watch?v=wWNSkQKqie8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=mOEkXLyxQCc"
+                  ],
+                  "checks": [],
+                  "do": "Go with the person on first real conversations and give real-time feedback. Repeat until no correction is needed.",
+                  "done_when": "One live conversation without correction.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Third ride-along: no corrections.",
+                  "if_missing": "If a part fails, return to practice on that part.",
+                  "part_of": [
+                    "workflow:train-a-sales-team-with-a-script-and-daily-practice"
+                  ],
+                  "step_id": "ride-along-and-correct",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Watch the first live conversations and correct",
+                  "when": "Practice is done.",
+                  "why": "Alex Hormozi's method, from 96 videos: Real conversations show what practice cannot."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Go with the person on first real conversations and give real-time feedback. Repeat until no correction is needed.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ride-along-and-correct",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 96 videos (176 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%script%' or lower(statement) like '%roleplay%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=BYpTRiRqS1Y https://www.youtube.com/watch?v=sGakuNs9mT4 https://www.youtube.com/watch?v=wWNSkQKqie8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=mOEkXLyxQCc"
+                  ],
+                  "checks": [],
+                  "do": "Keep the script and practice results wherever the person keeps this pursuit, in that place's own way, and say which part to practice next.",
+                  "done_when": "Script and notes are saved with the weakest part named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Saved; weakest: second ask.",
+                  "handoff": "work",
+                  "if_missing": "If not saved, hand back the notes.",
+                  "part_of": [
+                    "workflow:train-a-sales-team-with-a-script-and-daily-practice"
+                  ],
+                  "step_id": "record-and-name-what-matters",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record and name what matters most next",
+                  "when": "A live run is done.",
+                  "why": "Alex Hormozi's method, from 96 videos: The script improves with each run."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the script and practice results wherever the person keeps this pursuit, in that place's own way, and say which part to practice next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-and-name-what-matters",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "team-must-sell",
+                        "training-need"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to train a sales team with a script and daily practice",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-train-a-sales-team-with-a-script-and-daily-practice",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:train-a-sales-team-with-a-script-and-daily-practice",
+                  "condition": "a part asks to train a sales team with a script and daily practice"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "write-the-script-in-parts"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

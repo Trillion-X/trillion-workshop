@@ -1,0 +1,934 @@
+{
+  "about": "workflow:move-a-computers-pinned-code-to-the-newest-released-commit: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.730Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:move-a-computers-pinned-code-to-the-newest-released-commit",
+        "label": "Move a computer's pinned code to the newest released commit",
+        "job": "Move each commit a computer's row pins to the newest commit on its repository's main line, through the row and its apply, with the health page watched during the apply and nothing left different afterwards.",
+        "produces": "Each pin's old and new commit or what it waits for, the health readings during the apply, and the read-back showing no differences.",
+        "source": {
+          "from": "The roadmap's deploy item (move a computer's pins to current main: read the newest commit, write the pins, apply, read back no differences), Nov 18 2026; and the lesson that a pin is only ever the newest commit of the shared main line, never one person's own unmerged commit, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-what-the-computer-pins",
+              "kind": "always",
+              "to": "say-what-moving-would-change"
+            },
+            {
+              "from": "say-what-moving-would-change",
+              "kind": "always",
+              "to": "take-the-write-turn"
+            },
+            {
+              "from": "take-the-write-turn",
+              "kind": "always",
+              "to": "write-the-pins-and-apply"
+            },
+            {
+              "from": "write-the-pins-and-apply",
+              "kind": "always",
+              "to": "read-back-no-differences"
+            },
+            {
+              "from": "read-back-no-differences",
+              "kind": "always",
+              "to": "record-what-moved"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's deploy item (move a computer's pins to current main: read the newest commit, write the pins, apply, read back no differences), Nov 18 2026; and the lesson that a pin is only ever the newest commit of the shared main line, never one person's own unmerged commit"
+                  ],
+                  "checks": [],
+                  "do": "Read the computer's own row wherever the person keeps it. List every pinned commit in it: each unit's source commit, each copied folder's commit, and the repository each comes from. For each, read that repository's newest commit on its shared main line, fetched now.",
+                  "done_when": "Each pin is listed with its repository, its pinned commit and the newest commit on main.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'engine unit: pinned 9f2c1aa, main 4be77d0, 31 commits newer; sign-in unit: pinned = main'. Fails: a pin read from a local copy that was not fetched, or a commit from a side branch.",
+                  "if_missing": "When a step needs what only the person holds (the computer's write turn, a credential, approval of a price), put it in open with exactly what is needed and stop before writing anything.",
+                  "part_of": [
+                    "workflow:move-a-computers-pinned-code-to-the-newest-released-commit"
+                  ],
+                  "step_id": "read-what-the-computer-pins",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what the computer pins",
+                  "when": "When the run starts.",
+                  "why": "A pin moved to a commit that is not on main runs code nobody else has."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the computer's own row wherever the person keeps it. List every pinned commit in it: each unit's source commit, each copied folder's commit, and the repository each comes from. For each, read that repository's newest commit on its shared main line, fetched now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-what-the-computer-pins",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's deploy item (move a computer's pins to current main: read the newest commit, write the pins, apply, read back no differences), Nov 18 2026; and the lesson that a pin is only ever the newest commit of the shared main line, never one person's own unmerged commit"
+                  ],
+                  "checks": [],
+                  "do": "For each pin that is behind, list what the newer commits change for this computer: the files of that unit's program, its settings or its data shape, and any commit that says it needs a step first (a data change, a new credential, a new setting). A pin with a step first waits until that step is done.",
+                  "done_when": "Each behind pin has its changes listed and is marked ready or waiting, with what it waits for.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'engine: 31 commits, 2 change stored data shape: waits for the backup to be read back first'. Fails: 'update everything'.",
+                  "if_missing": "When a step needs what only the person holds (the computer's write turn, a credential, approval of a price), put it in open with exactly what is needed and stop before writing anything.",
+                  "part_of": [
+                    "workflow:move-a-computers-pinned-code-to-the-newest-released-commit"
+                  ],
+                  "step_id": "say-what-moving-would-change",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say what moving each pin would change",
+                  "when": "After 'Read what the computer pins'.",
+                  "why": "A blind move can need a step nobody took."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each pin that is behind, list what the newer commits change for this computer: the files of that unit's program, its settings or its data shape, and any commit that says it needs a step first (a data change, a new credential, a new setting). A pin with a step first waits until that step is done.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "say-what-moving-would-change",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's deploy item (move a computer's pins to current main: read the newest commit, write the pins, apply, read back no differences), Nov 18 2026; and the lesson that a pin is only ever the newest commit of the shared main line, never one person's own unmerged commit"
+                  ],
+                  "checks": [],
+                  "do": "Take the computer's write turn from whoever holds it, the way the person's team hands it over, before writing the row. Never write a computer's row while someone else holds its turn.",
+                  "done_when": "The turn is held, with who handed it over and when.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'turn taken at 6:20 PM from the session that held it, handed over in writing'. Fails: writing while another session is mid-deploy.",
+                  "if_missing": "When a step needs what only the person holds (the computer's write turn, a credential, approval of a price), put it in open with exactly what is needed and stop before writing anything.",
+                  "part_of": [
+                    "workflow:move-a-computers-pinned-code-to-the-newest-released-commit"
+                  ],
+                  "step_id": "take-the-write-turn",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Take the computer's write turn",
+                  "when": "After 'Say what moving each pin would change'.",
+                  "why": "Two writers on one computer undo each other."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Take the computer's write turn from whoever holds it, the way the person's team hands it over, before writing the row. Never write a computer's row while someone else holds its turn.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "take-the-write-turn",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's deploy item (move a computer's pins to current main: read the newest commit, write the pins, apply, read back no differences), Nov 18 2026; and the lesson that a pin is only ever the newest commit of the shared main line, never one person's own unmerged commit"
+                  ],
+                  "checks": [],
+                  "do": "Write each ready pin's newest main commit into the computer's row, keep the row, and apply it with the tool that makes a computer run what its row says. While it applies, ask the computer's health page every fraction of a second and keep every answer, so a gap in service is seen and measured.",
+                  "done_when": "The row is written and kept, the apply finished, and the health answers during it are kept.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'applied in 94 s; 1,880 health answers, all 200; longest gap 0 ms'. Fails: an apply with no health readings, or the computer changed by hand.",
+                  "if_missing": "When a step needs what only the person holds (the computer's write turn, a credential, approval of a price), put it in open with exactly what is needed and stop before writing anything.",
+                  "part_of": [
+                    "workflow:move-a-computers-pinned-code-to-the-newest-released-commit"
+                  ],
+                  "step_id": "write-the-pins-and-apply",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the pins and apply the row",
+                  "when": "After 'Take the computer's write turn'.",
+                  "why": "What runs is rendered from the row; a change by hand is lost at the next apply."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write each ready pin's newest main commit into the computer's row, keep the row, and apply it with the tool that makes a computer run what its row says. While it applies, ask the computer's health page every fraction of a second and keep every answer, so a gap in service is seen and measured.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-pins-and-apply",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's deploy item (move a computer's pins to current main: read the newest commit, write the pins, apply, read back no differences), Nov 18 2026; and the lesson that a pin is only ever the newest commit of the shared main line, never one person's own unmerged commit"
+                  ],
+                  "checks": [],
+                  "do": "Ask the computer what it runs that the row does not render, and read each moved unit's reported commit. Both must match: no differences, and every moved unit reports the commit just written. Then give the write turn back.",
+                  "done_when": "Differences are none, each moved unit reports its new commit, and the turn is handed back.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'differences []; engine reports 4be77d0; turn handed back at 6:24 PM'. Fails: 'applied' without a read-back.",
+                  "if_missing": "When a step needs what only the person holds (the computer's write turn, a credential, approval of a price), put it in open with exactly what is needed and stop before writing anything.",
+                  "part_of": [
+                    "workflow:move-a-computers-pinned-code-to-the-newest-released-commit"
+                  ],
+                  "step_id": "read-back-no-differences",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read back that nothing differs",
+                  "when": "After 'Write the pins and apply the row'.",
+                  "why": "An apply that did not take looks like one that did."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask the computer what it runs that the row does not render, and read each moved unit's reported commit. Both must match: no differences, and every moved unit reports the commit just written. Then give the write turn back.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-back-no-differences",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's deploy item (move a computer's pins to current main: read the newest commit, write the pins, apply, read back no differences), Nov 18 2026; and the lesson that a pin is only ever the newest commit of the shared main line, never one person's own unmerged commit"
+                  ],
+                  "checks": [],
+                  "do": "Keep each pin's old and new commit, the waiting pins with what they wait for, and the health readings, wherever the person keeps this computer's rows, in that store's own way. Say which waiting pin matters most now. Stop there.",
+                  "done_when": "Every pin's move or wait is kept with its time.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'moved 2 of 3; the engine waits for the backup read-back'. Fails: a move nobody can find later.",
+                  "if_missing": "When a step needs what only the person holds (the computer's write turn, a credential, approval of a price), put it in open with exactly what is needed and stop before writing anything.",
+                  "part_of": [
+                    "workflow:move-a-computers-pinned-code-to-the-newest-released-commit"
+                  ],
+                  "step_id": "record-what-moved",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what moved and what matters most",
+                  "when": "After every other step, or when the person stops this run.",
+                  "why": "The next move starts from what this one did."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep each pin's old and new commit, the waiting pins with what they wait for, and the health readings, wherever the person keeps this computer's rows, in that store's own way. Say which waiting pin matters most now. Stop there.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-moved",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "deploy-request",
+                        "week-ended"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to move a computer's pinned code to the newest released commit",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-move-a-computer-s-pinned-code-to-the-newest-released-commit",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:move-a-computers-pinned-code-to-the-newest-released-commit",
+                  "condition": "a part asks to move a computer's pinned code to the newest released commit"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-what-the-computer-pins"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

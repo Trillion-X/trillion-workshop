@@ -56,9 +56,9 @@
    },
    "workflow": "workflow:keep-pages-cited-by-answer-engines",
    "step": "plan-cells",
-   "given": "Read from the plan-cells step in tools/workflows/recipes/workflows.json: one cell for every page, question and engine, with cell_id the JSON text of [page_url, question, engine].",
+   "given": "Read from the plan-cells step in its workflow_recipes row: one cell for every page, question and engine, with cell_id the JSON text of [page_url, question, engine].",
    "hands_back": "{\"cells\": [{\"cell_id\": \"[\\\"https://bakery.example.com/pricing\\\",\\\"How much does bakery order software cost?\\\",\\\"https://chat.example.com/?q=\\\"]\", \"page_url\": \"https://bakery.example.com/pricing\", \"question\": \"How much does bakery order software cost?\", \"engine\": \"https://chat.example.com/?q=\"}, {\"cell_id\": \"[\\\"https://bakery.example.com/pricing\\\",\\\"Is there a free plan for bakery order software?\\\",\\\"https://chat.example.com/?q=\\\"]\", \"page_url\": \"https://bakery.example.com/pricing\", \"question\": \"Is there a free plan for bakery order software?\", \"engine\": \"https://chat.example.com/?q=\"}]}"
   }
  ],
- "drafted_from": "tools/workflows/recipes/workflows.json row of workflow:keep-pages-cited-by-answer-engines (input schema, steps and submit shapes)"
+ "drafted_from": "its workflow_recipes row row of workflow:keep-pages-cited-by-answer-engines (input schema, steps and submit shapes)"
 }

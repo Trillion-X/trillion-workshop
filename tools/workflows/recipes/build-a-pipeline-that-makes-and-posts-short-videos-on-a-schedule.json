@@ -1,0 +1,551 @@
+{
+  "about": "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule",
+        "label": "Build a pipeline that makes and posts short videos on a schedule",
+        "job": "Helps a creator automate short video making. It works through a list of ideas, has an agent write prompts, makes the media, renders one video, posts it, and writes the result back.",
+        "produces": "A list of ideas with status, rendered videos posted to each place, a schedule with a cost per run and per day, and a note ranking ideas by results with one prompt change.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to build a pipeline that makes and posts short videos on a schedule",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "video-request",
+                        "process-complaint",
+                        "social-growth"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U\"]; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "pick-a-proven-format-and-a-list-of-ideas-to-work-through",
+            "title": "Pick a proven format and a list of ideas to work through",
+            "do": "Find short videos that already got large audiences in the format you want and write what they have in common. Keep a list of ideas, one per row, each with a status that says whether it is still to do. The pipeline takes one to-do row at a time so it never repeats and you can fill the list with weeks of ideas.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A person wants short videos made and posted without making each by hand.",
+            "done_when": "A list holds at least 10 ideas with a status, and a written note says what the reference videos share.",
+            "if_missing": "If the reference videos share nothing you can name, pick a different format.",
+            "why": "Nate Herk's method for a scheduled short-video pipeline, taught in 9 videos. The steps after this one rest on it, so it is checked before moving on: a list holds at least 10 ideas with a status, and a written note says what the reference videos share.",
+            "good_answer": "Passes: 12 rows of brand groups with status 'to do'; the note says the reference videos show tiny cinematic worlds in one continuous take. Fails: 'make viral videos'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U"
+            ],
+            "part_of": [
+              "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule"
+            ]
+          },
+          {
+            "id": "have-an-agent-turn-one-idea-into-prompts-for-each-part",
+            "title": "Have an agent turn one idea into prompts for each part",
+            "do": "For the picked idea, ask an agent to write a detailed prompt for each part of the video: the picture, the motion and the sound. Require a structured answer with one field per part so later steps read them reliably. To keep content fresh, give the agent the most recent past ideas and tell it to choose one not used.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A to-do idea has been picked.",
+            "done_when": "The agent's answer has one field for each part, and it does not repeat any of the recent ideas.",
+            "if_missing": "If answers come back unstructured, require a fixed output format.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: the agent's answer has one field for each part, and it does not repeat any of the recent ideas.",
+            "good_answer": "Passes: three fields filled and the idea differs from the last seven. Fails: one long paragraph.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U"
+            ],
+            "part_of": [
+              "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule"
+            ]
+          },
+          {
+            "id": "make-the-pictures-motion-and-sound-from-the-prompts",
+            "title": "Make the pictures, motion and sound from the prompts",
+            "do": "Run each prompt through a generator for pictures, then feed each picture to a generator that makes motion, and a generator for one distinct sound for each clip. Wait for each result before the next step. Look at one set by eye and ear before rendering the rest.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The prompts exist.",
+            "done_when": "Every clip has a picture, a motion clip and a sound, each checked once by eye or ear.",
+            "if_missing": "If a generator fails or returns blank, retry that clip once, then mark the row failed and move on.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: every clip has a picture, a motion clip and a sound, each checked once by eye or ear.",
+            "good_answer": "Passes: four clips each with a matching sound, brand clear at first glance. Fails: a clip that is blank.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U"
+            ],
+            "part_of": [
+              "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule"
+            ]
+          },
+          {
+            "id": "render-the-clips-together-into-one-video",
+            "title": "Render the clips together into one video",
+            "do": "Combine the clips and sounds into one video with a rendering service, in the order and length the format needs. Check the video's length, its shape (vertical for short-form) and that sound lines up with picture.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "All the parts exist.",
+            "done_when": "The video has the right length and shape, plays end to end, and sound matches picture.",
+            "if_missing": "If the length is wrong, change clip durations and render again.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: the video has the right length and shape, plays end to end, and sound matches picture.",
+            "good_answer": "Passes: 28 seconds, vertical, sound on cue. Fails: clips out of order.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U"
+            ],
+            "part_of": [
+              "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule"
+            ]
+          },
+          {
+            "id": "post-to-each-place-and-write-the-result-back-to-the-list",
+            "title": "Post to each place and write the result back to the list",
+            "do": "Send the video with its caption to each place the person publishes. Write the final address of the video, and the time, back to the idea's row, and change its status so it is not made again. If posting fails, keep the video and mark the row.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A rendered video exists.",
+            "done_when": "Each place shows the post, and the row holds the video's address and a status of done.",
+            "if_missing": "If one place fails, retry once and record which place failed.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: each place shows the post, and the row holds the video's address and a status of done.",
+            "good_answer": "Passes: posted to three places and the row says done with three links. Fails: video saved with no link recorded.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U"
+            ],
+            "part_of": [
+              "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule"
+            ]
+          },
+          {
+            "id": "set-the-schedule-and-a-cost-per-run",
+            "title": "Set the schedule and a cost per run",
+            "do": "Set how often the pipeline starts (for example hourly or three times a day) and make it active. Add up what one run costs (generation, rendering, posting) and write it beside the idea list so a day's output has a known cost.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "One full run works by hand.",
+            "done_when": "A schedule is active and a cost per run and per day is written next to the list.",
+            "if_missing": "If the cost is higher than the person accepts, reduce the clips per video or the runs per day.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: a schedule is active and a cost per run and per day is written next to the list.",
+            "good_answer": "Passes: 'runs 3 a day; 0.9 per run; 2.7 a day'. Fails: left running with no cost figure.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U"
+            ],
+            "part_of": [
+              "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule"
+            ]
+          },
+          {
+            "id": "read-how-the-videos-did-and-record-what-to-change",
+            "title": "Read how the videos did and record what to change",
+            "do": "Compare each video's views and watch time with the idea and format used. Record which ideas and prompt wording did best and worst, and name the one change to the prompts that matters most.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "At least 10 videos are posted.",
+            "done_when": "A note ranks the ideas by results and names one prompt change.",
+            "if_missing": "If numbers are not available yet, wait a day before reading.",
+            "why": "The steps after this one rest on it, so it is checked before moving on: a note ranks the ideas by results and names one prompt change.",
+            "good_answer": "Passes: 'glass-fruit ideas gave 3 times the views; change: more cutting sound cues'. Fails: 'some did well'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=BcfjIBd49C8, https://www.youtube.com/watch?v=RvuPRX-b7Lc, https://www.youtube.com/watch?v=jkEEVYFzT1U"
+            ],
+            "part_of": [
+              "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:build-a-pipeline-that-makes-and-posts-short-videos-on-a-schedule",
+                  "condition": "a part asks to build a pipeline that makes and posts short videos on a schedule"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "pick-a-proven-format-and-a-list-of-ideas-to-work-through"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

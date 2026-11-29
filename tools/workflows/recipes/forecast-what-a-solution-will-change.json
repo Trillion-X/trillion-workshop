@@ -1,0 +1,934 @@
+{
+  "about": "workflow:forecast-what-a-solution-will-change: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:14.947Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:forecast-what-a-solution-will-change",
+        "label": "Forecast what a solution will change",
+        "job": "States the limit that binds now, relieves it, simulates how each actor responds, finds the successor limit and sorts interventions by when they matter. For a planner who wants to see what a change causes.",
+        "produces": "A limit-by-limit table with successor limits, horizons with activation, success and kill rules, an inventory of immediate obligations, and resolvable forecasts with the edge named.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "state-the-binding-limit",
+              "kind": "always",
+              "to": "relieve-and-simulate"
+            },
+            {
+              "from": "relieve-and-simulate",
+              "kind": "always",
+              "to": "find-the-successor"
+            },
+            {
+              "from": "find-the-successor",
+              "kind": "always",
+              "to": "sort-by-horizon"
+            },
+            {
+              "from": "sort-by-horizon",
+              "kind": "always",
+              "to": "close-what-the-change-creates"
+            },
+            {
+              "from": "close-what-the-change-creates",
+              "kind": "always",
+              "to": "record-the-forecasts-and-edge"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='recursive-bottleneck-forecasting'"
+                  ],
+                  "checks": [],
+                  "do": "State the throughput objective, the measured bottleneck and the evidence that makes it bind. Also state the evidence that would disprove it. If the objective or the measurement is unknown, the work is to measure, not to think up features.",
+                  "done_when": "The objective, the measured limit, its evidence and a falsifier are written; anything unmeasured is labelled a hypothesis.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'objective: replies per week; limit: first reply takes 3 days (timestamps of 40 threads); disproved if same-day replies do not raise bookings'. Fails: 'the limit is the onboarding' with no measure and no falsifier.",
+                  "if_missing": "If no measure exists, say so and make the first task the measurement; do not name a limit.",
+                  "part_of": [
+                    "workflow:forecast-what-a-solution-will-change"
+                  ],
+                  "step_id": "state-the-binding-limit",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "State the limit that binds now",
+                  "when": "A product, business, workflow, policy or intervention is being designed and a solution to it will change how the people involved behave.",
+                  "why": "A limit without a falsifier is a favoured story, not the one that limits most."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "State the throughput objective, the measured bottleneck and the evidence that makes it bind. Also state the evidence that would disprove it. If the objective or the measurement is unknown, the work is to measure, not to think up features.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "state-the-binding-limit",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='recursive-bottleneck-forecasting'"
+                  ],
+                  "checks": [],
+                  "do": "Map the system: who acts, their goals, state, information, rules, power, incentives, dependencies, available actions and likely countermoves. Design the smallest intervention that could relieve the limit. Assume it works exactly as meant, then simulate how every actor changes behaviour because it now exists, and derive the new system, including composition effects and new failures the intervention causes.",
+                  "done_when": "The intervention, the actor-by-actor response and the new system are written, with at least one negative branch the intervention itself causes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: names who changes what and why, and one harm the fix creates. Fails: 'X then Y' with no actor response.",
+                  "if_missing": "If an actor's response is unknown, name it as the thing to observe, not a guess.",
+                  "part_of": [
+                    "workflow:forecast-what-a-solution-will-change"
+                  ],
+                  "step_id": "relieve-and-simulate",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Relieve the limit and simulate the actors",
+                  "when": "A binding limit is named.",
+                  "why": "Participants are not static once rules or incentives change; a direct cause-and-effect assumption misses the successor limit."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Map the system: who acts, their goals, state, information, rules, power, incentives, dependencies, available actions and likely countermoves. Design the smallest intervention that could relieve the limit. Assume it works exactly as meant, then simulate how every actor changes behaviour because it now exists, and derive the new system, including composition effects and new failures the intervention causes.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "relieve-and-simulate",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='recursive-bottleneck-forecasting'"
+                  ],
+                  "checks": [],
+                  "do": "Locate the next limit inside the new system. Record whether the old limit was really resolved, what reading from the owner of that fact proves it, and what could still falsify the change. Invert the new state for abuse, exclusion, fragility, privacy, liquidity, authority, cost and incentive failures. Look for similar systems that already reached this state and read what hurts them now. Repeat until what remains is irreducible human desire, time, energy, money, chemistry, physics or a trade-off that cannot be avoided.",
+                  "done_when": "A table row per limit: state, binding limit, intervention, actor adaptation, emergent system, successor limit, evidence and horizon; the loop stops at a named irreducible edge.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each row points to evidence for the transition. Fails: a feature list in place of a chain.",
+                  "if_missing": "If no similar system exists, say that; do not invent one.",
+                  "part_of": [
+                    "workflow:forecast-what-a-solution-will-change"
+                  ],
+                  "step_id": "find-the-successor",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the successor limit and invert the new state",
+                  "when": "The intervention has been simulated.",
+                  "why": "The chain tells which limit comes next, so effort goes where it will matter."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Locate the next limit inside the new system. Record whether the old limit was really resolved, what reading from the owner of that fact proves it, and what could still falsify the change. Invert the new state for abuse, exclusion, fragility, privacy, liquidity, authority, cost and incentive failures. Look for similar systems that already reached this state and read what hurts them now. Repeat until what remains is irreducible human desire, time, energy, money, chemistry, physics or a trade-off that cannot be avoided.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-the-successor",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='recursive-bottleneck-forecasting'"
+                  ],
+                  "checks": [],
+                  "do": "Mark each intervention: now (attacks the measured limit), design now and activate later (costly or dangerous to reverse, so the seam or safeguard must exist before launch), instrument now (collect the evidence that shows when the successor limit is real), or wait (speculative, no activation evidence). Write the current intervention with its activation, success and kill rules, and the readings that will show the successor limit.",
+                  "done_when": "Every intervention carries one horizon, the current one has activation, success and kill rules, and instrumentation is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a wait item has no build work. Fails: building every predicted future safeguard.",
+                  "if_missing": "If an item cannot be sorted, treat it as wait and name the evidence that would move it.",
+                  "part_of": [
+                    "workflow:forecast-what-a-solution-will-change"
+                  ],
+                  "step_id": "sort-by-horizon",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Sort every forecast intervention by when it matters",
+                  "when": "The chain is written.",
+                  "why": "Speculative machinery built early becomes the new limit."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Mark each intervention: now (attacks the measured limit), design now and activate later (costly or dangerous to reverse, so the seam or safeguard must exist before launch), instrument now (collect the evidence that shows when the successor limit is real), or wait (speculative, no activation evidence). Write the current intervention with its activation, success and kill rules, and the readings that will show the successor limit.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "sort-by-horizon",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='recursive-bottleneck-forecasting'"
+                  ],
+                  "checks": [],
+                  "do": "After every implemented change or observed effect ask the full fan-out: what did it touch upstream and downstream; what became wrong, stale, unsafe, unmeasured or no longer reversible; what is newly required (adoption, migration, repair, reconciliation, versioning, rollback, retirement, review, capacity, observation, recovery, documentation, lifecycle work); what became obsolete and what was newly unblocked; how actors adapt and what the next limit is. Record each consequence with its owner, evidence, state (required now, design now activate later, instrument now, wait, not affected), reason, successor and what it invalidates. Repeat after each effect.",
+                  "done_when": "An inventory lists every immediate obligation with owner, evidence and state, and re-running it finds none open or each remaining one has an exact resume trigger.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: an immediate consequence is in the inventory. Fails: 'the plan exists' counted as done.",
+                  "if_missing": "If authority or evidence is missing, put the exact obligation in that state with a trigger to resume; do not drop it.",
+                  "part_of": [
+                    "workflow:forecast-what-a-solution-will-change"
+                  ],
+                  "step_id": "close-what-the-change-creates",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Count what each implemented change now requires",
+                  "when": "A change has been made or an effect observed.",
+                  "why": "Leaving out an immediate consequence of an implemented change is false completion; a distant one stays in wait."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After every implemented change or observed effect ask the full fan-out: what did it touch upstream and downstream; what became wrong, stale, unsafe, unmeasured or no longer reversible; what is newly required (adoption, migration, repair, reconciliation, versioning, rollback, retirement, review, capacity, observation, recovery, documentation, lifecycle work); what became obsolete and what was newly unblocked; how actors adapt and what the next limit is. Record each consequence with its owner, evidence, state (required now, design now activate later, instrument now, wait, not affected), reason, successor and what it invalidates. Repeat after each effect.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "close-what-the-change-creates",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='recursive-bottleneck-forecasting'"
+                  ],
+                  "checks": [],
+                  "do": "For each forecast that changes a decision write its probability or bounded range, horizon, resolution rule, source basis, who calibrates it and the exact decision it changes. State where optimisation must stop. Test the desired-outcome statement against what the owner of the fact shows; if it is false, the new evidence starts the first step again. Never push people into participation they do not want; coalitions may split or stop. Record what was found and what matters most now.",
+                  "done_when": "Forecasts are resolvable and bounded, the edge is named, the desired outcome is checked, and the last row says what was found and what matters most.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a forecast someone could score later. Fails: 'probably fine'.",
+                  "if_missing": "If the outcome test cannot run, say what reading is missing.",
+                  "part_of": [
+                    "workflow:forecast-what-a-solution-will-change"
+                  ],
+                  "step_id": "record-the-forecasts-and-edge",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the forecasts, the edge and the result",
+                  "when": "The inventory is closed or parked.",
+                  "why": "A forecast informs a decision but never grants authority; completion is a result that holds, not a recognised problem."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each forecast that changes a decision write its probability or bounded range, horizon, resolution rule, source basis, who calibrates it and the exact decision it changes. State where optimisation must stop. Test the desired-outcome statement against what the owner of the fact shows; if it is false, the new evidence starts the first step again. Never push people into participation they do not want; coalitions may split or stop. Record what was found and what matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-forecasts-and-edge",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "decision-to-make",
+                        "change-to-forecast"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to forecast what a solution will change",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-forecast-what-a-solution-will-change",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:forecast-what-a-solution-will-change",
+                  "condition": "a part asks to forecast what a solution will change"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "state-the-binding-limit"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,797 @@
+{
+  "about": "workflow:be-funny-without-hurting-anyone: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:31.442Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:be-funny-without-hurting-anyone",
+        "label": "Be funny without hurting anyone",
+        "job": "Builds humor that makes people like you: jokes where nobody is the loser, answers that surprise, and stories that hold attention. For anyone who wants to be funnier in a group.",
+        "produces": "The joke types chosen, an answer written for a common question, the habit cue set, and the way you opened a story.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Charisma on Command', 22 matching videos, 5 most viewed: https://www.youtube.com/watch?v=RRjRgT8QQ3c https://www.youtube.com/watch?v=561RvnDDap4 https://www.youtube.com/watch?v=dI7QcpHQudo https://www.youtube.com/watch?v=GBuZMl0CcPY https://www.youtube.com/watch?v=WefqSN8dqOU\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "check-that-nobody-is-the-loser",
+              "kind": "always",
+              "to": "answer-a-question-with-the-opposite-or-a-cartoon-twist"
+            },
+            {
+              "from": "answer-a-question-with-the-opposite-or-a-cartoon-twist",
+              "kind": "always",
+              "to": "double-down-on-a-joke-that-worked"
+            },
+            {
+              "from": "double-down-on-a-joke-that-worked",
+              "kind": "always",
+              "to": "start-a-story-by-getting-attention"
+            },
+            {
+              "from": "start-a-story-by-getting-attention",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 22 matching videos, 5 most viewed: https://www.youtube.com/watch?v=RRjRgT8QQ3c https://www.youtube.com/watch?v=561RvnDDap4 https://www.youtube.com/watch?v=dI7QcpHQudo https://www.youtube.com/watch?v=GBuZMl0CcPY https://www.youtube.com/watch?v=WefqSN8dqOU"
+                  ],
+                  "checks": [],
+                  "do": "Before a joke, ask who is the target. Make yourself the target, or no one. Do not use a joke where someone in the room will feel bad.",
+                  "done_when": "The joke has a named target, and it is you or no one.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a joke about your own bad cooking. Fails: a joke about a friend's weight.",
+                  "handoff": "work",
+                  "if_missing": "If you are not sure, tell a different joke.",
+                  "part_of": [
+                    "workflow:be-funny-without-hurting-anyone"
+                  ],
+                  "step_id": "check-that-nobody-is-the-loser",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check that nobody is the loser",
+                  "when": "You want to make a group laugh, or you have to tell a story and want people to listen.",
+                  "why": "A joke at someone's cost wins a laugh and loses people. This is the method of the creator Charisma on Command, taught in 22 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before a joke, ask who is the target. Make yourself the target, or no one. Do not use a joke where someone in the room will feel bad.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-that-nobody-is-the-loser",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 22 matching videos, 5 most viewed: https://www.youtube.com/watch?v=RRjRgT8QQ3c https://www.youtube.com/watch?v=561RvnDDap4 https://www.youtube.com/watch?v=dI7QcpHQudo https://www.youtube.com/watch?v=GBuZMl0CcPY https://www.youtube.com/watch?v=WefqSN8dqOU"
+                  ],
+                  "checks": [],
+                  "do": "When someone asks you a question, say the opposite of what they expect, or give the answer a cartoon would give. Smile so they know it is a joke. Mix in real answers.",
+                  "done_when": "You wrote one opposite answer and one cartoon answer to a common question.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Do you enjoy being a parent?' - 'It is all right.' with a smile. Fails: an insult.",
+                  "if_missing": "If you are stuck, exaggerate your real answer until it is silly.",
+                  "part_of": [
+                    "workflow:be-funny-without-hurting-anyone"
+                  ],
+                  "step_id": "answer-a-question-with-the-opposite-or-a-cartoon-twist",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Answer a question with the opposite or a cartoon twist",
+                  "when": "You want to make a group laugh, or you have to tell a story and want people to listen.",
+                  "why": "The question is a cue; a habit tied to a cue is easy to repeat."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When someone asks you a question, say the opposite of what they expect, or give the answer a cartoon would give. Smile so they know it is a joke. Mix in real answers.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "answer-a-question-with-the-opposite-or-a-cartoon-twist",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 22 matching videos, 5 most viewed: https://www.youtube.com/watch?v=RRjRgT8QQ3c https://www.youtube.com/watch?v=561RvnDDap4 https://www.youtube.com/watch?v=dI7QcpHQudo https://www.youtube.com/watch?v=GBuZMl0CcPY https://www.youtube.com/watch?v=WefqSN8dqOU"
+                  ],
+                  "checks": [],
+                  "do": "After a laugh, add one more beat on the same joke, then move on. A second laugh makes you a funny person rather than a person who made one joke.",
+                  "done_when": "You added one more beat and then moved on.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a second line on the same theme. Fails: repeating it five times.",
+                  "handoff": "work",
+                  "if_missing": "If the first did not land, drop it and say something real.",
+                  "part_of": [
+                    "workflow:be-funny-without-hurting-anyone"
+                  ],
+                  "step_id": "double-down-on-a-joke-that-worked",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Double down on a joke that worked",
+                  "when": "You want to make a group laugh, or you have to tell a story and want people to listen.",
+                  "why": "A second laugh shows the humor is yours."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After a laugh, add one more beat on the same joke, then move on. A second laugh makes you a funny person rather than a person who made one joke.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "double-down-on-a-joke-that-worked",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 22 matching videos, 5 most viewed: https://www.youtube.com/watch?v=RRjRgT8QQ3c https://www.youtube.com/watch?v=561RvnDDap4 https://www.youtube.com/watch?v=dI7QcpHQudo https://www.youtube.com/watch?v=GBuZMl0CcPY https://www.youtube.com/watch?v=WefqSN8dqOU"
+                  ],
+                  "checks": [],
+                  "do": "Before the story, make sure people are listening. Use a short line that creates curiosity, such as 'let me tell you why this was big' or 'true story'. Then tell it with a clear point.",
+                  "done_when": "You used one attention line, and everybody had stopped side talk.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'True story.' then silence in the room. Fails: starting while others talk.",
+                  "if_missing": "If people are still talking, wait a moment, or stop the story.",
+                  "part_of": [
+                    "workflow:be-funny-without-hurting-anyone"
+                  ],
+                  "step_id": "start-a-story-by-getting-attention",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Start a story by getting attention",
+                  "when": "You want to make a group laugh, or you have to tell a story and want people to listen.",
+                  "why": "A story told to an inattentive group fails; attention first saves it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before the story, make sure people are listening. Use a short line that creates curiosity, such as 'let me tell you why this was big' or 'true story'. Then tell it with a clear point.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "start-a-story-by-getting-attention",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 22 matching videos, 5 most viewed: https://www.youtube.com/watch?v=RRjRgT8QQ3c https://www.youtube.com/watch?v=561RvnDDap4 https://www.youtube.com/watch?v=dI7QcpHQudo https://www.youtube.com/watch?v=GBuZMl0CcPY https://www.youtube.com/watch?v=WefqSN8dqOU"
+                  ],
+                  "checks": [],
+                  "do": "Write which joke or story worked, who laughed, and one change.",
+                  "done_when": "A record exists with the joke, the reaction and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the cartoon answer worked at dinner; add a second beat'. Fails: 'I was funny'.",
+                  "handoff": "work",
+                  "if_missing": "If nothing worked, record what you said just before the quiet.",
+                  "part_of": [
+                    "workflow:be-funny-without-hurting-anyone"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "You want to make a group laugh, or you have to tell a story and want people to listen.",
+                  "why": "A record shows your own humor."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write which joke or story worked, who laughed, and one change.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "conversation-to-have",
+                        "story-to-tell"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to be funny without hurting anyone",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-be-funny-without-hurting-anyone",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:be-funny-without-hurting-anyone",
+                  "condition": "a part asks to be funny without hurting anyone"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "check-that-nobody-is-the-loser"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

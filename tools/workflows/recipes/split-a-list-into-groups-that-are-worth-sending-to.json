@@ -1,0 +1,800 @@
+{
+  "about": "workflow:split-a-list-into-groups-that-are-worth-sending-to: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:28.519Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:split-a-list-into-groups-that-are-worth-sending-to",
+        "label": "Split a list into groups worth sending to",
+        "job": "Helps a sender make a few useful groups. It decides what groups are for, groups by email response and shopping behaviour, and adds place or spend groups only where the message changes.",
+        "produces": "A list of groups with size and use, the engaged group as the campaign default, a next action per behaviour group, and one group named as most important.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Max Sturtevant, Max Sturtevant's method, taught in 3 videos, https://www.youtube.com/watch?v=WYjfFNTWccw, https://www.youtube.com/watch?v=qPJyZ7-UpAM, https://www.youtube.com/watch?v=9L3bpNXxCcs, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "choose-what-the-groups-are-for",
+              "kind": "always",
+              "to": "make-the-engagement-groups"
+            },
+            {
+              "from": "make-the-engagement-groups",
+              "kind": "always",
+              "to": "make-the-store-activity-groups"
+            },
+            {
+              "from": "make-the-store-activity-groups",
+              "kind": "always",
+              "to": "make-the-place-and-value-groups"
+            },
+            {
+              "from": "make-the-place-and-value-groups",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Max Sturtevant, Max Sturtevant's method, taught in 3 videos, https://www.youtube.com/watch?v=WYjfFNTWccw, https://www.youtube.com/watch?v=qPJyZ7-UpAM, https://www.youtube.com/watch?v=9L3bpNXxCcs"
+                  ],
+                  "checks": [],
+                  "do": "Write which of four reasons the groups serve: protect inbox placement by sending to openers only, sell more by reaching people at the right moment, save money by removing people who never engage, and give a more personal message. Write how many campaigns a week can be sent, and prefer fewer groups that are larger over many tiny ones.",
+                  "done_when": "One to four reasons are written with the weekly number of campaigns.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'placement and cost; three broad campaigns a week to the engaged group'. Fails: 'segment everything by everything'.",
+                  "handoff": "work",
+                  "if_missing": "If unsure, start with placement because it is the largest use.",
+                  "part_of": [
+                    "workflow:split-a-list-into-groups-that-are-worth-sending-to"
+                  ],
+                  "step_id": "choose-what-the-groups-are-for",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide what the groups are for before making any",
+                  "when": "A person has a list and asks how to segment it.",
+                  "why": "Three or four broad campaigns a week to a large engaged group beat one or two targeted ones to small groups almost every time, so the first job is reaching many people with the core content. (Max Sturtevant's method, taught in 3 videos.)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write which of four reasons the groups serve: protect inbox placement by sending to openers only, sell more by reaching people at the right moment, save money by removing people who never engage, and give a more personal message. Write how many campaigns a week can be sent, and prefer fewer groups that are larger over many tiny ones.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-what-the-groups-are-for",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Max Sturtevant, Max Sturtevant's method, taught in 3 videos, https://www.youtube.com/watch?v=WYjfFNTWccw, https://www.youtube.com/watch?v=qPJyZ7-UpAM, https://www.youtube.com/watch?v=9L3bpNXxCcs"
+                  ],
+                  "checks": [],
+                  "do": "Make an engaged group of people who can receive email and opened or clicked in the last 90 days (up to 120 at widest, 30 for tighter). Make a most-engaged group (clicked in 60 days), a new group (joined in 30 days), a high-risk group (has ever bounced), a complained group (marked as spam) and a churned group (no open in 120 days). Send campaigns to the engaged group, not the whole list.",
+                  "done_when": "Each group exists, its size is written and the engaged group is the campaign default.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'engaged 362,000 of 505,000 subscribed'. Fails: 'we send to everyone subscribed'.",
+                  "handoff": "work",
+                  "if_missing": "If open tracking is unreliable, count a click as engagement too.",
+                  "part_of": [
+                    "workflow:split-a-list-into-groups-that-are-worth-sending-to"
+                  ],
+                  "step_id": "make-the-engagement-groups",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make groups by how people respond to email",
+                  "when": "Always; this is the first group set to make.",
+                  "why": "If a campaign goes to people who never open, inbox providers see low opens and move the sender to spam, so the engaged group protects placement and also cuts the bill for people who never open. (Max Sturtevant's method, taught in 3 videos.)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make an engaged group of people who can receive email and opened or clicked in the last 90 days (up to 120 at widest, 30 for tighter). Make a most-engaged group (clicked in 60 days), a new group (joined in 30 days), a high-risk group (has ever bounced), a complained group (marked as spam) and a churned group (no open in 120 days). Send campaigns to the engaged group, not the whole list.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-engagement-groups",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Max Sturtevant, Max Sturtevant's method, taught in 3 videos, https://www.youtube.com/watch?v=WYjfFNTWccw, https://www.youtube.com/watch?v=qPJyZ7-UpAM, https://www.youtube.com/watch?v=9L3bpNXxCcs"
+                  ],
+                  "checks": [],
+                  "do": "Make a group for people who viewed a product but did not buy in 30 days, a group who added to cart or began checkout but did not buy, a group of recent buyers, a group of repeat buyers (five or more orders) and a group who viewed three or more products and did not buy. Use the first two for extra campaigns, a few a month, on top of automations.",
+                  "done_when": "Each group is created with its size and the next action for it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'repeat buyers 4,100, VIP early access'. Fails: a group with no use.",
+                  "handoff": "work",
+                  "if_missing": "If the store does not report activity, use order history only.",
+                  "part_of": [
+                    "workflow:split-a-list-into-groups-that-are-worth-sending-to"
+                  ],
+                  "step_id": "make-the-store-activity-groups",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make groups by what people do in the store",
+                  "when": "Engagement groups exist and the person wants more sales from the list.",
+                  "why": "Where people stall in the store shows where the funnel leaks. (Max Sturtevant's method, taught in 3 videos.)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make a group for people who viewed a product but did not buy in 30 days, a group who added to cart or began checkout but did not buy, a group of recent buyers, a group of repeat buyers (five or more orders) and a group who viewed three or more products and did not buy. Use the first two for extra campaigns, a few a month, on top of automations.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-store-activity-groups",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Max Sturtevant, Max Sturtevant's method, taught in 3 videos, https://www.youtube.com/watch?v=WYjfFNTWccw, https://www.youtube.com/watch?v=qPJyZ7-UpAM, https://www.youtube.com/watch?v=9L3bpNXxCcs"
+                  ],
+                  "checks": [],
+                  "do": "Make a place group only when something differs by place, such as an in-person event or different rules by country. Make a high-spend group from average order value above a stated amount, and use it for large bundles or stock clearance.",
+                  "done_when": "A place or spend group exists only where a different message is planned for it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'average order over 100, bundle offer'. Fails: a group with no planned message.",
+                  "handoff": "work",
+                  "if_missing": "If no message differs, skip the group.",
+                  "part_of": [
+                    "workflow:split-a-list-into-groups-that-are-worth-sending-to"
+                  ],
+                  "step_id": "make-the-place-and-value-groups",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make groups by place and by spend only where they change the message",
+                  "when": "An event, local rule or large-bundle offer is planned.",
+                  "why": "Every extra group costs time; one without a different message is waste. (Max Sturtevant's method, taught in 3 videos.)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make a place group only when something differs by place, such as an in-person event or different rules by country. Make a high-spend group from average order value above a stated amount, and use it for large bundles or stock clearance.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-place-and-value-groups",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Max Sturtevant, Max Sturtevant's method, taught in 3 videos, https://www.youtube.com/watch?v=WYjfFNTWccw, https://www.youtube.com/watch?v=qPJyZ7-UpAM, https://www.youtube.com/watch?v=9L3bpNXxCcs"
+                  ],
+                  "checks": [],
+                  "do": "Write each group, its size and what it is for, the campaigns to be sent to each in the coming month, and the group that matters most now.",
+                  "done_when": "A list of groups with size and use exists with one group named as most important.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: engaged group, sizes, three campaigns a week. Fails: a list of definitions with no use.",
+                  "handoff": "work",
+                  "if_missing": "If a group has no use, delete it.",
+                  "part_of": [
+                    "workflow:split-a-list-into-groups-that-are-worth-sending-to"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most now",
+                  "when": "The groups are made.",
+                  "why": "A group without a planned use is not worth keeping. (Max Sturtevant's method, taught in 3 videos.)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write each group, its size and what it is for, the campaigns to be sent to each in the coming month, and the group that matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "plan-request",
+                        "analytics-request",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to split a list into groups worth sending to",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-split-a-list-into-groups-worth-sending-to",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:split-a-list-into-groups-that-are-worth-sending-to",
+                  "condition": "a part asks to split a list into groups worth sending to"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "choose-what-the-groups-are-for"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

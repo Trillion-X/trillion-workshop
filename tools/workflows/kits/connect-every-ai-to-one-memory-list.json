@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow:connect-every-ai-to-one-memory-list's row in tools/workflows/recipes/workflows.json (its input schema, steps and submit shapes)",
+  "drafted_from": "workflow:connect-every-ai-to-one-memory-list's row in its workflow_recipes row (its input schema, steps and submit shapes)",
   "start_here": "Say to your AI: \"Run workflow:connect-every-ai-to-one-memory-list with list_id ai-memories, copy folder /memories, for claude-code and claude-web.\"",
   "lists": [
     {

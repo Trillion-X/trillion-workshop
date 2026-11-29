@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:plan-a-text-message-program: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:56.787Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:plan-a-text-message-program",
+        "label": "Plan a text message program",
+        "job": "Gathers what the business is, checks compliance for every place recipients live, decides which messages belong in text, chooses number and platform, designs each flow with timing and copy, and sets measures and tests. For a business starting texts.",
+        "produces": "A finished run hands back a plan covering compliance, message placement, number and platform with cost, flows with trigger, delay and copy, measures and tests, and the one thing that matters next.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "gather-the-business-context",
+              "kind": "always",
+              "to": "check-compliance-first"
+            },
+            {
+              "from": "check-compliance-first",
+              "kind": "always",
+              "to": "decide-what-belongs-in-text"
+            },
+            {
+              "from": "decide-what-belongs-in-text",
+              "kind": "always",
+              "to": "choose-the-number-and-platform"
+            },
+            {
+              "from": "choose-the-number-and-platform",
+              "kind": "always",
+              "to": "design-each-flow"
+            },
+            {
+              "from": "design-each-flow",
+              "kind": "always",
+              "to": "set-measures-and-tests"
+            },
+            {
+              "from": "set-measures-and-tests",
+              "kind": "always",
+              "to": "write-the-plan-and-what-matters-next"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='sms' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Read what is already known about the product and its customers before asking. Then get: the type of business and list size (text economics depend on scale), where the recipients live (the rules differ a lot by place), any existing text program (platform, list size, opt-in rate, opt-out rate, revenue per send), the email program (text works best as a layer on top), the type of sending number, the compliance state (registration for business texting in the US, how people opt in, whether the privacy policy and terms mention texts) and the goal: revenue, activation or transactional.",
+                  "done_when": "Each item is answered from what is known or from the person, and only the missing ones were asked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'US and EU, 8,000 list, registered, goal cart recovery'. Fails: a plan before the places are known.",
+                  "if_missing": "If the person does not know the registration state, treat it as the first blocker.",
+                  "part_of": [
+                    "workflow:plan-a-text-message-program"
+                  ],
+                  "step_id": "gather-the-business-context",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Gather what the business is and where it stands",
+                  "when": "A person asks about texts, MMS or a chat-app channel.",
+                  "why": "Compliance and economics both change with place and scale."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read what is already known about the product and its customers before asking. Then get: the type of business and list size (text economics depend on scale), where the recipients live (the rules differ a lot by place), any existing text program (platform, list size, opt-in rate, opt-out rate, revenue per send), the email program (text works best as a layer on top), the type of sending number, the compliance state (registration for business texting in the US, how people opt in, whether the privacy policy and terms mention texts) and the goal: revenue, activation or transactional.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "gather-the-business-context",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='sms' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "US marketing texts need express written consent (implied does not count). Opt-in must state the program name, how often (for example up to 4 a month), STOP and HELP instructions, 'message and data rates may apply' and a link to terms. Honour STOP on every variant (STOP, END, CANCEL, UNSUBSCRIBE, QUIT) within seconds, every time; answer HELP with the brand, the stop instruction and a support contact. No marketing before 8 am or after 9 pm in the recipient's time; state laws are stricter, so default to 9 am to 8 pm. Keep consent records with time, source and the exact words shown. Business texting on regular long numbers must be registered with the campaign registry (identity, use case, sample messages, opt-in, opt-out wording); without it messages are throttled or filtered while still showing delivered, and the registered samples must match what is sent. EU and UK: explicit opt-in, no pre-ticked boxes, withdrawal as easy as consent, access requests cover text records. Canada: express consent, sender identity and an unsubscribe in every message; implied consent only for an existing business relationship within 24 months. A single class action can cost millions, so name every blocker first.",
+                  "done_when": "Every place the recipients live has its rules checked and each blocker is named before strategy.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'registration incomplete: blocker; quiet hours set 9 to 8'. Fails: strategy first.",
+                  "if_missing": "If a rule is unclear, read the detailed rules and do not guess.",
+                  "part_of": [
+                    "workflow:plan-a-text-message-program"
+                  ],
+                  "step_id": "check-compliance-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check compliance before any plan",
+                  "when": "A plan is wanted.",
+                  "why": "A blocker found after sending costs money and harms the number's reputation."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "US marketing texts need express written consent (implied does not count). Opt-in must state the program name, how often (for example up to 4 a month), STOP and HELP instructions, 'message and data rates may apply' and a link to terms. Honour STOP on every variant (STOP, END, CANCEL, UNSUBSCRIBE, QUIT) within seconds, every time; answer HELP with the brand, the stop instruction and a support contact. No marketing before 8 am or after 9 pm in the recipient's time; state laws are stricter, so default to 9 am to 8 pm. Keep consent records with time, source and the exact words shown. Business texting on regular long numbers must be registered with the campaign registry (identity, use case, sample messages, opt-in, opt-out wording); without it messages are throttled or filtered while still showing delivered, and the registered samples must match what is sent. EU and UK: explicit opt-in, no pre-ticked boxes, withdrawal as easy as consent, access requests cover text records. Canada: express consent, sender identity and an unsubscribe in every message; implied consent only for an existing business relationship within 24 months. A single class action can cost millions, so name every blocker first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-compliance-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='sms' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Text earns the right to interrupt because of opt-in: use it for what gains from being immediate and could not wait a day. Compare by use: cart recovery, order and shipping updates, flash sales, codes and post-purchase offers favour text; long welcome content, education and newsletters favour email; win-back uses both (text for the nudge, email for the detail). Where most customers live outside the US, a chat app may beat text: it has a 24-hour window for free-form messages, approved templates outside it (marketing, utility, authentication), per-message charges, a quality rating that blocks and reports lower, and may not deliver marketing templates to US numbers. Check the current rules of the channel.",
+                  "done_when": "Each flow is placed on text, email, both or a chat app with a reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'cart recovery text first, newsletter email'. Fails: copying every email to text.",
+                  "if_missing": "If cost per send is unknown, get it from the platform before deciding.",
+                  "part_of": [
+                    "workflow:plan-a-text-message-program"
+                  ],
+                  "step_id": "decide-what-belongs-in-text",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide which messages belong in text",
+                  "when": "Compliance is checked.",
+                  "why": "Every send has a real cost, and the wrong channel loses both money and trust."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Text earns the right to interrupt because of opt-in: use it for what gains from being immediate and could not wait a day. Compare by use: cart recovery, order and shipping updates, flash sales, codes and post-purchase offers favour text; long welcome content, education and newsletters favour email; win-back uses both (text for the nudge, email for the detail). Where most customers live outside the US, a chat app may beat text: it has a 24-hour window for free-form messages, approved templates outside it (marketing, utility, authentication), per-message charges, a quality rating that blocks and reports lower, and may not deliver marketing templates to US numbers. Check the current rules of the channel.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-what-belongs-in-text",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='sms' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Pick the number type by volume: a short code (very high throughput, highest trust, monthly fee in the hundreds) for large lists, a toll-free number (about 3 messages a second, verified) for the middle, a registered long number for small lists and conversation. Pick a platform from the stack already used for email, the store type and whether it is a custom build; prefer the one already in use to avoid learning a second one. Read the current price and registration path from the platform itself.",
+                  "done_when": "A number type and a platform are chosen with the reason and the cost.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'list 6,000, long number, platform already used for email'. Fails: a platform chosen by name only.",
+                  "if_missing": "If prices are unknown, read the platform's pricing now.",
+                  "part_of": [
+                    "workflow:plan-a-text-message-program"
+                  ],
+                  "step_id": "choose-the-number-and-platform",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose the sending number and the platform",
+                  "when": "The flows are placed.",
+                  "why": "The wrong number type throttles or overpays."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pick the number type by volume: a short code (very high throughput, highest trust, monthly fee in the hundreds) for large lists, a toll-free number (about 3 messages a second, verified) for the middle, a registered long number for small lists and conversation. Pick a platform from the stack already used for email, the store type and whether it is a custom build; prefer the one already in use to avoid learning a second one. Read the current price and registration path from the platform itself.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-number-and-platform",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='sms' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "For each chosen flow give trigger, delay, copy with a character count, one action, one short tracked link and who it goes to. Typical timings: welcome at once with the reward; cart recovery at 30 minutes, 4 hours (soft urgency or proof) and an optional 24 hours (a discount only if margin allows, never in the first message because it trains people to abandon); browse recovery after an hour; post-purchase confirmation at once and a review prompt two days after delivery; win-back at 60 to 90 days, again 14 days later with a discount and a last warning 14 days after that; one or two sends per campaign, never the same day as an email blast. Copy: sender name first on every message, a hook in the first five words, one concrete value, one action, and 'reply STOP' on the opt-in confirmation and at least quarterly (recommended on every promotion). 160 plain characters is one segment; emojis, accents and curly quotes switch to 70 per segment; 161 to 306 is two segments; picture messages cost three to five times as much. Write like a text to a friend with no subject line, caps only for codes, one emoji at most, a first name if known and no fake intimacy. Transactional messages are a separate bucket (related to an action the person took) but still need registration.",
+                  "done_when": "Every flow has trigger, delay, copy with count, one link and a segment.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'From Shop: forgot something? Your cart is here: short link. Reply STOP to opt out' with count. Fails: 'send at the right time'.",
+                  "if_missing": "If margin is unknown, leave the discount out.",
+                  "part_of": [
+                    "workflow:plan-a-text-message-program"
+                  ],
+                  "step_id": "design-each-flow",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Design each flow with timing and copy",
+                  "when": "The number and platform are chosen.",
+                  "why": "Specific timings and counts are what a team can build from."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each chosen flow give trigger, delay, copy with a character count, one action, one short tracked link and who it goes to. Typical timings: welcome at once with the reward; cart recovery at 30 minutes, 4 hours (soft urgency or proof) and an optional 24 hours (a discount only if margin allows, never in the first message because it trains people to abandon); browse recovery after an hour; post-purchase confirmation at once and a review prompt two days after delivery; win-back at 60 to 90 days, again 14 days later with a discount and a last warning 14 days after that; one or two sends per campaign, never the same day as an email blast. Copy: sender name first on every message, a hook in the first five words, one concrete value, one action, and 'reply STOP' on the opt-in confirmation and at least quarterly (recommended on every promotion). 160 plain characters is one segment; emojis, accents and curly quotes switch to 70 per segment; 161 to 306 is two segments; picture messages cost three to five times as much. Write like a text to a friend with no subject line, caps only for codes, one emoji at most, a first name if known and no fake intimacy. Transactional messages are a separate bucket (related to an action the person took) but still need registration.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "design-each-flow",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='sms' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Track opt-in rate (5 to 25 percent of email subscribers is typical), click rate (8 to 15), conversion per send (1 to 5), revenue per send ($0.20 to $2), opt-out rate (under 2 percent per send, under 0.5 for promotions), cost per send ($0.0075 to $0.04) and list growth. Tag every link with source, medium and campaign. Compare lifetime value of subscribers with email-only. Queue tests on send time, length, discount amount and timing, a first-name token and the wording of the action, one at a time with a proper design.",
+                  "done_when": "Each measure has its range and each test has a hypothesis.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'opt-out 0.4 percent against 0.5 target'. Fails: 'track results'.",
+                  "if_missing": "If no baseline exists, make the first run the baseline and say so.",
+                  "part_of": [
+                    "workflow:plan-a-text-message-program"
+                  ],
+                  "step_id": "set-measures-and-tests",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set the measures and the tests",
+                  "when": "Flows are designed.",
+                  "why": "Without attribution the channel cannot justify its cost."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Track opt-in rate (5 to 25 percent of email subscribers is typical), click rate (8 to 15), conversion per send (1 to 5), revenue per send ($0.20 to $2), opt-out rate (under 2 percent per send, under 0.5 for promotions), cost per send ($0.0075 to $0.04) and list growth. Tag every link with source, medium and campaign. Compare lifetime value of subscribers with email-only. Queue tests on send time, length, discount amount and timing, a first-name token and the wording of the action, one at a time with a proper design.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-measures-and-tests",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='sms' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Return, in order: the compliance check with blockers first, the flows ranked by return for this business, each flow's design, the platform and number, the measures and tests, and the required disclosures with STOP and HELP reply wording. Avoid the usual mistakes: sending before registration, treating text like email, an early discount, missing sender name, ignoring quiet hours, no STOP handling, emoji everywhere, samples that differ from real sends, no conversion tracking, bursts without throttling. Record what was found and what matters most to do next.",
+                  "done_when": "A plan covers the six parts and ends with the one thing that matters most next.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the first blocker is the first item. Fails: no blocker section.",
+                  "if_missing": "If a part could not be completed, name what is missing and who holds it.",
+                  "part_of": [
+                    "workflow:plan-a-text-message-program"
+                  ],
+                  "step_id": "write-the-plan-and-what-matters-next",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the plan and record what matters next",
+                  "when": "All parts are ready.",
+                  "why": "A plan whose first item is a blocker avoids sending into a filter."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Return, in order: the compliance check with blockers first, the flows ranked by return for this business, each flow's design, the platform and number, the measures and tests, and the required disclosures with STOP and HELP reply wording. Avoid the usual mistakes: sending before registration, treating text like email, an early discount, missing sender name, ignoring quiet hours, no STOP handling, emoji everywhere, samples that differ from real sends, no conversion tracking, bursts without throttling. Record what was found and what matters most to do next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-plan-and-what-matters-next",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "plan-request",
+                        "sales-outreach"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to plan a text message program",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-plan-a-text-message-program",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:plan-a-text-message-program",
+                  "condition": "a part asks to plan a text message program"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "gather-the-business-context"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

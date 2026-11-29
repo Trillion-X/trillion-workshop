@@ -1,0 +1,514 @@
+{
+  "about": "workflow:bring-newly-shared-items-into-one-list: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:25:50.226Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:bring-newly-shared-items-into-one-list",
+        "label": "Bring newly shared items into one list",
+        "job": "Turns links, selected text and files the person shared into one row per distinct item and writes only the rows the list does not already hold. For a person who saves things from many places.",
+        "produces": "Every new item as a row read back, every held row unchanged, nothing marked live or public, and one record with the counts.",
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:feed-inputs-to-the-one-list, workflow_step recipe like '%\"feed-inputs-to-the-one-list\"%' (2, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "make-one-row-per-distinct-shared-item",
+              "kind": "always",
+              "to": "write-only-the-rows-the-list-does-not-have"
+            },
+            {
+              "from": "write-only-the-rows-the-list-does-not-have",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:feed-inputs-to-the-one-list, workflow_step recipe like '%\"feed-inputs-to-the-one-list\"%' (2 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Read the items the person has shared that have not been brought in (links, selected text, files). Make one row per distinct item, using the person's own mapping for the row's fields and giving each row an identity taken from the item's content: a link by its address, a selection by its text, a file by its existing content identity, so the same link shared twice from two places is one row. Duplicate sources merge by filling missing fields. Copy counts, pending marks and commands. Do not change the mapping's stage or flags.",
+                  "done_when": "Every distinct shared item has one prepared row whose identity comes from its content.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the same article shared from a phone and a laptop is one row'. Fails: two rows for one link.",
+                  "if_missing": "If the person has no mapping, ask for it once; do not invent one.",
+                  "part_of": [
+                    "workflow:bring-newly-shared-items-into-one-list"
+                  ],
+                  "step_id": "make-one-row-per-distinct-shared-item",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make one row per distinct shared item",
+                  "when": "Each hour and whenever a shared item arrives.",
+                  "why": "Identity from content is what keeps one item one row, however many places it came from."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the items the person has shared that have not been brought in (links, selected text, files). Make one row per distinct item, using the person's own mapping for the row's fields and giving each row an identity taken from the item's content: a link by its address, a selection by its text, a file by its existing content identity, so the same link shared twice from two places is one row. Duplicate sources merge by filling missing fields. Copy counts, pending marks and commands. Do not change the mapping's stage or flags.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-one-row-per-distinct-shared-item",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:feed-inputs-to-the-one-list, workflow_step recipe like '%\"feed-inputs-to-the-one-list\"%' (2 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Write only the prepared rows the list does not already hold, in the store's own way, and keep every row already held untouched, including the person's edits. Copy what was written, what was skipped and a read back. Stop on a refusal and preserve its words. Never mark a row live or public.",
+                  "done_when": "Every new item is a row read back, every held row is unchanged, and no row is marked live or public.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '12 prepared; 9 already held and untouched; 3 written and read back'. Fails: a held row overwritten, or a row marked public.",
+                  "if_missing": "If a write is refused, stop, keep the refusal's words and write nothing partial.",
+                  "part_of": [
+                    "workflow:bring-newly-shared-items-into-one-list"
+                  ],
+                  "step_id": "write-only-the-rows-the-list-does-not-have",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write only the rows the list does not have",
+                  "when": "Prepared rows exist.",
+                  "why": "The person's edits and the person's decision to publish are theirs."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write only the prepared rows the list does not already hold, in the store's own way, and keep every row already held untouched, including the person's edits. Copy what was written, what was skipped and a read back. Stop on a refusal and preserve its words. Never mark a row live or public.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-only-the-rows-the-list-does-not-have",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:feed-inputs-to-the-one-list, workflow_step recipe like '%\"feed-inputs-to-the-one-list\"%' (2 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Record how many items arrived, how many were new, how many were already held, any refusal, and what now matters most (for example an item that arrived many times or a refusal that repeats). Keep the record wherever the person keeps what they have found. Do not choose what runs next.",
+                  "done_when": "One record holds the counts and the most important open question.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '12 arrived, 3 new, 9 held; one link arrived 6 times'. Fails: 'inputs fed'.",
+                  "if_missing": "If the place for the record is not known, ask the person once.",
+                  "part_of": [
+                    "workflow:bring-newly-shared-items-into-one-list"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found",
+                  "when": "The rows are written or refused.",
+                  "why": "Counts across runs show whether the intake is keeping up."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record how many items arrived, how many were new, how many were already held, any refusal, and what now matters most (for example an item that arrived many times or a refusal that repeats). Keep the record wherever the person keeps what they have found. Do not choose what runs next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "items-shared",
+                        "list-to-update"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to bring newly shared items into one list",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-bring-newly-shared-items-into-one-list",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:bring-newly-shared-items-into-one-list",
+                  "condition": "a part asks to bring newly shared items into one list"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "make-one-row-per-distinct-shared-item"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

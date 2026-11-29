@@ -1,5 +1,5 @@
 {
-  "drafted_from": "tools/workflows/recipes/workflows.json (the workflow:set-up-brand-and-branded-emails row: steps resolve-the-brand, send-test-branded-email, record-the-stage); no test names it",
+  "drafted_from": "its workflow_recipes row (the workflow:set-up-brand-and-branded-emails row: steps resolve-the-brand, send-test-branded-email, record-the-stage); no test names it",
   "start_here": "Say to your AI: \"Run workflow:set-up-brand-and-branded-emails for Sunrise Bakery: make the brand book, then send one test email to sam@example.com and I will tell you if it arrived.\"",
   "lists": [
     {
@@ -207,7 +207,7 @@
       },
       "workflow": "workflow:set-up-brand-and-branded-emails",
       "step": "resolve-the-brand",
-      "given": "Read from the step in tools/workflows/recipes/workflows.json: the AI calls tool:resolve-a-brand with {\"request\":{\"business_name\":\"Sunrise Bakery\"}}; the step says the tool is source-only, so the live catalog answers that it is not found.",
+      "given": "Read from the step in its workflow_recipes row: the AI calls tool:resolve-a-brand with {\"request\":{\"business_name\":\"Sunrise Bakery\"}}; the step says the tool is source-only, so the live catalog answers that it is not found.",
       "hands_back": "{\"live\":false} with a gap naming tool:resolve-a-brand; the brand book job's result is used instead."
     },
     {

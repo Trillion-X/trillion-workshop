@@ -1,0 +1,799 @@
+{
+  "about": "workflow:find-and-attack-the-one-constraint-on-growth: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:37.099Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:find-and-attack-the-one-constraint-on-growth",
+        "label": "Find and attack the one thing limiting growth",
+        "job": "Finds the single factor that stops a business growing as fast as it should, then puts every available method on it until it stops being the limit. For an owner whose growth has stalled.",
+        "produces": "The growth gap in numbers, whether supply or demand limits it, the one chosen constraint, the methods running against it with owners and dates, and the next constraint found.",
+        "source": {
+          "from": "Alex Hormozi's method, from 51 videos (78, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-the-gap-in-numbers",
+              "kind": "always",
+              "to": "tell-supply-from-demand"
+            },
+            {
+              "from": "tell-supply-from-demand",
+              "kind": "always",
+              "to": "pick-the-single-limit"
+            },
+            {
+              "from": "pick-the-single-limit",
+              "kind": "always",
+              "to": "attack-it-with-every-method"
+            },
+            {
+              "from": "attack-it-with-every-method",
+              "kind": "always",
+              "to": "measure-and-find-the-next"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 51 videos (78 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%constraint%' or lower(statement) like '%bottleneck%'; quotes: https://www.youtube.com/watch?v=BO_59sGxztY https://www.youtube.com/watch?v=spXH1kJ6q-Q https://www.youtube.com/watch?v=kQFSiEDvXws https://www.youtube.com/watch?v=QgmRlzh0Y7M https://www.youtube.com/watch?v=sGv2BTUCcCM"
+                  ],
+                  "checks": [],
+                  "do": "Write the growth the owner expects (a number per month or year) and the growth that is actually happening. Every business grows until it hits a limit, so the gap is the sign that one is there.",
+                  "done_when": "Both numbers are written with the period they cover, and the gap is stated.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Wanted: 40 new customers a month. Happening: 22 a month for four months. Gap: 18 a month.",
+                  "handoff": "work",
+                  "if_missing": "If no target exists, set one from the last best month and say so.",
+                  "part_of": [
+                    "workflow:find-and-attack-the-one-constraint-on-growth"
+                  ],
+                  "step_id": "name-the-gap-in-numbers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the growth wanted and the growth happening",
+                  "when": "Someone says growth has stopped or is slower than it should be.",
+                  "why": "Alex Hormozi's method, from 51 videos: A limit can only be found against a stated gap."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the growth the owner expects (a number per month or year) and the growth that is actually happening. Every business grows until it hits a limit, so the gap is the sign that one is there.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-the-gap-in-numbers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 51 videos (78 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%constraint%' or lower(statement) like '%bottleneck%'; quotes: https://www.youtube.com/watch?v=BO_59sGxztY https://www.youtube.com/watch?v=spXH1kJ6q-Q https://www.youtube.com/watch?v=kQFSiEDvXws https://www.youtube.com/watch?v=QgmRlzh0Y7M https://www.youtube.com/watch?v=sGv2BTUCcCM"
+                  ],
+                  "checks": [],
+                  "do": "Check whether the work is held back by supply (not enough people, machines or hours to deliver) or by demand (not enough buyers). Most businesses share the limit of their trade. Count the evidence: a waiting list, turned-away work and idle staff point to different answers.",
+                  "done_when": "The limit is named supply or demand with at least one counted fact behind it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Supply: 31 people waiting, 0 idle staff, 6 jobs turned away last month.",
+                  "handoff": "work",
+                  "if_missing": "If both look true, pick the one whose fix would raise sales sooner and say why.",
+                  "part_of": [
+                    "workflow:find-and-attack-the-one-constraint-on-growth"
+                  ],
+                  "step_id": "tell-supply-from-demand",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say whether people to buy or people to deliver is the limit",
+                  "when": "The gap is written.",
+                  "why": "Alex Hormozi's method, from 51 videos: The fix for a supply limit (hire and train) is the opposite of the fix for a demand limit (get buyers or raise price)."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check whether the work is held back by supply (not enough people, machines or hours to deliver) or by demand (not enough buyers). Most businesses share the limit of their trade. Count the evidence: a waiting list, turned-away work and idle staff point to different answers.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "tell-supply-from-demand",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 51 videos (78 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%constraint%' or lower(statement) like '%bottleneck%'; quotes: https://www.youtube.com/watch?v=BO_59sGxztY https://www.youtube.com/watch?v=spXH1kJ6q-Q https://www.youtube.com/watch?v=kQFSiEDvXws https://www.youtube.com/watch?v=QgmRlzh0Y7M https://www.youtube.com/watch?v=sGv2BTUCcCM"
+                  ],
+                  "checks": [],
+                  "do": "Of everything that could be better, choose the single factor that, if fixed tomorrow, would raise results before anything else limits them. Look across selling and marketing, the product, and everything that runs the business. Write why the others are not the limit yet.",
+                  "done_when": "Exactly one constraint is named, with the reason each other candidate is not limiting now.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Constraint: we have only two trained technicians. Not limiting: leads (a 3-week queue), price (no pushback).",
+                  "handoff": "work",
+                  "if_missing": "If two candidates tie, pick the one that is cheaper to test and say the other is next.",
+                  "part_of": [
+                    "workflow:find-and-attack-the-one-constraint-on-growth"
+                  ],
+                  "step_id": "pick-the-single-limit",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose the one factor to fix first",
+                  "when": "The supply or demand answer is known.",
+                  "why": "Alex Hormozi's method, from 51 videos: A list of ten problems spreads effort; one limit is where effort turns into growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Of everything that could be better, choose the single factor that, if fixed tomorrow, would raise results before anything else limits them. Look across selling and marketing, the product, and everything that runs the business. Write why the others are not the limit yet.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-the-single-limit",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 51 videos (78 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%constraint%' or lower(statement) like '%bottleneck%'; quotes: https://www.youtube.com/watch?v=BO_59sGxztY https://www.youtube.com/watch?v=spXH1kJ6q-Q https://www.youtube.com/watch?v=kQFSiEDvXws https://www.youtube.com/watch?v=QgmRlzh0Y7M https://www.youtube.com/watch?v=sGv2BTUCcCM"
+                  ],
+                  "checks": [],
+                  "do": "Attack the chosen limit with extreme focus and volume. Run several different methods in parallel rather than one: for a people shortage, for example, agencies that find people, a bonus to move, hiring from competitors, events where such people gather, and partnerships with places that train them; for a demand limit, raise the price or add buyers. Give each method an owner and a date.",
+                  "done_when": "At least three different methods are running against the constraint, each with an owner and a start date.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Recruiter engaged Monday; relocation bonus agreed; two trade-school partnerships started.",
+                  "handoff": "work",
+                  "if_missing": "If only one method is possible, say what blocks the others and who can remove it.",
+                  "part_of": [
+                    "workflow:find-and-attack-the-one-constraint-on-growth"
+                  ],
+                  "step_id": "attack-it-with-every-method",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Put several methods on it at once",
+                  "when": "One constraint is chosen.",
+                  "why": "Alex Hormozi's method, from 51 videos: One method rarely clears a limit; many at once do."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Attack the chosen limit with extreme focus and volume. Run several different methods in parallel rather than one: for a people shortage, for example, agencies that find people, a bonus to move, hiring from competitors, events where such people gather, and partnerships with places that train them; for a demand limit, raise the price or add buyers. Give each method an owner and a date.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "attack-it-with-every-method",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 51 videos (78 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%constraint%' or lower(statement) like '%bottleneck%'; quotes: https://www.youtube.com/watch?v=BO_59sGxztY https://www.youtube.com/watch?v=spXH1kJ6q-Q https://www.youtube.com/watch?v=kQFSiEDvXws https://www.youtube.com/watch?v=QgmRlzh0Y7M https://www.youtube.com/watch?v=sGv2BTUCcCM"
+                  ],
+                  "checks": [],
+                  "do": "After the methods have run, measure the same gap again. When the limit has moved, the next one appears: find it by repeating the check. Record what was found and what matters most now.",
+                  "done_when": "The gap is re-measured, the constraint is marked cleared or not, and the next limit or the next action is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Gap fell from 18 to 6 a month. Cleared: technician count. Next: booking calls are missed.",
+                  "handoff": "work",
+                  "if_missing": "If the gap did not move, say which method had no effect and choose a different one.",
+                  "part_of": [
+                    "workflow:find-and-attack-the-one-constraint-on-growth"
+                  ],
+                  "step_id": "measure-and-find-the-next",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure again and name what limits next",
+                  "when": "The methods have run for the period the owner chose.",
+                  "why": "Alex Hormozi's method, from 51 videos: Scaling is the repeated clearing of one limit after another."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After the methods have run, measure the same gap again. When the limit has moved, the next one appears: find it by repeating the check. Record what was found and what matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-and-find-the-next",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "growth-stalled",
+                        "request-to-sort"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to find and attack the one thing limiting growth",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-find-and-attack-the-one-thing-limiting-growth",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-and-attack-the-one-constraint-on-growth",
+                  "condition": "a part asks to find and attack the one thing limiting growth"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-the-gap-in-numbers"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

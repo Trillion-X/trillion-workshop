@@ -1,0 +1,1112 @@
+{
+  "about": "workflow:join-anonymous-visits-to-the-conversion-you-own: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T11:12:17.317Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:join-anonymous-visits-to-the-conversion-you-own",
+        "label": "Join anonymous visits to the conversions you own",
+        "job": "Source-qualified identity-joining procedure: check actual authority for each subject, how, purpose, surface and event/processing time, preserve independent legitimate uses, and verify real consumers plus an independent negative checker before completion claims.",
+        "produces": "A finished run hands back a list of joined and unjoined conversion points, one traced conversion from first visit to revenue, a backfilled earlier cohort, and customer records showing source and confidence.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "installation_review": {
+            "authority_owner": "tools/workflows/sql/consent-stack.sql: use_grants and pair_allowed; use the actual owner’s coverage and lifecycle rules, not a new blanket restriction.",
+            "not_proved_here": [
+              "Deployed same-use denial and independently-authorized positive consumer checks",
+              "Independent checker verdict",
+              "Real customer conversion and product outcome",
+              "Independent installation",
+              "Qualified shared/public Marketplace presentation and installation",
+              "Real board pixels"
+            ],
+            "qualification": "Source-qualified operating records only. Scoped authority, deployed consumer negative and legitimate-positive checks, a real customer path, independent installation and visible/shared presentation need their own observed readbacks. Instruction text and helper results do not establish those outcomes.",
+            "required_consumer_checks": [
+              "Read exact subject/identity, how, purpose, surface, client scope, event time, processing time and matching authority-row version for each use.",
+              "Same-use first-party-cookie denial: stale cookie/touch/metadata or a known email cannot reconstruct the visitor/source for that denied use in the actual consumer or resolved view.",
+              "Independent legitimate billing-email use: a separate applicable permission still allows that use; denial of another how/surface is not automatically its denial.",
+              "Missing metadata is neither denial nor fallback authority. No applicable grant or ambiguous scope/time remains unresolved; never invent permission.",
+              "For a deny-before-event negative, prove the actual event and processing order. Second-rounded provider timestamps alone cannot order events inside that second.",
+              "Wrong-client, forged/overlong, unknown-touch, replay and out-of-order inputs preserve scope and do not duplicate outcomes or money.",
+              "Deploy checks and synthetic proofs do not inflate normal stage totals or revenue.",
+              "Ordered funnel numbers consume a real event query and declared cohort/stage/window/maturity/exclusion contract; independent totals are not substituted.",
+              "Retain actual consumer code outcomes and an independent negative-checker verdict, not a typed answer or helper-only pass.",
+              "Read a real customer path, a second independent installation and the actual qualified shared/public consumer before claiming each state."
+            ],
+            "source_version": "1.0.2",
+            "state": "source_qualified_install_and_consumer_proofs_open",
+            "verified_here": [
+              "Canonical source records and actual use_grants/pair_allowed fields read.",
+              "Existing 17-step end-to-end recipe and its private use-case read; existing 7-step join subprocedure retained."
+            ]
+          },
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow.",
+          "reusable_records": {
+            "entry_workflow": "workflow:trace-every-sale-to-the-link-that-brought-it",
+            "kit": "toolkit:join-visits-to-conversions",
+            "skill": "record:agent-skill:join-visits-to-conversions",
+            "sop": "record:library:sop-join-visits-to-conversions",
+            "use_case": "record:trillion-use-cases:trace-every-sale-to-the-link-that-brought-it",
+            "version": "1.0.2"
+          }
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find-where-visits-and-conversions-fail-to-join",
+              "kind": "always",
+              "to": "join-the-visitor-to-the-person-at-each-conversion"
+            },
+            {
+              "from": "join-the-visitor-to-the-person-at-each-conversion",
+              "kind": "always",
+              "to": "carry-the-anonymous-id-across-a-domain-you-do-not-own"
+            },
+            {
+              "from": "carry-the-anonymous-id-across-a-domain-you-do-not-own",
+              "kind": "always",
+              "to": "guard-the-anonymity-and-the-first-touch"
+            },
+            {
+              "from": "guard-the-anonymity-and-the-first-touch",
+              "kind": "always",
+              "to": "verify-in-production-and-backfill"
+            },
+            {
+              "from": "verify-in-production-and-backfill",
+              "kind": "always",
+              "to": "store-the-touch-path-and-write-the-source-onto-the-record"
+            },
+            {
+              "from": "store-the-touch-path-and-write-the-source-onto-the-record",
+              "kind": "always",
+              "to": "record-what-was-found-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of attribution (file path /.agents/skills/attribution/SKILL.md, all parts), Pillar B own your attribution"
+                  ],
+                  "checks": [],
+                  "do": "Audit existing capture, authority and conversion owners before rebuilding. Name each distribution writer, site, outside-domain handoff and booking/payment/product consumer; read its actual schema and deployed revision. Mark each join present, absent or unproved and whether first-touch survives. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Read the reusable skill/SOP/kit references from this workflow’s source metadata. Keep source records, actual consumer checks, independent checker verdicts, installation and real-customer proof as separate states.",
+                  "done_when": "A list of conversion points exists, each marked joined, not joined or on an outside domain.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Sign-up joins; the booking page on a third-party domain does not; the first-touch setting is last-touch by default.",
+                  "if_missing": "If analytics cannot be read, ask for one conversion example and trace it by hand.",
+                  "part_of": [
+                    "workflow:join-anonymous-visits-to-the-conversion-you-own"
+                  ],
+                  "step_id": "find-where-visits-and-conversions-fail-to-join",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find where visits and conversions fail to join",
+                  "when": "When the person says they want to track this themselves and controls the site or app.",
+                  "why": "Without the join a first-touch channel never reaches revenue."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Audit existing capture, authority and conversion owners before rebuilding. Name each distribution writer, site, outside-domain handoff and booking/payment/product consumer; read its actual schema and deployed revision. Mark each join present, absent or unproved and whether first-touch survives. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Read the reusable skill/SOP/kit references from this workflow’s source metadata. Keep source records, actual consumer checks, independent checker verdicts, installation and real-customer proof as separate states.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-where-visits-and-conversions-fail-to-join",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of attribution (file path /.agents/skills/attribution/SKILL.md, all parts), Pillar B own your attribution"
+                  ],
+                  "checks": [],
+                  "do": "At each conversion, read and enforce authority for the exact requested use before identifying, merging, falling back through email/touch/metadata or writing a source. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Only a permitted use may join an opaque visitor with a stable person identity. For a use denied or unset in that same scope, stale identity cannot reconstruct its visitor/source. Preserve independently allowed billing-email use and prove it separately. Probe the real consumers and resolved view with both the same-use negative and legitimate independent positive. Unknown source stays unknown; a null handoff or green helper does not prove the complete boundary.",
+                  "done_when": "Each conversion event carries the first-touch source and joins to the person's revenue.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Conversion 'paid' for a person shows first touch: newsletter, 3 weeks earlier.",
+                  "if_missing": "If a conversion point cannot call the join, route it through the outside-domain step.",
+                  "part_of": [
+                    "workflow:join-anonymous-visits-to-the-conversion-you-own"
+                  ],
+                  "step_id": "join-the-visitor-to-the-person-at-each-conversion",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Join the visitor to the person at each conversion",
+                  "when": "At every conversion point marked not joined.",
+                  "why": "Joining anonymous browsing to the eventual conversion is the whole game."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "At each conversion, read and enforce authority for the exact requested use before identifying, merging, falling back through email/touch/metadata or writing a source. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Only a permitted use may join an opaque visitor with a stable person identity. For a use denied or unset in that same scope, stale identity cannot reconstruct its visitor/source. Preserve independently allowed billing-email use and prove it separately. Probe the real consumers and resolved view with both the same-use negative and legitimate independent positive. Unknown source stays unknown; a null handoff or green helper does not prove the complete boundary.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "join-the-visitor-to-the-person-at-each-conversion",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of attribution (file path /.agents/skills/attribution/SKILL.md, all parts), Pillar B own your attribution"
+                  ],
+                  "checks": [],
+                  "do": "Read the outside provider’s actual passthrough and signed-event capabilities before choosing a handoff. Carry only an opaque scoped identifier permitted for this exact use, never an email, internal personal ID or credential in the link. The receiving consumer rechecks that use’s authority before any fallback or write. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Unsupported or unresolved handoffs stay unlinked; self-report and campaign-window estimates retain their separate evidence basis.",
+                  "done_when": "A test booking on the outside domain appears on the original visitor's journey with its first-touch source.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Test booking by a test email shows up under the visitor who clicked from the newsletter.",
+                  "if_missing": "If the outside tool has no passthrough field and no notification, say the stitch is not possible and use a campaign-window estimate marked as an estimate.",
+                  "part_of": [
+                    "workflow:join-anonymous-visits-to-the-conversion-you-own"
+                  ],
+                  "step_id": "carry-the-anonymous-id-across-a-domain-you-do-not-own",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Carry the anonymous id across a domain you do not own",
+                  "when": "For a conversion on an outside domain.",
+                  "why": "You cannot run your analytics on someone else's page, so the id must travel with the person."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the outside provider’s actual passthrough and signed-event capabilities before choosing a handoff. Carry only an opaque scoped identifier permitted for this exact use, never an email, internal personal ID or credential in the link. The receiving consumer rechecks that use’s authority before any fallback or write. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Unsupported or unresolved handoffs stay unlinked; self-report and campaign-window estimates retain their separate evidence basis.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "carry-the-anonymous-id-across-a-domain-you-do-not-own",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of attribution (file path /.agents/skills/attribution/SKILL.md, all parts), Pillar B own your attribution"
+                  ],
+                  "checks": [],
+                  "do": "Exercise the actual declared consumers, resolved views and last-mile source writes with an independent negative checker. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Pair a proven same-use denial-before-event and denial-before-processing case carrying an old known email or metadata with a separately authorized billing-email case that must still work. Missing metadata alone settles neither case. Include allowed, revoked, no-matching-authority, forged/overlong, unknown-touch, wrong-client, replay and out-of-order inputs. Retain actual code outcomes, exact authority versions, event/processing precision and real checker verdicts. Never type a verdict or call instructions structural proof. Same-use negatives cannot reconstruct the denied visitor/source; legitimate independent uses remain allowed. Replay cannot add outcomes or money; proof/check events cannot enter normal totals. Preserve first-touch using the existing referrer owner and leave every unproved boundary open.",
+                  "done_when": "Actual consumer negative and independently authorized positive cases, with precise event/processing authority and independent checker verdicts, are observed and retained; failures and unknowns remain open. Instructions alone do not prove the boundary.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Id containing '@' blocked; referrer 'checkout host' excluded.",
+                  "if_missing": "If the guard cannot be tested, do not ship the stitch.",
+                  "part_of": [
+                    "workflow:join-anonymous-visits-to-the-conversion-you-own"
+                  ],
+                  "step_id": "guard-the-anonymity-and-the-first-touch",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Guard anonymity and first-touch quality",
+                  "when": "Before the stitch goes live and again after any redirect or domain change.",
+                  "why": "A leaked identity merges strangers' profiles and cannot be unmerged cheaply."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Exercise the actual declared consumers, resolved views and last-mile source writes with an independent negative checker. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Pair a proven same-use denial-before-event and denial-before-processing case carrying an old known email or metadata with a separately authorized billing-email case that must still work. Missing metadata alone settles neither case. Include allowed, revoked, no-matching-authority, forged/overlong, unknown-touch, wrong-client, replay and out-of-order inputs. Retain actual code outcomes, exact authority versions, event/processing precision and real checker verdicts. Never type a verdict or call instructions structural proof. Same-use negatives cannot reconstruct the denied visitor/source; legitimate independent uses remain allowed. Replay cannot add outcomes or money; proof/check events cannot enter normal totals. Preserve first-touch using the existing referrer owner and leave every unproved boundary open.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "guard-the-anonymity-and-the-first-touch",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of attribution (file path /.agents/skills/attribution/SKILL.md, all parts), Pillar B own your attribution"
+                  ],
+                  "checks": [],
+                  "do": "Read a real permitted source-to-conversion-to-delivery path through its actual owners, with the exact authority scope and deployed revision. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Never manufacture a payment or contact to close proof. A synthetic path is labelled and excluded from normal totals; it leaves the real-customer obligation open. Historical estimates stay estimates and do not authorize backfilling a previously denied use. Prove a second independent client with its own stores and rights. Saved records, a supplied-row shelf conversion, an unchanged public title and a generated URL are not qualified publication, installation, pixels or customer proof.",
+                  "done_when": "A permitted real customer path and a second independent installation have their own readbacks, or each missing proof is explicitly left open without a completion claim.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Real order traced to a first visit 12 days before; 41 earlier orders backfilled as estimates.",
+                  "if_missing": "If no real conversion has occurred, make one test conversion and say so.",
+                  "part_of": [
+                    "workflow:join-anonymous-visits-to-the-conversion-you-own"
+                  ],
+                  "step_id": "verify-in-production-and-backfill",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Verify in production and fill the gap before the stitch",
+                  "when": "After the stitch ships.",
+                  "why": "Empty data is normal before the join works; a traced real case proves it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read a real permitted source-to-conversion-to-delivery path through its actual owners, with the exact authority scope and deployed revision. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Never manufacture a payment or contact to close proof. A synthetic path is labelled and excluded from normal totals; it leaves the real-customer obligation open. Historical estimates stay estimates and do not authorize backfilling a previously denied use. Prove a second independent client with its own stores and rights. Saved records, a supplied-row shelf conversion, an unchanged public title and a generated URL are not qualified publication, installation, pixels or customer proof.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "verify-in-production-and-backfill",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of attribution (file path /.agents/skills/attribution/SKILL.md, all parts), Pillar B own your attribution"
+                  ],
+                  "checks": [],
+                  "do": "Store and score only touch history permitted for the exact requested use, preserving its ordered path and evidence basis. Before writing source onto booking, customer, payment or account records, enforce that same scoped authority again through the actual owner. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Do not let email/touch/cookie/metadata fallback perform a denied use; do not suppress independently authorized legitimate billing-email use because another scope was denied. Where authority is unresolved, keep the proposed source write unresolved. For a permitted join, write source, confidence and journey-linked/self-reported/estimated basis without causal overclaim, then read the actual destination row back.",
+                  "done_when": "Each customer record shows source, confidence, basis and the paid-or-organic read, at person and account level.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Source: newsletter, confidence high, basis: journey-linked; account rolled up.",
+                  "if_missing": "If records cannot take new fields, keep the same fields wherever the person keeps this work, in that place's own way.",
+                  "part_of": [
+                    "workflow:join-anonymous-visits-to-the-conversion-you-own"
+                  ],
+                  "step_id": "store-the-touch-path-and-write-the-source-onto-the-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Store the touch path and write the source onto the record",
+                  "when": "Once joins are verified.",
+                  "why": "A breakdown in an analytics report is not acted on; a source on the record is."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Store and score only touch history permitted for the exact requested use, preserving its ordered path and evidence basis. Before writing source onto booking, customer, payment or account records, enforce that same scoped authority again through the actual owner. For every requested use, read its existing authority owner and identify the client, subject/identity, how, purpose, surface, event time and processing time. In the existing use_grants owner, the relevant fields are subject, how, purpose, surface, effect, given_at, withdrawn_at, holds_until and version; pair_allowed applies the owner’s coverage rules at processing time. Do not replace that policy with a cookie boolean. A deny, revocation or lack of an applicable grant for this same use must prevent that use. A cookie-scope denial does not by itself deny an independently permitted billing-email use. Missing metadata proves neither denial nor permission to fall back; read the actual applicable grant and evidence. If independent authority cannot be established, leave that proposed use unresolved rather than infer it. Check event-time authority separately where required, and current processing authority before acting. A provider’s second-rounded timestamp cannot establish order within that second; a negative time probe must establish denial before the actual event and before processing, or remain ambiguous. Do not let email/touch/cookie/metadata fallback perform a denied use; do not suppress independently authorized legitimate billing-email use because another scope was denied. Where authority is unresolved, keep the proposed source write unresolved. For a permitted join, write source, confidence and journey-linked/self-reported/estimated basis without causal overclaim, then read the actual destination row back.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "store-the-touch-path-and-write-the-source-onto-the-record",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of attribution (file path /.agents/skills/attribution/SKILL.md, all parts), Pillar B own your attribution"
+                  ],
+                  "checks": [],
+                  "do": "Record which conversion points now join, which do not, the first-touch data quality problems fixed or left, and the share of conversions by source with confidence. State which gap costs the most attribution now. Choosing what runs next belongs to the person.",
+                  "done_when": "A short record exists naming joined and unjoined conversion points, the biggest gap and the reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Booking page still unjoined, 30 percent of conversions; the outside tool passes no field.",
+                  "if_missing": "If something was not checked, say so by name.",
+                  "part_of": [
+                    "workflow:join-anonymous-visits-to-the-conversion-you-own"
+                  ],
+                  "step_id": "record-what-was-found-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "At the end of a pass.",
+                  "why": "The next effort should go where the loss of attribution is largest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record which conversion points now join, which do not, the first-touch data quality problems fixed or left, and the share of conversions by source with confidence. State which gap costs the most attribution now. Choosing what runs next belongs to the person.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "lead-generation",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to join anonymous visits to the conversions you own",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-join-anonymous-visits-to-the-conversions-you-own",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:join-anonymous-visits-to-the-conversion-you-own",
+                  "condition": "a part asks to join anonymous visits to the conversions you own"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find-where-visits-and-conversions-fail-to-join"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

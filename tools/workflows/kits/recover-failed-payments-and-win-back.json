@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow row in tools/workflows/recipes/workflows.json (steps, submit shapes), the shipped list rows in tools/workflows/kit-lists.json; values synthetic",
+  "drafted_from": "workflow row in its workflow_recipes row (steps, submit shapes), the shipped list rows in tools/workflows/kit-lists.json; values synthetic",
   "start_here": "Say to your AI: \"Run workflow:recover-failed-payments-and-win-back for Sunrise Bakery: email each buyer whose payment failed in the last 7 days once, and send one win-back to each buyer who ended 14 or more days ago.\"",
   "lists": [
     {
@@ -208,7 +208,7 @@
       },
       "workflow": "workflow:recover-failed-payments-and-win-back",
       "step": "list-failed-payments",
-      "given": "Read from tools/workflows/recipes/workflows.json (step list-failed-payments): the step calls stripe-events-read_money_since with {\"since\": <unix seconds 7 days ago>} and keeps only failed-payment events, each with customer email, invoice id and amount.",
+      "given": "Read from its workflow_recipes row (step list-failed-payments): the step calls stripe-events-read_money_since with {\"since\": <unix seconds 7 days ago>} and keeps only failed-payment events, each with customer email, invoice id and amount.",
       "hands_back": "{\"failed\":[{\"invoice_id\":\"in_EXAMPLE001\",\"email\":\"buyer1@example.com\",\"amount_cents\":4900},{\"invoice_id\":\"in_EXAMPLE002\",\"email\":\"buyer2@example.com\",\"amount_cents\":4900}]}"
     }
   ],

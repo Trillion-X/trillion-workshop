@@ -1,0 +1,937 @@
+{
+  "about": "workflow:plan-and-run-a-first-date: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:36.320Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:plan-and-run-a-first-date",
+        "label": "Plan and run a first date",
+        "job": "Plans the place, time and flow of a first date so the two of you have chances to connect, and runs it by checking how much they are enjoying it. For anyone who has a first date coming and tends to make it feel like an interview.",
+        "produces": "The chosen place and why, the time limit you expect, a loose plan for stages, the signs of their interest you noted, and the next step proposed or the date closed kindly.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Todd V Dating', 24 matching videos, 5 most viewed: https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=6Y2QmbPeH9Y https://www.youtube.com/watch?v=YpMwUzAct48 https://www.youtube.com/watch?v=BMdAwENHT7I https://www.youtube.com/watch?v=Rw1xyaNejyw\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "choose-a-place-near-where-you-live",
+              "kind": "always",
+              "to": "know-the-time-you-have"
+            },
+            {
+              "from": "know-the-time-you-have",
+              "kind": "always",
+              "to": "warm-the-talk-up-in-stages"
+            },
+            {
+              "from": "warm-the-talk-up-in-stages",
+              "kind": "always",
+              "to": "watch-for-their-interest-and-their-limits"
+            },
+            {
+              "from": "watch-for-their-interest-and-their-limits",
+              "kind": "always",
+              "to": "end-with-a-clear-next-step"
+            },
+            {
+              "from": "end-with-a-clear-next-step",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 24 matching videos, 5 most viewed: https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=6Y2QmbPeH9Y https://www.youtube.com/watch?v=YpMwUzAct48 https://www.youtube.com/watch?v=BMdAwENHT7I https://www.youtube.com/watch?v=Rw1xyaNejyw"
+                  ],
+                  "checks": [],
+                  "do": "Choose a place near your home, or near theirs, over a grand place far from both. Plan to arrive and leave by one route, with no separate cars if possible. Say why you chose it.",
+                  "done_when": "The place is named, and you can say how far it is from your home or theirs.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'a quiet bar ten minutes from my flat'. Fails: 'a famous restaurant an hour away'.",
+                  "handoff": "work",
+                  "if_missing": "If no place is near, pick the one nearest to them and plan how you both travel back.",
+                  "part_of": [
+                    "workflow:plan-and-run-a-first-date"
+                  ],
+                  "step_id": "choose-a-place-near-where-you-live",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose a simple place close to home",
+                  "when": "A first date is agreed, or you are on one now and it feels flat.",
+                  "why": "A close place leaves room for the date to continue and removes travel stress. This is the method of the creator Todd V Dating, taught in 24 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose a place near your home, or near theirs, over a grand place far from both. Plan to arrive and leave by one route, with no separate cars if possible. Say why you chose it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-a-place-near-where-you-live",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 24 matching videos, 5 most viewed: https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=6Y2QmbPeH9Y https://www.youtube.com/watch?v=YpMwUzAct48 https://www.youtube.com/watch?v=BMdAwENHT7I https://www.youtube.com/watch?v=Rw1xyaNejyw"
+                  ],
+                  "checks": [],
+                  "do": "Find out when they must be home or at work. Treat the time they say as a soft limit and the time they really must leave as the hard limit. Plan to reach the point you want before the limit, not at it.",
+                  "done_when": "You can state the soft limit and the hard limit in hours.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'she says home by 11, work at 9 tomorrow, so the real limit is about 1'. Fails: 'we have all night'.",
+                  "handoff": "work",
+                  "if_missing": "If you do not know, ask lightly before the date.",
+                  "part_of": [
+                    "workflow:plan-and-run-a-first-date"
+                  ],
+                  "step_id": "know-the-time-you-have",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Know the time you have",
+                  "when": "A first date is agreed, or you are on one now and it feels flat.",
+                  "why": "A date has a time budget; without one it ends before it has a chance to warm."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Find out when they must be home or at work. Treat the time they say as a soft limit and the time they really must leave as the hard limit. Plan to reach the point you want before the limit, not at it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "know-the-time-you-have",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 24 matching videos, 5 most viewed: https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=6Y2QmbPeH9Y https://www.youtube.com/watch?v=YpMwUzAct48 https://www.youtube.com/watch?v=BMdAwENHT7I https://www.youtube.com/watch?v=Rw1xyaNejyw"
+                  ],
+                  "checks": [],
+                  "do": "Begin with light talk, then move toward playful teasing and a more personal topic. Tease about what they say about themselves, not about private pain. Move from fact talk to feelings and shared humor, and notice whether they match your energy. Change place once if the first place is dull.",
+                  "done_when": "You can name at least three moments where the talk became more personal, and their reaction to each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'she joked back about her ex; she leaned in when I told the story'. Fails: 'we talked about work for an hour'.",
+                  "if_missing": "If they stay formal after two attempts, keep it friendly and do not push.",
+                  "part_of": [
+                    "workflow:plan-and-run-a-first-date"
+                  ],
+                  "step_id": "warm-the-talk-up-in-stages",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Warm the talk up in stages",
+                  "when": "A first date is agreed, or you are on one now and it feels flat.",
+                  "why": "A platonic interview date leaves nothing to build on; stages of warmth give the date a direction."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Begin with light talk, then move toward playful teasing and a more personal topic. Tease about what they say about themselves, not about private pain. Move from fact talk to feelings and shared humor, and notice whether they match your energy. Change place once if the first place is dull.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "warm-the-talk-up-in-stages",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 24 matching videos, 5 most viewed: https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=6Y2QmbPeH9Y https://www.youtube.com/watch?v=YpMwUzAct48 https://www.youtube.com/watch?v=BMdAwENHT7I https://www.youtube.com/watch?v=Rw1xyaNejyw"
+                  ],
+                  "checks": [],
+                  "do": "Check for signs of interest: leaning in, eye contact, touch they start, staying later. Check for signs of no: turning away, short answers, checking the time. Move closer or touch lightly only after they have shown matching interest, and stop at once if they pull back.",
+                  "done_when": "You noted at least two signs, and each step closer came after one.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'she touched my arm first, so I held her hand'. Fails: reaching to kiss with no sign.",
+                  "if_missing": "If you cannot tell, ask: 'Would you like to go somewhere quieter, or call it a night?'",
+                  "part_of": [
+                    "workflow:plan-and-run-a-first-date"
+                  ],
+                  "step_id": "watch-for-their-interest-and-their-limits",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Watch their interest and their limits",
+                  "when": "A first date is agreed, or you are on one now and it feels flat.",
+                  "why": "Mutual interest makes the date good for both people; ignoring signs ends it badly."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check for signs of interest: leaning in, eye contact, touch they start, staying later. Check for signs of no: turning away, short answers, checking the time. Move closer or touch lightly only after they have shown matching interest, and stop at once if they pull back.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "watch-for-their-interest-and-their-limits",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 24 matching videos, 5 most viewed: https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=6Y2QmbPeH9Y https://www.youtube.com/watch?v=YpMwUzAct48 https://www.youtube.com/watch?v=BMdAwENHT7I https://www.youtube.com/watch?v=Rw1xyaNejyw"
+                  ],
+                  "checks": [],
+                  "do": "Before the date ends, choose one: continue together, plan a second date with a day, or say goodbye kindly. Say it in a plain sentence.",
+                  "done_when": "The date ended with a stated next step in your words and theirs.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I had a great time; are you free Thursday?' and 'yes'. Fails: 'text me sometime'.",
+                  "if_missing": "If they decline, thank them and leave.",
+                  "part_of": [
+                    "workflow:plan-and-run-a-first-date"
+                  ],
+                  "step_id": "end-with-a-clear-next-step",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "End with a clear next step",
+                  "when": "A first date is agreed, or you are on one now and it feels flat.",
+                  "why": "A clear ending prevents the quiet fade that follows vague goodbyes."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before the date ends, choose one: continue together, plan a second date with a day, or say goodbye kindly. Say it in a plain sentence.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "end-with-a-clear-next-step",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 24 matching videos, 5 most viewed: https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=6Y2QmbPeH9Y https://www.youtube.com/watch?v=YpMwUzAct48 https://www.youtube.com/watch?v=BMdAwENHT7I https://www.youtube.com/watch?v=Rw1xyaNejyw"
+                  ],
+                  "checks": [],
+                  "do": "Write down what worked, what fell flat, and the one change for the next date.",
+                  "done_when": "A record exists with one thing that worked and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the second bar changed the mood; next time ask the time limit first'. Fails: 'good date'.",
+                  "handoff": "work",
+                  "if_missing": "If the date was cancelled, record when and how.",
+                  "part_of": [
+                    "workflow:plan-and-run-a-first-date"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "A first date is agreed, or you are on one now and it feels flat.",
+                  "why": "Notes make each date easier to plan."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down what worked, what fell flat, and the one change for the next date.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "person-task",
+                        "date-planned"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to plan and run a first date",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-plan-and-run-a-first-date",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:plan-and-run-a-first-date",
+                  "condition": "a part asks to plan and run a first date"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "choose-a-place-near-where-you-live"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

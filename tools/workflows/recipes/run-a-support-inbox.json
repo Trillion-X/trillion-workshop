@@ -1,0 +1,1774 @@
+{
+  "about": "workflow:run-a-support-inbox: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T01:03:25.968Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:run-a-support-inbox",
+        "label": "Run a support inbox from new mail to approved replies",
+        "job": "Reads new support mail, keeps one record per conversation, categorises it, drafts replies from templates, and sends only what was approved. For a business answering customers by email.",
+        "produces": "A record for every new conversation with its category, saved drafts in the right thread, approved replies sent and read back, and a run record with counts and any failure.",
+        "source": {
+          "from": "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep advance-the-history-point, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-support-setup",
+              "kind": "always",
+              "to": "read-the-mailboxes"
+            },
+            {
+              "from": "read-the-mailboxes",
+              "kind": "always",
+              "to": "pull-new-mail"
+            },
+            {
+              "from": "pull-new-mail",
+              "kind": "always",
+              "to": "read-each-mail"
+            },
+            {
+              "from": "read-each-mail",
+              "kind": "always",
+              "to": "keep-the-conversations"
+            },
+            {
+              "from": "keep-the-conversations",
+              "kind": "always",
+              "to": "advance-the-history-point"
+            },
+            {
+              "from": "advance-the-history-point",
+              "kind": "always",
+              "to": "triage-each"
+            },
+            {
+              "from": "triage-each",
+              "kind": "always",
+              "to": "draft-each-reply"
+            },
+            {
+              "from": "draft-each-reply",
+              "kind": "always",
+              "to": "save-the-drafts"
+            },
+            {
+              "from": "save-the-drafts",
+              "kind": "always",
+              "to": "ask-for-approval"
+            },
+            {
+              "from": "ask-for-approval",
+              "kind": "always",
+              "to": "send-the-approved"
+            },
+            {
+              "from": "send-the-approved",
+              "kind": "always",
+              "to": "record-the-run"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep read-settings"
+                  ],
+                  "checks": [],
+                  "do": "Read, from wherever the person keeps this business's support work, its settings and its conversation labels: the label used for each stage of a conversation (new, reopened, drafted, awaiting approval, approved, sent, closed, needs a person), the category a conversation falls back to when none fits, the prefix that marks a reply template, the priorities the person set and the standing-approval rule. Also read the choices the person allows for a conversation's status and category. A stage label that is not one of the allowed status choices is a mistake in the person's data: stop and report it. If the settings or the conversation set are missing, the support work is not set up: stop and say what is missing. Read them again on every run, so a change the person makes changes the work with no edit to it.",
+                  "done_when": "Settings and allowed choices are read and every stage label is one of the allowed status choices.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the statuses used are exactly the allowed choices as stored. Fails: a status the person's data does not hold.",
+                  "if_missing": "Ask the person for the missing settings only after reading what exists; never invent a status or category.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "read-the-support-setup",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the support settings and the person's own labels",
+                  "when": "A support inbox run starts.",
+                  "why": "Statuses and categories belong to the person; reading them each run keeps the work true to them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read, from wherever the person keeps this business's support work, its settings and its conversation labels: the label used for each stage of a conversation (new, reopened, drafted, awaiting approval, approved, sent, closed, needs a person), the category a conversation falls back to when none fits, the prefix that marks a reply template, the priorities the person set and the standing-approval rule. Also read the choices the person allows for a conversation's status and category. A stage label that is not one of the allowed status choices is a mistake in the person's data: stop and report it. If the settings or the conversation set are missing, the support work is not set up: stop and say what is missing. Read them again on every run, so a change the person makes changes the work with no edit to it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-support-setup",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep read-mailboxes"
+                  ],
+                  "checks": [],
+                  "do": "From the person's own records of mailboxes, keep the ones that are connected and meant for support. Each gives an identity, a connection (a handle, never a secret), an address and the point in the mail's history last read. For each mailbox find how its mail provider lists new mail and reads a message (the provider's own operations, from what the person keeps about that provider). A mailbox whose provider cannot list new mail and read a message is not read: put it aside with the missing piece named, and go on. A mailbox that names the account's own address that has no receiver yet is a gap to write at the end of the run, then go on.",
+                  "done_when": "Each connected support mailbox is held with how its provider is read, or the set is empty with the reason, and every unreadable mailbox names the missing piece.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a paused mailbox is left out. Fails: a mailbox read that the person's records do not list as support.",
+                  "if_missing": "If no mailbox is meant for support, record that gap and stop.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "read-the-mailboxes",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the mailboxes this inbox watches",
+                  "when": "The settings were read without a blocker.",
+                  "why": "The mailbox's own record is where the history point lives, so a run reads only mail that arrived since the last one."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "From the person's own records of mailboxes, keep the ones that are connected and meant for support. Each gives an identity, a connection (a handle, never a secret), an address and the point in the mail's history last read. For each mailbox find how its mail provider lists new mail and reads a message (the provider's own operations, from what the person keeps about that provider). A mailbox whose provider cannot list new mail and read a message is not read: put it aside with the missing piece named, and go on. A mailbox that names the account's own address that has no receiver yet is a gap to write at the end of the run, then go on.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-mailboxes",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep pull-new-mail"
+                  ],
+                  "checks": [],
+                  "do": "For each mailbox use the operations its provider gives; never use a method of your own. If no history point is held, find the mailbox's current history point, keep it as the starting point, read no older mail, and record that mailbox with no messages. Otherwise ask the provider for what is new since the held point and keep which messages are new inbox mail and the new history point. Do not move the held history point yet. Sent mail and drafts are not new inbox mail.",
+                  "done_when": "Each mailbox has its new history point and the ids of its new inbox messages, possibly none.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: sent mail and drafts are not in the new messages. Fails: a message id the mail service did not list.",
+                  "if_missing": "If the mail service refuses the connection, record that mailbox with the refusal text and no messages; do not skip it silently.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "pull-new-mail",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the mail that arrived since the last run",
+                  "when": "At least one mailbox was read.",
+                  "why": "Reading from the history point makes each message arrive once, and a missed run catches up on the next."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each mailbox use the operations its provider gives; never use a method of your own. If no history point is held, find the mailbox's current history point, keep it as the starting point, read no older mail, and record that mailbox with no messages. Otherwise ask the provider for what is new since the held point and keep which messages are new inbox mail and the new history point. Do not move the held history point yet. Sent mail and drafts are not new inbox mail.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pull-new-mail",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep read-each-mail"
+                  ],
+                  "checks": [],
+                  "do": "For each new message read it through the provider and turn it into one common shape: from, subject, plain text, message id, date and conversation key. Take the plain text exactly as the mail reader returns it; the reader, not the model, decodes the parts and chooses the plain text. Drop a message sent from the mailbox's own address. A message that arrived raw at the account's own address goes through the same reader as raw bytes.",
+                  "done_when": "One item per message that was not the mailbox's own, and every message the reader refused is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the item text is the message's words as the reader returned them. Fails: text written or shortened by the AI.",
+                  "if_missing": "If a message is refused, name it as unreadable with the refusal text; never write a record from a guess.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "read-each-mail",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read each new message in one common shape",
+                  "when": "New message ids were listed.",
+                  "why": "One shape for every mail source means later steps never know which route a message came by."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each new message read it through the provider and turn it into one common shape: from, subject, plain text, message id, date and conversation key. Take the plain text exactly as the mail reader returns it; the reader, not the model, decodes the parts and chooses the plain text. Drop a message sent from the mailbox's own address. A message that arrived raw at the account's own address goes through the same reader as raw bytes.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-each-mail",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep keep-the-conversations"
+                  ],
+                  "checks": [],
+                  "do": "Each conversation is one record, identified by its conversation key. Read whether one exists. If none, write it: subject, sender address and name, mailbox, source message id, time received and the 'new' label. If it exists and its source message id equals the item's, change nothing. If it exists with another source message id, write the new source id and time, and set the 'reopened' label only when the stored status is 'sent' or 'closed'. Use the version you read as a guard so a second run cannot overwrite a change made in between. Read every written record back. The customer's words are not stored in the record: they stay in the mailbox, and steps that need them use the items read in this run or read the message again by its source id.",
+                  "done_when": "Every item has a record that reads back with its source message id.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a second run over the same items gives all unchanged. Fails: two records for one conversation.",
+                  "if_missing": "If a write is refused as stale, read the record again and apply the item once more; never write without the guard.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "keep-the-conversations",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep one record per conversation, once",
+                  "when": "Items were read.",
+                  "why": "The conversation is the record, so a customer who writes three times is one record, and running twice keeps the same records."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Each conversation is one record, identified by its conversation key. Read whether one exists. If none, write it: subject, sender address and name, mailbox, source message id, time received and the 'new' label. If it exists and its source message id equals the item's, change nothing. If it exists with another source message id, write the new source id and time, and set the 'reopened' label only when the stored status is 'sent' or 'closed'. Use the version you read as a guard so a second run cannot overwrite a change made in between. Read every written record back. The customer's words are not stored in the record: they stay in the mailbox, and steps that need them use the items read in this run or read the message again by its source id.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-the-conversations",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep advance-the-history-point"
+                  ],
+                  "checks": [],
+                  "do": "Only after every conversation record read back, write each mailbox's history point as its new point, with the version guard. Read it back. A mailbox that had an error while pulling keeps its old point, and the run says so.",
+                  "done_when": "Each mailbox reads back with the new history point, or keeps the old one with the reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the point is unchanged for a mailbox whose records did not read back. Fails: a point moved before its records were kept.",
+                  "if_missing": "If a mailbox had an error, leave its history point and say so.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "advance-the-history-point",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Move each mailbox's history point forward",
+                  "when": "Every conversation record read back.",
+                  "why": "The point moves only after the records exist, so a failure repeats the read and never loses mail."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Only after every conversation record read back, write each mailbox's history point as its new point, with the version guard. Read it back. A mailbox that had an error while pulling keeps its old point, and the run says so.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "advance-the-history-point",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep triage-each"
+                  ],
+                  "checks": [],
+                  "do": "For each conversation kept or reopened in this run, decide its category from the person's allowed categories, judging from the message's words alone and with the person's priorities in view. Settle with a clear decision and a confidence; below 0.7 confidence, or when no category fits, use the fallback category and the 'needs a person' status. Write the settled category on the record. The categories are the person's own column, so the same words give the same category tomorrow.",
+                  "done_when": "Every new or reopened record has a category that is one of the allowed choices.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a refund request lands in the person's refund category or the fallback. Fails: a category the person's data does not hold.",
+                  "if_missing": "If the decision cannot be made with confidence, the fallback category is the answer; say why.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "triage-each",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give each new conversation a category",
+                  "when": "The conversation records read back.",
+                  "why": "The person's own categories make the same words give the same answer tomorrow."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each conversation kept or reopened in this run, decide its category from the person's allowed categories, judging from the message's words alone and with the person's priorities in view. Settle with a clear decision and a confidence; below 0.7 confidence, or when no category fits, use the fallback category and the 'needs a person' status. Write the settled category on the record. The categories are the person's own column, so the same words give the same category tomorrow.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "triage-each",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep draft-each-reply"
+                  ],
+                  "checks": [],
+                  "do": "A reply template is a snippet the person tagged with their reply prefix plus the category in lowercase words joined by dashes. For each record whose category is not the fallback, find the person's snippet for that tag. If found, take the first and fill its blanks (the customer's first name, and any other blank the customer's words answer exactly); a snippet that still has blanks is treated as no snippet. Check each drafted text against the person's own wording rules and rewrite what fails. Keep the text on the record with the template used and the 'drafted' label. If no snippet is found, write a free-form reply from the customer's words and the person's priorities, leave the template empty and mark it free-form: such a draft is always asked about. A record in the fallback category gets no draft and goes to a person. A refund, a complaint or a safety problem goes to a person, never to a draft. Never put in a price, date or promise that no snippet held.",
+                  "done_when": "Every record is either in drafts with its text (from a template, or free-form) or going to a person with the reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: no blank left in a draft. Fails: a draft with a price, date or promise that no snippet held.",
+                  "if_missing": "If no snippet exists, the draft is free-form and always asked about.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "draft-each-reply",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Draft a reply from the person's own reply templates",
+                  "when": "Categories were written.",
+                  "why": "A reply built from the person's own words answers in the business's voice and promises only what they wrote."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "A reply template is a snippet the person tagged with their reply prefix plus the category in lowercase words joined by dashes. For each record whose category is not the fallback, find the person's snippet for that tag. If found, take the first and fill its blanks (the customer's first name, and any other blank the customer's words answer exactly); a snippet that still has blanks is treated as no snippet. Check each drafted text against the person's own wording rules and rewrite what fails. Keep the text on the record with the template used and the 'drafted' label. If no snippet is found, write a free-form reply from the customer's words and the person's priorities, leave the template empty and mark it free-form: such a draft is always asked about. A record in the fallback category gets no draft and goes to a person. A refund, a complaint or a safety problem goes to a person, never to a draft. Never put in a price, date or promise that no snippet held.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "draft-each-reply",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep save-the-drafts"
+                  ],
+                  "checks": [],
+                  "do": "For each draft, read the original message again through its provider, build the finished reply with the right headers and line endings for that conversation, and save it as a draft in the same thread. Write the saved draft's id on the record and set 'awaiting approval'. Nothing is sent.",
+                  "done_when": "Each draft record reads back with a saved draft id in the customer's thread and the 'awaiting approval' status.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the saved draft's thread is the customer's thread. Fails: a draft that started a new thread.",
+                  "if_missing": "If the save is refused, leave the record at 'drafted' and report the refusal.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "save-the-drafts",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Save each draft in the mailbox as a draft in the same thread",
+                  "when": "Drafts were written.",
+                  "why": "The draft sits in the mailbox beside the thread, so the person sees exactly what would go out."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each draft, read the original message again through its provider, build the finished reply with the right headers and line endings for that conversation, and save it as a draft in the same thread. Write the saved draft's id on the record and set 'awaiting approval'. Nothing is sent.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "save-the-drafts",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep ask-for-approval"
+                  ],
+                  "checks": [],
+                  "do": "Split the drafts by the person's standing-approval rule. A draft built from a template that carries the person's reply prefix, not free-form, and that passed the wording check has the person's standing approval: mark it approved 'by standing' without asking. Every other draft asks. For each draft that asks, show the person the customer's words, the category and the draft exactly as it would be sent, and ask: 'Do you approve this exactly as written?' Wait for the answer. If they change the words, rewrite the reply, replace the saved draft, update the record and show it again. Silence is not approval. On a yes, mark the record approved 'by person'. Anything not approved stays at 'awaiting approval' with the reason.",
+                  "done_when": "Every draft is approved (by standing or by person) or held with the person's words.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: approved holds only drafts the person said yes to or drafts from the person's standing template rule. Fails: a free-form draft approved without asking, or an approval inferred from silence.",
+                  "if_missing": "If the person does not answer, hold every draft.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "ask-for-approval",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show each draft and ask the person",
+                  "when": "At least one draft was saved.",
+                  "why": "Mail goes out in the business's name, so only the person's yes, or a rule they set, sends it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Split the drafts by the person's standing-approval rule. A draft built from a template that carries the person's reply prefix, not free-form, and that passed the wording check has the person's standing approval: mark it approved 'by standing' without asking. Every other draft asks. For each draft that asks, show the person the customer's words, the category and the draft exactly as it would be sent, and ask: 'Do you approve this exactly as written?' Wait for the answer. If they change the words, rewrite the reply, replace the saved draft, update the record and show it again. Silence is not approval. On a yes, mark the record approved 'by person'. Anything not approved stays at 'awaiting approval' with the reason.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-for-approval",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep send-the-approved"
+                  ],
+                  "checks": [],
+                  "do": "For each approved item, first read the saved draft's plain text; it must equal the approved text exactly (the text that was shown). If it differs or cannot be read, do not send: record it as failed with the reason 'saved draft differs from approved text' and leave it approved. Send only an item whose saved draft equals the approved text, then set 'sent' and the time on its record and read each record back. Send nothing that was not approved.",
+                  "done_when": "Every approved draft whose saved text equals the approved text is sent and reads back as sent; every other approved draft is failed with its reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: sent holds no draft the person did not approve. Fails: a draft sent before approval.",
+                  "if_missing": "If a send is refused, leave the record approved and report it; never send again with a new draft.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "send-the-approved",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send only what was approved",
+                  "when": "Approvals were recorded.",
+                  "why": "A saved draft sends once, so a repeat cannot send twice."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each approved item, first read the saved draft's plain text; it must equal the approved text exactly (the text that was shown). If it differs or cannot be read, do not send: record it as failed with the reason 'saved draft differs from approved text' and leave it approved. Send only an item whose saved draft equals the approved text, then set 'sent' and the time on its record and read each record back. Send nothing that was not approved.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-the-approved",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-support-inboxstep record-the-run"
+                  ],
+                  "checks": [],
+                  "do": "Write one record of the run: ok or failed, the counts (new conversations, drafted, approved by standing, approved by person, sent, for a person, held), the step that failed, the exact error text and which AI session ran it. Write one gap record for each thing this run lacked: one for the account's own address when a mailbox names it (no receiver of mail for that address exists yet), and one per mailbox whose provider lacked a needed operation. A failed run is owned by the AI session that ran it: it stops at the failed step, tells the person who started it the step and the exact error text, writes the run record as failed, and hands nothing to anyone else. Nothing is retried with a new draft; the next run resumes, because a history point moves only after its records read back. Read each record back. State what matters most now.",
+                  "done_when": "The run record and every gap read back; a failed run is reported with its step and error text.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a mailbox with no receiver is a gap record. Fails: a claim that mail reaches the inbox through an address that has no receiver.",
+                  "if_missing": "If the place for gaps is missing, write the gap records anyway and say so.",
+                  "part_of": [
+                    "workflow:run-a-support-inbox"
+                  ],
+                  "step_id": "record-the-run",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the run and its gaps",
+                  "when": "Sending finished or was skipped.",
+                  "why": "A missing piece named in a record is found by the next run; a missing piece left out of sight is not."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write one record of the run: ok or failed, the counts (new conversations, drafted, approved by standing, approved by person, sent, for a person, held), the step that failed, the exact error text and which AI session ran it. Write one gap record for each thing this run lacked: one for the account's own address when a mailbox names it (no receiver of mail for that address exists yet), and one per mailbox whose provider lacked a needed operation. A failed run is owned by the AI session that ran it: it stops at the failed step, tells the person who started it the step and the exact error text, writes the run record as failed, and hands nothing to anyone else. Nothing is retried with a new draft; the next run resumes, because a history point moves only after its records read back. Read each record back. State what matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-run",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "thread-needs-answer",
+                        "message-arrived"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to run a support inbox from new mail to approved replies",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-run-a-support-inbox-from-new-mail-to-approved-replies",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:run-a-support-inbox",
+                  "condition": "a part asks to run a support inbox from new mail to approved replies"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-support-setup"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

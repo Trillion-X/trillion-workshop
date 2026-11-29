@@ -1,0 +1,1223 @@
+{
+  "about": "workflow:welcome-new-subscribers-with-a-short-series: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:35.902Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:welcome-new-subscribers-with-a-short-series",
+        "label": "Welcome new subscribers with a short email series",
+        "job": "Helps a seller turn a new sign-up into a first buyer. It sets one-step sign-up, sizes the series to the buying decision, writes the emails, and tests the high-leverage parts one at a time.",
+        "produces": "A welcome series with every email, its delay and its incentive, the tests run with results, and the one change expected to lift revenue most.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "turn-off-the-confirmation-click",
+              "kind": "always",
+              "to": "fit-the-series-to-the-buying-decision"
+            },
+            {
+              "from": "fit-the-series-to-the-buying-decision",
+              "kind": "always",
+              "to": "send-the-welcome-email-at-once"
+            },
+            {
+              "from": "send-the-welcome-email-at-once",
+              "kind": "always",
+              "to": "write-the-teaching-emails"
+            },
+            {
+              "from": "write-the-teaching-emails",
+              "kind": "always",
+              "to": "add-a-plain-text-email-from-a-person"
+            },
+            {
+              "from": "add-a-plain-text-email-from-a-person",
+              "kind": "always",
+              "to": "finish-with-a-last-chance-and-a-support-email"
+            },
+            {
+              "from": "finish-with-a-last-chance-and-a-support-email",
+              "kind": "always",
+              "to": "test-one-thing-at-a-time-and-keep-the-winner"
+            },
+            {
+              "from": "test-one-thing-at-a-time-and-keep-the-winner",
+              "kind": "always",
+              "to": "record-what-was-found-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y"
+                  ],
+                  "checks": [],
+                  "do": "Set the list so that a person who gives their address is subscribed at once, with no email asking them to confirm. Check the list's consent setting and switch any confirm-by-email step off.",
+                  "done_when": "The list's setting is single step and a test sign-up receives the first welcome email without any confirm click.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Setting shown as single step; test sign-up got the welcome email directly.",
+                  "handoff": "work",
+                  "if_missing": "If the setting cannot be changed, record how many sign-ups the confirm step is losing and say so.",
+                  "part_of": [
+                    "workflow:welcome-new-subscribers-with-a-short-series"
+                  ],
+                  "step_id": "turn-off-the-confirmation-click",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Let a new subscriber in with one step",
+                  "when": "A person has just joined a list that feeds a welcome series.",
+                  "why": "Every confirm click loses subscribers who already gave their address. (Max Sturtevant's method, taught in 4 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Set the list so that a person who gives their address is subscribed at once, with no email asking them to confirm. Check the list's consent setting and switch any confirm-by-email step off.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "turn-off-the-confirmation-click",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y"
+                  ],
+                  "checks": [],
+                  "do": "Ask what the customer cares about, what stops them, and whether the product is a quick small purchase or a big decision needing teaching. Choose how many emails to send: a small impulse product needs few and direct ones, a costly product needs more teaching. Never fewer than three; five to six is the usual choice.",
+                  "done_when": "The number of emails is written with the objections each one answers and a reason tied to price and risk.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "5 emails: price is high, top objections are sizing and quality. Fails: 'we send 3 because that is standard'.",
+                  "handoff": "work",
+                  "if_missing": "If objections are unknown, read customer questions and reviews first.",
+                  "part_of": [
+                    "workflow:welcome-new-subscribers-with-a-short-series"
+                  ],
+                  "step_id": "fit-the-series-to-the-buying-decision",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Size the series to how hard the buying decision is",
+                  "when": "Starting or reworking the series that follows a sign-up.",
+                  "why": "People need several touches and time to convert; one size does not fit every product. (Max Sturtevant's method, taught in 4 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask what the customer cares about, what stops them, and whether the product is a quick small purchase or a big decision needing teaching. Choose how many emails to send: a small impulse product needs few and direct ones, a costly product needs more teaching. Never fewer than three; five to six is the usual choice.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "fit-the-series-to-the-buying-decision",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y"
+                  ],
+                  "checks": [],
+                  "do": "Send the first email with no delay. Put the incentive code and a button at the very top so nobody scrolls, then a short brand summary, then a few best-loved products or categories. Keep it simple and fast to read.",
+                  "done_when": "Send delay is zero; code and button are visible without scrolling; the brand summary is a few lines.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Code and button in the top section, two-line summary, four products. Fails: a long email where the code sits under the fold.",
+                  "handoff": "work",
+                  "if_missing": "If the code cannot be shown at the top, move the button there and repeat the code beside it.",
+                  "part_of": [
+                    "workflow:welcome-new-subscribers-with-a-short-series"
+                  ],
+                  "step_id": "send-the-welcome-email-at-once",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the first email, sent at once with the incentive",
+                  "when": "Writing the first message of the series.",
+                  "why": "The person waits only seconds for their reward and decides in a moment. (Max Sturtevant's method, taught in 4 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send the first email with no delay. Put the incentive code and a button at the very top so nobody scrolls, then a short brand summary, then a few best-loved products or categories. Keep it simple and fast to read.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-the-welcome-email-at-once",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y"
+                  ],
+                  "checks": [],
+                  "do": "Between the first email and the last-chance email, write one email per objection or doubt, each with the reminder of the incentive in a button or line: one benefit, one feature, a common question, what is inside, how it works, the founder's story, one to three picked testimonials that answer objections, how it differs from alternatives (a few reasons, not ten), and a best-seller pick for buyers who cannot decide. Keep each email on one idea. Include at least one email of proof from real customers. Send each one to two days after the previous.",
+                  "done_when": "Each email has one idea, an incentive reminder, and a spacing of one to two days; at least one is proof.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Email 3: how it works, with a step-by-step picture, incentive in the button. Fails: five benefits in one email.",
+                  "handoff": "work",
+                  "if_missing": "If proof is missing, collect and choose testimonials before writing that email.",
+                  "part_of": [
+                    "workflow:welcome-new-subscribers-with-a-short-series"
+                  ],
+                  "step_id": "write-the-teaching-emails",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the emails that build trust between first and last",
+                  "when": "The series needs the middle that turns curiosity into trust.",
+                  "why": "Most customers do not buy at once; teaching answers the questions they never ask. (Max Sturtevant's method, taught in 4 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Between the first email and the last-chance email, write one email per objection or doubt, each with the reminder of the incentive in a button or line: one benefit, one feature, a common question, what is inside, how it works, the founder's story, one to three picked testimonials that answer objections, how it differs from alternatives (a few reasons, not ten), and a best-seller pick for buyers who cannot decide. Keep each email on one idea. Include at least one email of proof from real customers. Send each one to two days after the previous.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-teaching-emails",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y"
+                  ],
+                  "checks": [],
+                  "do": "Write at least one email as plain text from a named person at the company: short, personal, answering one question or checking in, with the incentive reminded. Use it for the common-question email and again for the support email.",
+                  "done_when": "At least one email is plain text, signed by a person, under about 120 words, with the incentive mentioned.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Most common question I get is what it tastes like. Short answer... your code is still live.' Fails: a designed layout with a text signature.",
+                  "handoff": "work",
+                  "if_missing": "If no person is willing to sign, use the support team's first name.",
+                  "part_of": [
+                    "workflow:welcome-new-subscribers-with-a-short-series"
+                  ],
+                  "step_id": "add-a-plain-text-email-from-a-person",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add emails that look like a note from a person",
+                  "when": "The series looks like every other brand's emails.",
+                  "why": "Plain notes read as personal and convert strongly. (Max Sturtevant's method, taught in 4 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write at least one email as plain text from a named person at the company: short, personal, answering one question or checking in, with the incentive reminded. Use it for the common-question email and again for the support email.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-a-plain-text-email-from-a-person",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y"
+                  ],
+                  "checks": [],
+                  "do": "Send a last-chance email focused only on urgency: a headline that the incentive ends, a countdown if possible, the button in the top section, a few products, no long copy. Then send a plain support email: remind the incentive, say it has been extended a day, offer help by reply and mention the money-back promise or support team.",
+                  "done_when": "The last-chance email has one message, the button at the top and a real end time; the support email invites a reply and states the extension.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Last chance: 'Your 10% ends tonight' with a countdown and button. Support email: 'I extended your code 24 hours; reply with questions'.",
+                  "handoff": "work",
+                  "if_missing": "If the incentive has no real end, make the end time real before saying it.",
+                  "part_of": [
+                    "workflow:welcome-new-subscribers-with-a-short-series"
+                  ],
+                  "step_id": "finish-with-a-last-chance-and-a-support-email",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Close with a last-chance email and a plain support email",
+                  "when": "The teaching emails are done and the person has not bought.",
+                  "why": "Urgency late in the series moves undecided people; a gentle note brings the rest closer. (Max Sturtevant's method, taught in 4 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send a last-chance email focused only on urgency: a headline that the incentive ends, a countdown if possible, the button in the top section, a few products, no long copy. Then send a plain support email: remind the incentive, say it has been extended a day, offer help by reply and mention the money-back promise or support team.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "finish-with-a-last-chance-and-a-support-email",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y"
+                  ],
+                  "checks": [],
+                  "do": "Test, one change per test, in this order of leverage: the incentive (a fixed amount versus a percentage), subject lines and preview text, delay between emails, which products appear, plain text versus designed, links to one product versus a category. Put emails that win elsewhere into the series.",
+                  "done_when": "Each test names one change, the measure and the result; the winner replaces the loser.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Test: fixed amount versus percentage; revenue per recipient compared. Fails: changing subject, offer and delay together.",
+                  "handoff": "work",
+                  "if_missing": "If sign-ups are too few to read a result, grow the list first and test the incentive only.",
+                  "part_of": [
+                    "workflow:welcome-new-subscribers-with-a-short-series"
+                  ],
+                  "step_id": "test-one-thing-at-a-time-and-keep-the-winner",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test the high-leverage parts one at a time",
+                  "when": "The series is live and receiving sign-ups.",
+                  "why": "Nothing is right the first time; a different incentive alone can double revenue. (Max Sturtevant's method, taught in 4 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Test, one change per test, in this order of leverage: the incentive (a fixed amount versus a percentage), subject lines and preview text, delay between emails, which products appear, plain text versus designed, links to one product versus a category. Put emails that win elsewhere into the series.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-one-thing-at-a-time-and-keep-the-winner",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=dmNShBjMXA4 https://www.youtube.com/watch?v=5vuv-lFNkiw https://www.youtube.com/watch?v=Lzuqy92SsSI https://www.youtube.com/watch?v=ewcl6RKuC0Y"
+                  ],
+                  "checks": [],
+                  "do": "Write the series as built: emails, delays, incentive, tests run with results. Name the one change expected to lift revenue most now.",
+                  "done_when": "A record exists listing every email, delay, test and result, and one named next change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Largest gap: the second email is opened by few; test the subject line.'",
+                  "handoff": "work",
+                  "if_missing": "If a test has no result yet, write the date it is read.",
+                  "part_of": [
+                    "workflow:welcome-new-subscribers-with-a-short-series"
+                  ],
+                  "step_id": "record-what-was-found-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The series is built and tested.",
+                  "why": "Choosing the next change from numbers keeps the series improving. (Max Sturtevant's method, taught in 4 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the series as built: emails, delays, incentive, tests run with results. Name the one change expected to lift revenue most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "customer-arrived",
+                        "message-test",
+                        "plan-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to welcome new subscribers with a short email series",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-welcome-new-subscribers-with-a-short-email-series",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:welcome-new-subscribers-with-a-short-series",
+                  "condition": "a part asks to welcome new subscribers with a short email series"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "turn-off-the-confirmation-click"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

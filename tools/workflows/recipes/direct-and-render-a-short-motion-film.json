@@ -1,0 +1,1073 @@
+{
+  "about": "workflow:direct-and-render-a-short-motion-film: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T11:02:15.168Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:direct-and-render-a-short-motion-film",
+        "label": "Direct and render a short motion film",
+        "job": "Takes a brief, finds the one idea specific to the product, writes short fragments, proves the look on stills, builds the timing act by act, makes sound from what is seen and renders. For a maker of a launch or explainer film.",
+        "produces": "Every deliverable of the chosen form passing its spec check, with contact sheets and review notes, a measured soundtrack and finished critique rounds.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "take-in-the-brief-and-choose-the-form",
+              "kind": "always",
+              "to": "find-the-idea-specific-to-this-product"
+            },
+            {
+              "from": "find-the-idea-specific-to-this-product",
+              "kind": "always",
+              "to": "write-the-words-as-fragments"
+            },
+            {
+              "from": "write-the-words-as-fragments",
+              "kind": "always",
+              "to": "make-the-look-from-the-brand-and-prove-it-on-stills"
+            },
+            {
+              "from": "make-the-look-from-the-brand-and-prove-it-on-stills",
+              "kind": "always",
+              "to": "lay-the-timing-on-a-grid-and-build-act-by-act"
+            },
+            {
+              "from": "lay-the-timing-on-a-grid-and-build-act-by-act",
+              "kind": "always",
+              "to": "make-the-sound-from-what-is-seen"
+            },
+            {
+              "from": "make-the-sound-from-what-is-seen",
+              "kind": "always",
+              "to": "render-check-critique-and-deliver"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cinetic (/dev/codebases-to-take-from/cinetic/skills/cinetic/SKILL.md, all parts; examples and the reference files are not in the rows)"
+                  ],
+                  "checks": [],
+                  "do": "Write the brief: the product in one line, the message, the length and where it will be shown; ask at most three questions and infer the rest, writing assumptions down. Choose a form, which sets length, pace and deliverables: a launch film or teaser (20 to 45 seconds), a product or feature video (8 to 30), a feature loop (4 to 15, whole bars, seamless), a logo sting (3 to 8), a walkthrough (20 to 90). Use 60 frames per second whenever the interface, text or camera moves. Copy the bans on generated-look tells and any brand-supplied exceptions into the brief so critics can be given it word for word. Choose a calm pace unless asked for energy. Write a spec line (size, rate, length, tempo, pace, sound).",
+                  "done_when": "The brief has a spec line, assumptions, and the bans.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"1920 by 1080 at 60, 30 s, 100 BPM, calm, effects only\".",
+                  "if_missing": "If the length or place of showing is unknown, ask; do not guess.",
+                  "part_of": [
+                    "workflow:direct-and-render-a-short-motion-film"
+                  ],
+                  "step_id": "take-in-the-brief-and-choose-the-form",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Take in the brief and choose the form",
+                  "when": "At the start of any film.",
+                  "why": "Every later number follows from the form."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the brief: the product in one line, the message, the length and where it will be shown; ask at most three questions and infer the rest, writing assumptions down. Choose a form, which sets length, pace and deliverables: a launch film or teaser (20 to 45 seconds), a product or feature video (8 to 30), a feature loop (4 to 15, whole bars, seamless), a logo sting (3 to 8), a walkthrough (20 to 90). Use 60 frames per second whenever the interface, text or camera moves. Copy the bans on generated-look tells and any brand-supplied exceptions into the brief so critics can be given it word for word. Choose a calm pace unless asked for energy. Write a spec line (size, rate, length, tempo, pace, sound).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "take-in-the-brief-and-choose-the-form",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cinetic (/dev/codebases-to-take-from/cinetic/skills/cinetic/SKILL.md, all parts; examples and the reference files are not in the rows)"
+                  ],
+                  "checks": [],
+                  "do": "Start from specifics, not style: what the name evokes, the feature's non-obvious behaviour (finish the sentence \"unlike the obvious version, it...\"), and the product's own objects. Write three concepts through different lenses: the product's own verb made literal; the viewer's pain made visible; a formal device such as an object that travels through every shot or one unbroken camera move. Throw out any concept whose props could appear in another product's film. Write the logline (at most 15 words), the arc (hook inside the problem by one second, turn, proof, promise, lockup), the device path shot by shot, and a beat sheet by bar, time, picture, copy fragment, picture beat and sound. Run the deletion test (remove the demo beats and the value should still read), the specificity test (would it be as true of a simpler product?), and the feature-word test (would a stranger watching muted use the feature's familiar word?).",
+                  "done_when": "A treatment holds the logline, arc, device path, beat sheet and answers to the three tests.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Logline: 11 words; specificity test: an even split would not show the itemised rows, so it passes\".",
+                  "if_missing": "If the specificity test fails, change the proof, not the polish.",
+                  "part_of": [
+                    "workflow:direct-and-render-a-short-motion-film"
+                  ],
+                  "step_id": "find-the-idea-specific-to-this-product",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the one idea specific to this product",
+                  "when": "After the brief.",
+                  "why": "Flawless motion around a generic claim still loses to a rough film that makes the viewer think."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Start from specifics, not style: what the name evokes, the feature's non-obvious behaviour (finish the sentence \"unlike the obvious version, it...\"), and the product's own objects. Write three concepts through different lenses: the product's own verb made literal; the viewer's pain made visible; a formal device such as an object that travels through every shot or one unbroken camera move. Throw out any concept whose props could appear in another product's film. Write the logline (at most 15 words), the arc (hook inside the problem by one second, turn, proof, promise, lockup), the device path shot by shot, and a beat sheet by bar, time, picture, copy fragment, picture beat and sound. Run the deletion test (remove the demo beats and the value should still read), the specificity test (would it be as true of a simpler product?), and the feature-word test (would a stranger watching muted use the feature's familiar word?).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-the-idea-specific-to-this-product",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cinetic (/dev/codebases-to-take-from/cinetic/skills/cinetic/SKILL.md, all parts; examples and the reference files are not in the rows)"
+                  ],
+                  "checks": [],
+                  "do": "Copy arrives as fragments of one to four words (two to three best), cut at grammar, shown one at a time with picture between them; text and the hero action take turns. Open inside the problem, never on \"introducing\", a rhetorical question or the logo. Pay off the film's own words (setup, refrain, resolution). Avoid stock phrasing. Total words stay inside the form's budget, about 65 percent of the runtime at most carries copy, and every 10 seconds has at least 1.5 seconds without text. Each fragment holds long enough to read after it resolves (at least 60 frames, or 42 plus 8 per word) while still drifting slightly, so holds are alive. Emphasis comes from colour or size, never bounce. Every word on screen earns its place; no stacked taglines, labels above headlines, filler text, or text walls.",
+                  "done_when": "The full copy is written as fragments with counts inside the budget.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"14 words in six fragments; longest chain 7 words with a picture beat between\".",
+                  "if_missing": "If the copy is over budget, cut the sentence that the picture already says.",
+                  "part_of": [
+                    "workflow:direct-and-render-a-short-motion-film"
+                  ],
+                  "step_id": "write-the-words-as-fragments",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the words as short fragments, one at a time",
+                  "when": "When the beat sheet exists.",
+                  "why": "The idea should read with the sound off; the words confirm what the picture said."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Copy arrives as fragments of one to four words (two to three best), cut at grammar, shown one at a time with picture between them; text and the hero action take turns. Open inside the problem, never on \"introducing\", a rhetorical question or the logo. Pay off the film's own words (setup, refrain, resolution). Avoid stock phrasing. Total words stay inside the form's budget, about 65 percent of the runtime at most carries copy, and every 10 seconds has at least 1.5 seconds without text. Each fragment holds long enough to read after it resolves (at least 60 frames, or 42 plus 8 per word) while still drifting slightly, so holds are alive. Emphasis comes from colour or size, never bounce. Every word on screen earns its place; no stacked taglines, labels above headlines, filler text, or text walls.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-words-as-fragments",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cinetic (/dev/codebases-to-take-from/cinetic/skills/cinetic/SKILL.md, all parts; examples and the reference files are not in the rows)"
+                  ],
+                  "checks": [],
+                  "do": "When the person supplies a brand, it wins. Otherwise invent one: write three adjectives for the brand and derive the type, weight, stage (light or dark), neutrals, accent hue and motion character from them; a calm notes app and a fast build tool should not look alike. One clean sans at two weights plus an optional mono. One accent with one meaning, used sparingly (about 8 percent of pixels or less) and flooding the frame at most once. No glow, no decoration without a job, no framework-default blues, no flat greys. Explore six to ten mark directions from different sources, set them on one sheet, reject any that could belong to ten other startups, run the misread test (at 64 pixels for half a second, does it read first as a common symbol?), and set the lockup by comparing three settings. Render a few single-frame stills (the mark small and full, one statement, one product) and look at them. Keep safe margins and fill the frame with purpose; show the product large rather than as a small card on an empty field.",
+                  "done_when": "The look is written as tokens, stills pass review, and no placeholder remains.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Mark misread test passed; accent used once flooding, 6 percent elsewhere\".",
+                  "if_missing": "If no brand is given, say the look is invented and why.",
+                  "part_of": [
+                    "workflow:direct-and-render-a-short-motion-film"
+                  ],
+                  "step_id": "make-the-look-from-the-brand-and-prove-it-on-stills",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the look from the brand and prove it on stills",
+                  "when": "After the treatment.",
+                  "why": "Every brand deserves its own look, and stills are the cheapest place to find out it is wrong."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the person supplies a brand, it wins. Otherwise invent one: write three adjectives for the brand and derive the type, weight, stage (light or dark), neutrals, accent hue and motion character from them; a calm notes app and a fast build tool should not look alike. One clean sans at two weights plus an optional mono. One accent with one meaning, used sparingly (about 8 percent of pixels or less) and flooding the frame at most once. No glow, no decoration without a job, no framework-default blues, no flat greys. Explore six to ten mark directions from different sources, set them on one sheet, reject any that could belong to ten other startups, run the misread test (at 64 pixels for half a second, does it read first as a common symbol?), and set the lockup by comparing three settings. Render a few single-frame stills (the mark small and full, one statement, one product) and look at them. Keep safe margins and fill the frame with purpose; show the product large rather than as a small card on an empty field.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-look-from-the-brand-and-prove-it-on-stills",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cinetic (/dev/codebases-to-take-from/cinetic/skills/cinetic/SKILL.md, all parts; examples and the reference files are not in the rows)"
+                  ],
+                  "checks": [],
+                  "do": "Choose tempo and frame rate so a beat is a whole number of frames. Keep one source of timing from which picture, sound cues and checks all read; map the beat sheet onto bars; give each bar one motion peak; section changes land on downbeats and cuts inside a section on eighths; start a picture change one frame before its cue; end with a tail. Build each act as a pure function of the frame number, iterate each act alone, and take all motion from a few named curves and springs, each used for a stated reason, because consistent motion is brand motion. Feed the product interface from one data module checked for dates, counts and sums, with data that agrees with the story. Name the feature once; frame only the meaningful part of the product. Text being read moves at most about 3 pixels per frame; moving elements never cover text; a progressive reveal never spells a different word partway. Use six to eight transition types, each at most twice, plus one signature move from the mark; a crossfade is never the default. The hook: frame zero is already composed and moving, something visibly changes about every second, the problem is felt by one second, and the product is named by a quarter of the runtime. The end card carries the one practical fact (a date or address) when given. The last third keeps moving. Run the layout audit and lint until clean.",
+                  "done_when": "The timing check passes, every act has contact sheets with written review notes, and the layout audit has zero violations.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Grid check passes; act two sheet notes written; 0 safe-area and 0 overlap violations\".",
+                  "if_missing": "If a move is too fast for clean blur (about 80 pixels per frame), redesign it, do not add samples.",
+                  "part_of": [
+                    "workflow:direct-and-render-a-short-motion-film"
+                  ],
+                  "step_id": "lay-the-timing-on-a-grid-and-build-act-by-act",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Lay the timing on one grid and build act by act",
+                  "when": "After the look is set.",
+                  "why": "One timeline and a few named curves keep a film from decaying into ad-hoc motion."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose tempo and frame rate so a beat is a whole number of frames. Keep one source of timing from which picture, sound cues and checks all read; map the beat sheet onto bars; give each bar one motion peak; section changes land on downbeats and cuts inside a section on eighths; start a picture change one frame before its cue; end with a tail. Build each act as a pure function of the frame number, iterate each act alone, and take all motion from a few named curves and springs, each used for a stated reason, because consistent motion is brand motion. Feed the product interface from one data module checked for dates, counts and sums, with data that agrees with the story. Name the feature once; frame only the meaningful part of the product. Text being read moves at most about 3 pixels per frame; moving elements never cover text; a progressive reveal never spells a different word partway. Use six to eight transition types, each at most twice, plus one signature move from the mark; a crossfade is never the default. The hook: frame zero is already composed and moving, something visibly changes about every second, the problem is felt by one second, and the product is named by a quarter of the runtime. The end card carries the one practical fact (a date or address) when given. The last third keeps moving. Run the layout audit and lint until clean.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "lay-the-timing-on-a-grid-and-build-act-by-act",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cinetic (/dev/codebases-to-take-from/cinetic/skills/cinetic/SKILL.md, all parts; examples and the reference files are not in the rows)"
+                  ],
+                  "checks": [],
+                  "do": "Export sync points from the picture code (contact frames, pop frames, velocity peaks, settle frames, a fragment's resolve frame). Every sound has something visible that causes it, at a matching loudness; not every picture event needs sound, but once a class of action is sounded, sound all of it. Text gets one soft sound per fragment, never one per word. The lockup is a stop-down followed by one clean element. Use music only when the film wants a groove; a calm text-led film keeps effects only. The sound enters with intent on frame zero without a click. Master to the target loudness within half a unit (about minus 16 to minus 14 with music, minus 18 effects only), with true peak at minus 1 or below; a film with music over 20 seconds has contrast between its loudest and median moments. Listen through the film as in sound review and check each cue landed. Sound that leads the picture by more than about 45 ms reads as sound first: move the picture, not the sound.",
+                  "done_when": "The soundtrack measures its target, every cue lands, and no warning remains.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Integrated minus 18.2 LUFS; 14 of 14 cues within one frame; true peak minus 1.4\".",
+                  "if_missing": "If the sound is a fallback synthesis instead of the prepared kit, say so in the report.",
+                  "part_of": [
+                    "workflow:direct-and-render-a-short-motion-film"
+                  ],
+                  "step_id": "make-the-sound-from-what-is-seen",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the sound from what is seen",
+                  "when": "After the picture is stable.",
+                  "why": "Good sound makes the picture feel better; late sound makes it feel cheap."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Export sync points from the picture code (contact frames, pop frames, velocity peaks, settle frames, a fragment's resolve frame). Every sound has something visible that causes it, at a matching loudness; not every picture event needs sound, but once a class of action is sounded, sound all of it. Text gets one soft sound per fragment, never one per word. The lockup is a stop-down followed by one clean element. Use music only when the film wants a groove; a calm text-led film keeps effects only. The sound enters with intent on frame zero without a click. Master to the target loudness within half a unit (about minus 16 to minus 14 with music, minus 18 effects only), with true peak at minus 1 or below; a film with music over 20 seconds has contrast between its loudest and median moments. Listen through the film as in sound review and check each cue landed. Sound that leads the picture by more than about 45 ms reads as sound first: move the picture, not the sound.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-sound-from-what-is-seen",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cinetic (/dev/codebases-to-take-from/cinetic/skills/cinetic/SKILL.md, all parts; examples and the reference files are not in the rows)"
+                  ],
+                  "checks": [],
+                  "do": "Render a preview, iterate, then render the final once at the end (with motion blur if anything moves faster than 12 pixels per frame, since blur costs time). Re-render only a changed act's range. Stop a render by its own process number, never by a pattern that also kills other people's renders. Check the file against the spec (size, rate, length within a frame, pixel format, colour tags, audio rate) and sound-to-picture lag within 48 samples with decoded true peak at minus 1 or below. Run critique rounds with independent reviewers given the brief word for word: at least two rounds for launch films and walkthroughs, one for stings and loops whose checks pass. For a loop the last frame must flow into the first within a measured difference. Deliver every file the form lists at the top of the delivery folder, quality material in a subfolder, with a short note on the idea, device, grid, how to render and the file list. Record what was found and what matters most next.",
+                  "done_when": "Every deliverable passes its own spec check and the critique rounds are done.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Master, vertical and square versions pass probe; two rounds; seam difference within limit\".",
+                  "if_missing": "If a check fails, fix and re-run; do not deliver a failing file.",
+                  "part_of": [
+                    "workflow:direct-and-render-a-short-motion-film"
+                  ],
+                  "step_id": "render-check-critique-and-deliver",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Render, check, critique and deliver",
+                  "when": "At the end.",
+                  "why": "A film is done only when the rendered pixels and decoded audio pass measurement and critique."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Render a preview, iterate, then render the final once at the end (with motion blur if anything moves faster than 12 pixels per frame, since blur costs time). Re-render only a changed act's range. Stop a render by its own process number, never by a pattern that also kills other people's renders. Check the file against the spec (size, rate, length within a frame, pixel format, colour tags, audio rate) and sound-to-picture lag within 48 samples with decoded true peak at minus 1 or below. Run critique rounds with independent reviewers given the brief word for word: at least two rounds for launch films and walkthroughs, one for stings and loops whose checks pass. For a loop the last frame must flow into the first within a measured difference. Deliver every file the form lists at the top of the delivery folder, quality material in a subfolder, with a short note on the idea, device, grid, how to render and the file list. Record what was found and what matters most next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "render-check-critique-and-deliver",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "video-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to direct and render a short motion film",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-direct-and-render-a-short-motion-film",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:direct-and-render-a-short-motion-film",
+                  "condition": "a part asks to direct and render a short motion film"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "take-in-the-brief-and-choose-the-form"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

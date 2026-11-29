@@ -1,0 +1,518 @@
+{
+  "about": "workflow:have-every-decision-maker-on-the-call: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:40.823Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:have-every-decision-maker-on-the-call",
+        "label": "Have everyone who decides on the sales call",
+        "job": "Asks every booker who else decides, moves the call so that person can attend and confirms their attendance in the reminders. For someone who sells by call to buyers who decide with others.",
+        "produces": "Each booker's answer about other deciders, calls moved to include them and confirmed, and a record of who attended with one change.",
+        "source": {
+          "from": "the person's old kept store, table library, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "ask-who-else-decides",
+              "kind": "always",
+              "to": "move-the-call-to-include-them"
+            },
+            {
+              "from": "move-the-call-to-include-them",
+              "kind": "always",
+              "to": "record-who-attended-and-what-matters-now"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:JE2_7elAcxM@8946#179, record:library:c_6BrF7jOGk@1242#29, record:library:HGZOxBfnF-E@961#19; Alex Hormozi's method, from 4 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=c_6BrF7jOGk, https://www.youtube.com/watch?v=A8p2HCI_23E, https://www.youtube.com/watch?v=HGZOxBfnF-E"
+                  ],
+                  "checks": [],
+                  "do": "Before the call, ask the booker: is there anyone else who would be needed to make a decision about this? Put the question in the questionnaire, a text message or the first reminder.",
+                  "done_when": "Every booker was asked, and the answer is noted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Will your partner be part of this decision?' Yes, noted. Fails: assuming the booker decides alone.",
+                  "handoff": "work",
+                  "if_missing": "If the booker will not say, note it and ask on the call.",
+                  "part_of": [
+                    "workflow:have-every-decision-maker-on-the-call"
+                  ],
+                  "step_id": "ask-who-else-decides",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask who else decides",
+                  "when": "when the booking is made or confirmed",
+                  "why": "Alex Hormozi's method, from 4 videos. A call with only part of the deciders ends with 'I need to talk to my partner'."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before the call, ask the booker: is there anyone else who would be needed to make a decision about this? Put the question in the questionnaire, a text message or the first reminder.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-who-else-decides",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:JE2_7elAcxM@8946#179, record:library:A8p2HCI_23E@2280#33, record:library:A8p2HCI_23E@2286#35; Alex Hormozi's method, from 4 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=c_6BrF7jOGk, https://www.youtube.com/watch?v=A8p2HCI_23E, https://www.youtube.com/watch?v=HGZOxBfnF-E"
+                  ],
+                  "checks": [],
+                  "do": "If the answer is yes, push the appointment back and set a time when that person can be present, so all key people are there from the start. Require the other person to attend where the offer needs it, and confirm their attendance in the reminders.",
+                  "done_when": "Every call with another decider has a time that person confirmed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Moved from Tuesday to Thursday 6 PM so your partner can join; both confirmed.' Fails: holding the call with one of two.",
+                  "handoff": "work",
+                  "if_missing": "If the other person cannot attend at all, record that and plan the call to give the booker what they need to explain it.",
+                  "part_of": [
+                    "workflow:have-every-decision-maker-on-the-call"
+                  ],
+                  "step_id": "move-the-call-to-include-them",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Move the call to include them",
+                  "when": "when the answer is yes",
+                  "why": "Everyone who decides hears the same call once."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If the answer is yes, push the appointment back and set a time when that person can be present, so all key people are there from the start. Require the other person to attend where the offer needs it, and confirm their attendance in the reminders.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "move-the-call-to-include-them",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:c_6BrF7jOGk@1242#29; Alex Hormozi's method, from 4 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=c_6BrF7jOGk, https://www.youtube.com/watch?v=A8p2HCI_23E, https://www.youtube.com/watch?v=HGZOxBfnF-E"
+                  ],
+                  "checks": [],
+                  "do": "Record how many calls needed another decider, how many were moved, how many had everyone present, and what happened to the ones who did not. Name the one change that matters most.",
+                  "done_when": "The record holds the counts and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'9 needed another; 7 moved; 6 had all present; 3 ended 'I'll talk to them'. Change: ask in the form.' Fails: 'we asked'.",
+                  "handoff": "work",
+                  "if_missing": "If attendance is not recorded, say so.",
+                  "part_of": [
+                    "workflow:have-every-decision-maker-on-the-call"
+                  ],
+                  "step_id": "record-who-attended-and-what-matters-now",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record who attended and what matters now",
+                  "when": "at the end of a run",
+                  "why": "Counts show whether asking changes who is in the call."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record how many calls needed another decider, how many were moved, how many had everyone present, and what happened to the ones who did not. Name the one change that matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-who-attended-and-what-matters-now",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "call-booked",
+                        "booking-changed",
+                        "case-to-close"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to have everyone who decides on the sales call",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-have-everyone-who-decides-on-the-sales-call",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:have-every-decision-maker-on-the-call",
+                  "condition": "a part asks to have everyone who decides on the sales call"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "ask-who-else-decides"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -13,7 +13,9 @@ export { CHECK_VOCABULARY };
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 // Who an ask asks is a literal or a binding the engine resolves (a step no tool runs asks the run's own actor).
-const toolNamed = name => typeof name === 'string' && name.startsWith('tool:');
+// An ask answered by a program: a tool (tool:...) or an engine door operation (wake:arrive, secrets:names, ...): any
+// name of the form family:rest names what answers it, so it needs no words (do, submit) for a person.
+const toolNamed = name => typeof name === 'string' && /^[a-z][a-z0-9-]*:\S+$/.test(name);
 const named = name => nonempty(name) || (object(name) && name.$kind === 'binding');
 // A run-sql step names its connection: credential_name (a held connection) or database (one of the person's databases). A step
 // that names neither has no connection and waits out its deadline, so the recipe check names it before any run.

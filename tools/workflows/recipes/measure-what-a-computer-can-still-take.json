@@ -1,0 +1,794 @@
+{
+  "about": "workflow:measure-what-a-computer-can-still-take: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:38.831Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:measure-what-a-computer-can-still-take",
+        "label": "Measure what a computer can still take",
+        "job": "Measure a computer and each store on it against its own limits, twice, and say how long each has left at the growth seen, so nothing is added until a measurement shows the need.",
+        "produces": "Every reading with its time and source, what is left of each limit, the findings near a limit with their numbers, and which one matters most now.",
+        "source": {
+          "from": "The roadmap's item on measuring each computer before adding anything (its study of connections, memory per connection, disk and each store's own stopping limits), Nov 18 2026, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-what-the-computer-runs",
+              "kind": "always",
+              "to": "measure-the-machine"
+            },
+            {
+              "from": "measure-the-machine",
+              "kind": "always",
+              "to": "measure-each-store-in-its-own-way"
+            },
+            {
+              "from": "measure-each-store-in-its-own-way",
+              "kind": "always",
+              "to": "compare-each-with-its-limit"
+            },
+            {
+              "from": "compare-each-with-its-limit",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's item on measuring each computer before adding anything (its study of connections, memory per connection, disk and each store's own stopping limits), Nov 18 2026"
+                  ],
+                  "checks": [],
+                  "do": "Read the computer's own row (wherever the person keeps it): its address, its units, the stores it runs and the ports they listen on, its memory and disk as the provider sold them. List each thing to measure: the machine itself, and each store or program on it that has limits of its own.",
+                  "done_when": "Every unit and store in the row is listed with what limits it has, or marked as having none.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'machine (4 GB, 80 GB disk); a database server with 3 databases; a web front door; a program on a socket'. Fails: a list made from memory instead of the row.",
+                  "if_missing": "When a measure needs a login or command only the person holds, put it in open with exactly what is needed and go on; never estimate a number that can be read.",
+                  "part_of": [
+                    "workflow:measure-what-a-computer-can-still-take"
+                  ],
+                  "step_id": "read-what-the-computer-runs",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what the computer runs",
+                  "when": "When the run starts.",
+                  "why": "A computer runs out of the one resource nobody measured."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the computer's own row (wherever the person keeps it): its address, its units, the stores it runs and the ports they listen on, its memory and disk as the provider sold them. List each thing to measure: the machine itself, and each store or program on it that has limits of its own.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-what-the-computer-runs",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's item on measuring each computer before adding anything (its study of connections, memory per connection, disk and each store's own stopping limits), Nov 18 2026"
+                  ],
+                  "checks": [],
+                  "do": "On the computer, through the way the person reaches it (a script unit its row names, or a shell they hold), read: load against the number of cores, memory used, available and in swap, disk used and free on each mount, open files and network connections in use. Read each twice a few minutes apart and keep both, with when each was read.",
+                  "done_when": "Each measure has two readings with their times and the command that produced them.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'memory 2.9 of 3.8 GB used, 0 swap, at 6:02 and 6:07 PM'. Fails: one reading, or a number with no command or time.",
+                  "if_missing": "When a measure needs a login or command only the person holds, put it in open with exactly what is needed and go on; never estimate a number that can be read.",
+                  "part_of": [
+                    "workflow:measure-what-a-computer-can-still-take"
+                  ],
+                  "step_id": "measure-the-machine",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure the machine",
+                  "when": "After 'Read what the computer runs'.",
+                  "why": "One reading can be a spike; two show a level."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "On the computer, through the way the person reaches it (a script unit its row names, or a shell they hold), read: load against the number of cores, memory used, available and in swap, disk used and free on each mount, open files and network connections in use. Read each twice a few minutes apart and keep both, with when each was read.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-the-machine",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's item on measuring each computer before adding anything (its study of connections, memory per connection, disk and each store's own stopping limits), Nov 18 2026"
+                  ],
+                  "checks": [],
+                  "do": "For each store or program with limits of its own, read them in its own language and tools: connections in use against the most it allows, memory each connection takes, size of each database or collection and how fast it grew since the last run, and any limit that ends in a stop when reached (a counter that wraps, a log that fills, a quota). Name the exact query or command used for each.",
+                  "done_when": "Each store has its limits read with the query or command used, or says it has none of that kind.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'connections 37 of 100; largest database 2.1 GB, +140 MB since Nov 11; oldest transaction age 41 million of 2 billion'. Fails: a store skipped because it is small.",
+                  "if_missing": "When a measure needs a login or command only the person holds, put it in open with exactly what is needed and go on; never estimate a number that can be read.",
+                  "part_of": [
+                    "workflow:measure-what-a-computer-can-still-take"
+                  ],
+                  "step_id": "measure-each-store-in-its-own-way",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure each store in its own way",
+                  "when": "After 'Measure the machine'.",
+                  "why": "Stores stop at their own limits before the machine looks full."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each store or program with limits of its own, read them in its own language and tools: connections in use against the most it allows, memory each connection takes, size of each database or collection and how fast it grew since the last run, and any limit that ends in a stop when reached (a counter that wraps, a log that fills, a quota). Name the exact query or command used for each.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-each-store-in-its-own-way",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's item on measuring each computer before adding anything (its study of connections, memory per connection, disk and each store's own stopping limits), Nov 18 2026"
+                  ],
+                  "checks": [],
+                  "do": "For each measure, write how much is left and, where two runs exist, how long until it runs out at the growth seen. Write a finding only where what is left is near the limit by the measured growth, each with its number, when it was read and where it came from. A finding names the smallest change that would give room (an index, a cleanup, a setting), and names an added service, a larger machine or a second computer only when the measured growth needs it.",
+                  "done_when": "Every measure has what is left; every finding has its number, time and source.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'disk: 11 GB left, growing 1.2 GB a week: about 9 weeks; finding: logs take 6 GB, keep 14 days'. Fails: 'should add monitoring' with no number.",
+                  "if_missing": "When a measure needs a login or command only the person holds, put it in open with exactly what is needed and go on; never estimate a number that can be read.",
+                  "part_of": [
+                    "workflow:measure-what-a-computer-can-still-take"
+                  ],
+                  "step_id": "compare-each-with-its-limit",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Compare each measure with its limit",
+                  "when": "After 'Measure each store in its own way'.",
+                  "why": "A limit is a fact measured, never a guess or a best practice."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each measure, write how much is left and, where two runs exist, how long until it runs out at the growth seen. Write a finding only where what is left is near the limit by the measured growth, each with its number, when it was read and where it came from. A finding names the smallest change that would give room (an index, a cleanup, a setting), and names an added service, a larger machine or a second computer only when the measured growth needs it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "compare-each-with-its-limit",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The roadmap's item on measuring each computer before adding anything (its study of connections, memory per connection, disk and each store's own stopping limits), Nov 18 2026"
+                  ],
+                  "checks": [],
+                  "do": "Keep every reading, what is left and each finding wherever the person keeps this computer's rows, in that store's own way, so the next run measures growth from it. Say which finding matters most now and why. Stop there.",
+                  "done_when": "Every reading and finding is kept with its time, and one finding is named as mattering most, or none is near a limit.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'kept 23 readings; nothing within 8 weeks of a limit; most near: disk, 9 weeks'. Fails: findings that are not kept, so the next run cannot see growth.",
+                  "if_missing": "When a measure needs a login or command only the person holds, put it in open with exactly what is needed and go on; never estimate a number that can be read.",
+                  "part_of": [
+                    "workflow:measure-what-a-computer-can-still-take"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "After every other step, or when the person stops this run.",
+                  "why": "Growth is only visible against the last run."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep every reading, what is left and each finding wherever the person keeps this computer's rows, in that store's own way, so the next run measures growth from it. Say which finding matters most now and why. Stop there.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "capacity-question",
+                        "week-ended"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to measure what a computer can still take",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-measure-what-a-computer-can-still-take",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:measure-what-a-computer-can-still-take",
+                  "condition": "a part asks to measure what a computer can still take"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-what-the-computer-runs"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

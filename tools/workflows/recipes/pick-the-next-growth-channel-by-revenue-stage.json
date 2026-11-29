@@ -1,0 +1,514 @@
+{
+  "about": "workflow:pick-the-next-growth-channel-by-revenue-stage: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.679Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:pick-the-next-growth-channel-by-revenue-stage",
+        "label": "Pick the next growth channel for the revenue stage",
+        "job": "Places revenue on a stage ladder, runs one distribution experiment with a channel, a deciding number and a length in days, then reads the result and decides whether to move on. For a founder choosing where to spend effort.",
+        "produces": "A finished run hands back the stage with its revenue band and source, one experiment definition, the number read from its source, a verdict, and whether the stage changed.",
+        "source": {
+          "from": "the person's old kept store, table workflow_step recipe record:workflow-recipe:pick-the-next-growth-channel-by-revenue-stagestep place-the-stage, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "place-the-stage",
+              "kind": "always",
+              "to": "run-one-experiment"
+            },
+            {
+              "from": "run-one-experiment",
+              "kind": "always",
+              "to": "read-the-result"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:pick-the-next-growth-channel-by-revenue-stagestep place-the-stage"
+                  ],
+                  "checks": [],
+                  "do": "Read the person's monthly revenue: use the figure they give, otherwise read it from where their payments are kept. Read the stage ladder the person holds, where each stage has a revenue band and the channels they would try there. When there is no ladder, ask the person to name the stages (a revenue band for each and the channels they would try) and keep what they say. Place the revenue in exactly one stage and name it. Never pick a stage without a revenue read.",
+                  "done_when": "The stage names one stage of the ladder, the revenue sits inside its band, and the source of the revenue figure is stated.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a revenue read from payments and a stage whose band holds it. Fails: a stage picked with no revenue read.",
+                  "if_missing": "If the revenue cannot be read, ask the person for it and say where the figure came from.",
+                  "part_of": [
+                    "workflow:pick-the-next-growth-channel-by-revenue-stage"
+                  ],
+                  "step_id": "place-the-stage",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Place the revenue on the stage ladder",
+                  "when": "A person asks which growth or distribution channel to work on next, given their monthly revenue, one channel at a time.",
+                  "why": "One channel per stage keeps the work on the channel that fits the size of the business now."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the person's monthly revenue: use the figure they give, otherwise read it from where their payments are kept. Read the stage ladder the person holds, where each stage has a revenue band and the channels they would try there. When there is no ladder, ask the person to name the stages (a revenue band for each and the channels they would try) and keep what they say. Place the revenue in exactly one stage and name it. Never pick a stage without a revenue read.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "place-the-stage",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:pick-the-next-growth-channel-by-revenue-stagestep run-one-experiment"
+                  ],
+                  "checks": [],
+                  "do": "From the channels the ladder lists for this stage, pick one. Write the experiment: the channel, the guess it tests, the one number that decides it, how many days it runs and what the person does each day. Only one experiment runs at a time; when one is already running, stop and say so. Show the experiment to the person and start it only after they approve.",
+                  "done_when": "The experiment names one channel, one deciding number and a length in days, and the person approved it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: one channel with one deciding number. Fails: two channels in one run, or no number to decide by.",
+                  "if_missing": "If the stage lists no channel, ask the person for one and say the ladder is short for this stage.",
+                  "part_of": [
+                    "workflow:pick-the-next-growth-channel-by-revenue-stage"
+                  ],
+                  "step_id": "run-one-experiment",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run one distribution experiment for the stage",
+                  "when": "The stage is placed.",
+                  "why": "Several channels at once hide which one worked."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "From the channels the ladder lists for this stage, pick one. Write the experiment: the channel, the guess it tests, the one number that decides it, how many days it runs and what the person does each day. Only one experiment runs at a time; when one is already running, stop and say so. Show the experiment to the person and start it only after they approve.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "run-one-experiment",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:pick-the-next-growth-channel-by-revenue-stagestep read-the-result"
+                  ],
+                  "checks": [],
+                  "do": "When the days are over, read the deciding number from where it lives (the payments, the site, the channel itself) and write its value. Decide: keep this channel running, drop it, or run a changed experiment on it. Read the monthly revenue again. Move to a different channel only when the stage changed; while the stage is the same, keep working the stage's channels one at a time. Record the channel, the number, the verdict and whether the stage changed, then say what matters most for the next experiment. Choosing what runs next is the person's.",
+                  "done_when": "The number is read from its source, a verdict is given and whether the stage changed is stated, with what now matters most.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a number read from its source and a verdict that follows it. Fails: a new channel started while the stage is unchanged.",
+                  "if_missing": "If the number cannot be read, say where it should be read from and mark the verdict undecided.",
+                  "part_of": [
+                    "workflow:pick-the-next-growth-channel-by-revenue-stage"
+                  ],
+                  "step_id": "read-the-result",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the result and decide whether to move on",
+                  "when": "The experiment's days are over.",
+                  "why": "A result read from real numbers, and a move only on a new stage, stop a channel being dropped on a feeling."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the days are over, read the deciding number from where it lives (the payments, the site, the channel itself) and write its value. Decide: keep this channel running, drop it, or run a changed experiment on it. Read the monthly revenue again. Move to a different channel only when the stage changed; while the stage is the same, keep working the stage's channels one at a time. Record the channel, the number, the verdict and whether the stage changed, then say what matters most for the next experiment. Choosing what runs next is the person's.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-result",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "social-growth",
+                        "what-next-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to pick the next growth channel for the revenue stage",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-pick-the-next-growth-channel-for-the-revenue-stage",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:pick-the-next-growth-channel-by-revenue-stage",
+                  "condition": "a part asks to pick the next growth channel for the revenue stage"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "place-the-stage"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

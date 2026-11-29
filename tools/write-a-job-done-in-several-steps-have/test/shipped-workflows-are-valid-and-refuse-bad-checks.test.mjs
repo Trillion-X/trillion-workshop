@@ -1,29 +1,9 @@
-// tools/write-a-job-done-in-several-steps-have: every shipped workflow row is a valid recipe, and a recipe whose check
-// rules are malformed is refused in plain words. Ported from the older version's test/workflows.test.mjs ("the shipped
-// L078 workflow is a valid recipe") and its checkProblems (src/workflows.mjs.held:93-116, at b6ae0ebf81).
+// tools/write-a-job-done-in-several-steps-have: a recipe whose check rules are malformed is refused in plain words.
+// Ported from the older version's checkProblems (src/workflows.mjs.held:93-116, at b6ae0ebf81). That every workflow
+// row is a valid recipe is held by tools/workflows/test/every-workflow-row-is-valid.test.mjs.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { recipeProblems } from '../read-data/workflows.mjs';
-
-const SHIPPED = fileURLToPath(new URL('../../workflows/recipes/workflows.json', import.meta.url));
-
-// Every object in the shipped file that is a workflow row: an `id` of "workflow:..." with steps or a definition.
-function workflowRows(value, found = []) {
-  if (Array.isArray(value)) value.forEach(item => workflowRows(item, found));
-  else if (value && typeof value === 'object') {
-    if (typeof value.id === 'string' && value.id.startsWith('workflow:') && (value.steps || value.definition)) found.push(value);
-    else Object.values(value).forEach(item => workflowRows(item, found));
-  }
-  return found;
-}
-
-test('every shipped workflow row is a valid recipe', () => {
-  const rows = workflowRows(JSON.parse(readFileSync(SHIPPED, 'utf8')));
-  assert.ok(rows.length > 100, `expected the shipped workflows, found ${rows.length}`);
-  for (const row of rows) assert.deepEqual(recipeProblems(row), [], row.id);
-});
 
 // One recipe whose second step carries the given check rules; the first step has none, so only the second step's
 // rules are judged. Each refusal names the step and the rule.

@@ -1,0 +1,655 @@
+{
+  "about": "workflow:build-a-campaign-world-from-a-two-sentence-concept: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:48.274Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:build-a-campaign-world-from-a-two-sentence-concept",
+        "label": "Build a campaign world from a two-sentence concept",
+        "job": "Helps a marketer or creative lead write a campaign concept a decider can picture, borrow a look from a film, and plan many short pieces from one shoot that show the product inside the life.",
+        "produces": "A two-sentence concept the decider can see, notes on the chosen films, a shot and lighting list for many short pieces, and a record of the best piece and the one next change.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=0UmgxCQRtjY, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "write-the-concept-in-two-sentences",
+              "kind": "always",
+              "to": "borrow-a-film-and-write-its-sights-and-sounds"
+            },
+            {
+              "from": "borrow-a-film-and-write-its-sights-and-sounds",
+              "kind": "always",
+              "to": "plan-many-short-pieces-from-one-production"
+            },
+            {
+              "from": "plan-many-short-pieces-from-one-production",
+              "kind": "always",
+              "to": "make-the-product-part-of-the-life-shown-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=0UmgxCQRtjY"
+                  ],
+                  "checks": [],
+                  "do": "Write the central concept: the story, who plays in it, the setting and the look that brings it to life, in two sentences. It must give clarity and context, with enough curiosity to want more. Read it to the person who decides; it passes when they can see the picture.",
+                  "done_when": "Two sentences exist that name the story, the characters, the setting and the look, and the decider has said they can see it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a retro sports campaign described in two sentences with era, characters and setting. Fails: a list of moods.",
+                  "if_missing": "If the decider cannot see it, shorten it and add one concrete picture.",
+                  "part_of": [
+                    "workflow:build-a-campaign-world-from-a-two-sentence-concept"
+                  ],
+                  "step_id": "write-the-concept-in-two-sentences",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the concept in two sentences a decider can nod at",
+                  "when": "The person plans a campaign or a shoot for a brand.",
+                  "why": "A concept that cannot be said in two sentences cannot guide twenty pieces."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the central concept: the story, who plays in it, the setting and the look that brings it to life, in two sentences. It must give clarity and context, with enough curiosity to want more. Read it to the person who decides; it passes when they can see the picture.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-concept-in-two-sentences",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=0UmgxCQRtjY"
+                  ],
+                  "checks": [],
+                  "do": "Choose one or two films that the campaign could sit inside. Watch them and write the sights, sounds, settings, locations, colours, music, clothes and manner of acting. Use these notes as the base for the set and the scene.",
+                  "done_when": "Each chosen film has notes on sights, sounds, settings, colours, music, clothes and behaviour.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: notes with eighteen specific details from one film. Fails: 'it should feel like that movie'.",
+                  "if_missing": "If no film fits, choose the nearest in era and mood and say what differs.",
+                  "part_of": [
+                    "workflow:build-a-campaign-world-from-a-two-sentence-concept"
+                  ],
+                  "step_id": "borrow-a-film-and-write-its-sights-and-sounds",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name a film the campaign could belong to and write down what it looks and sounds like",
+                  "when": "The concept is written.",
+                  "why": "A reference the whole team can watch makes the world concrete at any budget."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose one or two films that the campaign could sit inside. Watch them and write the sights, sounds, settings, locations, colours, music, clothes and manner of acting. Use these notes as the base for the set and the scene.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "borrow-a-film-and-write-its-sights-and-sounds",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=0UmgxCQRtjY"
+                  ],
+                  "checks": [],
+                  "do": "Plan to come out of the shoot with many pieces, not one or two hero pieces: write the list of short stories of about fifteen seconds each, the shots needed for each and how each shot is lit. Check the shoot day can produce that many.",
+                  "done_when": "A list of the pieces with shots and lighting for each, and a check that the day can make them.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: twenty pieces listed with their shots. Fails: one film.",
+                  "if_missing": "If the budget is small, shrink the world but keep the count of pieces and say what was cut.",
+                  "part_of": [
+                    "workflow:build-a-campaign-world-from-a-two-sentence-concept"
+                  ],
+                  "step_id": "plan-many-short-pieces-from-one-production",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Plan many short pieces from one production",
+                  "when": "The notes exist.",
+                  "why": "Social feeds need many pieces; one production should supply them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Plan to come out of the shoot with many pieces, not one or two hero pieces: write the list of short stories of about fifteen seconds each, the shots needed for each and how each shot is lit. Check the shoot day can produce that many.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "plan-many-short-pieces-from-one-production",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=0UmgxCQRtjY"
+                  ],
+                  "checks": [],
+                  "do": "Show the product as a part of the life the audience wants, not as a product shot on its own: use what their mood board would hold, and speak the way the audience speaks. Record the pieces made, which showed the life most clearly, and the one change that matters most next.",
+                  "done_when": "Each piece shows the product inside the life shown, and the record names the best piece and the one next change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a bag shown on a trip the audience wants. Fails: a bag on a white table.",
+                  "if_missing": "If the audience's wants are not known, collect their own words first.",
+                  "part_of": [
+                    "workflow:build-a-campaign-world-from-a-two-sentence-concept"
+                  ],
+                  "step_id": "make-the-product-part-of-the-life-shown-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Put the product inside the life shown and record what matters most",
+                  "when": "The pieces are planned or made.",
+                  "why": "People join brands that let them become the person they want to be."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Show the product as a part of the life the audience wants, not as a product shot on its own: use what their mood board would hold, and speak the way the audience speaks. Record the pieces made, which showed the life most clearly, and the one change that matters most next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-product-part-of-the-life-shown-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "design-request",
+                        "video-request",
+                        "plan-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to build a campaign world from a two-sentence concept",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-build-a-campaign-world-from-a-two-sentence-concept",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:build-a-campaign-world-from-a-two-sentence-concept",
+                  "condition": "a part asks to build a campaign world from a two-sentence concept"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "write-the-concept-in-two-sentences"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

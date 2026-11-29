@@ -1,0 +1,794 @@
+{
+  "about": "workflow:stress-test-one-component-under-every-scenario-that-can-reach-it: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:24.353Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:stress-test-one-component-under-every-scenario-that-can-reach-it",
+        "label": "Stress test one component against every scenario",
+        "job": "Infers scenarios from what a component can receive, renders each one on a throwaway page and notes what visibly broke. For a developer who wants breaks found before users do.",
+        "produces": "A scenario list with dropped axes explained, a page rendering each scenario, and a report of breaks with the rule set that diagnoses each.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "scope-one-component-and-say-what-it-is",
+              "kind": "always",
+              "to": "infer-the-scenarios-from-what-the-component-can-receive"
+            },
+            {
+              "from": "infer-the-scenarios-from-what-the-component-can-receive",
+              "kind": "always",
+              "to": "build-a-throwaway-page-that-renders-each-scenario"
+            },
+            {
+              "from": "build-a-throwaway-page-that-renders-each-scenario",
+              "kind": "always",
+              "to": "look-once-and-note-what-visibly-broke"
+            },
+            {
+              "from": "look-once-and-note-what-visibly-broke",
+              "kind": "always",
+              "to": "report-what-broke-with-an-owner-and-stop"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of break (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Take one component per run: a page is not a component, but a form's text input is. If the request spans several, list the candidates and ask which one. Restate in one sentence what the component accepts, what it renders and where it will live.",
+                  "done_when": "One component is chosen and described in one sentence.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"The profile form's text input: takes a string, renders a field with a label and an error, lives in the settings screen.\"",
+                  "if_missing": "If the request is wide, ask once which component and stop.",
+                  "part_of": [
+                    "workflow:stress-test-one-component-under-every-scenario-that-can-reach-it"
+                  ],
+                  "step_id": "scope-one-component-and-say-what-it-is",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Scope one component and say what it is",
+                  "when": "Someone asks to stress test, break or find the edges of a component.",
+                  "why": "A run on many components never goes deep."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Take one component per run: a page is not a component, but a form's text input is. If the request spans several, list the candidates and ask which one. Restate in one sentence what the component accepts, what it renders and where it will live.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "scope-one-component-and-say-what-it-is",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of break (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Read the component: its inputs, slots, states and the data it shows. A scenario earns a place when the component accepts something that can take that shape in production. Walk the axes of variation (how long and unbroken the content is, how many items, empty and missing data, the container width, states, the environment it runs in) and keep an axis only when the component can truly vary that way: a text input gets content length and states but never item count; a static icon button with a fixed label gets container and environment but never long text. Write the kept scenarios down, one line each, and say in one line which axes you dropped and why.",
+                  "done_when": "Every kept scenario is one line, and every dropped axis has a reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Kept: 60 unbroken characters, empty, error shown, narrowest container. Dropped: item count (the field holds one value).\"",
+                  "if_missing": "If you cannot tell whether an axis applies, keep it and say so.",
+                  "part_of": [
+                    "workflow:stress-test-one-component-under-every-scenario-that-can-reach-it"
+                  ],
+                  "step_id": "infer-the-scenarios-from-what-the-component-can-receive",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Infer the scenarios from what the component can receive",
+                  "when": "The component is chosen.",
+                  "why": "Stress only what can really vary, or the page fills with predictions."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the component: its inputs, slots, states and the data it shows. A scenario earns a place when the component accepts something that can take that shape in production. Walk the axes of variation (how long and unbroken the content is, how many items, empty and missing data, the container width, states, the environment it runs in) and keep an axis only when the component can truly vary that way: a text input gets content length and states but never item count; a static icon button with a fixed label gets container and environment but never long text. Write the kept scenarios down, one line each, and say in one line which axes you dropped and why.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "infer-the-scenarios-from-what-the-component-can-receive",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of break (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Make a scratch page in the app itself that renders the real component, imported untouched from the project, once per scenario in a single column with a short label above each. It inherits the app's layout, fonts, styles and providers. The only things the page adds are labels, container widths and sample data. Where the framework splits server from client code, make the page client code so sample data is not lost at the boundary. Do not invent fonts, styles, themes or probes, import live data or let production import from the page.",
+                  "done_when": "The page renders every scenario with the real component and its labels.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A page with labelled instances, one per scenario.",
+                  "if_missing": "If a scenario shows empty content, suspect the page, not the component, and reload once.",
+                  "part_of": [
+                    "workflow:stress-test-one-component-under-every-scenario-that-can-reach-it"
+                  ],
+                  "step_id": "build-a-throwaway-page-that-renders-each-scenario",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build a throwaway page that renders each scenario",
+                  "when": "The scenarios are written.",
+                  "why": "A look-alike or restyled component proves nothing about the real one."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make a scratch page in the app itself that renders the real component, imported untouched from the project, once per scenario in a single column with a short label above each. It inherits the app's layout, fonts, styles and providers. The only things the page adds are labels, container widths and sample data. Where the framework splits server from client code, make the page client code so sample data is not lost at the boundary. Do not invent fonts, styles, themes or probes, import live data or let production import from the page.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-a-throwaway-page-that-renders-each-scenario",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of break (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Load the page once in a browser at hand, skim every scenario from top to bottom and note what visibly broke, in words of what you saw (\"text escapes the field's right edge\"), never taste (\"spacing feels tight\"). A predicted failure is not a finding. With no browser at hand, say so and hand over the address for the person to look; in that case the report is the address and the scenario list only. Do not launch, window-wrangle or debug browsers, and do not resize per scenario. Then mark each break you saw on the page as a one-line note under its scenario in a single edit so the page reads as the report.",
+                  "done_when": "Each break is described as seen and marked on the page, or the look was skipped and said so.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"60 unbroken characters: overflows the card, no wrap and no cut-off.\"",
+                  "if_missing": "If nothing broke, say \"everything survived\" and list the scenarios.",
+                  "part_of": [
+                    "workflow:stress-test-one-component-under-every-scenario-that-can-reach-it"
+                  ],
+                  "step_id": "look-once-and-note-what-visibly-broke",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Look once and note what visibly broke",
+                  "when": "The page is built.",
+                  "why": "Observation is the point; it takes minutes, not a session."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Load the page once in a browser at hand, skim every scenario from top to bottom and note what visibly broke, in words of what you saw (\"text escapes the field's right edge\"), never taste (\"spacing feels tight\"). A predicted failure is not a finding. With no browser at hand, say so and hand over the address for the person to look; in that case the report is the address and the scenario list only. Do not launch, window-wrangle or debug browsers, and do not resize per scenario. Then mark each break you saw on the page as a one-line note under its scenario in a single edit so the page reads as the report.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "look-once-and-note-what-visibly-broke",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of break (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Report a list with broken scenarios first: scenario, what was seen, and which skill or rule set of the person diagnoses it (typography, wording, layout and so on). Give no verdict and add no preference. Do not fix anything unasked; on a request to fix, follow the owner's rules and re-render the failing scenarios. Leave the page running because it is half the report, and delete it and its sample data only when the person says they are done; then check nothing of it is left behind. Record what was found and what matters most next.",
+                  "done_when": "The report lists every scenario, the breaks have owners, and the page is still up.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A list of breaks with owners, plus the address of the page.",
+                  "if_missing": "If a break has no owner, say that.",
+                  "part_of": [
+                    "workflow:stress-test-one-component-under-every-scenario-that-can-reach-it"
+                  ],
+                  "step_id": "report-what-broke-with-an-owner-and-stop",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Report what broke, with an owner, and stop",
+                  "when": "The look is done.",
+                  "why": "The page is the evidence the person can look at themselves."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Report a list with broken scenarios first: scenario, what was seen, and which skill or rule set of the person diagnoses it (typography, wording, layout and so on). Give no verdict and add no preference. Do not fix anything unasked; on a request to fix, follow the owner's rules and re-render the failing scenarios. Leave the page running because it is half the report, and delete it and its sample data only when the person says they are done; then check nothing of it is left behind. Record what was found and what matters most next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "report-what-broke-with-an-owner-and-stop",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "qa-request",
+                        "design-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to stress test one component against every scenario",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-stress-test-one-component-against-every-scenario",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:stress-test-one-component-under-every-scenario-that-can-reach-it",
+                  "condition": "a part asks to stress test one component against every scenario"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "scope-one-component-and-say-what-it-is"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1452 @@
+{
+  "about": "workflow:keep-a-changelog-from-what-shipped: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T06:59:42.071Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:keep-a-changelog-from-what-shipped",
+        "label": "Keep a changelog from what shipped",
+        "job": "Every time the person ships, put one row for that release into the list they keep their work in: read their newest release (from the release program or git ref they name) with the subjects of the commits since the release before it, make the row with their own mapping, and write it only when the list lacks it, so a row someone already edited stays as they left it. The AI writes no words people read and never marks a row public by itself.",
+        "produces": "One row per release in the person's list, with its commit, name, time and the commit subjects since the release before it.",
+        "source": {
+          "from": "a working changelog list that filled itself from what each release shipped",
+          "name": "The work fills the list: each landing writes its own row, nobody types a changelog line twice",
+          "note": "Not adopted: rewriting a row someone edited, and writing public words from commit subjects without a person's review."
+        },
+        "input_schema": {
+          "properties": {
+            "door_config": {
+              "description": "The sender config for the person's door, with keep_held true",
+              "minLength": 1,
+              "type": "string"
+            },
+            "mapping": {
+              "description": "The person's build-records-to-write mapping that makes one row of their list from each staged release",
+              "minLength": 1,
+              "type": "string"
+            },
+            "payload": {
+              "description": "Where the built payload is written",
+              "minLength": 1,
+              "type": "string"
+            },
+            "repository": {
+              "description": "The person's repository folder",
+              "minLength": 1,
+              "type": "string"
+            },
+            "roots": {
+              "description": "The --root NAME=DIR arguments the mapping needs, if any",
+              "type": "string"
+            },
+            "settings": {
+              "description": "The read-what-shipped settings file: where the newest release is read and which keys hold its commit, name and time",
+              "minLength": 1,
+              "type": "string"
+            },
+            "staged": {
+              "description": "The staged file of releases the reader keeps",
+              "minLength": 1,
+              "type": "string"
+            },
+            "work": {
+              "description": "A folder for the sender's plan, result and status files",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "repository",
+            "settings",
+            "staged",
+            "mapping",
+            "payload",
+            "door_config",
+            "work"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-release",
+              "kind": "always",
+              "to": "make-rows"
+            },
+            {
+              "from": "make-rows",
+              "kind": "always",
+              "to": "write-new-rows"
+            },
+            {
+              "from": "write-new-rows",
+              "kind": "always",
+              "to": "update-the-product-videos"
+            },
+            {
+              "from": "update-the-product-videos",
+              "kind": "always",
+              "to": "update-the-product-videos#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "update-the-product-videos#checks",
+              "kind": "on_result",
+              "to": "update-the-product-videos#wrong"
+            },
+            {
+              "from": "update-the-product-videos#wrong",
+              "kind": "always",
+              "to": "update-the-product-videos#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "update-the-product-videos#checks",
+              "kind": "on_result",
+              "to": "update-the-product-videos#answer"
+            },
+            {
+              "from": "update-the-product-videos#refused",
+              "kind": "on_failure",
+              "to": "update-the-product-videos#again"
+            },
+            {
+              "from": "update-the-product-videos#again",
+              "kind": "always",
+              "to": "update-the-product-videos#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "update-the-product-videos#again#checks",
+              "kind": "on_result",
+              "to": "update-the-product-videos#again#wrong"
+            },
+            {
+              "from": "update-the-product-videos#again#wrong",
+              "kind": "always",
+              "to": "update-the-product-videos#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "update-the-product-videos#again#checks",
+              "kind": "on_result",
+              "to": "update-the-product-videos#answer"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Run tool:read-what-shipped with the input's settings, repository and staged file. Copy what it printed. When added is null the newest release was already noted: submit it and stop the run after this step.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "read-release",
+                  "submit": {
+                    "properties": {
+                      "added": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "releases": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "releases",
+                      "added"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Note the newest release, if it is new"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run tool:read-what-shipped with the input's settings, repository and staged file. Copy what it printed. When added is null the newest release was already noted: submit it and stop the run after this step.",
+                  "submit": {
+                    "properties": {
+                      "added": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "releases": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "releases",
+                      "added"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-release",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Run tool:build-records-to-write with the input's mapping (and its roots) and write the payload to the input's payload file. Copy the counts it printed. Change nothing in the mapping: the words, stage and flags of a row are the person's.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "make-rows",
+                  "submit": {
+                    "properties": {
+                      "commands": {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "records": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "records",
+                      "commands"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the rows from the staged releases"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run tool:build-records-to-write with the input's mapping (and its roots) and write the payload to the input's payload file. Copy the counts it printed. Change nothing in the mapping: the words, stage and flags of a row are the person's.",
+                  "submit": {
+                    "properties": {
+                      "commands": {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "records": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "records",
+                      "commands"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-rows",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Run tool:put-records-into-my-account with the input's door_config (it must say keep_held true), work folder, payload and a status file in the work folder. Copy its last line. A refusal stops here with its words; never re-send without keep_held.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "write-new-rows",
+                  "submit": {
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "all_written",
+                          "stopped_on_refusal"
+                        ],
+                        "type": "string"
+                      },
+                      "written": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "written"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write only the rows the list lacks"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run tool:put-records-into-my-account with the input's door_config (it must say keep_held true), work folder, payload and a status file in the work folder. Copy its last line. A refusal stops here with its words; never re-send without keep_held.",
+                  "submit": {
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "all_written",
+                          "stopped_on_refusal"
+                        ],
+                        "type": "string"
+                      },
+                      "written": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "written"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-new-rows",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "fields": [
+                        "video",
+                        "screen",
+                        "release"
+                      ],
+                      "kind": "fields-present",
+                      "path": [
+                        "this",
+                        "queued",
+                        "*"
+                      ],
+                      "says": "Every queued video names its changed screen and its release"
+                    }
+                  ],
+                  "do": "When a release was written by the earlier steps, read what changed from the release's pull request and the commit subjects tool:read-what-shipped printed: the screens and flows that changed. Look in the person's own list of product videos (the list the input names) for each video that shows one of those screens. For each such video, write one row that queues it for re-making: the video, the changed screen, and the release row it comes from. Write only rows the list lacks, never change a video row someone edited, and make no video yourself. A release that changed no screen queues nothing and says so.",
+                  "step_id": "update-the-product-videos",
+                  "submit": {
+                    "properties": {
+                      "changed_screens": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "queued": {
+                        "items": {
+                          "properties": {
+                            "release": {
+                              "type": "string"
+                            },
+                            "screen": {
+                              "type": "string"
+                            },
+                            "video": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "video",
+                            "screen",
+                            "release"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "release": {
+                        "description": "The release row id this run is for",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "release",
+                      "queued"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Queue the product videos that show a changed screen"
+                },
+                "input": {
+                  "checks": [
+                    "Every queued video names its changed screen and its release"
+                  ],
+                  "do": "When a release was written by the earlier steps, read what changed from the release's pull request and the commit subjects tool:read-what-shipped printed: the screens and flows that changed. Look in the person's own list of product videos (the list the input names) for each video that shows one of those screens. For each such video, write one row that queues it for re-making: the video, the changed screen, and the release row it comes from. Write only rows the list lacks, never change a video row someone edited, and make no video yourself. A release that changed no screen queues nothing and says so.",
+                  "submit": {
+                    "properties": {
+                      "changed_screens": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "queued": {
+                        "items": {
+                          "properties": {
+                            "release": {
+                              "type": "string"
+                            },
+                            "screen": {
+                              "type": "string"
+                            },
+                            "video": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "video",
+                            "screen",
+                            "release"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "release": {
+                        "description": "The release row id this run is for",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "release",
+                      "queued"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "update-the-product-videos",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": [
+                                          "video",
+                                          "screen",
+                                          "release"
+                                        ]
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$field",
+                                            "where": [
+                                              {
+                                                "args": {
+                                                  "values": [
+                                                    {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "args": {
+                                                            "path": {
+                                                              "$kind": "binding",
+                                                              "select": {
+                                                                "from": "vars",
+                                                                "key": "$field"
+                                                              }
+                                                            }
+                                                          },
+                                                          "op": "op:core.get_path"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "op": "op:core.coalesce"
+                                              },
+                                              {
+                                                "op": "op:core.is_empty"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "update-the-product-videos",
+                        "queued",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "update-the-product-videos#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "update-the-product-videos#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Every queued video names its changed screen and its release",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "video",
+                                            "screen",
+                                            "release"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$field",
+                                              "where": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "args": {
+                                                              "path": {
+                                                                "$kind": "binding",
+                                                                "select": {
+                                                                  "from": "vars",
+                                                                  "key": "$field"
+                                                                }
+                                                              }
+                                                            },
+                                                            "op": "op:core.get_path"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "op": "op:core.is_empty"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "update-the-product-videos",
+                          "queued",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "update-the-product-videos#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "update-the-product-videos#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "update-the-product-videos#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "fields": [
+                        "video",
+                        "screen",
+                        "release"
+                      ],
+                      "kind": "fields-present",
+                      "path": [
+                        "this",
+                        "queued",
+                        "*"
+                      ],
+                      "says": "Every queued video names its changed screen and its release"
+                    }
+                  ],
+                  "corrects": "update-the-product-videos",
+                  "do": "When a release was written by the earlier steps, read what changed from the release's pull request and the commit subjects tool:read-what-shipped printed: the screens and flows that changed. Look in the person's own list of product videos (the list the input names) for each video that shows one of those screens. For each such video, write one row that queues it for re-making: the video, the changed screen, and the release row it comes from. Write only rows the list lacks, never change a video row someone edited, and make no video yourself. A release that changed no screen queues nothing and says so.",
+                  "step_id": "update-the-product-videos#again",
+                  "submit": {
+                    "properties": {
+                      "changed_screens": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "queued": {
+                        "items": {
+                          "properties": {
+                            "release": {
+                              "type": "string"
+                            },
+                            "screen": {
+                              "type": "string"
+                            },
+                            "video": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "video",
+                            "screen",
+                            "release"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "release": {
+                        "description": "The release row id this run is for",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "release",
+                      "queued"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Queue the product videos that show a changed screen: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "Every queued video names its changed screen and its release"
+                  ],
+                  "do": "When a release was written by the earlier steps, read what changed from the release's pull request and the commit subjects tool:read-what-shipped printed: the screens and flows that changed. Look in the person's own list of product videos (the list the input names) for each video that shows one of those screens. For each such video, write one row that queues it for re-making: the video, the changed screen, and the release row it comes from. Write only rows the list lacks, never change a video row someone edited, and make no video yourself. A release that changed no screen queues nothing and says so.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "update-the-product-videos#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "changed_screens": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "queued": {
+                        "items": {
+                          "properties": {
+                            "release": {
+                              "type": "string"
+                            },
+                            "screen": {
+                              "type": "string"
+                            },
+                            "video": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "video",
+                            "screen",
+                            "release"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "release": {
+                        "description": "The release row id this run is for",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "release",
+                      "queued"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "update-the-product-videos#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": [
+                                          "video",
+                                          "screen",
+                                          "release"
+                                        ]
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$field",
+                                            "where": [
+                                              {
+                                                "args": {
+                                                  "values": [
+                                                    {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "args": {
+                                                            "path": {
+                                                              "$kind": "binding",
+                                                              "select": {
+                                                                "from": "vars",
+                                                                "key": "$field"
+                                                              }
+                                                            }
+                                                          },
+                                                          "op": "op:core.get_path"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "op": "op:core.coalesce"
+                                              },
+                                              {
+                                                "op": "op:core.is_empty"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "update-the-product-videos#again",
+                        "queued",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "update-the-product-videos#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "update-the-product-videos#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Every queued video names its changed screen and its release",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "video",
+                                            "screen",
+                                            "release"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$field",
+                                              "where": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "args": {
+                                                              "path": {
+                                                                "$kind": "binding",
+                                                                "select": {
+                                                                  "from": "vars",
+                                                                  "key": "$field"
+                                                                }
+                                                              }
+                                                            },
+                                                            "op": "op:core.get_path"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "op": "op:core.is_empty"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "update-the-product-videos#again",
+                          "queued",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "update-the-product-videos#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "update-the-product-videos#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "update-the-product-videos#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "update-the-product-videos#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "update-the-product-videos",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "update-the-product-videos#answer",
+              "kind": "return"
+            }
+          ]
+        },
+        "wakes": [
+          {
+            "budget": {
+              "steps": 10,
+              "wall_ms": 600000
+            },
+            "id": "hourly",
+            "on": {
+              "fact": {
+                "from": [
+                  "run"
+                ],
+                "kind": "due-time",
+                "match": {
+                  "schedule_id": "schedule:workflow:keep-a-changelog-from-what-shipped:hourly"
+                },
+                "watch": {
+                  "schedules": [
+                    {
+                      "action": {
+                        "completion": {
+                          "mode": "synchronous-owner-return"
+                        },
+                        "operation": "tell-the-engine",
+                        "owner_dispatch": {
+                          "input": {},
+                          "name": "workflow:keep-a-changelog-from-what-shipped"
+                        },
+                        "owner_ref": "workflow:keep-a-changelog-from-what-shipped"
+                      },
+                      "cadence": {
+                        "unit": "hour"
+                      },
+                      "dst": {
+                        "fold": "earlier",
+                        "gap": "next-valid"
+                      },
+                      "local_window": {
+                        "duration_minutes": 1,
+                        "start": "00:00"
+                      },
+                      "schedule_id": "schedule:workflow:keep-a-changelog-from-what-shipped:hourly",
+                      "schedule_revision": 1,
+                      "source_generation": 1,
+                      "start_local_date": "1970-01-01",
+                      "timezone": "UTC"
+                    }
+                  ]
+                }
+              }
+            },
+            "input": {
+              "start_at": "read-release"
+            }
+          },
+          {
+            "id": "chosen--something-shipped-from-the-seed",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:keep-a-changelog-from-what-shipped",
+                  "condition": "something shipped from the seed"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-release"
+            }
+          }
+        ],
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "shipped"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "something shipped from the seed",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ]
+      }
+    }
+  ]
+}

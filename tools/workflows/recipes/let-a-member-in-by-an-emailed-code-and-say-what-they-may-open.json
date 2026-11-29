@@ -1,0 +1,1109 @@
+{
+  "about": "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:34.984Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open",
+        "label": "Sign a member in by emailed code and say what they may open",
+        "job": "Signs a member in with a code sent to their email, then works out which paid or granted things that verified email may open, checked fresh at every open. For a seller whose members or customers get access to lessons, files or pages.",
+        "produces": "A finished run hands back a verified sending address, a working code sign-in with four refusals shown, the verified email as the only subject, a fresh access answer at each open, and three members tried.",
+        "source": {
+          "from": "trillion-workshop origin/main:tools/better-auth-official/README.md\", \"trillion-workshop origin/main:tools/paid-access/README.md\", \"trillion-workshop origin/main:tools/paid-access/tool-rows.json\", \"trillion-workshop origin/main:tools/send-messages/tool-rows.json\", \"trillion-workshop origin/main:tools/email-sending-domains/README.md\", \"trillion-workshop origin/main:tools/start-a-computer/README.md\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "make-the-address-mail-can-come-from",
+              "kind": "always",
+              "to": "run-the-email-code-sign-in"
+            },
+            {
+              "from": "run-the-email-code-sign-in",
+              "kind": "always",
+              "to": "prove-the-code-works-once-and-only-for-its-owner"
+            },
+            {
+              "from": "prove-the-code-works-once-and-only-for-its-owner",
+              "kind": "always",
+              "to": "take-the-verified-email-as-the-subject"
+            },
+            {
+              "from": "take-the-verified-email-as-the-subject",
+              "kind": "always",
+              "to": "answer-what-this-email-may-open"
+            },
+            {
+              "from": "answer-what-this-email-may-open",
+              "kind": "always",
+              "to": "prove-with-three-members"
+            },
+            {
+              "from": "prove-with-three-members",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/better-auth-official/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/tool-rows.json",
+                    "trillion-workshop origin/main:tools/send-messages/tool-rows.json",
+                    "trillion-workshop origin/main:tools/email-sending-domains/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Check which domain the seller sends mail from (tool:list-email-sending-domains), and that it stands verified (tool:check-an-email-sending-domain). Where it is not on the list, add it (tool:add-an-email-sending-domain) and have the owner of the domain's DNS add the records it names, then check again. Keep a key that may only send, in the vault under its own name (tool:make-a-sending-key); never show it.",
+                  "done_when": "The domain stands verified, and a send-only key is in the vault by name.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "shop.example: verified, records 3 of 3 present, key kept as send-only-key. Fails: \"email is set up\".",
+                  "if_missing": "If the domain is not verified, say which record is missing and who must add it.",
+                  "part_of": [
+                    "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open"
+                  ],
+                  "step_id": "make-the-address-mail-can-come-from",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make sure sign-in mail can be sent from the seller's address",
+                  "when": "The seller wants members to sign in by an emailed code.",
+                  "why": "A code that lands in spam is a member who cannot get in."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check which domain the seller sends mail from (tool:list-email-sending-domains), and that it stands verified (tool:check-an-email-sending-domain). Where it is not on the list, add it (tool:add-an-email-sending-domain) and have the owner of the domain's DNS add the records it names, then check again. Keep a key that may only send, in the vault under its own name (tool:make-a-sending-key); never show it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-address-mail-can-come-from",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/better-auth-official/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/tool-rows.json",
+                    "trillion-workshop origin/main:tools/send-messages/tool-rows.json",
+                    "trillion-workshop origin/main:tools/email-sending-domains/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Run the sign-in tool the seller's computer runs (found by what it does: sign-in by a code sent to an email) with its email-code option on, on the computer the seller's row names, sending the code through tool:send-an-email from the verified address. Its secret and its sign-in state key come from the vault. A member types an email address, gets a code, types it and holds a session; the sign-in stays on the seller's computer.",
+                  "done_when": "A real address received a code and the code created a session for that address.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Typed member@example.test at 10:12; mail arrived 10:12; code accepted; session cookie set. Fails: \"the page loads\".",
+                  "if_missing": "If no mail arrives, read the send result and the sending domain before changing the sign-in.",
+                  "part_of": [
+                    "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open"
+                  ],
+                  "step_id": "run-the-email-code-sign-in",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run a sign-in that sends an emailed code",
+                  "when": "Mail can be sent.",
+                  "why": "Mail is the proof that the person holds the address."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run the sign-in tool the seller's computer runs (found by what it does: sign-in by a code sent to an email) with its email-code option on, on the computer the seller's row names, sending the code through tool:send-an-email from the verified address. Its secret and its sign-in state key come from the vault. A member types an email address, gets a code, types it and holds a session; the sign-in stays on the seller's computer.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "run-the-email-code-sign-in",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/better-auth-official/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/tool-rows.json",
+                    "trillion-workshop origin/main:tools/send-messages/tool-rows.json",
+                    "trillion-workshop origin/main:tools/email-sending-domains/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Use a code once and show the second use is refused. Ask for a code for one address and use it with another address; show it is refused. Wait past the code's life and show it is refused. Show a wrong code several times is refused and the rate is limited.",
+                  "done_when": "Four refusals are shown: reuse, wrong address, expired, and repeated wrong codes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Second use: refused. Other address: refused. After 10 minutes: refused. 6 wrong codes: locked for a time.",
+                  "if_missing": "If any is accepted, stop and fix the sign-in settings before going on.",
+                  "part_of": [
+                    "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open"
+                  ],
+                  "step_id": "prove-the-code-works-once-and-only-for-its-owner",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Prove a code works once, only for its address, and not after it expires",
+                  "when": "A code can be sent and used.",
+                  "why": "A code that works twice or for anyone is not a sign-in."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use a code once and show the second use is refused. Ask for a code for one address and use it with another address; show it is refused. Wait past the code's life and show it is refused. Show a wrong code several times is refused and the rate is limited.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "prove-the-code-works-once-and-only-for-its-owner",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/better-auth-official/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/tool-rows.json",
+                    "trillion-workshop origin/main:tools/send-messages/tool-rows.json",
+                    "trillion-workshop origin/main:tools/email-sending-domains/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md"
+                  ],
+                  "checks": [],
+                  "do": "The door that holds the session tells the access check the member's verified email. That email, from the session, is the only subject; never a field the member typed on a page, never a name in a link. A request with no session has no subject and is answered denied.",
+                  "done_when": "Every request to open something carries the session's verified email as its subject, and a request with none is denied.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Open with a session: subject = member@example.test. Open without: denied. Fails: a page that takes the email from a form box.",
+                  "if_missing": "If a request can name its own subject, close that road before anything else.",
+                  "part_of": [
+                    "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open"
+                  ],
+                  "step_id": "take-the-verified-email-as-the-subject",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Take the verified email as who the member is",
+                  "when": "The sign-in works.",
+                  "why": "Whoever can name the subject can open anything."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "The door that holds the session tells the access check the member's verified email. That email, from the session, is the only subject; never a field the member typed on a page, never a name in a link. A request with no session has no subject and is answered denied.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "take-the-verified-email-as-the-subject",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/better-auth-official/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/tool-rows.json",
+                    "trillion-workshop origin/main:tools/send-messages/tool-rows.json",
+                    "trillion-workshop origin/main:tools/email-sending-domains/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md"
+                  ],
+                  "checks": [],
+                  "do": "For each thing the member asks to open, ask tool:check-a-buyer-may-open with the subject and the thing's own row, which names the access that opens it. Ask again at the moment of every open, so a refund or an ended subscription closes it at the next open. To show a member what they hold, ask tool:see-who-holds-paid-access. Access that cannot be worked out answers unavailable, never open.",
+                  "done_when": "Each open is answered by a fresh check of what the email holds, and unavailable is not treated as a yes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Holder opens lesson: allowed. Refunded member opens it 1 minute after the refund: denied. Check cannot read the payments: unavailable, closed.",
+                  "if_missing": "If the payments cannot be read, show the member that access cannot be checked now; never open.",
+                  "part_of": [
+                    "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open"
+                  ],
+                  "step_id": "answer-what-this-email-may-open",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Answer what this verified email may open",
+                  "when": "The subject is known.",
+                  "why": "What a member may open changes with each payment, grant and refund."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each thing the member asks to open, ask tool:check-a-buyer-may-open with the subject and the thing's own row, which names the access that opens it. Ask again at the moment of every open, so a refund or an ended subscription closes it at the next open. To show a member what they hold, ask tool:see-who-holds-paid-access. Access that cannot be worked out answers unavailable, never open.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "answer-what-this-email-may-open",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/better-auth-official/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/tool-rows.json",
+                    "trillion-workshop origin/main:tools/send-messages/tool-rows.json",
+                    "trillion-workshop origin/main:tools/email-sending-domains/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Use three real addresses: one that paid, one that never paid, one whose access ended. Sign each in by code and try to open the same paid thing; read what each is told.",
+                  "done_when": "The paid member opens it, the other two do not, and each answer is from a check made at that open.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Paid: allowed. Never paid: denied. Ended 08:00: denied at 08:01. Fails: testing only the paid member.",
+                  "if_missing": "If the ended member still opens it, the check is reading old facts; find where it is kept.",
+                  "part_of": [
+                    "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open"
+                  ],
+                  "step_id": "prove-with-three-members",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Prove it with three members",
+                  "when": "The answers work.",
+                  "why": "The refusals matter as much as the opening."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use three real addresses: one that paid, one that never paid, one whose access ended. Sign each in by code and try to open the same paid thing; read what each is told.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "prove-with-three-members",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "trillion-workshop origin/main:tools/better-auth-official/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/README.md",
+                    "trillion-workshop origin/main:tools/paid-access/tool-rows.json",
+                    "trillion-workshop origin/main:tools/send-messages/tool-rows.json",
+                    "trillion-workshop origin/main:tools/email-sending-domains/README.md",
+                    "trillion-workshop origin/main:tools/start-a-computer/README.md"
+                  ],
+                  "checks": [],
+                  "do": "Write down: the sending domain's state, the sign-in's address, which refusals were shown, the three results, and the one gap that matters most. Name no other piece of work.",
+                  "done_when": "The record holds those items.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Domain verified; code life 10 minutes; 4 refusals shown; 3 members tried; most important: access check not yet reading refunds that arrive late.",
+                  "if_missing": "If a part was not proven, say so.",
+                  "part_of": [
+                    "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The three members were tried.",
+                  "why": "Later changes start from what was weakest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down: the sending domain's state, the sign-in's address, which refusals were shown, the three results, and the one gap that matters most. Name no other piece of work.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "member-signs-in",
+                        "who-may-open-this"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to sign a member in by emailed code and say what they may open",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-sign-a-member-in-by-emailed-code-and-say-what-they-may-open",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open",
+                  "condition": "a part asks to sign a member in by emailed code and say what they may open"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "make-the-address-mail-can-come-from"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

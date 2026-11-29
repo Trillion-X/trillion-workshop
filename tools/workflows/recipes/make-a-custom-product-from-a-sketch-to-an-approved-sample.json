@@ -1,0 +1,798 @@
+{
+  "about": "workflow:make-a-custom-product-from-a-sketch-to-an-approved-sample: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:36.420Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-a-custom-product-from-a-sketch-to-an-approved-sample",
+        "label": "Make a custom product from a sketch to an approved sample",
+        "job": "Makes a clear sketch, writes a detailed tech pack, finds a maker with fair terms, and approves the sample at every step with photos.",
+        "produces": "A record of the tech pack version, the maker, costs, the state of the sample and the next decision.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Carson Scott', 5 videos; read: https://www.youtube.com/watch?v=AQmbHUbXAiQ https://www.youtube.com/watch?v=p1MWC_L1ptw https://www.youtube.com/watch?v=KvGXIDHkX6Q https://www.youtube.com/watch?v=atl2yuzdI9o https://www.youtube.com/watch?v=SLNA84GjGSU, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "sketch-the-product",
+              "kind": "always",
+              "to": "write-the-tech-pack"
+            },
+            {
+              "from": "write-the-tech-pack",
+              "kind": "always",
+              "to": "find-a-maker-and-ask-for-a-quote"
+            },
+            {
+              "from": "find-a-maker-and-ask-for-a-quote",
+              "kind": "always",
+              "to": "approve-each-step-with-photos"
+            },
+            {
+              "from": "approve-each-step-with-photos",
+              "kind": "always",
+              "to": "record-the-product-status"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 5 videos; read: https://www.youtube.com/watch?v=AQmbHUbXAiQ https://www.youtube.com/watch?v=p1MWC_L1ptw https://www.youtube.com/watch?v=KvGXIDHkX6Q https://www.youtube.com/watch?v=atl2yuzdI9o https://www.youtube.com/watch?v=SLNA84GjGSU"
+                  ],
+                  "checks": [],
+                  "do": "Draw or generate a technical sketch or start from a blank template for the product type. Apply your colors, logos and notes in design software.",
+                  "done_when": "A sketch with views, colors and logo placement.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Front, side and back views with colorways'. Not: a mood board.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot draw, have an AI tool sketch it and correct it.",
+                  "part_of": [
+                    "workflow:make-a-custom-product-from-a-sketch-to-an-approved-sample"
+                  ],
+                  "step_id": "sketch-the-product",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make a clear sketch of the product",
+                  "when": "A product idea is chosen.",
+                  "why": "A manufacturer needs a drawing; ideas are not enough. This is Carson Scott's method, taught in 5 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Draw or generate a technical sketch or start from a blank template for the product type. Apply your colors, logos and notes in design software.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "sketch-the-product",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 5 videos; read: https://www.youtube.com/watch?v=AQmbHUbXAiQ https://www.youtube.com/watch?v=p1MWC_L1ptw https://www.youtube.com/watch?v=KvGXIDHkX6Q https://www.youtube.com/watch?v=atl2yuzdI9o https://www.youtube.com/watch?v=SLNA84GjGSU"
+                  ],
+                  "checks": [],
+                  "do": "Put every detail in one document: pages per colorway, materials, measurements, trims, packaging and notes. Keep it clear because each round of samples costs money.",
+                  "done_when": "A tech pack covering each colorway, material and measurement.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'4 pages: 6 colorways, material and dimensions listed'. Not: a photo and 'make this'.",
+                  "handoff": "work",
+                  "if_missing": "If details are missing, ask a manufacturer what they need.",
+                  "part_of": [
+                    "workflow:make-a-custom-product-from-a-sketch-to-an-approved-sample"
+                  ],
+                  "step_id": "write-the-tech-pack",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write a tech pack with every detail",
+                  "when": "The sketch exists.",
+                  "why": "Unclear packs lead to multiple expensive sample rounds."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put every detail in one document: pages per colorway, materials, measurements, trims, packaging and notes. Keep it clear because each round of samples costs money.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-tech-pack",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 5 videos; read: https://www.youtube.com/watch?v=AQmbHUbXAiQ https://www.youtube.com/watch?v=p1MWC_L1ptw https://www.youtube.com/watch?v=KvGXIDHkX6Q https://www.youtube.com/watch?v=atl2yuzdI9o https://www.youtube.com/watch?v=SLNA84GjGSU"
+                  ],
+                  "checks": [],
+                  "do": "Search for factories with similar past work and low minimum order quantities. Send the tech pack and ask for sample cost, minimum order quantity and development time.",
+                  "done_when": "A shortlist with sample cost, minimum order and time for each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'3 makers; sample 150; minimum 100; 3 weeks'. Not: 'asked around'.",
+                  "handoff": "work",
+                  "if_missing": "If none reply, widen the search and adjust the minimum.",
+                  "part_of": [
+                    "workflow:make-a-custom-product-from-a-sketch-to-an-approved-sample"
+                  ],
+                  "step_id": "find-a-maker-and-ask-for-a-quote",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find a maker that does not look doubtful and ask for terms",
+                  "when": "The tech pack is written.",
+                  "why": "A sample costs money and time; comparing makers protects both."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Search for factories with similar past work and low minimum order quantities. Send the tech pack and ask for sample cost, minimum order quantity and development time.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-a-maker-and-ask-for-a-quote",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 5 videos; read: https://www.youtube.com/watch?v=AQmbHUbXAiQ https://www.youtube.com/watch?v=p1MWC_L1ptw https://www.youtube.com/watch?v=KvGXIDHkX6Q https://www.youtube.com/watch?v=atl2yuzdI9o https://www.youtube.com/watch?v=SLNA84GjGSU"
+                  ],
+                  "checks": [],
+                  "do": "Pay the sample invoice, ask for photos at each stage, never let the maker assume a detail, approve test stitching or test runs and check pre-production pictures before the sample ships.",
+                  "done_when": "Each stage has a photo that was approved or corrected in writing.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Approved stitching test; pre-production photo matches'. Not: 'sample arrived, looks fine'.",
+                  "if_missing": "If photos are not provided, ask for them before paying the next stage.",
+                  "part_of": [
+                    "workflow:make-a-custom-product-from-a-sketch-to-an-approved-sample"
+                  ],
+                  "step_id": "approve-each-step-with-photos",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Approve the sample at every step with photos",
+                  "when": "A maker is chosen.",
+                  "why": "Catching errors before shipping saves a second sample."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pay the sample invoice, ask for photos at each stage, never let the maker assume a detail, approve test stitching or test runs and check pre-production pictures before the sample ships.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "approve-each-step-with-photos",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 5 videos; read: https://www.youtube.com/watch?v=AQmbHUbXAiQ https://www.youtube.com/watch?v=p1MWC_L1ptw https://www.youtube.com/watch?v=KvGXIDHkX6Q https://www.youtube.com/watch?v=atl2yuzdI9o https://www.youtube.com/watch?v=SLNA84GjGSU"
+                  ],
+                  "checks": [],
+                  "do": "Write the tech pack version, maker, costs, the state of the sample and the next decision. Name no other process.",
+                  "done_when": "A record with version, maker, costs, sample state and next decision.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'v2 pack; sample approved; next: order quantity'. Not: 'made a product'.",
+                  "handoff": "work",
+                  "if_missing": "If the sample fails, record why and the changes to the pack.",
+                  "part_of": [
+                    "workflow:make-a-custom-product-from-a-sketch-to-an-approved-sample"
+                  ],
+                  "step_id": "record-the-product-status",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the status and what matters most next",
+                  "when": "A sample has been reviewed.",
+                  "why": "The record lets the next order use the same pack."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the tech pack version, maker, costs, the state of the sample and the next decision. Name no other process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-product-status",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "product-idea",
+                        "plan-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make a custom product from a sketch to an approved sample",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-a-custom-product-from-a-sketch-to-an-approved-sample",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-a-custom-product-from-a-sketch-to-an-approved-sample",
+                  "condition": "a part asks to make a custom product from a sketch to an approved sample"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "sketch-the-product"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

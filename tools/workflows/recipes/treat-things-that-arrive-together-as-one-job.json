@@ -1,0 +1,654 @@
+{
+  "about": "workflow:treat-things-that-arrive-together-as-one-job: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:25.645Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:treat-things-that-arrive-together-as-one-job",
+        "label": "Treat things that arrive together as one job",
+        "job": "When photos, recordings and messages reach the person close together and belong together, read each one whole and do the one job they ask for once, instead of one job per thing.",
+        "produces": "The group and the span it covers, what each member says or shows beside its link, the one job done, and what is left for the person.",
+        "source": {
+          "from": "the person's old kept store, table w_moment, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "gather-what-arrived-close-together",
+              "kind": "always",
+              "to": "read-every-member-whole"
+            },
+            {
+              "from": "read-every-member-whole",
+              "kind": "always",
+              "to": "decide-the-one-job"
+            },
+            {
+              "from": "decide-the-one-job",
+              "kind": "always",
+              "to": "finish-it-once-and-keep-every-member"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table w_moment rows (query: select id,title,said from w_moment where said is not null)"
+                  ],
+                  "checks": [],
+                  "do": "Collect the things that reached the person within one short stretch of time (photos, screenshots, voice memos, messages) and belong together. Decide how close counts from how the person's own arrivals cluster, and write the span the group covers.",
+                  "done_when": "The group lists every member with when it arrived and where it came from.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '39 photos, 00:34 to 01:06, one place, one phone.' Fails: 'Some photos from last night.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:treat-things-that-arrive-together-as-one-job"
+                  ],
+                  "step_id": "gather-what-arrived-close-together",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Gather what arrived close together",
+                  "when": "When the run starts.",
+                  "why": "When photos, recordings and messages reach the person close together and belong together, read each one whole and do the one job they ask for once, instead of one job per thing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Collect the things that reached the person within one short stretch of time (photos, screenshots, voice memos, messages) and belong together. Decide how close counts from how the person's own arrivals cluster, and write the span the group covers.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "gather-what-arrived-close-together",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table w_moment rows (query: select id,title,said from w_moment where said is not null)"
+                  ],
+                  "checks": [],
+                  "do": "Open each member whole, not only the line that introduces it: look at each image, listen to each recording, read each message. Write what each one says or shows beside its own link.",
+                  "done_when": "Every member has a written reading beside its link.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Photo 14: a whiteboard with three column headings (link).' Fails: 'Photos of a whiteboard, more or less.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:treat-things-that-arrive-together-as-one-job"
+                  ],
+                  "step_id": "read-every-member-whole",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read every member whole",
+                  "when": "After 'Gather what arrived close together'.",
+                  "why": "When photos, recordings and messages reach the person close together and belong together, read each one whole and do the one job they ask for once, instead of one job per thing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Open each member whole, not only the line that introduces it: look at each image, listen to each recording, read each message. Write what each one says or shows beside its own link.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-every-member-whole",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table w_moment rows (query: select id,title,said from w_moment where said is not null)"
+                  ],
+                  "checks": [],
+                  "do": "From all the readings together, say the one job the group asks for. If the members ask for different jobs, split the group and say why. Do not make one job per member.",
+                  "done_when": "One job is written in plain words, or the split is written with its reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'One job: compare the new box photos with the current wrap design and record each difference.' Fails: 'Handle the photos.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:treat-things-that-arrive-together-as-one-job"
+                  ],
+                  "step_id": "decide-the-one-job",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide the one job the group asks for",
+                  "when": "After 'Read every member whole'.",
+                  "why": "When photos, recordings and messages reach the person close together and belong together, read each one whole and do the one job they ask for once, instead of one job per thing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "From all the readings together, say the one job the group asks for. If the members ask for different jobs, split the group and say why. Do not make one job per member.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-the-one-job",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table w_moment rows (query: select id,title,said from w_moment where said is not null)"
+                  ],
+                  "checks": [],
+                  "do": "Do the job one time for the whole group. Keep every member and its link beside the result, so nothing that arrived is lost. Say what was done and what is left for the person.",
+                  "done_when": "The job was done once, and every member is still linked to the result.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: one comparison document linking all 39 photos. Fails: 39 separate replies, or a result that drops some members.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:treat-things-that-arrive-together-as-one-job"
+                  ],
+                  "step_id": "finish-it-once-and-keep-every-member",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Finish the job once and keep every member",
+                  "when": "After 'Decide the one job the group asks for'.",
+                  "why": "When photos, recordings and messages reach the person close together and belong together, read each one whole and do the one job they ask for once, instead of one job per thing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do the job one time for the whole group. Keep every member and its link beside the result, so nothing that arrived is lost. Say what was done and what is left for the person.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "finish-it-once-and-keep-every-member",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "several-things-arrived",
+                        "message-arrived"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to treat things that arrive together as one job",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-treat-things-that-arrive-together-as-one-job",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:treat-things-that-arrive-together-as-one-job",
+                  "condition": "a part asks to treat things that arrive together as one job"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "gather-what-arrived-close-together"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

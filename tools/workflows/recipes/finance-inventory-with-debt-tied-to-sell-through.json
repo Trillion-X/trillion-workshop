@@ -1,0 +1,969 @@
+{
+  "about": "workflow:finance-inventory-with-debt-tied-to-sell-through: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:29.317Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:finance-inventory-with-debt-tied-to-sell-through",
+        "label": "Finance stock with debt tied to sell-through",
+        "job": "Pay for a stock order with borrowed money repaid as the stock sells. For an owner with steady sales who wants cash kept for growth.",
+        "produces": "Monthly sales, the cash cycle in days, offers, a cost-against-return sheet, a repayment schedule and one named risk.",
+        "source": {
+          "from": "Ryan Daniel Moran's method, from 19 videos\", \"https://www.youtube.com/watch?v=HBcT_w3KiiM\", \"https://www.youtube.com/watch?v=fjMHcLkWFws\", \"https://www.youtube.com/watch?v=HbAXVWx6uD0\", \"https://www.youtube.com/watch?v=XJCMeSgqL84\", \"https://www.youtube.com/watch?v=Ip_HoX0doIg\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "check-that-it-fits",
+              "kind": "always",
+              "to": "measure-the-cash-cycle"
+            },
+            {
+              "from": "measure-the-cash-cycle",
+              "kind": "always",
+              "to": "find-the-money"
+            },
+            {
+              "from": "find-the-money",
+              "kind": "always",
+              "to": "work-out-the-cost"
+            },
+            {
+              "from": "work-out-the-cost",
+              "kind": "always",
+              "to": "tie-repayment-to-sell-through"
+            },
+            {
+              "from": "tie-repayment-to-sell-through",
+              "kind": "always",
+              "to": "record-the-financing"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 19 videos",
+                    "https://www.youtube.com/watch?v=HBcT_w3KiiM",
+                    "https://www.youtube.com/watch?v=fjMHcLkWFws",
+                    "https://www.youtube.com/watch?v=HbAXVWx6uD0",
+                    "https://www.youtube.com/watch?v=XJCMeSgqL84",
+                    "https://www.youtube.com/watch?v=Ip_HoX0doIg"
+                  ],
+                  "checks": [],
+                  "do": "Check that the product has consistent sales of at least 25,000 to 50,000 a month, or demand so strong stock runs out.",
+                  "done_when": "Monthly sales for the last months are written down.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Last 6 months: 31k to 44k.' Fails: one good month.",
+                  "handoff": "work",
+                  "if_missing": "If sales are not steady, wait and build proof.",
+                  "part_of": [
+                    "workflow:finance-inventory-with-debt-tied-to-sell-through"
+                  ],
+                  "step_id": "check-that-it-fits",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check sales are steady enough",
+                  "when": "Before borrowing.",
+                  "why": "Ryan Daniel Moran's method, from 19 videos: pay for stock with borrowed money tied to what the stock sells for, and keep cash for growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check that the product has consistent sales of at least 25,000 to 50,000 a month, or demand so strong stock runs out.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-that-it-fits",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 19 videos",
+                    "https://www.youtube.com/watch?v=HBcT_w3KiiM",
+                    "https://www.youtube.com/watch?v=fjMHcLkWFws",
+                    "https://www.youtube.com/watch?v=HbAXVWx6uD0",
+                    "https://www.youtube.com/watch?v=XJCMeSgqL84",
+                    "https://www.youtube.com/watch?v=Ip_HoX0doIg"
+                  ],
+                  "checks": [],
+                  "do": "Write the days from paying the maker to being paid by the buyer. This is the cash conversion cycle.",
+                  "done_when": "A figure in days with its two dates.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Out on day 0, back on day 95.'",
+                  "handoff": "work",
+                  "if_missing": "If unknown, trace the last order.",
+                  "part_of": [
+                    "workflow:finance-inventory-with-debt-tied-to-sell-through"
+                  ],
+                  "step_id": "measure-the-cash-cycle",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure when money goes out and comes back",
+                  "when": "Next.",
+                  "why": "Ryan Daniel Moran's method, from 19 videos: pay for stock with borrowed money tied to what the stock sells for, and keep cash for growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the days from paying the maker to being paid by the buyer. This is the cash conversion cycle.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-the-cash-cycle",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 19 videos",
+                    "https://www.youtube.com/watch?v=HBcT_w3KiiM",
+                    "https://www.youtube.com/watch?v=fjMHcLkWFws",
+                    "https://www.youtube.com/watch?v=HbAXVWx6uD0",
+                    "https://www.youtube.com/watch?v=XJCMeSgqL84",
+                    "https://www.youtube.com/watch?v=Ip_HoX0doIg"
+                  ],
+                  "checks": [],
+                  "do": "Within two weeks, ask a bank for a line of credit, ask firms that finance stock, and ask makers for longer terms. If a retail buyer has committed, use that as backing.",
+                  "done_when": "Three offers with rate and term.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Three quotes at 8, 10, 12 percent.'",
+                  "handoff": "work",
+                  "if_missing": "If none, ask the maker for terms first.",
+                  "part_of": [
+                    "workflow:finance-inventory-with-debt-tied-to-sell-through"
+                  ],
+                  "step_id": "find-the-money",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Look for debt or longer payment terms",
+                  "when": "After the cycle is measured.",
+                  "why": "Ryan Daniel Moran's method, from 19 videos: pay for stock with borrowed money tied to what the stock sells for, and keep cash for growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Within two weeks, ask a bank for a line of credit, ask firms that finance stock, and ask makers for longer terms. If a retail buyer has committed, use that as backing.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-the-money",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 19 videos",
+                    "https://www.youtube.com/watch?v=HBcT_w3KiiM",
+                    "https://www.youtube.com/watch?v=fjMHcLkWFws",
+                    "https://www.youtube.com/watch?v=HbAXVWx6uD0",
+                    "https://www.youtube.com/watch?v=XJCMeSgqL84",
+                    "https://www.youtube.com/watch?v=Ip_HoX0doIg"
+                  ],
+                  "checks": [],
+                  "do": "On a purchase order compare paying from profit with borrowing it. Example: on 100,000 of stock with 10 percent interest the cost is about 10,000 and the stock sells for 200,000.",
+                  "done_when": "A sheet shows both choices with cost and return.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Cost 10,000 against 100,000 of cash kept.'",
+                  "handoff": "work",
+                  "if_missing": "If the return is under the cost, do not borrow.",
+                  "part_of": [
+                    "workflow:finance-inventory-with-debt-tied-to-sell-through"
+                  ],
+                  "step_id": "work-out-the-cost",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Work out cost against return",
+                  "when": "Before signing.",
+                  "why": "Ryan Daniel Moran's method, from 19 videos: pay for stock with borrowed money tied to what the stock sells for, and keep cash for growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "On a purchase order compare paying from profit with borrowing it. Example: on 100,000 of stock with 10 percent interest the cost is about 10,000 and the stock sells for 200,000.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "work-out-the-cost",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 19 videos",
+                    "https://www.youtube.com/watch?v=HBcT_w3KiiM",
+                    "https://www.youtube.com/watch?v=fjMHcLkWFws",
+                    "https://www.youtube.com/watch?v=HbAXVWx6uD0",
+                    "https://www.youtube.com/watch?v=XJCMeSgqL84",
+                    "https://www.youtube.com/watch?v=Ip_HoX0doIg"
+                  ],
+                  "checks": [],
+                  "do": "Set repayment to follow the stock selling. Put the cash kept toward people and advertising, not more stock.",
+                  "done_when": "A schedule is written beside the expected sales.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Repay on sell-through; 40k to ads.'",
+                  "if_missing": "If repayment comes before sales, ask for a later start.",
+                  "part_of": [
+                    "workflow:finance-inventory-with-debt-tied-to-sell-through"
+                  ],
+                  "step_id": "tie-repayment-to-sell-through",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Tie repayment to sales and use the cash kept",
+                  "when": "When signed.",
+                  "why": "Ryan Daniel Moran's method, from 19 videos: pay for stock with borrowed money tied to what the stock sells for, and keep cash for growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Set repayment to follow the stock selling. Put the cash kept toward people and advertising, not more stock.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "tie-repayment-to-sell-through",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 19 videos",
+                    "https://www.youtube.com/watch?v=HBcT_w3KiiM",
+                    "https://www.youtube.com/watch?v=fjMHcLkWFws",
+                    "https://www.youtube.com/watch?v=HbAXVWx6uD0",
+                    "https://www.youtube.com/watch?v=XJCMeSgqL84",
+                    "https://www.youtube.com/watch?v=Ip_HoX0doIg"
+                  ],
+                  "checks": [],
+                  "do": "Write the terms, cost and the cash freed. Name the next stock purchase and the risk.",
+                  "done_when": "A record names terms, cost and one risk.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'10 percent; risk: a late shipment.'",
+                  "handoff": "work",
+                  "if_missing": "If a term is unclear, ask the lender in writing.",
+                  "part_of": [
+                    "workflow:finance-inventory-with-debt-tied-to-sell-through"
+                  ],
+                  "step_id": "record-the-financing",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the financing and what matters most",
+                  "when": "At the end.",
+                  "why": "Ryan Daniel Moran's method, from 19 videos: pay for stock with borrowed money tied to what the stock sells for, and keep cash for growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the terms, cost and the cash freed. Name the next stock purchase and the risk.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-financing",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "money-decision",
+                        "order-to-place"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to finance stock with debt tied to sell-through",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-finance-stock-with-debt-tied-to-sell-through",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:finance-inventory-with-debt-tied-to-sell-through",
+                  "condition": "a part asks to finance stock with debt tied to sell-through"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "check-that-it-fits"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

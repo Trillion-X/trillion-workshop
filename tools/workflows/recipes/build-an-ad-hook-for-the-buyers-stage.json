@@ -1,0 +1,940 @@
+{
+  "about": "workflow:build-an-ad-hook-for-the-buyers-stage: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:36.029Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:build-an-ad-hook-for-the-buyers-stage",
+        "label": "Build an ad opening that stops the right viewer",
+        "job": "Writes the first seconds of a video or image ad for one named stage of the buyer, across what is seen, heard and written, then checks the opening against watch numbers. For anyone making ads who wants openings that attract buyers, not only views.",
+        "produces": "One opening written for a named buyer stage in three layers that say the same thing, the trigger it uses, and the watch numbers read against it.",
+        "source": {
+          "from": "Fraser Cottrell's method, from 51 videos (157, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "stage",
+              "kind": "always",
+              "to": "three-layers"
+            },
+            {
+              "from": "three-layers",
+              "kind": "always",
+              "to": "pattern"
+            },
+            {
+              "from": "pattern",
+              "kind": "always",
+              "to": "trigger"
+            },
+            {
+              "from": "trigger",
+              "kind": "always",
+              "to": "numbers"
+            },
+            {
+              "from": "numbers",
+              "kind": "always",
+              "to": "record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 51 videos (157 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-FMgk049HIM https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=1FpqxqbHxVQ"
+                  ],
+                  "checks": [],
+                  "do": "Write who will see this opening: someone who does not know they have the problem, someone who knows the problem but not the answers, someone who knows the answers and is undecided, or someone ready to buy. Then imagine being that buyer in that moment and write what would make you stop and pay attention. An opening is also a targeting tool: it decides who keeps watching. For the unaware, the opening educates and qualifies and does not sell. For the undecided, it shows how this differs from the usual choice. For the ready, it states the offer or shows something dramatic and then names the product.",
+                  "done_when": "One stage is named, with the buyer written in a sentence and what would stop that buyer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Knows the problem (afternoon energy crash), has tried coffee, undecided. Would stop for: a swap of what they drink now'. Fails: 'everyone'.",
+                  "handoff": "work",
+                  "if_missing": "If the stage is not known, ask the person where most of their buyers are before they buy; write unknown and pick the stage with the most buyers.",
+                  "part_of": [
+                    "workflow:build-an-ad-hook-for-the-buyers-stage"
+                  ],
+                  "step_id": "stage",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the buyer stage the opening is for",
+                  "when": "An opening is wanted for an ad.",
+                  "why": "Fraser Cottrell's method, from 51 videos: The same words stop one buyer and lose another, so the stage comes first."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write who will see this opening: someone who does not know they have the problem, someone who knows the problem but not the answers, someone who knows the answers and is undecided, or someone ready to buy. Then imagine being that buyer in that moment and write what would make you stop and pay attention. An opening is also a targeting tool: it decides who keeps watching. For the unaware, the opening educates and qualifies and does not sell. For the undecided, it shows how this differs from the usual choice. For the ready, it states the offer or shows something dramatic and then names the product.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "stage",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 51 videos (157 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-FMgk049HIM https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=1FpqxqbHxVQ"
+                  ],
+                  "checks": [],
+                  "do": "Write what is seen, what is heard and what is written on screen for the first seconds. The three carry one message, and the heard and seen layers work together: sound or text grabs, the picture reinforces. A dramatic or unusual action works for a ready buyer because it breaks through scroll fatigue. Use words only a part of your buyers understand, so the right viewers feel spoken to.",
+                  "done_when": "The seen, heard and written lines are all written and carry the same message.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Seen: hand pulls a loaf apart. Heard: \"This is what goes into most bread\". Written: the same line.' Fails: three layers that say three things.",
+                  "handoff": "work",
+                  "if_missing": "If a layer cannot be made, write which one and why; an opening with one layer is a draft.",
+                  "part_of": [
+                    "workflow:build-an-ad-hook-for-the-buyers-stage"
+                  ],
+                  "step_id": "three-layers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the opening in three layers that say the same thing",
+                  "when": "The stage is named.",
+                  "why": "Fraser Cottrell's method, from 51 videos: Layers that agree hold attention better than one strong layer alone."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write what is seen, what is heard and what is written on screen for the first seconds. The three carry one message, and the heard and seen layers work together: sound or text grabs, the picture reinforces. A dramatic or unusual action works for a ready buyer because it breaks through scroll fatigue. Use words only a part of your buyers understand, so the right viewers feel spoken to.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "three-layers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 51 videos (157 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-FMgk049HIM https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=1FpqxqbHxVQ"
+                  ],
+                  "checks": [],
+                  "do": "Write at least three openings from patterns that fit the stage. Patterns seen to work: reveal what goes into most of a common product; say this is not your regular product of that kind; promise a counted list of truths that will change how one does something; say you did the testing for the viewer when the price is high or past buyers were let down; say you swapped the familiar thing for this one; put a discount or offer in the first frame for ready buyers; state a time frame such as thirty days to set a realistic expectation. Anchor the opening to a norm everyone knows, so replacing it feels natural. Keep the opening simple and natural; the simplest ones win.",
+                  "done_when": "At least three openings are written for the stage, each with the pattern it uses.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: three openings, each tagged with its pattern and stage. Fails: one opening copied from a trending ad.",
+                  "handoff": "work",
+                  "if_missing": "If no pattern fits, write the buyer's own words about the problem as the opening.",
+                  "part_of": [
+                    "workflow:build-an-ad-hook-for-the-buyers-stage"
+                  ],
+                  "step_id": "pattern",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose and write several openings from patterns that fit the stage",
+                  "when": "The three layers are written.",
+                  "why": "Fraser Cottrell's method, from 51 videos: A counted payoff and a clear promise make the viewer commit to watching to the end."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write at least three openings from patterns that fit the stage. Patterns seen to work: reveal what goes into most of a common product; say this is not your regular product of that kind; promise a counted list of truths that will change how one does something; say you did the testing for the viewer when the price is high or past buyers were let down; say you swapped the familiar thing for this one; put a discount or offer in the first frame for ready buyers; state a time frame such as thirty days to set a realistic expectation. Anchor the opening to a norm everyone knows, so replacing it feels natural. Keep the opening simple and natural; the simplest ones win.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pattern",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 51 videos (157 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-FMgk049HIM https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=1FpqxqbHxVQ"
+                  ],
+                  "checks": [],
+                  "do": "For each opening write the psychological trigger it relies on (curiosity, urgency, recognition, fear of missing out) and why it fits this buyer. Do not copy a trending opening for its surface wording; keep the trigger and write it fresh. Check the opening states what the viewer will get, so the rest of the ad pays it off and the viewer does not leave when the promise is not kept.",
+                  "done_when": "Each opening has a named trigger, and the line that the rest of the ad pays off.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Trigger: curiosity (what is in most bread). Paid off at 0:08 by naming the three additives'. Fails: 'catchy'.",
+                  "handoff": "work",
+                  "if_missing": "If a trigger cannot be named, drop that opening.",
+                  "part_of": [
+                    "workflow:build-an-ad-hook-for-the-buyers-stage"
+                  ],
+                  "step_id": "trigger",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the trigger behind each opening and check it sets up the whole ad",
+                  "when": "Openings are written.",
+                  "why": "Fraser Cottrell's method, from 51 videos: Knowing the trigger lets anyone write new openings again, where a copied one dies with the trend."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each opening write the psychological trigger it relies on (curiosity, urgency, recognition, fear of missing out) and why it fits this buyer. Do not copy a trending opening for its surface wording; keep the trigger and write it fresh. Check the opening states what the viewer will get, so the rest of the ad pays it off and the viewer does not leave when the promise is not kept.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "trigger",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 51 videos (157 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-FMgk049HIM https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=1FpqxqbHxVQ"
+                  ],
+                  "checks": [],
+                  "do": "After the ad runs, work out the opening rate for a video (three-second video plays divided by impressions). Hold rate is qualifying later plays divided by three-second video plays. Name the later-play event and its threshold. Compare only the same event, window and scope with the account’s own average. Mark a rate unavailable when its numerator is missing, its denominator is zero, or it does not apply, such as an opening or hold rate for a still ad. Read the available rates alongside cost per customer. Many openings can bring viewers who were never going to buy; a lower opening rate can still go with lower cost per customer. A strong opening with weak hold is a reason to check who the opening attracted and whether the rest of the ad matches its promise. No single rate proves the cause or establishes a universal benchmark.",
+                  "done_when": "Hook rate, hold rate and cost per customer are written for each opening and read together, against the account average.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Hook 22 percent (average 30), hold 61 percent (average 40), cost per customer below average: qualified viewers, keep'. Fails: 'hook rate is low so it failed'.",
+                  "handoff": "work",
+                  "if_missing": "If the numbers are not available, write unknown and mark each opening untested.",
+                  "part_of": [
+                    "workflow:build-an-ad-hook-for-the-buyers-stage"
+                  ],
+                  "step_id": "numbers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the opening against watch numbers",
+                  "when": "The ad has run long enough to have plays and a cost per customer.",
+                  "why": "Fraser Cottrell's method, from 51 videos: Attention that does not become customers is cost, so the opening is judged by who it keeps."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After the ad runs, work out the opening rate for a video (three-second video plays divided by impressions). Hold rate is qualifying later plays divided by three-second video plays. Name the later-play event and its threshold. Compare only the same event, window and scope with the account’s own average. Mark a rate unavailable when its numerator is missing, its denominator is zero, or it does not apply, such as an opening or hold rate for a still ad. Read the available rates alongside cost per customer. Many openings can bring viewers who were never going to buy; a lower opening rate can still go with lower cost per customer. A strong opening with weak hold is a reason to check who the opening attracted and whether the rest of the ad matches its promise. No single rate proves the cause or establishes a universal benchmark.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "numbers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Fraser Cottrell's method, from 51 videos (157 rows). Quotes at: https://www.youtube.com/watch?v=-4Y4Rb770uE https://www.youtube.com/watch?v=-FMgk049HIM https://www.youtube.com/watch?v=-bxjCMB1qWA https://www.youtube.com/watch?v=-q2lqfNysUs https://www.youtube.com/watch?v=1FpqxqbHxVQ"
+                  ],
+                  "checks": [],
+                  "do": "Write which openings were made, their stage, pattern, trigger and numbers, which trigger or pattern held up, and the one change to try first (one opening change at a time). Keep it wherever the person keeps their ad learnings, in that store's own way.",
+                  "done_when": "The record holds the openings, what each showed, and the one next change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Swap pattern held with undecided buyers; next: same swap with an offer in the first frame'. Fails: 'results mixed'.",
+                  "handoff": "work",
+                  "if_missing": "If nothing held, write that and the stage to try next.",
+                  "part_of": [
+                    "workflow:build-an-ad-hook-for-the-buyers-stage"
+                  ],
+                  "step_id": "record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what the openings showed and what matters most next",
+                  "when": "The numbers are read.",
+                  "why": "Fraser Cottrell's method, from 51 videos: The next batch begins from what these taught."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write which openings were made, their stage, pattern, trigger and numbers, which trigger or pattern held up, and the one change to try first (one opening change at a time). Keep it wherever the person keeps their ad learnings, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "ad-to-write",
+                        "opening-to-fix"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to build an ad opening that stops the right viewer",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-build-an-ad-opening-that-stops-the-right-viewer",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:build-an-ad-hook-for-the-buyers-stage",
+                  "condition": "a part asks to build an ad opening that stops the right viewer"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "stage"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

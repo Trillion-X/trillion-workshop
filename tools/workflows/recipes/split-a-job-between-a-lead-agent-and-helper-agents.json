@@ -1,0 +1,941 @@
+{
+  "about": "workflow:split-a-job-between-a-lead-agent-and-helper-agents: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:30.703Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:split-a-job-between-a-lead-agent-and-helper-agents",
+        "label": "Split a job between a lead agent and helper agents",
+        "job": "Helps a builder divide a job too big for one agent. It chooses how helpers relate, makes the lead only delegate, gives each helper narrow instructions, and checks every handoff.",
+        "produces": "A note on why the job is split, a role and relationship per helper, a one-page lead instruction, limited helpers each tested alone, a three-helper run with checked handoffs, and one change.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=e18sdZLwP7o, https://www.youtube.com/watch?v=vDVSGVpB2vc, https://www.youtube.com/watch?v=0iUNOmeU7O4\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "check-the-job-is-too-big-for-one-agent",
+              "kind": "always",
+              "to": "choose-how-helpers-relate-separate-reports-or-a-team-that-talks"
+            },
+            {
+              "from": "choose-how-helpers-relate-separate-reports-or-a-team-that-talks",
+              "kind": "always",
+              "to": "make-the-lead-only-delegate"
+            },
+            {
+              "from": "make-the-lead-only-delegate",
+              "kind": "always",
+              "to": "give-each-helper-its-own-narrow-instructions-tools-and-model"
+            },
+            {
+              "from": "give-each-helper-its-own-narrow-instructions-tools-and-model",
+              "kind": "always",
+              "to": "run-a-request-that-needs-several-helpers-and-check-the-handoffs"
+            },
+            {
+              "from": "run-a-request-that-needs-several-helpers-and-check-the-handoffs",
+              "kind": "always",
+              "to": "record-what-worked-and-what-matters-most-to-change"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=e18sdZLwP7o, https://www.youtube.com/watch?v=vDVSGVpB2vc, https://www.youtube.com/watch?v=0iUNOmeU7O4"
+                  ],
+                  "checks": [],
+                  "do": "Look at the number of tools and kinds of work in the job. If one agent would need many tools or would fill its memory with unrelated detail, split it. If a single agent does it well, keep one.",
+                  "done_when": "A written note states why the job is split or why one agent suffices.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'one agent would carry 15 tools across contacts, writing, calendar and mail; split'. Fails: splitting a simple job.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot say what overloads one agent, keep one and measure.",
+                  "part_of": [
+                    "workflow:split-a-job-between-a-lead-agent-and-helper-agents"
+                  ],
+                  "step_id": "check-the-job-is-too-big-for-one-agent",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the job is too big for one agent",
+                  "when": "A job feels too large for a single agent.",
+                  "why": "Nate Herk's method for a lead agent and helper agents, taught in 7 videos. The steps after this one rest on it, so it is checked before moving on: a written note states why the job is split or why one agent suffices."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Look at the number of tools and kinds of work in the job. If one agent would need many tools or would fill its memory with unrelated detail, split it. If a single agent does it well, keep one.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-job-is-too-big-for-one-agent",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=e18sdZLwP7o, https://www.youtube.com/watch?v=vDVSGVpB2vc, https://www.youtube.com/watch?v=0iUNOmeU7O4"
+                  ],
+                  "checks": [],
+                  "do": "Decide whether helpers work alone and send back a report (good for reading, research, independent pieces) or work as a team with a shared task list that talks to each other (good where one piece depends on or checks another). Write the roles.",
+                  "done_when": "Each helper has a written role, and the way they relate is chosen with its reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'builder, tester and reviewer share a task list; the tester sends work back'. Fails: roles that overlap.",
+                  "handoff": "work",
+                  "if_missing": "If two roles overlap, merge them or divide the work more cleanly.",
+                  "part_of": [
+                    "workflow:split-a-job-between-a-lead-agent-and-helper-agents"
+                  ],
+                  "step_id": "choose-how-helpers-relate-separate-reports-or-a-team-that-talks",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose how helpers relate: separate reports or a team that talks",
+                  "when": "The job is split.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: each helper has a written role, and the way they relate is chosen with its reason."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Decide whether helpers work alone and send back a report (good for reading, research, independent pieces) or work as a team with a shared task list that talks to each other (good where one piece depends on or checks another). Write the roles.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-how-helpers-relate-separate-reports-or-a-team-that-talks",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=e18sdZLwP7o, https://www.youtube.com/watch?v=vDVSGVpB2vc, https://www.youtube.com/watch?v=0iUNOmeU7O4"
+                  ],
+                  "checks": [],
+                  "do": "Write the lead agent's instructions short: understand what the person wants, know what each helper does, send the work to the right helper, and never do the helper's work. List each helper with when to call it.",
+                  "done_when": "The lead's instructions fit on one page, list every helper with when to call it, and forbid doing the work itself.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'never write emails yourself; call the writer'. Fails: a lead that also writes and schedules.",
+                  "handoff": "work",
+                  "if_missing": "If the lead keeps doing the work, remove its direct tools.",
+                  "part_of": [
+                    "workflow:split-a-job-between-a-lead-agent-and-helper-agents"
+                  ],
+                  "step_id": "make-the-lead-only-delegate",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the lead only delegate",
+                  "when": "Roles are written.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: the lead's instructions fit on one page, list every helper with when to call it, and forbid doing the work itself."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the lead agent's instructions short: understand what the person wants, know what each helper does, send the work to the right helper, and never do the helper's work. List each helper with when to call it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-lead-only-delegate",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=e18sdZLwP7o, https://www.youtube.com/watch?v=vDVSGVpB2vc, https://www.youtube.com/watch?v=0iUNOmeU7O4"
+                  ],
+                  "checks": [],
+                  "do": "Give each helper only the tools its role needs, a prompt that speaks only about its role, and a model suited to the work, using a cheaper model for simple jobs. Have each helper start with a clean context and return a short result.",
+                  "done_when": "Each helper's tool list is limited to its role, and a test request to it alone returns a short, correct result.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the mail helper can only use mail tools. Fails: every helper has every tool.",
+                  "handoff": "work",
+                  "if_missing": "If a helper wanders, shorten its prompt and remove an extra tool.",
+                  "part_of": [
+                    "workflow:split-a-job-between-a-lead-agent-and-helper-agents"
+                  ],
+                  "step_id": "give-each-helper-its-own-narrow-instructions-tools-and-model",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give each helper its own narrow instructions, tools and model",
+                  "when": "The lead is written.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: each helper's tool list is limited to its role, and a test request to it alone returns a short, correct result."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Give each helper only the tools its role needs, a prompt that speaks only about its role, and a model suited to the work, using a cheaper model for simple jobs. Have each helper start with a clean context and return a short result.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "give-each-helper-its-own-narrow-instructions-tools-and-model",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=e18sdZLwP7o, https://www.youtube.com/watch?v=vDVSGVpB2vc, https://www.youtube.com/watch?v=0iUNOmeU7O4"
+                  ],
+                  "checks": [],
+                  "do": "Ask for something that needs several helpers in sequence. Read the log of what the lead sent each helper and what each returned. Check each result in the world, such as the calendar event or sent message, not only the lead's summary.",
+                  "done_when": "A request using at least three helpers ran, and each helper's result was checked outside the lead's report.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: contacts found, text written, event created, message sent, each seen in its own place. Fails: the lead says done and nothing exists.",
+                  "handoff": "work",
+                  "if_missing": "If a handoff loses information, name the information the next helper needs in the lead's instructions.",
+                  "part_of": [
+                    "workflow:split-a-job-between-a-lead-agent-and-helper-agents"
+                  ],
+                  "step_id": "run-a-request-that-needs-several-helpers-and-check-the-handoffs",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run a request that needs several helpers and check the handoffs",
+                  "when": "Every helper works alone.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: a request using at least three helpers ran, and each helper's result was checked outside the lead's report."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask for something that needs several helpers in sequence. Read the log of what the lead sent each helper and what each returned. Check each result in the world, such as the calendar event or sent message, not only the lead's summary.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "run-a-request-that-needs-several-helpers-and-check-the-handoffs",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=e18sdZLwP7o, https://www.youtube.com/watch?v=vDVSGVpB2vc, https://www.youtube.com/watch?v=0iUNOmeU7O4"
+                  ],
+                  "checks": [],
+                  "do": "Write down which helpers were useful, which cost most, where the lead made wrong choices, and the one change that matters most.",
+                  "done_when": "A note lists useful and wasted helpers and names one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'writer used on every request but reviewer never; remove the reviewer'. Fails: no note.",
+                  "handoff": "work",
+                  "if_missing": "If every helper was needed every time, say so and record the cost.",
+                  "part_of": [
+                    "workflow:split-a-job-between-a-lead-agent-and-helper-agents"
+                  ],
+                  "step_id": "record-what-worked-and-what-matters-most-to-change",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what worked and what matters most to change",
+                  "when": "A multi-helper run is checked.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: a note lists useful and wasted helpers and names one change."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down which helpers were useful, which cost most, where the lead made wrong choices, and the one change that matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-worked-and-what-matters-most-to-change",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "capability-gap",
+                        "process-complaint",
+                        "architecture-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to split a job between a lead agent and helper agents",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-split-a-job-between-a-lead-agent-and-helper-agents",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:split-a-job-between-a-lead-agent-and-helper-agents",
+                  "condition": "a part asks to split a job between a lead agent and helper agents"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "check-the-job-is-too-big-for-one-agent"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

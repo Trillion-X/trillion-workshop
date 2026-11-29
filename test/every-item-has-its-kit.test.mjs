@@ -31,7 +31,7 @@ test('an item that is not named as owing a kit and has none is refused, and told
   assert.deepEqual(problems, [`${made} ships with no kit: add ${kitFileOf('workflows', made).replace(/^.*\/tools\//, 'tools/')} (tools/workflows/kit-template.json shows every part).`]);
 });
 
-test('a recipe the Workshop ships in a file of its own owes its kit like one in workflows.json', () => {
+test('a recipe the Workshop ships in a file of its own owes its kit like a workflow row', () => {
   const standalone = items().filter(item => item.kind === 'workflow' && item.id === 'workflow:storyboard-a-launch-video');
   assert.equal(standalone.length, 1, 'recipes/storyboard-a-launch-video.json is an item');
   assert.deepEqual(standalone[0].problems, [], 'and its kit passes');
@@ -88,7 +88,7 @@ test('every kit pours its example rows through the pour tool', async () => {
 });
 
 test('every kit installs as one marketplace set of items that are all here (the host\'s own tools too)', () => {
-  // A recipe the deploy ships beside recipes/workflows.json (recipes/*.json, which no list row holds) is here too.
+  // Every recipe file the deploy ships (recipes/*.json) is here too, beside the workflow rows items() reads.
   const all = new Set([...items().map(item => item.id), ...HOST_TOOLS, ...publicRecipes().map(recipe => recipe.id)]);
   for (const item of withKits()) {
     const set = kitToolkitInput(JSON.parse(readFileSync(item.file, 'utf8')), { id: item.id, title: item.id });
@@ -112,16 +112,14 @@ test('when changed items are refused, an item still on the list that a change to
   assert.deepEqual(kitGateProblems({ owed: owedWith, all: [...items(), made], touched: changed, rules: { ...rules, refuse_changed_items: false } }), []);
 });
 
-test('a file in the workflows folder touches no workflow: a recipe is touched only when it differs', () => {
-  const recipes = JSON.parse(readFileSync(new URL('../tools/workflows/recipes/workflows.json', import.meta.url), 'utf8'));
-  const touched = touchedIds({ changed: ['tools/workflows/kit-template.json', 'tools/workflows/recipes/workflows.json'], beforeRecipes: recipes });
+test('a file in the workflows folder touches no workflow: a workflow is touched only through its own recipe file', () => {
+  const touched = touchedIds({ changed: ['tools/workflows/kit-template.json', 'tools/workflows/README.md', 'tools/workflows/recipes/no-such-recipe.json'] });
   for (const id of owed.workflows) assert.equal(touched.has(id), false, `${id} is not touched by an edit that leaves its recipe as it was`);
 });
 
-test('a workflow whose recipe differs from the one before is touched, an unchanged one is not', () => {
-  const now = JSON.parse(readFileSync(new URL('../tools/workflows/recipes/workflows.json', import.meta.url), 'utf8'));
-  const [first, ...rest] = now.records;
-  const before = { records: [{ payload: { ...first.payload, job: `${first.payload.job} (earlier)` } }, ...rest] };
-  const touched = touchedIds({ beforeRecipes: before });
-  assert.deepEqual([...touched].filter(id => id.startsWith('workflow:')), [first.payload.id]);
+test('a workflow whose recipe file is in the change is touched, the others are not', () => {
+  const name = readdirSync(new URL('../tools/workflows/recipes/', import.meta.url)).filter(file => file.endsWith('.json')).sort()[0];
+  const ids = JSON.parse(readFileSync(new URL(`../tools/workflows/recipes/${name}`, import.meta.url), 'utf8')).records.map(({ payload }) => payload.id);
+  const touched = touchedIds({ changed: [`tools/workflows/recipes/${name}`] });
+  assert.deepEqual([...touched].filter(id => id.startsWith('workflow:')).sort(), [...ids].sort());
 });

@@ -1,0 +1,485 @@
+{
+  "about": "workflow:earn-press-coverage: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:earn-press-coverage",
+        "label": "Earn press coverage",
+        "job": "Checks that press is worth doing now, picks modes and one story angle, sets up a press page and media kit, finds reporters and sends pitches that pass a quality bar. For a founder who wants coverage.",
+        "produces": "A yes or not-yet decision, a story angle, a ready media kit, pitches that passed seven checks, appearance briefs and a crisis plan, and six measures with numbers or marked unmeasured.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to earn press coverage",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "launch-to-announce",
+                        "press-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "check-pr-is-worth-it",
+            "title": "Check that press is worth doing now",
+            "do": "Read any kept positioning first and ask only what is missing. Press multiplies distribution, it does not replace it: coverage brings links, legitimacy, surface in AI answers and material for sales conversations, not direct sign-ups. Press is worth doing with a real story (own data, a strong opinion, a milestone, a customer with a sharp before and after, a fresh angle on a trend), a founder or executive with time to give quotes, and a destination (press page, post, launch) that turns attention into something. Skip it for now when there is no story beyond \"we exist\", nobody can sustain 4 to 6 weeks of pitching, or the audience is unclear.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Someone asks for coverage, what to say to a reporter, or whether something is newsworthy.",
+            "done_when": "A yes or not-yet with the three checks answered.",
+            "if_missing": "If the story is missing, name the sort of story that would work (founding story, small against large, a broken system as the enemy, a data story) and stop.",
+            "why": "Press without a story costs weeks and returns nothing.",
+            "good_answer": "Passes: \"yes: owns survey data, founder available, launch post ready\". Fails: a yes with no story.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name=public-relations (main text part; the skill points to references on story angles, newsjacking, pitching, press platforms, outlets, podcast prep, crisis, statements that are not in these rows)"
+            ],
+            "part_of": [
+              "workflow:earn-press-coverage"
+            ]
+          },
+          {
+            "id": "pick-modes-and-angle",
+            "title": "Pick the modes and the story angle",
+            "do": "Four modes exist and most people lean on one; run at least three: reactive (add a view to trending news; hours to days), proactive (build a list and pitch original stories; 2 to 8 weeks), inbound (answer reporters' requests on request platforms; days to weeks), owned (a press page and media kit; one-time). The story is the trend, the data, the conflict or the person; the product is the evidence. The enemy is a broken system, never a named competitor. Fit the situation to an angle, and note a milestone alone is not a story, a milestone with narrative is.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The person wants press.",
+            "done_when": "Modes chosen with effort and speed noted, and one angle stated in a sentence.",
+            "if_missing": "If no angle fits, return to the worth-it check.",
+            "why": "Different modes pay off at different speeds; the angle decides whether anyone prints it.",
+            "good_answer": "Passes: \"angle: a broken reporting system; data story from 400 survey replies; modes: proactive, owned, inbound\". Fails: \"announce the product\".",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name=public-relations (main text part; the skill points to references on story angles, newsjacking, pitching, press platforms, outlets, podcast prep, crisis, statements that are not in these rows)"
+            ],
+            "part_of": [
+              "workflow:earn-press-coverage"
+            ]
+          },
+          {
+            "id": "build-the-owned-assets",
+            "title": "Set up the press page and media kit once",
+            "do": "A press page that includes: a copy-ready company paragraph; founder bios with downloadable high-resolution photos; logos in vector and raster, light and dark, with usage rules; high-resolution product images; a list of recent coverage; founding date, headcount and funding if public; a press contact address (not a form, reporters dislike forms); recent releases. Put one sentence at the top promising a reply within 24 hours, then actually reply within 24 hours.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "No press page exists, or it lacks items above.",
+            "done_when": "Each item is present and the 24-hour promise is staffed.",
+            "if_missing": "If an item does not exist, list it as missing and who makes it.",
+            "why": "It is the cheapest setup with the highest return on every later story.",
+            "good_answer": "Passes: contact is an address and every asset downloads. Fails: a contact form.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name=public-relations (main text part; the skill points to references on story angles, newsjacking, pitching, press platforms, outlets, podcast prep, crisis, statements that are not in these rows)"
+            ],
+            "part_of": [
+              "workflow:earn-press-coverage"
+            ]
+          },
+          {
+            "id": "pitch-and-respond",
+            "title": "Find the right reporters and send pitches that pass the quality bar",
+            "do": "Find people who cover the beat by reading their last 5 pieces, and score the list. Reactive: score the trend, draft 2 or 3 angles, pick one, and pitch within the first hour or two, because a good-enough pitch early beats a polished one on day three. Inbound: answer a request in under 200 words. Before any pitch is sent, all must be yes: the reporter covers this beat; there is a clear news hook (something just happened or is about to); a complete story could be written from the email alone (data, quotes, named customer, contact); the subject predicts the headline; under 150 words; none of the words revolutionary, game-changing, disruptive, synergy; the ask is clear (interview, embargo, exclusive, quote). If any answer is no, do not send. Pitch like to a customer: specific, useful, fast, never about the company.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A story and angle exist.",
+            "done_when": "Every sent pitch has all seven answers yes.",
+            "if_missing": "If the checks cannot be met, hold the pitch and fix the gap.",
+            "why": "Reporters decide in seconds; a miss on one check usually ends it.",
+            "good_answer": "Passes: a 120-word pitch with data, a named customer and a clear ask to a reporter who covered the topic last week. Fails: a mass pitch.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name=public-relations (main text part; the skill points to references on story angles, newsjacking, pitching, press platforms, outlets, podcast prep, crisis, statements that are not in these rows)"
+            ],
+            "part_of": [
+              "workflow:earn-press-coverage"
+            ]
+          },
+          {
+            "id": "prepare-podcast-and-crisis",
+            "title": "Prepare appearances and keep a response ready for trouble",
+            "do": "For a podcast or interview landed: research the show (its feed, site, listings, web), pull the recurring threads and the hosts' profiles, map the guest's stories onto them, and write the brief; episodes are transcribed and quoted by AI assistants, so preparation compounds. For trouble (breach, outage, viral complaint, executive controversy): assign a severity tier, then in the first 60 minutes confirm the facts, name one spokesperson, publish a holding statement and set the time of the next update; bring in legal counsel before admitting fault or publishing anything on a breach, injury, lawsuit or regulator matter. Keep ready holding, breach, outage, apology, billing-error and postmortem statements.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "An appearance is booked, or something has gone wrong.",
+            "done_when": "A brief exists for each appearance; a crisis has a tier, one spokesperson, a holding statement and a next-update time.",
+            "if_missing": "If facts are unconfirmed, say so in the statement; never guess.",
+            "why": "Prepared guests are quoted again; a fast accurate response limits damage.",
+            "good_answer": "Passes: \"tier 2, spokesperson named, statement out at minute 40, next update 14:00\". Fails: several voices.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name=public-relations (main text part; the skill points to references on story angles, newsjacking, pitching, press platforms, outlets, podcast prep, crisis, statements that are not in these rows)"
+            ],
+            "part_of": [
+              "workflow:earn-press-coverage"
+            ]
+          },
+          {
+            "id": "measure-and-record",
+            "title": "Measure coverage and record what was found",
+            "do": "Track: placements per month; authority of the sites that placed you; visits from coverage; brand-search change; whether AI assistants quote the brand; sales conversations that cite a piece (the one that matters for revenue). Do not use advertising-value equivalency; it is a vanity number. Record what landed, what did not, which reporters answered, and what matters most next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Pitches or appearances have happened.",
+            "done_when": "The six measures are written with numbers or marked unmeasured, plus the most important next fact.",
+            "if_missing": "If a measure cannot be read, mark unmeasured and say how it could be.",
+            "why": "Only measures tied to outcomes show whether press compounds.",
+            "good_answer": "Passes: \"3 placements, 1 cited by an assistant, 2 sales calls cited it; reporter replies came from data pitches\". Fails: a count of impressions.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name=public-relations (main text part; the skill points to references on story angles, newsjacking, pitching, press platforms, outlets, podcast prep, crisis, statements that are not in these rows)"
+            ],
+            "part_of": [
+              "workflow:earn-press-coverage"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-earn-press-coverage",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:earn-press-coverage",
+                  "condition": "a part asks to earn press coverage"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "check-pr-is-worth-it"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

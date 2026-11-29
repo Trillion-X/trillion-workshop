@@ -1,0 +1,410 @@
+{
+  "about": "workflow:learn-the-person: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:learn-the-person",
+        "label": "Learn about this person",
+        "job": "Build or refresh this person's private, editable profile from their own account. Keep each fact tied to its exact source and quote, preserve their edits, and ask only about conflicts or gaps the sources cannot settle.",
+        "produces": "The person's private, editable profile, each fact tied to its source and quote, and questions only about conflicts or gaps.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "A full name supplied for this exact account"
+            },
+            "name_source": {
+              "type": "string",
+              "description": "Who supplied the name and where"
+            },
+            "focus": {
+              "type": "string",
+              "description": "Optional profile area to start with"
+            }
+          }
+        },
+        "source": {
+          "from": "the product's own behaviour",
+          "note": "Use this account's sources for identity and facts. A machine username or folder name is never identity evidence."
+        },
+        "fires_when": [
+          {
+            "label": "a new fact about the person arrives, or their profile needs building or refreshing",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "notes",
+                        "framework-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read",
+            "title": "Read what this account already knows",
+            "do": "Work only in the currently authenticated person's account. Read its account identity, existing personal lists and rows, messages, files, awareness and connected sources before changing anything. A supplied name is usable only with its stated source. A home-folder name, machine username, email local-part, another account or unlabeled display is not proof. Keep conflicting names and their sources separate. Record existing row IDs, person-confirmed edits and source names.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "identity",
+                "identity_source",
+                "existing_lists",
+                "sources_checked"
+              ],
+              "properties": {
+                "identity": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "identity_source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "existing_lists": {
+                  "type": "array"
+                },
+                "sources_checked": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "find",
+            "title": "Gather facts from this person's sources",
+            "do": "Use only this account's connected sources and public pages the person has identified as theirs. Read each source; keep its stable address or record ID, exact supporting words, type and date. Do not treat guesses or unattributed names as facts. Keep contradictory evidence side by side. Do not read another person's account. Return source-backed claims and the specific questions evidence cannot settle; omit unsupported areas.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "claims",
+                "unresolved"
+              ],
+              "properties": {
+                "claims": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "fact_key",
+                      "area",
+                      "value",
+                      "state",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "fact_key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "area": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "state": {
+                        "enum": [
+                          "directly-stated",
+                          "supported",
+                          "conflicting"
+                        ]
+                      },
+                      "evidence": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "where",
+                            "quote"
+                          ],
+                          "properties": {
+                            "where": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "quote": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "source_type": {
+                              "type": "string"
+                            },
+                            "source_date": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "unresolved": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "fact_key",
+                      "question",
+                      "why"
+                    ],
+                    "properties": {
+                      "fact_key": {
+                        "type": "string"
+                      },
+                      "question": {
+                        "type": "string"
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "keep",
+            "title": "Keep the facts in a private editable list",
+            "do": "Use the existing About me list if present; otherwise make one private list with editable fact, value, area, status, source, exact-evidence and last-checked fields. Give every fact a stable human-readable fact_key so a later run updates the same row. Refresh evidence only when the person has not edited or confirmed the row. Never overwrite their confirmed value; keep conflicting claims as separate marked rows. Read each saved value and source back to verify it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "list_id",
+                "rows"
+              ],
+              "properties": {
+                "list_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "fact_key",
+                      "row_id",
+                      "state"
+                    ],
+                    "properties": {
+                      "fact_key": {
+                        "type": "string"
+                      },
+                      "row_id": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "verified_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "covers",
+                "path": [
+                  "this",
+                  "rows",
+                  "*",
+                  "fact_key"
+                ],
+                "of": [
+                  "steps",
+                  "find",
+                  "claims",
+                  "*",
+                  "fact_key"
+                ],
+                "says": "Every source-backed claim is kept as a list row."
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "rows",
+                  "*",
+                  "fact_key"
+                ],
+                "of": [
+                  "steps",
+                  "find",
+                  "claims",
+                  "*",
+                  "fact_key"
+                ],
+                "says": "Only claims found in this run enter the profile."
+              }
+            ]
+          },
+          {
+            "id": "ask",
+            "title": "Ask only about conflicts or missing answers",
+            "do": "Show exact sources beside conflicting values; for an unresolved question, explain why this account's sources cannot answer it. Ask one question at a time and leave it open if unanswered. Keep each correction or answer in the person's exact words as person-confirmed in the same private list, then read it back. If the supplied full name and source belong to this authenticated account and its own Network profile shows a different name, correct only that name on its network profile; preserve findability, contact and all visibility choices. Never derive a name from the computer or its folders.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "asked",
+                "confirmed",
+                "answers_kept",
+                "open",
+                "name_display"
+              ],
+              "properties": {
+                "asked": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "confirmed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "fact_key"
+                    ],
+                    "properties": {
+                      "fact_key": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "answers_kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "fact_key",
+                      "row_id"
+                    ],
+                    "properties": {
+                      "fact_key": {
+                        "type": "string"
+                      },
+                      "row_id": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "name_display": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "summary": {
+                  "type": "string"
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "asked",
+                  "*"
+                ],
+                "of": [
+                  "steps",
+                  "find",
+                  "unresolved",
+                  "*",
+                  "fact_key"
+                ],
+                "says": "Only questions the available evidence cannot settle are asked."
+              },
+              {
+                "kind": "covers",
+                "path": [
+                  "this",
+                  "answers_kept",
+                  "*",
+                  "fact_key"
+                ],
+                "of": [
+                  "this",
+                  "confirmed",
+                  "*",
+                  "fact_key"
+                ],
+                "says": "Every answer the person confirms is kept as a profile row."
+              }
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-new-fact-about-the-person-arrives-or-their-profile-needs-building-or-refreshing",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:learn-the-person",
+                  "condition": "a new fact about the person arrives, or their profile needs building or refreshing"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

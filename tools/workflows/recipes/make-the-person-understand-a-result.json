@@ -1,0 +1,934 @@
+{
+  "about": "workflow:make-the-person-understand-a-result: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T21:47:20.606Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-the-person-understand-a-result",
+        "label": "Make a person understand a result",
+        "job": "Picks the lowest form that carries the whole idea, chooses controlled plain English or the author's voice for words, builds a diagram, page or video, narrates in the person's own local voice, and looks at it before presenting. For explaining work to someone.",
+        "produces": "A finished run hands back an artifact that was looked at, reported shown or with the failure stated, with the chosen form, the voice used, and the key point kept with the date.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "pick-the-lowest-form-that-carries-the-idea",
+              "kind": "always",
+              "to": "write-words-in-the-persons-own-voice"
+            },
+            {
+              "from": "write-words-in-the-persons-own-voice",
+              "kind": "always",
+              "to": "build-the-diagram-page-or-video"
+            },
+            {
+              "from": "build-the-diagram-page-or-video",
+              "kind": "always",
+              "to": "narrate-in-the-persons-own-voice-on-their-computer"
+            },
+            {
+              "from": "narrate-in-the-persons-own-voice-on-their-computer",
+              "kind": "always",
+              "to": "check-it-yourself-then-show-it"
+            },
+            {
+              "from": "check-it-yourself-then-show-it",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-it-understood'"
+                  ],
+                  "checks": [],
+                  "do": "Work is not finished when the AI understands it; it is finished when the person does. Choose the lowest form that carries the whole idea, and climb only when the idea has structure, interaction or time in it. A few facts, a decision or a status: plain words. Parts and how they connect, a flow, a dependency: a diagram. Something to poke (a knob, a step-through, numbers that answer): an interactive page. A story over time, a walkthrough, motion or mathematics: a narrated explainer video. Rules for every form: real proof comes first and explanation second (a visible change still needs its real before and after pictures or a recording; an explainer never stands in for proof the thing works); only true numbers (every number, label and motion comes from the real data or the real model of the thing; write the model once and draw the picture from it; show an unknown value as unknown); a product screen follows the product's own design rules, and an explainer page is a Trillion screen (show_a_screen) in the person's own look, never a standalone HTML file.",
+                  "done_when": "The form is chosen with a one-line reason, and the real proof is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Form: a diagram, because the idea is a flow with four parts.",
+                  "if_missing": "If the idea is unclear to you, find out what is true before choosing a form.",
+                  "part_of": [
+                    "workflow:make-the-person-understand-a-result"
+                  ],
+                  "step_id": "pick-the-lowest-form-that-carries-the-idea",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the lowest form that carries the whole idea",
+                  "when": "Someone needs to understand what was done or found, a result, a system or any topic, and a summary would not be enough.",
+                  "why": "Understanding is the point; the form is a means."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Work is not finished when the AI understands it; it is finished when the person does. Choose the lowest form that carries the whole idea, and climb only when the idea has structure, interaction or time in it. A few facts, a decision or a status: plain words. Parts and how they connect, a flow, a dependency: a diagram. Something to poke (a knob, a step-through, numbers that answer): an interactive page. A story over time, a walkthrough, motion or mathematics: a narrated explainer video. Rules for every form: real proof comes first and explanation second (a visible change still needs its real before and after pictures or a recording; an explainer never stands in for proof the thing works); only true numbers (every number, label and motion comes from the real data or the real model of the thing; write the model once and draw the picture from it; show an unknown value as unknown); a product screen follows the product's own design rules, and an explainer page is a Trillion screen (show_a_screen) in the person's own look, never a standalone HTML file.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-the-lowest-form-that-carries-the-idea",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-it-understood'"
+                  ],
+                  "checks": [],
+                  "do": "Use plain, explicit language and keep every claim exactly as strong as the evidence. For a technical procedure use controlled technical English where it helps the person follow an instruction, and check it with a linter. For an author's book, conversational explanation or narration, keep their diction, syntax and the connections between their thoughts: natural phrasal verbs and clear references to earlier sentences are allowed; do not force sentence-length caps, one thought per sentence or repeated nouns on their speech. Read their examples and their writing rules first.",
+                  "done_when": "The text matches the voice rule for its kind and passes its check.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Procedure: short imperative sentences, linted. Conversation: kept the speaker's phrasing.",
+                  "if_missing": "If the author's rules cannot be found, ask for two examples of their writing.",
+                  "part_of": [
+                    "workflow:make-the-person-understand-a-result"
+                  ],
+                  "step_id": "write-words-in-the-persons-own-voice",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "For words, choose between controlled plain English and the author's own voice",
+                  "when": "The chosen form is words, or the other forms carry words.",
+                  "why": "Forcing a voice onto someone else's speech makes it unrecognizable to them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use plain, explicit language and keep every claim exactly as strong as the evidence. For a technical procedure use controlled technical English where it helps the person follow an instruction, and check it with a linter. For an author's book, conversational explanation or narration, keep their diction, syntax and the connections between their thoughts: natural phrasal verbs and clear references to earlier sentences are allowed; do not force sentence-length caps, one thought per sentence or repeated nouns on their speech. Read their examples and their writing rules first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-words-in-the-persons-own-voice",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-it-understood'"
+                  ],
+                  "checks": [],
+                  "do": "Put each artifact in its own folder for the request, and never commit it into a product's source unless asked. Diagram: at most 5 to 9 nodes in a view, and every color also carries a text label; for a drawing of one concept as a real machine, size it first and follow its checks. Page: a Trillion screen made with show_a_screen, its content passed in as the answer, wearing the person's own look (its CSS variables for every color, size and font, never colors or fonts of its own); readable at 390 pixels wide, usable by keyboard, calm under reduced motion. Never a standalone HTML file with its own styling. Video: choose quick mode unless the person wants options first; write the narration script in the author's actual diction and syntax; render; require the quality check to have no failures; if the video tool is not set up, give its download size first, then set it up.",
+                  "done_when": "The artifact exists in its own folder, built to its form's limits.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A 7-node diagram, every color labelled; page at 390 pixels checked.",
+                  "if_missing": "If a limit cannot be met (too many parts for one view), split into views.",
+                  "part_of": [
+                    "workflow:make-the-person-understand-a-result"
+                  ],
+                  "step_id": "build-the-diagram-page-or-video",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build the diagram, page or video as a throwaway artifact",
+                  "when": "The form is chosen.",
+                  "why": "A cheap throwaway made for one person beats a generic document."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put each artifact in its own folder for the request, and never commit it into a product's source unless asked. Diagram: at most 5 to 9 nodes in a view, and every color also carries a text label; for a drawing of one concept as a real machine, size it first and follow its checks. Page: a Trillion screen made with show_a_screen, its content passed in as the answer, wearing the person's own look (its CSS variables for every color, size and font, never colors or fonts of its own); readable at 390 pixels wide, usable by keyboard, calm under reduced motion. Never a standalone HTML file with its own styling. Video: choose quick mode unless the person wants options first; write the narration script in the author's actual diction and syntax; render; require the quality check to have no failures; if the video tool is not set up, give its download size first, then set it up.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-the-diagram-page-or-video",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-it-understood'"
+                  ],
+                  "checks": [],
+                  "do": "Never use a paid voice service unless the person asks for one. Try in this order: the voice the person has chosen, made on their own computer (their own voice cloned from their own recording, or a calm neutral one), then a built-in local voice when they have none or it cannot run. Say that a cloned voice is synthetic wherever the audience expects a label. The cloned voice runs at its natural pace and takes about 2 to 3 times real time while its model is loaded. If neither route is available, say so.",
+                  "done_when": "The voice used is the person's chosen local one or the stated fallback, with the synthetic label where expected.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Narrated in the chosen voice; label added to the first frame.",
+                  "if_missing": "If no local voice works, say that and offer the one action that would enable it.",
+                  "part_of": [
+                    "workflow:make-the-person-understand-a-result"
+                  ],
+                  "step_id": "narrate-in-the-persons-own-voice-on-their-computer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Narrate in the person's own voice, made on their own computer",
+                  "when": "The video or audio needs a voice.",
+                  "why": "The person recognizes and trusts their own voice."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Never use a paid voice service unless the person asks for one. Try in this order: the voice the person has chosen, made on their own computer (their own voice cloned from their own recording, or a calm neutral one), then a built-in local voice when they have none or it cannot run. Say that a cloned voice is synthetic wherever the audience expects a label. The cloned voice runs at its natural pace and takes about 2 to 3 times real time while its model is loaded. If neither route is available, say so.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "narrate-in-the-persons-own-voice-on-their-computer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-it-understood'"
+                  ],
+                  "checks": [],
+                  "do": "Check it like a critic first: read your own images; screenshot the page at desktop and at 390 pixels; for a video read the quality report and look at its contact sheet; transcribe the narration back to confirm every word when a recognizer is installed; fix what you find before anyone sees it. Then show it on the surface the person is on: in a chat that draws results, show the file or embed the picture inline; in a terminal, the end-of-turn presenter opens every picture, video, sound, page or PDF made and reports \"showed\" or \"not shown\". In a terminal, show_a_screen draws nothing on the person's screen (only AI apps that draw screens show it): also open the same screen as a page wearing the owner's look.css as the active tab of the person's front Arc window, and read back its URL. Every step a person is asked to do: first try to do it yourself (the person's signed-in Arc through its scripts, the vault, the rows, a tool); a person step stays only for what only they hold (a device in hand, a payment, a choice between their own rules). Each remaining person step carries a link to the exact page it happens on (the deep link, never a home page), opening in a new tab, and banana-level words (L082): the page, the exact button label, what to type, and what they will see when it worked. Saying a path is not showing. Report only what was observed: say \"it is open on your screen\" only after a surface reported it shown; when nothing could show it, say so plainly and give the one action that opens it.",
+                  "done_when": "The artifact was looked at, a surface reported it shown or the failure was stated, and the report says only what was observed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Page opened on screen; presenter reported shown; desktop and phone widths checked.",
+                  "if_missing": "If nothing could show it, say so and give one action that opens it.",
+                  "part_of": [
+                    "workflow:make-the-person-understand-a-result"
+                  ],
+                  "step_id": "check-it-yourself-then-show-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Look at it yourself, then put it in front of the person",
+                  "when": "The artifact is built.",
+                  "why": "A link that was never opened proves nothing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check it like a critic first: read your own images; screenshot the page at desktop and at 390 pixels; for a video read the quality report and look at its contact sheet; transcribe the narration back to confirm every word when a recognizer is installed; fix what you find before anyone sees it. Then show it on the surface the person is on: in a chat that draws results, show the file or embed the picture inline; in a terminal, the end-of-turn presenter opens every picture, video, sound, page or PDF made and reports \"showed\" or \"not shown\". In a terminal, show_a_screen draws nothing on the person's screen (only AI apps that draw screens show it): also open the same screen as a page wearing the owner's look.css as the active tab of the person's front Arc window, and read back its URL. Every step a person is asked to do: first try to do it yourself (the person's signed-in Arc through its scripts, the vault, the rows, a tool); a person step stays only for what only they hold (a device in hand, a payment, a choice between their own rules). Each remaining person step carries a link to the exact page it happens on (the deep link, never a home page), opening in a new tab, and banana-level words (L082): the page, the exact button label, what to type, and what they will see when it worked. Saying a path is not showing. Report only what was observed: say \"it is open on your screen\" only after a surface reported it shown; when nothing could show it, say so plainly and give the one action that opens it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-it-yourself-then-show-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='make-it-understood'"
+                  ],
+                  "checks": [],
+                  "do": "Keep the explained result and the form used wherever the person keeps this pursuit's rows, in that store's own way, and say which single point the person most needs to take away.",
+                  "done_when": "The result and the key point are kept with the date.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Kept: the flow diagram and the key point that step 3 is the bottleneck.",
+                  "if_missing": "If the person did not understand, change the form and try again.",
+                  "part_of": [
+                    "workflow:make-the-person-understand-a-result"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and which point matters most",
+                  "when": "The person has seen the artifact.",
+                  "why": "The next explanation starts from what already worked."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the explained result and the form used wherever the person keeps this pursuit's rows, in that store's own way, and say which single point the person most needs to take away.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "what-next-question",
+                        "piece-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make a person understand a result",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-a-person-understand-a-result",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-the-person-understand-a-result",
+                  "condition": "a part asks to make a person understand a result"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "pick-the-lowest-form-that-carries-the-idea"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

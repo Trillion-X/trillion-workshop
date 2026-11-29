@@ -1,0 +1,934 @@
+{
+  "about": "workflow:design-popups-and-banners-that-convert-without-annoying: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:11.192Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:design-popups-and-banners-that-convert-without-annoying",
+        "label": "Design popups and banners that convert without annoying",
+        "job": "Settles the purpose and traffic, chooses a helpful trigger, writes each popup by its type, designs easy dismissal and sets frequency caps and tests. For a site owner who wants sign-ups without irritation.",
+        "produces": "For each popup a type, trigger, copy, layout with close methods and phone behaviour, frequency and audience rules, tracked events and one-change tests.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "settle-purpose-state-and-traffic",
+              "kind": "always",
+              "to": "choose-the-trigger"
+            },
+            {
+              "from": "choose-the-trigger",
+              "kind": "always",
+              "to": "write-each-popup-by-its-type"
+            },
+            {
+              "from": "write-each-popup-by-its-type",
+              "kind": "always",
+              "to": "design-for-easy-exit-and-small-screens"
+            },
+            {
+              "from": "design-for-easy-exit-and-small-screens",
+              "kind": "always",
+              "to": "set-frequency-targeting-and-page-rules"
+            },
+            {
+              "from": "set-frequency-targeting-and-page-rules",
+              "kind": "always",
+              "to": "measure-test-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='popups'"
+                  ],
+                  "checks": [],
+                  "do": "Read any product-marketing notes first. Settle: the purpose (email or newsletter capture, lead magnet delivery, discount or promotion, announcement, exit-intent save, feature promotion, feedback or survey); the current state (existing performance, triggers in use, complaints, the phone experience); and the traffic (sources such as paid, organic, direct; new versus returning visitors; the page types where it would be shown).",
+                  "done_when": "Purpose, state and traffic are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Purpose: email capture; none today; mostly search traffic to blog posts.",
+                  "if_missing": "If performance data is missing, say so and plan to measure first.",
+                  "part_of": [
+                    "workflow:design-popups-and-banners-that-convert-without-annoying"
+                  ],
+                  "step_id": "settle-purpose-state-and-traffic",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what is known, then settle the purpose, current state and traffic",
+                  "when": "Someone wants to create or improve popups, modals, slide-ins, sticky bars or banners, or asks whether one will help or annoy and when to show it.",
+                  "why": "The right popup depends on why, for whom and where."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read any product-marketing notes first. Settle: the purpose (email or newsletter capture, lead magnet delivery, discount or promotion, announcement, exit-intent save, feature promotion, feedback or survey); the current state (existing performance, triggers in use, complaints, the phone experience); and the traffic (sources such as paid, organic, direct; new versus returning visitors; the page types where it would be shown).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "settle-purpose-state-and-traffic",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='popups'"
+                  ],
+                  "checks": [],
+                  "do": "Timing is everything: too early annoys, too late is missed, right is a helpful offer at the moment of need. Time-based: not \"after 5 seconds\"; better 30 to 60 seconds, for general visitors. Scroll-based: about 25 to 50 percent depth, which shows content engagement, for blog and long-form pages (\"you are halfway through; get more like this\"). Exit intent: the cursor moving to leave, a last chance for commerce and lead generation; on a phone use the back button or scrolling up since exit cannot be detected. Click-triggered: the user starts it (a download button opens a form), zero annoyance, best for lead magnets, gated content and demos. Page count or session: after several pages, which shows research or comparison. Behaviour-based: cart abandonment, pricing page visitors, repeat visits, for high-intent segments.",
+                  "done_when": "A trigger is chosen for each popup with the reason and a phone alternative.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Scroll to 50 percent on posts; phone: bottom slide-up on the same trigger.",
+                  "if_missing": "If the trigger would interrupt a key flow, move it.",
+                  "part_of": [
+                    "workflow:design-popups-and-banners-that-convert-without-annoying"
+                  ],
+                  "step_id": "choose-the-trigger",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose a trigger that gives help at the moment of need",
+                  "when": "The purpose is known.",
+                  "why": "The same offer works or annoys depending on when it appears."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Timing is everything: too early annoys, too late is missed, right is a helpful offer at the moment of need. Time-based: not \"after 5 seconds\"; better 30 to 60 seconds, for general visitors. Scroll-based: about 25 to 50 percent depth, which shows content engagement, for blog and long-form pages (\"you are halfway through; get more like this\"). Exit intent: the cursor moving to leave, a last chance for commerce and lead generation; on a phone use the back button or scrolling up since exit cannot be detected. Click-triggered: the user starts it (a download button opens a form), zero annoyance, best for lead magnets, gated content and demos. Page count or session: after several pages, which shows research or comparison. Behaviour-based: cart abandonment, pricing page visitors, repeat visits, for high-intent segments.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-trigger",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='popups'"
+                  ],
+                  "checks": [],
+                  "do": "Email capture: a clear value proposition (not just \"subscribe\"), the specific benefit, one field, maybe an incentive; headline as a benefit or curiosity, a subhead saying what they get and how often, and a specific button (\"get weekly tips\"). Lead magnet: show what they get (cover, preview), a specific tangible promise, minimal fields, instant delivery. Discount or promotion: a clear amount, a deadline for urgency, single use per visitor, an easy code. Exit intent: acknowledge they are leaving, a different offer than the entry popup, address common objections, a final reason to stay. Announcement banner: top of page, one clear message, dismissable, links to more, time-limited. Slide-in: enters from a corner or bottom, does not block content, easy to dismiss or minimize, good for chat, support and secondary offers. Headlines: benefit-driven, a question, a command, social proof or curiosity. Subheadlines expand the promise, address an objection (\"no spam, ever\") and set expectations. Buttons: first person (\"get my discount\"), specific (\"send me the guide\") and value-focused. Declines are polite, never guilt-tripping (\"no, I do not want to save money\" is out).",
+                  "done_when": "Each popup has a type, headline, subhead, button and decline written to its type.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Lead magnet: cover image; \"Send me the guide\"; decline \"No thanks\".",
+                  "if_missing": "If an incentive is not real, do not offer it.",
+                  "part_of": [
+                    "workflow:design-popups-and-banners-that-convert-without-annoying"
+                  ],
+                  "step_id": "write-each-popup-by-its-type",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write each popup by its type with the best practices for that type",
+                  "when": "Triggers are chosen.",
+                  "why": "Each type has a different job and a different failure."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Email capture: a clear value proposition (not just \"subscribe\"), the specific benefit, one field, maybe an incentive; headline as a benefit or curiosity, a subhead saying what they get and how often, and a specific button (\"get weekly tips\"). Lead magnet: show what they get (cover, preview), a specific tangible promise, minimal fields, instant delivery. Discount or promotion: a clear amount, a deadline for urgency, single use per visitor, an easy code. Exit intent: acknowledge they are leaving, a different offer than the entry popup, address common objections, a final reason to stay. Announcement banner: top of page, one clear message, dismissable, links to more, time-limited. Slide-in: enters from a corner or bottom, does not block content, easy to dismiss or minimize, good for chat, support and secondary offers. Headlines: benefit-driven, a question, a command, social proof or curiosity. Subheadlines expand the promise, address an objection (\"no spam, ever\") and set expectations. Buttons: first person (\"get my discount\"), specific (\"send me the guide\") and value-focused. Declines are polite, never guilt-tripping (\"no, I do not want to save money\" is out).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-each-popup-by-its-type",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='popups'"
+                  ],
+                  "checks": [],
+                  "do": "Visual order: headline (largest, seen first), value or offer, form or button, close option (easy to find). Size: on a desktop about 400 to 600 pixels wide, not covering the whole screen; on a phone full-width at the bottom or centered, not full-screen. The close button stays visible (top right by convention, large enough to tap) because users who cannot find it leave the site; also a \"no thanks\" text link and click outside to close. Phone: no exit detection, full-screen overlays feel aggressive, bottom slide-ups work well, larger touch targets and easy dismiss gestures. Imagery is optional: a product image or preview, a face if relevant, minimal for speed. Accessibility: keyboard navigable (tab, enter, escape), focus held inside while open, readable by screen readers, enough contrast and never colour alone. Search guidelines: intrusive interstitials hurt search ranking, mobile especially; allow cookie notices, age checks and reasonable banners; avoid a full-screen block before content on a phone. Privacy: clear consent wording, a link to the privacy policy, no pre-checked opt-ins, honor unsubscribe and preferences.",
+                  "done_when": "The layout names size, close methods, phone behaviour, accessibility and consent for each popup.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Phone: bottom slide-up, 44-pixel close target, no full-screen.",
+                  "if_missing": "If any item cannot be met in the person's page builder, say which and choose another format.",
+                  "part_of": [
+                    "workflow:design-popups-and-banners-that-convert-without-annoying"
+                  ],
+                  "step_id": "design-for-easy-exit-and-small-screens",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Design the layout so it is easy to dismiss and fits small screens",
+                  "when": "The copy is written.",
+                  "why": "A popup that cannot be closed loses the visitor."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Visual order: headline (largest, seen first), value or offer, form or button, close option (easy to find). Size: on a desktop about 400 to 600 pixels wide, not covering the whole screen; on a phone full-width at the bottom or centered, not full-screen. The close button stays visible (top right by convention, large enough to tap) because users who cannot find it leave the site; also a \"no thanks\" text link and click outside to close. Phone: no exit detection, full-screen overlays feel aggressive, bottom slide-ups work well, larger touch targets and easy dismiss gestures. Imagery is optional: a product image or preview, a face if relevant, minimal for speed. Accessibility: keyboard navigable (tab, enter, escape), focus held inside while open, readable by screen readers, enough contrast and never colour alone. Search guidelines: intrusive interstitials hurt search ranking, mobile especially; allow cookie notices, age checks and reasonable banners; avoid a full-screen block before content on a phone. Privacy: clear consent wording, a link to the privacy policy, no pre-checked opt-ins, honor unsubscribe and preferences.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "design-for-easy-exit-and-small-screens",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='popups'"
+                  ],
+                  "checks": [],
+                  "do": "Frequency: at most once per session, remember dismissals and wait 7 to 30 days before showing again, respect the choice. Audience: new versus returning visitors have different needs, match the source's ad message, match the page type, exclude converted users and recently dismissed ones. Page rules: exclude checkout and conversion flows, treat blog and product pages differently, match the offer to the page. If recommending several popups, state each one's purpose, trigger and audience, and the conflict rules that stop them overlapping. Typical strategies: commerce (entry or scroll: first-purchase discount; exit: a bigger discount or reminder; cart abandonment: complete your order); business software (click-triggered demo and lead magnets; scroll: subscription; exit: trial reminder or content); content and media (scroll: newsletter after engagement; page count: subscribe after several visits; exit: do not miss future content); lead generation (time-delayed general list building; click-triggered lead magnets; exit: final capture).",
+                  "done_when": "Frequency, audience and page rules are written, and overlaps between popups are ruled out.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Once per session; 14 days after dismissal; never on checkout.",
+                  "if_missing": "If two popups can show together, add a rule so only one does.",
+                  "part_of": [
+                    "workflow:design-popups-and-banners-that-convert-without-annoying"
+                  ],
+                  "step_id": "set-frequency-targeting-and-page-rules",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set frequency caps, who sees it, and where it never shows",
+                  "when": "The layouts are set.",
+                  "why": "Rules protect trust over many visits."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Frequency: at most once per session, remember dismissals and wait 7 to 30 days before showing again, respect the choice. Audience: new versus returning visitors have different needs, match the source's ad message, match the page type, exclude converted users and recently dismissed ones. Page rules: exclude checkout and conversion flows, treat blog and product pages differently, match the offer to the page. If recommending several popups, state each one's purpose, trigger and audience, and the conflict rules that stop them overlapping. Typical strategies: commerce (entry or scroll: first-purchase discount; exit: a bigger discount or reminder; cart abandonment: complete your order); business software (click-triggered demo and lead magnets; scroll: subscription; exit: trial reminder or content); content and media (scroll: newsletter after engagement; page count: subscribe after several visits; exit: do not miss future content); lead generation (time-delayed general list building; click-triggered lead magnets; exit: final capture).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-frequency-targeting-and-page-rules",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='popups'"
+                  ],
+                  "checks": [],
+                  "do": "Track: impression rate (visitors who see it), conversion rate (impressions to submissions), close rate, engagement before close, and time to close; events: views, form focus, submission attempts, successful submissions, close-button clicks, outside clicks, escape key. Typical benchmarks the source gives: email popups 2 to 5 percent, exit intent 3 to 10 percent, click-triggered 10 percent or more because those visitors chose to open it. Test one thing at a time: placement and format (top bar versus banner, sticky versus static, centered modal versus slide-in, size and corner), triggers (exit versus 30 seconds versus 50 percent scroll, time delay, scroll depth, page count, returning versus new), messaging (headlines, offer framing, urgency versus value, buttons, decline wording), visual content (with and without images, product preview, social proof) and personalization (by industry, by pages visited, progressive profiling). Deliver the design (type, trigger, targeting, frequency, copy, design notes) and the test hypotheses. Keep the results wherever the person keeps this pursuit's rows, in that store's own way, and say which finding matters most.",
+                  "done_when": "Metrics and events are tracked and each test has one change, a hypothesis and a result.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Test: 30 seconds versus 50 percent scroll; hypothesis: scroll beats time by 20 percent.",
+                  "if_missing": "If traffic is too low to read a test, extend it and say how long.",
+                  "part_of": [
+                    "workflow:design-popups-and-banners-that-convert-without-annoying"
+                  ],
+                  "step_id": "measure-test-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Track the right events, test one change at a time, and record the results",
+                  "when": "A popup is live.",
+                  "why": "Measured results replace taste arguments about popups."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Track: impression rate (visitors who see it), conversion rate (impressions to submissions), close rate, engagement before close, and time to close; events: views, form focus, submission attempts, successful submissions, close-button clicks, outside clicks, escape key. Typical benchmarks the source gives: email popups 2 to 5 percent, exit intent 3 to 10 percent, click-triggered 10 percent or more because those visitors chose to open it. Test one thing at a time: placement and format (top bar versus banner, sticky versus static, centered modal versus slide-in, size and corner), triggers (exit versus 30 seconds versus 50 percent scroll, time delay, scroll depth, page count, returning versus new), messaging (headlines, offer framing, urgency versus value, buttons, decline wording), visual content (with and without images, product preview, social proof) and personalization (by industry, by pages visited, progressive profiling). Deliver the design (type, trigger, targeting, frequency, copy, design notes) and the test hypotheses. Keep the results wherever the person keeps this pursuit's rows, in that store's own way, and say which finding matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-test-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "landing-page-request",
+                        "conversion-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to design popups and banners that convert without annoying",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-design-popups-and-banners-that-convert-without-annoying",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:design-popups-and-banners-that-convert-without-annoying",
+                  "condition": "a part asks to design popups and banners that convert without annoying"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "settle-purpose-state-and-traffic"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

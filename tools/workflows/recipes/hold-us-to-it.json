@@ -1,0 +1,383 @@
+{
+  "about": "workflow:hold-us-to-it: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.209Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:hold-us-to-it",
+        "label": "Hold us to it",
+        "job": "Find every agreement people made in transcripts, messages and meetings (who agreed to what, and how often), put it on everyone's calendar for real, check afterwards who showed up, keep each person's merit scorecard, and say plainly in the shared pursuit who did not keep it, so agreeing to something and then not doing it stops",
+        "produces": "Every agreement found put on the calendars of the people who made it, and after each meeting who kept it.",
+        "source": {
+          "from": "the product's own behaviour",
+          "note": "A group agrees to an idea (a daily meeting, say) and nothing happens: agreeing and then not doing it is the failure this workflow ends. Runs through tool:hold-to-it; the person's own AI reads the words and no model is paid for by the host. Names tools that no tool in the Workshop offers yet: tool:hold-to-it."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "A specific thing someone said, when it is already known",
+              "type": "string"
+            },
+            "since": {
+              "description": "Read words from this time on; left out, the last day",
+              "format": "date-time",
+              "type": "string"
+            },
+            "space_id": {
+              "description": "The shared pursuit of the people involved; left out, the pursuit whose members match who spoke",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find",
+              "kind": "always",
+              "to": "keep"
+            },
+            {
+              "from": "keep",
+              "kind": "always",
+              "to": "hold-them"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Read everything said and written since `since` (what was heard in meetings, the space's messages, voice memos and transcripts of recordings). List every agreement: someone proposes doing something (a meeting, a habit, a deadline) and others say yes, or someone says they will do a thing. For each give what was agreed in a few words, who agreed by the names they show in the space, how often and when (every day at 12:00, weekly on Monday at 9:00, once on a date), with the time only when someone said it: never guess one. With no time, find a time everyone's calendars show free and give it as suggested_at, so the person is asked to say yes, the exact words and where they were said. An idea everyone liked and nobody set up counts. Name voices you can tell apart from the transcript; never invent a name.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "find",
+                  "submit": {
+                    "properties": {
+                      "agreements": {
+                        "items": {
+                          "properties": {
+                            "agreed_by": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "aliases": {
+                              "type": "object"
+                            },
+                            "cadence": {
+                              "type": "object"
+                            },
+                            "heard_in": {
+                              "type": "string"
+                            },
+                            "quote": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "agreed_by",
+                            "quote"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "space_id": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "space_id",
+                      "agreements"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find what was agreed"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read everything said and written since `since` (what was heard in meetings, the space's messages, voice memos and transcripts of recordings). List every agreement: someone proposes doing something (a meeting, a habit, a deadline) and others say yes, or someone says they will do a thing. For each give what was agreed in a few words, who agreed by the names they show in the space, how often and when (every day at 12:00, weekly on Monday at 9:00, once on a date), with the time only when someone said it: never guess one. With no time, find a time everyone's calendars show free and give it as suggested_at, so the person is asked to say yes, the exact words and where they were said. An idea everyone liked and nobody set up counts. Name voices you can tell apart from the transcript; never invent a name.",
+                  "submit": {
+                    "properties": {
+                      "agreements": {
+                        "items": {
+                          "properties": {
+                            "agreed_by": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "aliases": {
+                              "type": "object"
+                            },
+                            "cadence": {
+                              "type": "object"
+                            },
+                            "heard_in": {
+                              "type": "string"
+                            },
+                            "quote": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "agreed_by",
+                            "quote"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "space_id": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "space_id",
+                      "agreements"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "For each agreement, run tool:hold-to-it with operation keep, the space_id and the agreement's fields. Keeping it posts it in the space where everyone reads it, books the next meeting on the space's calendar, and sets a reminder before and a check after every one. Give each agreement_id and what was said.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "keep",
+                  "submit": {
+                    "properties": {
+                      "kept": {
+                        "items": {
+                          "properties": {
+                            "agreement_id": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "said": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "agreement_id",
+                            "said"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "kept"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Put it on the calendar and keep it"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each agreement, run tool:hold-to-it with operation keep, the space_id and the agreement's fields. Keeping it posts it in the space where everyone reads it, books the next meeting on the space's calendar, and sets a reminder before and a check after every one. Give each agreement_id and what was said.",
+                  "submit": {
+                    "properties": {
+                      "kept": {
+                        "items": {
+                          "properties": {
+                            "agreement_id": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "said": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "agreement_id",
+                            "said"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "kept"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "For each kept agreement whose meeting has already happened, run tool:hold-to-it with operation check: it marks each person came, missed or not arranged from who was heard or wrote during it, and says it in the pursuit to everyone, bluntly. For an agreement with no time that someone did not do, run operation mark with rule not-done and the evidence. Then run operation scorecard and give its words.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "hold-them",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "scorecard": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "scorecard"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check and say who kept it"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each kept agreement whose meeting has already happened, run tool:hold-to-it with operation check: it marks each person came, missed or not arranged from who was heard or wrote during it, and says it in the pursuit to everyone, bluntly. For an agreement with no time that someone did not do, run operation mark with rule not-done and the evidence. Then run operation scorecard and give its words.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "scorecard": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "scorecard"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "hold-them",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "promise",
+                        "meeting-notes"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "agreements were made in a meeting, message or transcript and need to be tracked",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--agreements-were-made-in-a-meeting-message-or-transcript-and-need-to-be-tracked",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:hold-us-to-it",
+                  "condition": "agreements were made in a meeting, message or transcript and need to be tracked"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

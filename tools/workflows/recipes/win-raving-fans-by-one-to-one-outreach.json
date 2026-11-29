@@ -1,0 +1,969 @@
+{
+  "about": "workflow:win-raving-fans-by-one-to-one-outreach: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:33.594Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:win-raving-fans-by-one-to-one-outreach",
+        "label": "Win raving fans one person at a time",
+        "job": "Build a small devoted group of customers by writing to people daily by hand, for a seller before and after the first sales.",
+        "produces": "A daily contact log, replies to every message, a core group list, a sublist of ambassadors with what each gave and one named next contact.",
+        "source": {
+          "from": "Ryan Daniel Moran's method, from 27 videos\", \"https://www.youtube.com/watch?v=YBp0pX_sHvE\", \"https://www.youtube.com/watch?v=5y0_iFpFJz4\", \"https://www.youtube.com/watch?v=OWagecibFMQ\", \"https://www.youtube.com/watch?v=2eLng0bFkKQ\", \"https://www.youtube.com/watch?v=RxFqwqJsR3I\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "set-a-daily-minimum",
+              "kind": "always",
+              "to": "answer-everyone-by-hand"
+            },
+            {
+              "from": "answer-everyone-by-hand",
+              "kind": "always",
+              "to": "send-samples-to-anyone-who-asks"
+            },
+            {
+              "from": "send-samples-to-anyone-who-asks",
+              "kind": "always",
+              "to": "go-deep-with-a-core-group"
+            },
+            {
+              "from": "go-deep-with-a-core-group",
+              "kind": "always",
+              "to": "ask-for-proof-and-voices"
+            },
+            {
+              "from": "ask-for-proof-and-voices",
+              "kind": "always",
+              "to": "record-the-contacts"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 27 videos",
+                    "https://www.youtube.com/watch?v=YBp0pX_sHvE",
+                    "https://www.youtube.com/watch?v=5y0_iFpFJz4",
+                    "https://www.youtube.com/watch?v=OWagecibFMQ",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=RxFqwqJsR3I"
+                  ],
+                  "checks": [],
+                  "do": "Choose a number of personal contacts per day, at least three, that the seller will do without fail. Each is a real conversation with a customer or follower.",
+                  "done_when": "A daily log shows the number done each day.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'3 a day for 30 days.' Fails: 'when I have time'.",
+                  "if_missing": "If days are missed, cut the number but keep it daily.",
+                  "part_of": [
+                    "workflow:win-raving-fans-by-one-to-one-outreach"
+                  ],
+                  "step_id": "set-a-daily-minimum",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set a daily minimum of personal contacts",
+                  "when": "At the start and each day.",
+                  "why": "Ryan Daniel Moran's method, from 27 videos: grow a core group of devoted customers by writing to people one at a time every day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose a number of personal contacts per day, at least three, that the seller will do without fail. Each is a real conversation with a customer or follower.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-a-daily-minimum",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 27 videos",
+                    "https://www.youtube.com/watch?v=YBp0pX_sHvE",
+                    "https://www.youtube.com/watch?v=5y0_iFpFJz4",
+                    "https://www.youtube.com/watch?v=OWagecibFMQ",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=RxFqwqJsR3I"
+                  ],
+                  "checks": [],
+                  "do": "Reply to each comment and message. Greet new followers by name after looking at their page. Do not automate this, since relationships cannot be built by automation.",
+                  "done_when": "Each comment and message has a reply by a person.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'41 comments, 41 replies.' Fails: automated replies.",
+                  "handoff": "work",
+                  "if_missing": "If too many, answer customers first, then new followers.",
+                  "part_of": [
+                    "workflow:win-raving-fans-by-one-to-one-outreach"
+                  ],
+                  "step_id": "answer-everyone-by-hand",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Answer every comment, follower and customer by hand",
+                  "when": "Daily.",
+                  "why": "Ryan Daniel Moran's method, from 27 videos: grow a core group of devoted customers by writing to people one at a time every day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Reply to each comment and message. Greet new followers by name after looking at their page. Do not automate this, since relationships cannot be built by automation.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "answer-everyone-by-hand",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 27 videos",
+                    "https://www.youtube.com/watch?v=YBp0pX_sHvE",
+                    "https://www.youtube.com/watch?v=5y0_iFpFJz4",
+                    "https://www.youtube.com/watch?v=OWagecibFMQ",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=RxFqwqJsR3I"
+                  ],
+                  "checks": [],
+                  "do": "Give a free sample to each person who asks and ask for their opinion after.",
+                  "done_when": "Each sample sent has a name and a follow-up date.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'12 samples, 9 replies.'",
+                  "handoff": "work",
+                  "if_missing": "If the sample cost is too high, send to the most engaged first.",
+                  "part_of": [
+                    "workflow:win-raving-fans-by-one-to-one-outreach"
+                  ],
+                  "step_id": "send-samples-to-anyone-who-asks",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Offer a sample to anyone who asks",
+                  "when": "When someone shows interest.",
+                  "why": "Ryan Daniel Moran's method, from 27 videos: grow a core group of devoted customers by writing to people one at a time every day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Give a free sample to each person who asks and ask for their opinion after.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-samples-to-anyone-who-asks",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 27 videos",
+                    "https://www.youtube.com/watch?v=YBp0pX_sHvE",
+                    "https://www.youtube.com/watch?v=5y0_iFpFJz4",
+                    "https://www.youtube.com/watch?v=OWagecibFMQ",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=RxFqwqJsR3I"
+                  ],
+                  "checks": [],
+                  "do": "Choose a small group, hundreds not hundreds of thousands, and spend time with each in several places until they have spent about seven hours with the seller.",
+                  "done_when": "A list of the core group with the places they have met the seller.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'60 people, each seen in three places.'",
+                  "handoff": "work",
+                  "if_missing": "If depth is thin, send a voice note or call.",
+                  "part_of": [
+                    "workflow:win-raving-fans-by-one-to-one-outreach"
+                  ],
+                  "step_id": "go-deep-with-a-core-group",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Go deep with a small core group",
+                  "when": "After the first buyers.",
+                  "why": "Ryan Daniel Moran's method, from 27 videos: grow a core group of devoted customers by writing to people one at a time every day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose a small group, hundreds not hundreds of thousands, and spend time with each in several places until they have spent about seven hours with the seller.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "go-deep-with-a-core-group",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 27 videos",
+                    "https://www.youtube.com/watch?v=YBp0pX_sHvE",
+                    "https://www.youtube.com/watch?v=5y0_iFpFJz4",
+                    "https://www.youtube.com/watch?v=OWagecibFMQ",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=RxFqwqJsR3I"
+                  ],
+                  "checks": [],
+                  "do": "Ask the closest members for a review, a picture or a short video, and how they would refer others. Keep a sublist of about 100 whom you go beyond for.",
+                  "done_when": "The sublist exists with what each gave.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Sublist of 40, 18 reviews, 6 videos.'",
+                  "handoff": "work",
+                  "if_missing": "If few help, thank those who did and ask a smaller thing.",
+                  "part_of": [
+                    "workflow:win-raving-fans-by-one-to-one-outreach"
+                  ],
+                  "step_id": "ask-for-proof-and-voices",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask the group for reviews, content and referrals",
+                  "when": "Once the group is warm.",
+                  "why": "Ryan Daniel Moran's method, from 27 videos: grow a core group of devoted customers by writing to people one at a time every day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask the closest members for a review, a picture or a short video, and how they would refer others. Keep a sublist of about 100 whom you go beyond for.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-for-proof-and-voices",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 27 videos",
+                    "https://www.youtube.com/watch?v=YBp0pX_sHvE",
+                    "https://www.youtube.com/watch?v=5y0_iFpFJz4",
+                    "https://www.youtube.com/watch?v=OWagecibFMQ",
+                    "https://www.youtube.com/watch?v=2eLng0bFkKQ",
+                    "https://www.youtube.com/watch?v=RxFqwqJsR3I"
+                  ],
+                  "checks": [],
+                  "do": "Write the number of contacts, replies and what came of them. Name the member to look after first.",
+                  "done_when": "A weekly record with counts and one named next contact.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'210 contacts, 40 replies; next: Dana, who posted twice.'",
+                  "handoff": "work",
+                  "if_missing": "If counts are missing, start the log today.",
+                  "part_of": [
+                    "workflow:win-raving-fans-by-one-to-one-outreach"
+                  ],
+                  "step_id": "record-the-contacts",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the contacts and what matters most",
+                  "when": "Weekly.",
+                  "why": "Ryan Daniel Moran's method, from 27 videos: grow a core group of devoted customers by writing to people one at a time every day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the number of contacts, replies and what came of them. Name the member to look after first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-contacts",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "customers-to-grow",
+                        "message-arrived"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to win raving fans one person at a time",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-win-raving-fans-one-person-at-a-time",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:win-raving-fans-by-one-to-one-outreach",
+                  "condition": "a part asks to win raving fans one person at a time"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "set-a-daily-minimum"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

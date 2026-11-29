@@ -1,0 +1,939 @@
+{
+  "about": "workflow:judge-an-affiliate-program-before-joining: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:31.941Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:judge-an-affiliate-program-before-joining",
+        "label": "Judge an affiliate program before joining",
+        "job": "Explains what the company does, how to join its affiliate program, how payment and commission work, and how a person could earn from it, then decides whether to join. For anyone choosing among affiliate programs.",
+        "produces": "What the company sells, how to join, the commission and payout rules, ways to promote it, and the decision with the reason.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='JohnCreates', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=6B_fL7MJSjk https://www.youtube.com/watch?v=CkzJrPGeX2s https://www.youtube.com/watch?v=EOAMV6na3H4 https://www.youtube.com/watch?v=a_ppUEG74lw https://www.youtube.com/watch?v=x9S6khc8nYo\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "say-what-the-company-sells",
+              "kind": "always",
+              "to": "find-how-to-join-and-who-is-accepted"
+            },
+            {
+              "from": "find-how-to-join-and-who-is-accepted",
+              "kind": "always",
+              "to": "read-the-commission-and-payment-rules"
+            },
+            {
+              "from": "read-the-commission-and-payment-rules",
+              "kind": "always",
+              "to": "list-ways-you-would-promote-it"
+            },
+            {
+              "from": "list-ways-you-would-promote-it",
+              "kind": "always",
+              "to": "decide-whether-to-join"
+            },
+            {
+              "from": "decide-whether-to-join",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=6B_fL7MJSjk https://www.youtube.com/watch?v=CkzJrPGeX2s https://www.youtube.com/watch?v=EOAMV6na3H4 https://www.youtube.com/watch?v=a_ppUEG74lw https://www.youtube.com/watch?v=x9S6khc8nYo"
+                  ],
+                  "checks": [],
+                  "do": "Describe what the company sells and who buys it, in two sentences, from its own pages.",
+                  "done_when": "Two sentences say what is sold and who buys it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'books tours and tickets for travellers'. Fails: 'a big website'.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot tell, read the home page.",
+                  "part_of": [
+                    "workflow:judge-an-affiliate-program-before-joining"
+                  ],
+                  "step_id": "say-what-the-company-sells",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say what the company sells",
+                  "when": "You are considering joining an affiliate program.",
+                  "why": "You can only promote what you understand. This is the method of the creator JohnCreates, taught in 32 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Describe what the company sells and who buys it, in two sentences, from its own pages.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "say-what-the-company-sells",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=6B_fL7MJSjk https://www.youtube.com/watch?v=CkzJrPGeX2s https://www.youtube.com/watch?v=EOAMV6na3H4 https://www.youtube.com/watch?v=a_ppUEG74lw https://www.youtube.com/watch?v=x9S6khc8nYo"
+                  ],
+                  "checks": [],
+                  "do": "Find the program's join page and its rules for who may join: a site, a channel, a social account. Write the steps.",
+                  "done_when": "The join steps and the audience it asks for are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'apply with a site; approval in a few days'. Fails: 'sign up'.",
+                  "handoff": "work",
+                  "if_missing": "If no page is found, search the company's footer for 'partners'.",
+                  "part_of": [
+                    "workflow:judge-an-affiliate-program-before-joining"
+                  ],
+                  "step_id": "find-how-to-join-and-who-is-accepted",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find how to join and who is accepted",
+                  "when": "You are considering joining an affiliate program.",
+                  "why": "A program that does not take your kind of audience is not for you."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Find the program's join page and its rules for who may join: a site, a channel, a social account. Write the steps.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-how-to-join-and-who-is-accepted",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=6B_fL7MJSjk https://www.youtube.com/watch?v=CkzJrPGeX2s https://www.youtube.com/watch?v=EOAMV6na3H4 https://www.youtube.com/watch?v=a_ppUEG74lw https://www.youtube.com/watch?v=x9S6khc8nYo"
+                  ],
+                  "checks": [],
+                  "do": "Write the commission rate, what counts as a sale, how long a visit counts, the payout limit and how you are paid.",
+                  "done_when": "The rate, the cookie period and the payout rule are written down.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: '4 percent, 30-day window, paid monthly over 50'. Fails: 'good commission'.",
+                  "handoff": "work",
+                  "if_missing": "If a figure is not shown, mark it unknown.",
+                  "part_of": [
+                    "workflow:judge-an-affiliate-program-before-joining"
+                  ],
+                  "step_id": "read-the-commission-and-payment-rules",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the commission and payment rules",
+                  "when": "You are considering joining an affiliate program.",
+                  "why": "The rules decide what you would earn."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the commission rate, what counts as a sale, how long a visit counts, the payout limit and how you are paid.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-commission-and-payment-rules",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=6B_fL7MJSjk https://www.youtube.com/watch?v=CkzJrPGeX2s https://www.youtube.com/watch?v=EOAMV6na3H4 https://www.youtube.com/watch?v=a_ppUEG74lw https://www.youtube.com/watch?v=x9S6khc8nYo"
+                  ],
+                  "checks": [],
+                  "do": "Name two or three ways you could promote it with your own audience, and note that earning takes time.",
+                  "done_when": "Two or three promotion ways are named, with the audience for each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'a guide post and a video to my hiking readers'. Fails: 'post links'.",
+                  "handoff": "work",
+                  "if_missing": "If you have no way, do not join.",
+                  "part_of": [
+                    "workflow:judge-an-affiliate-program-before-joining"
+                  ],
+                  "step_id": "list-ways-you-would-promote-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List ways you would promote it",
+                  "when": "You are considering joining an affiliate program.",
+                  "why": "A program without a fit makes no money."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Name two or three ways you could promote it with your own audience, and note that earning takes time.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-ways-you-would-promote-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=6B_fL7MJSjk https://www.youtube.com/watch?v=CkzJrPGeX2s https://www.youtube.com/watch?v=EOAMV6na3H4 https://www.youtube.com/watch?v=a_ppUEG74lw https://www.youtube.com/watch?v=x9S6khc8nYo"
+                  ],
+                  "checks": [],
+                  "do": "Decide yes, no or later and write the reason from the four steps before.",
+                  "done_when": "The decision and its reason are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'join; the audience fits and payout is monthly'. Fails: 'maybe'.",
+                  "if_missing": "If the facts are missing, decide later and say which fact you need.",
+                  "part_of": [
+                    "workflow:judge-an-affiliate-program-before-joining"
+                  ],
+                  "step_id": "decide-whether-to-join",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide whether to join",
+                  "when": "You are considering joining an affiliate program.",
+                  "why": "A written decision lets you review it later."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Decide yes, no or later and write the reason from the four steps before.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-whether-to-join",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=6B_fL7MJSjk https://www.youtube.com/watch?v=CkzJrPGeX2s https://www.youtube.com/watch?v=EOAMV6na3H4 https://www.youtube.com/watch?v=a_ppUEG74lw https://www.youtube.com/watch?v=x9S6khc8nYo"
+                  ],
+                  "checks": [],
+                  "do": "Write down what you found and what matters most now.",
+                  "done_when": "A record exists with the decision and the most important next step.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'joined; apply with the guide post first'. Fails: 'looked at it'.",
+                  "handoff": "work",
+                  "if_missing": "If you did not decide, record what is missing.",
+                  "part_of": [
+                    "workflow:judge-an-affiliate-program-before-joining"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "You are considering joining an affiliate program.",
+                  "why": "A record keeps the facts."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down what you found and what matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "decision-to-make",
+                        "research-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to judge an affiliate program before joining",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-judge-an-affiliate-program-before-joining",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:judge-an-affiliate-program-before-joining",
+                  "condition": "a part asks to judge an affiliate program before joining"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "say-what-the-company-sells"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+ "_what": "The keys a wake a recipe or kit file declares may carry: the fields of struct Declaration in trillion-rust src/wake.rs (deny_unknown_fields). The engine refuses the whole wake for any other key (\"wake-not-offered reason=unknown_setting\"). Read by tool:render-a-workflow-file-from-its-row (a rendered wake keeps only these) and test/wake-keys-are-declaration-keys.test.mjs; change it with the engine's struct.",
+ "keys": [
+  "id",
+  "on",
+  "budget",
+  "input",
+  "until",
+  "retry",
+  "skip_unchanged",
+  "rate",
+  "replay",
+  "needs_input",
+  "on_failure"
+ ]
+}

@@ -1,0 +1,940 @@
+{
+  "about": "workflow:fix-missing-or-broken-sound: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:32.872Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:fix-missing-or-broken-sound",
+        "label": "Fix missing or broken sound",
+        "job": "Finds why a program makes no sound, or the wrong sound, by checking the output device, the volume of each program and the program's own audio settings. For anyone who hears nothing or hears it wrong.",
+        "produces": "The output chosen, the volume levels for the system and for the program, the device levels, the program's audio settings, and the result.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='JohnCreates', 18 matching videos, 5 most viewed: https://www.youtube.com/watch?v=i4nW1wp2Qdg https://www.youtube.com/watch?v=kwjpBzLZTp4 https://www.youtube.com/watch?v=SPLiWmyhHnw https://www.youtube.com/watch?v=a4hWALkPQ-I https://www.youtube.com/watch?v=sltgVjC7mmU\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "choose-the-right-output-device",
+              "kind": "always",
+              "to": "raise-the-volume-for-the-program"
+            },
+            {
+              "from": "raise-the-volume-for-the-program",
+              "kind": "always",
+              "to": "check-the-device-levels-and-defaults"
+            },
+            {
+              "from": "check-the-device-levels-and-defaults",
+              "kind": "always",
+              "to": "check-the-programs-own-audio-and-export-settings"
+            },
+            {
+              "from": "check-the-programs-own-audio-and-export-settings",
+              "kind": "always",
+              "to": "test-with-a-known-sound"
+            },
+            {
+              "from": "test-with-a-known-sound",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 18 matching videos, 5 most viewed: https://www.youtube.com/watch?v=i4nW1wp2Qdg https://www.youtube.com/watch?v=kwjpBzLZTp4 https://www.youtube.com/watch?v=SPLiWmyhHnw https://www.youtube.com/watch?v=a4hWALkPQ-I https://www.youtube.com/watch?v=sltgVjC7mmU"
+                  ],
+                  "checks": [],
+                  "do": "Open the sound settings and select the device you want to hear from. Check input too if the microphone is the problem.",
+                  "done_when": "The chosen output matches the device in your hands.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'output: headphones'. Fails: 'output: a monitor with no speakers'.",
+                  "handoff": "work",
+                  "if_missing": "If the device is missing, show disabled and disconnected devices.",
+                  "part_of": [
+                    "workflow:fix-missing-or-broken-sound"
+                  ],
+                  "step_id": "choose-the-right-output-device",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose the right output device",
+                  "when": "A program, game or exported video has no sound or broken sound.",
+                  "why": "A wrong output is the most common cause of no sound. This is the method of the creator JohnCreates, taught in 18 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Open the sound settings and select the device you want to hear from. Check input too if the microphone is the problem.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-right-output-device",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 18 matching videos, 5 most viewed: https://www.youtube.com/watch?v=i4nW1wp2Qdg https://www.youtube.com/watch?v=kwjpBzLZTp4 https://www.youtube.com/watch?v=SPLiWmyhHnw https://www.youtube.com/watch?v=a4hWALkPQ-I https://www.youtube.com/watch?v=sltgVjC7mmU"
+                  ],
+                  "checks": [],
+                  "do": "Open the volume mixer and check that the program's volume and the system volume are up and not muted.",
+                  "done_when": "The program's volume is above zero, not muted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'game at 80, system at 60'. Fails: 'game at 0'.",
+                  "handoff": "work",
+                  "if_missing": "If the program is not in the mixer, start it and play some sound.",
+                  "part_of": [
+                    "workflow:fix-missing-or-broken-sound"
+                  ],
+                  "step_id": "raise-the-volume-for-the-program",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Raise the volume for that program",
+                  "when": "A program, game or exported video has no sound or broken sound.",
+                  "why": "A single program can be at zero while all else is loud."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Open the volume mixer and check that the program's volume and the system volume are up and not muted.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "raise-the-volume-for-the-program",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 18 matching videos, 5 most viewed: https://www.youtube.com/watch?v=i4nW1wp2Qdg https://www.youtube.com/watch?v=kwjpBzLZTp4 https://www.youtube.com/watch?v=SPLiWmyhHnw https://www.youtube.com/watch?v=a4hWALkPQ-I https://www.youtube.com/watch?v=sltgVjC7mmU"
+                  ],
+                  "checks": [],
+                  "do": "In the extra sound settings, check the playback and recording lists. Set the right device as the default and open its properties to check that its level is not zero.",
+                  "done_when": "The default is set and the level is above zero.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'default playback: headphones, level 70'. Fails: 'level 0'.",
+                  "handoff": "work",
+                  "if_missing": "If the device will not stay set, unplug it and plug it back.",
+                  "part_of": [
+                    "workflow:fix-missing-or-broken-sound"
+                  ],
+                  "step_id": "check-the-device-levels-and-defaults",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check device levels and defaults",
+                  "when": "A program, game or exported video has no sound or broken sound.",
+                  "why": "A device can be set quiet in its own properties."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "In the extra sound settings, check the playback and recording lists. Set the right device as the default and open its properties to check that its level is not zero.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-device-levels-and-defaults",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 18 matching videos, 5 most viewed: https://www.youtube.com/watch?v=i4nW1wp2Qdg https://www.youtube.com/watch?v=kwjpBzLZTp4 https://www.youtube.com/watch?v=SPLiWmyhHnw https://www.youtube.com/watch?v=a4hWALkPQ-I https://www.youtube.com/watch?v=sltgVjC7mmU"
+                  ],
+                  "checks": [],
+                  "do": "In the program, update it, then check its audio settings. In an editor, check that the clip is not muted and that the export keeps the audio at the right format and level.",
+                  "done_when": "The program is updated, and the export setting includes audio.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'export: audio on, format AAC'. Fails: 'unchecked'.",
+                  "handoff": "work",
+                  "if_missing": "If the exported file is silent, play the project again and export once more.",
+                  "part_of": [
+                    "workflow:fix-missing-or-broken-sound"
+                  ],
+                  "step_id": "check-the-programs-own-audio-and-export-settings",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the program's own audio and export settings",
+                  "when": "A program, game or exported video has no sound or broken sound.",
+                  "why": "The program can hold its own audio switch."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "In the program, update it, then check its audio settings. In an editor, check that the clip is not muted and that the export keeps the audio at the right format and level.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-programs-own-audio-and-export-settings",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 18 matching videos, 5 most viewed: https://www.youtube.com/watch?v=i4nW1wp2Qdg https://www.youtube.com/watch?v=kwjpBzLZTp4 https://www.youtube.com/watch?v=SPLiWmyhHnw https://www.youtube.com/watch?v=a4hWALkPQ-I https://www.youtube.com/watch?v=sltgVjC7mmU"
+                  ],
+                  "checks": [],
+                  "do": "Play one sound you know is loud, such as a test sound, then use the program again.",
+                  "done_when": "You played the test and the program, and wrote what you heard.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the test sound plays and the game has sound'. Fails: 'no test'.",
+                  "handoff": "work",
+                  "if_missing": "If the test sound is silent, the problem is the device or system, not the program.",
+                  "part_of": [
+                    "workflow:fix-missing-or-broken-sound"
+                  ],
+                  "step_id": "test-with-a-known-sound",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test with a known sound",
+                  "when": "A program, game or exported video has no sound or broken sound.",
+                  "why": "A known sound shows which side is broken."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Play one sound you know is loud, such as a test sound, then use the program again.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-with-a-known-sound",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 18 matching videos, 5 most viewed: https://www.youtube.com/watch?v=i4nW1wp2Qdg https://www.youtube.com/watch?v=kwjpBzLZTp4 https://www.youtube.com/watch?v=SPLiWmyhHnw https://www.youtube.com/watch?v=a4hWALkPQ-I https://www.youtube.com/watch?v=sltgVjC7mmU"
+                  ],
+                  "checks": [],
+                  "do": "Write down the cause and the step that fixed it.",
+                  "done_when": "A record exists with the cause and the step.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'wrong output; chose headphones'. Fails: 'works now'.",
+                  "handoff": "work",
+                  "if_missing": "If not fixed, record each device and level seen.",
+                  "part_of": [
+                    "workflow:fix-missing-or-broken-sound"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "A program, game or exported video has no sound or broken sound.",
+                  "why": "A record gives the next fix a start."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down the cause and the step that fixed it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "bug-report",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to fix missing or broken sound",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-fix-missing-or-broken-sound",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:fix-missing-or-broken-sound",
+                  "condition": "a part asks to fix missing or broken sound"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "choose-the-right-output-device"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

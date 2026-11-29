@@ -1,0 +1,550 @@
+{
+  "about": "workflow:find-the-gaps-between-a-design-and-its-target: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:find-the-gaps-between-a-design-and-its-target",
+        "label": "Find the gaps between a design and its target",
+        "job": "Lists every gap with an exact fix and traced consequences, attacks the design with scenarios, tables part failures, rates maturity, compares with known platforms and repeats until clean. For an architect reviewing a design.",
+        "produces": "A report with each gap's fix and consequence trace, break scenarios, failure mitigations, maturity and cost rows, platform comparisons, and a last round with zero open issues.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to find the gaps between a design and its target",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "design-to-review",
+                        "document-to-audit"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "find-gaps-with-exact-fixes",
+            "title": "Find each gap and write its exact fix and its consequences",
+            "do": "For the target document or system, list every gap: what is missing, wrong or incomplete. Each gap carries: location (file and line, or section and a quote), severity (blocking, critical, important or polish, justified and never defaulted), a one-paragraph description, and a solution written as exact text to remove, add after a named anchor, or change from old to new. \"Add more detail\" is not a solution. Also write what breaks first if unaddressed, what breaks as a result of that, what breaks as a result of that, and the end state (an existential risk, an emergent failure, or a stable degraded state described).",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A current state is compared with a desired state: a document, architecture or system is analysed for gaps, or implementation feedback with exact diffs is needed.",
+            "done_when": "Every gap has location, severity with reason, description, an exact change and a consequence trace to its end state.",
+            "if_missing": "If a fix cannot be written as exact text, the gap is not understood yet; read the target again.",
+            "why": "A gap with no exact fix cannot be acted on.",
+            "good_answer": "Gap: retry limit never stated. Add after \"Retries\": \"at most 3, 2 s apart\". First: duplicate sends. Then: double charges. End state: refund backlog.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='gap-analysis-protocol'"
+            ],
+            "part_of": [
+              "workflow:find-the-gaps-between-a-design-and-its-target"
+            ]
+          },
+          {
+            "id": "trace-consequences-to-the-end",
+            "title": "Trace each consequence at least three steps and to the end state",
+            "do": "For every issue, trace what breaks immediately, what breaks as a result, and what breaks as a result of that. Go further where a non-obvious emergent effect exists beyond the third step, to a terminal state.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Gaps are listed.",
+            "done_when": "No consequence stops before the third step, and emergent effects are followed to the end.",
+            "if_missing": "If a trace has fewer than three steps, extend it or write why the chain ends.",
+            "why": "Second and third effects are where damage hides.",
+            "good_answer": "Three steps shown plus a fourth for a loop that restarts the first failure.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='gap-analysis-protocol'"
+            ],
+            "part_of": [
+              "workflow:find-the-gaps-between-a-design-and-its-target"
+            ]
+          },
+          {
+            "id": "break-it-with-real-scenarios",
+            "title": "Assume the design is flawed and write concrete scenarios that break it",
+            "do": "Write at least three breaking scenarios set in the real world, not abstract. Each names the assumption the design relies on that the scenario violates, the scenario, exactly what breaks and how including downstream effects, the single architectural property that makes the scenario impossible (not a process control, a code review or a lint rule), and the exact text to add. Cover failures not already in the gap list.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The gap list is done.",
+            "done_when": "At least three scenarios, each with assumption, scenario, failure, structural defense and exact text, with no repeats of gaps.",
+            "if_missing": "If a scenario has only a process control as its defense, find the property that removes it instead.",
+            "why": "A control that depends on people remembering will fail.",
+            "good_answer": "Scenario: two phones submit the same order in one second. Assumption: one writer. Defense: writes keyed by order id are rejected the second time.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='gap-analysis-protocol'"
+            ],
+            "part_of": [
+              "workflow:find-the-gaps-between-a-design-and-its-target"
+            ]
+          },
+          {
+            "id": "list-failure-modes-of-every-part",
+            "title": "List how each part fails and how that is structurally prevented",
+            "do": "Every architectural part in scope gets a row: the part, how it fails, probability (low, medium, high), severity (low, medium, high, critical), how it would be caught, and a structural mitigation that prevents it. Detection alone (monitoring, alerts) does not count. No row says not applicable without a reason.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The scenarios are done.",
+            "done_when": "Every named part has a row and every row has a mitigation that prevents, not only detects.",
+            "if_missing": "If a part has only detection, find the property that prevents the failure.",
+            "why": "Detection reports a failure after it has cost something.",
+            "good_answer": "Queue: fails by growing without bound; prevented by a fixed-size queue that refuses new work.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='gap-analysis-protocol'"
+            ],
+            "part_of": [
+              "workflow:find-the-gaps-between-a-design-and-its-target"
+            ]
+          },
+          {
+            "id": "rate-maturity-and-cost",
+            "title": "Rate maturity per capability and cost per design choice",
+            "do": "For every capability the target claims, give its current level and the target level from 1 to 5 (1 ad hoc, outcomes depend on individuals; 2 reactive, fire-fighting; 3 defined, documented and repeatable; 4 governed, measured, enforced and monitored; 5 self-tuning, learns and improves without a person), the gap, and exact steps to reach the target, with the evidence from the target for the current level. For every major part or choice give: cognitive load 1 to 5 with the reason (mental effort to use and keep it correct); performance tax (negligible, low, moderate or high runtime overhead); complexity debt (how much it makes future features dearer); and whether it is justified with the exact reason. Flag unjustified complexity with a fix.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The failure modes are listed.",
+            "done_when": "Every claimed capability and major choice has a row with reasons and exact steps.",
+            "if_missing": "If a level has no evidence in the target, mark it unproven and lower it.",
+            "why": "Maturity and cost show where effort pays.",
+            "good_answer": "Capability: audit log, level 2 to 4. Steps: write each change to an append-only record, and refuse changes that fail to write.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='gap-analysis-protocol'"
+            ],
+            "part_of": [
+              "workflow:find-the-gaps-between-a-design-and-its-target"
+            ]
+          },
+          {
+            "id": "compare-with-known-platforms",
+            "title": "Compare each major decision with how known platforms solved it",
+            "do": "For each major design decision, find the closest real analogy in at least two known platforms, write how each solved it and where each falls short, and say what the target does structurally better and why (the structural reason, not \"better\"). If the target is not better, write the exact change that makes it better.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Maturity and cost are rated.",
+            "done_when": "Each major decision has at least two real platforms with limits, and a reasoned conclusion or an exact change.",
+            "if_missing": "If no analogy exists, say what was searched and treat the decision as new, with extra scrutiny.",
+            "why": "Others have already found where these designs break.",
+            "good_answer": "Decision: ordering of events. Platform A: central clock, limit single point. Platform B: per-record counters, limit cross-record order lost.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='gap-analysis-protocol'"
+            ],
+            "part_of": [
+              "workflow:find-the-gaps-between-a-design-and-its-target"
+            ]
+          },
+          {
+            "id": "pass-the-completion-gate-and-repeat",
+            "title": "Pass the completion check, then repeat on the corrected version until nothing is open",
+            "do": "Before submitting, check: every gap has location, severity, an exact fix and a consequence trace; no vague solutions; at least three scenarios with structural defenses and no repeats; every part in the failure table with a preventing mitigation; every capability and choice rated with reasons; at least one comparison per major decision with two platforms; the header counts match. An unchecked item means the report is incomplete. On each later round run everything fresh on the corrected version, since fixes may add gaps; list only open issues, note resolved ones briefly, and list again any unresolved issue with a higher severity. Stop when a round finds nothing open; then write that the analysis is complete with zero open issues. Keep the report with its round number, date and target, and name what matters most.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A report is ready to submit, or a corrected version arrives for another round.",
+            "done_when": "The check passes in full; the last round has zero open issues; the report is kept with round, date and target.",
+            "if_missing": "If the check fails, fix the report before sending; never send it with a known unchecked item.",
+            "why": "A report that cannot be submitted incomplete cannot hide holes.",
+            "good_answer": "Round 3: 0 gaps, 0 scenarios, all rows pass. \"Analysis complete, zero open issues.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='gap-analysis-protocol'"
+            ],
+            "part_of": [
+              "workflow:find-the-gaps-between-a-design-and-its-target"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-find-the-gaps-between-a-design-and-its-target",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-the-gaps-between-a-design-and-its-target",
+                  "condition": "a part asks to find the gaps between a design and its target"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find-gaps-with-exact-fixes"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

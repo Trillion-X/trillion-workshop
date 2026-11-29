@@ -238,6 +238,8 @@ function repointStep(value, from, to) {
  *   - S#answer, a return step, is S#again's answer when it ran, else S's; what left S#checks when the checks held now
  *     leaves S#answer, and every later reader of S reads S#answer (S's own check steps keep reading S).
  * A step that already has S#again is left as it is, so this runs again over a stored definition without change.
+ * A step whose context holds no words for a person (do and an object submit: a tool's step) gets no round: an ask of
+ * anyone with no words is a task nobody can do, so its #refused fails the run in the rules' words.
  * Answers { definition, subjects }: the new definition and the step ids that got a round.
  */
 export function withCorrections(definition) {
@@ -252,6 +254,7 @@ export function withCorrections(definition) {
     const context = object(step.config?.context) ? step.config.context : {};
     const rules = (context.checks ?? []).filter(rule => object(rule) && rule.kind);
     if (!rules.length) continue;
+    if (typeof context.do !== 'string' || !context.do.trim() || !object(context.submit)) continue;
     const answer = `${subject}#answer`;
     const again = `${subject}#again`;
     const own = id => id === subject || id.startsWith(`${subject}#`);

@@ -38,5 +38,5 @@
       "hands_back": "{\"status\":\"paused\",\"waiting\":[{\"step_id\":\"keep-every-source-as-it-was-given\",\"asks\":\"ai\"}]}: the run waits at 'Keep every source as it was given' for what was found (found) and what is still open (open)."
     }
   ],
-  "drafted_from": "workflow:turn-sources-into-every-useful-form's own rows in published/workflows.json and published/workflow-steps.json, and its run on the workflow engine on 2026-11-18"
+  "drafted_from": "workflow:turn-sources-into-every-useful-form's own workflow_recipes row, and its run on the workflow engine on 2026-11-18"
 }

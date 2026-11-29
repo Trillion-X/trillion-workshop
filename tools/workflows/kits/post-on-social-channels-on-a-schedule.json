@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow row in tools/workflows/recipes/workflows.json (steps, submit shapes), the shipped list rows in tools/workflows/kit-lists.json and the lists' own definitions; values synthetic",
+  "drafted_from": "workflow row in its workflow_recipes row (steps, submit shapes), the shipped list rows in tools/workflows/kit-lists.json and the lists' own definitions; values synthetic",
   "start_here": "Say to your AI: \"Run workflow:post-on-social-channels-on-a-schedule for Sunrise Bakery: one post a day on Instagram and X for the next 7 days, in my voice, and wait for my yes before anything is set to go.\"",
   "lists": [
     {
@@ -315,7 +315,7 @@
       },
       "workflow": "workflow:post-on-social-channels-on-a-schedule",
       "step": "write-the-batch",
-      "given": "Read from tools/workflows/recipes/workflows.json (step write-the-batch): the facts row holds channels [\"instagram\",\"x\"] and posts_per_day 1, so the batch has 7 days x 1 post x 2 channels = 14 posts, ids post-<day>-<slot>-<channel>, no caption repeated.",
+      "given": "Read from its workflow_recipes row (step write-the-batch): the facts row holds channels [\"instagram\",\"x\"] and posts_per_day 1, so the batch has 7 days x 1 post x 2 channels = 14 posts, ids post-<day>-<slot>-<channel>, no caption repeated.",
       "hands_back": "{\"posts\":[{\"id\":\"post-1-1-instagram\",\"channel\":\"instagram\",\"caption\":\"Fresh sourdough is out at 7. Come early, the first loaf is on us.\",\"scheduled_for\":\"2026-11-14T08:00:00-06:00\",\"time_zone\":\"America/Chicago\"},{\"id\":\"post-1-1-x\",\"channel\":\"x\",\"caption\":\"Day one: sourdough at 7, cinnamon rolls at 9. Which one do you want?\",\"scheduled_for\":\"2026-11-14T08:00:00-06:00\",\"time_zone\":\"America/Chicago\"}, ... through post-7-1-x], 14 posts in all}"
     }
   ],

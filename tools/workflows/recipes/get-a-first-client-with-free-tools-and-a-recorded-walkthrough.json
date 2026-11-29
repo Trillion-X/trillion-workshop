@@ -1,0 +1,1081 @@
+{
+  "about": "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:35.398Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough",
+        "label": "Get a first client with free tools and a recorded walkthrough",
+        "job": "Helps a new seller with no budget win a first client. It picks one kind of business and offer, collects about 4,000 profiles free, writes a short template, and sends a short video that starts on their page.",
+        "produces": "About 4,000 profiles with websites, a template under about 50 words, a video of under two minutes per prospect sent on every channel, a daily count of 15 or fewer, and a record with the weakest step.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=6EDWkFlxRWI, https://www.youtube.com/watch?v=Gz8tbgZTdpI, https://www.youtube.com/watch?v=XE6VcwCBSqA, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "choose-one-target-and-one-offer",
+              "kind": "always",
+              "to": "collect-leads-with-free-starting-credit"
+            },
+            {
+              "from": "collect-leads-with-free-starting-credit",
+              "kind": "always",
+              "to": "write-a-very-short-template"
+            },
+            {
+              "from": "write-a-very-short-template",
+              "kind": "always",
+              "to": "record-a-video-on-their-page"
+            },
+            {
+              "from": "record-a-video-on-their-page",
+              "kind": "always",
+              "to": "send-by-email-and-direct-message"
+            },
+            {
+              "from": "send-by-email-and-direct-message",
+              "kind": "always",
+              "to": "limit-the-day-and-take-the-first-yes"
+            },
+            {
+              "from": "limit-the-day-and-take-the-first-yes",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=6EDWkFlxRWI, https://www.youtube.com/watch?v=Gz8tbgZTdpI, https://www.youtube.com/watch?v=XE6VcwCBSqA"
+                  ],
+                  "checks": [],
+                  "do": "Pick one kind of business whose problem shows on a public page, and one offer the person can demonstrate quickly (a recruitment tracking system, lead generation, a proposal generator are examples). Write both in one line.",
+                  "done_when": "One line names the kind of business and the offer, and the person can demo the offer today.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'general dentists; an appointment-reminder system I can show in 3 minutes'.",
+                  "handoff": "work",
+                  "if_missing": "If the person cannot demo any offer yet, build the smallest version for themselves first and keep it as the demo.",
+                  "part_of": [
+                    "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough"
+                  ],
+                  "step_id": "choose-one-target-and-one-offer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose one kind of business and one offer to demonstrate",
+                  "when": "Before collecting anyone.",
+                  "why": "A demonstrable offer is what a stranger can judge in seconds; a vague one cannot be proved."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pick one kind of business whose problem shows on a public page, and one offer the person can demonstrate quickly (a recruitment tracking system, lead generation, a proposal generator are examples). Write both in one line.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-one-target-and-one-offer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=6EDWkFlxRWI, https://www.youtube.com/watch?v=Gz8tbgZTdpI, https://www.youtube.com/watch?v=XE6VcwCBSqA"
+                  ],
+                  "checks": [],
+                  "do": "Search a large directory of business contacts for the target, then run its search address through a ready-made scraper from a scraper marketplace, using the marketplace's free starting credit. Aim for about 4,000 profiles, which gives 3,000 to 4,000 addresses. Keep the result as a list.",
+                  "done_when": "A list of about 4,000 profiles exists, each with a website, built without paying.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'search address in, 4,100 rows out, cost $0'.",
+                  "handoff": "work",
+                  "if_missing": "If the free credit runs out, shrink the search; do not start paying before one reply exists.",
+                  "part_of": [
+                    "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough"
+                  ],
+                  "step_id": "collect-leads-with-free-starting-credit",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Collect about 4,000 profiles using only free credit",
+                  "when": "After the target is written.",
+                  "why": "The aim is that time, not money, pays for the first client."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Search a large directory of business contacts for the target, then run its search address through a ready-made scraper from a scraper marketplace, using the marketplace's free starting credit. Aim for about 4,000 profiles, which gives 3,000 to 4,000 addresses. Keep the result as a list.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "collect-leads-with-free-starting-credit",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=6EDWkFlxRWI, https://www.youtube.com/watch?v=Gz8tbgZTdpI, https://www.youtube.com/watch?v=XE6VcwCBSqA"
+                  ],
+                  "checks": [],
+                  "do": "Write a message of a few lines for direct messages: a greeting, one specific liked thing, and the hook that a custom video is attached. If the message needs explaining, it is not good enough.",
+                  "done_when": "The template is under about 50 words and can be read once without needing explanation.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Hey, love X about your site. I recorded a 2-minute video on one fix I think matters.'",
+                  "handoff": "work",
+                  "if_missing": "If it takes a paragraph to explain, cut it to one idea.",
+                  "part_of": [
+                    "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough"
+                  ],
+                  "step_id": "write-a-very-short-template",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write a very short message template",
+                  "when": "After the leads exist.",
+                  "why": "A short template can be sent on every channel and personalised in one line."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write a message of a few lines for direct messages: a greeting, one specific liked thing, and the hook that a custom video is attached. If the message needs explaining, it is not good enough.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-a-very-short-template",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=6EDWkFlxRWI, https://www.youtube.com/watch?v=Gz8tbgZTdpI, https://www.youtube.com/watch?v=XE6VcwCBSqA"
+                  ],
+                  "checks": [],
+                  "do": "For each prospect, start the recording on their own page (the first frame the viewer sees should show they are being talked about, with a quick zoom in the first seconds so it is clearly not a template). Talk about them for the first 15 to 30 seconds. Point to one small fix that could be worth, say, $10,000 to $15,000 a month. Mention your own proof only while showing the fix. Offer to hand over the whole action plan and templates for free.",
+                  "done_when": "A video under about two minutes exists per prospect, starting on their page, naming one fix.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Hey Sam, your enquiry form has no confirmation, which I think loses about ten a month. Here is the fix.'",
+                  "if_missing": "If no fault can be found on a page, skip that prospect.",
+                  "part_of": [
+                    "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough"
+                  ],
+                  "step_id": "record-a-video-on-their-page",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record a short video that starts on their own page",
+                  "when": "After the template is written, for each prospect.",
+                  "why": "A video that starts on the prospect's own page cannot be mistaken for spam and gives value before any pitch."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each prospect, start the recording on their own page (the first frame the viewer sees should show they are being talked about, with a quick zoom in the first seconds so it is clearly not a template). Talk about them for the first 15 to 30 seconds. Point to one small fix that could be worth, say, $10,000 to $15,000 a month. Mention your own proof only while showing the fix. Offer to hand over the whole action plan and templates for free.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-a-video-on-their-page",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=6EDWkFlxRWI, https://www.youtube.com/watch?v=Gz8tbgZTdpI, https://www.youtube.com/watch?v=XE6VcwCBSqA"
+                  ],
+                  "checks": [],
+                  "do": "Send the video and template by email and by direct message on three or four platforms (a double tap), so that the video's recording time is recovered. End with a low-effort ask such as 'send a thumbs up and I will do it for you for free', never 'book a call'.",
+                  "done_when": "Each prospect got the video on every available channel, and every send used the one low-effort ask.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: email plus two direct messages, ask 'thumbs up and I will send the plan'.",
+                  "handoff": "work",
+                  "if_missing": "If a channel is not available for a prospect, use the others.",
+                  "part_of": [
+                    "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough"
+                  ],
+                  "step_id": "send-by-email-and-direct-message",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send the same video on every channel the prospect uses",
+                  "when": "After each video is recorded.",
+                  "why": "More channels increase the chance of being seen and spread the cost of one video."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send the video and template by email and by direct message on three or four platforms (a double tap), so that the video's recording time is recovered. End with a low-effort ask such as 'send a thumbs up and I will do it for you for free', never 'book a call'.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-by-email-and-direct-message",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=6EDWkFlxRWI, https://www.youtube.com/watch?v=Gz8tbgZTdpI, https://www.youtube.com/watch?v=XE6VcwCBSqA"
+                  ],
+                  "checks": [],
+                  "do": "Start with 15 prospects a day and no more. When someone shows interest, hold a call, then send an invoice through a free payment service.",
+                  "done_when": "Today's count is 15 or fewer, and every reply from earlier days has an answer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: '15 videos sent, 2 replies answered, 1 call booked'.",
+                  "handoff": "work",
+                  "if_missing": "If fewer than 15 were done, write why, and do not raise tomorrow's number to catch up.",
+                  "part_of": [
+                    "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough"
+                  ],
+                  "step_id": "limit-the-day-and-take-the-first-yes",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Work 15 a day at most and follow up replies at once",
+                  "when": "Each working day.",
+                  "why": "A small daily number is sustainable and quality stays high enough to earn the reply."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Start with 15 prospects a day and no more. When someone shows interest, hold a call, then send an invoice through a free payment service.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "limit-the-day-and-take-the-first-yes",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=6EDWkFlxRWI, https://www.youtube.com/watch?v=Gz8tbgZTdpI, https://www.youtube.com/watch?v=XE6VcwCBSqA"
+                  ],
+                  "checks": [],
+                  "do": "Write how many were found, sent, replied and booked. Say which step is the weakest and what to change.",
+                  "done_when": "One record has the counts per step and names the weakest.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'sent 75, replies 6, calls 2; weakest: the video's first 15 seconds'.",
+                  "handoff": "work",
+                  "if_missing": "If a count is unknown, say unknown.",
+                  "part_of": [
+                    "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the results and what matters most next",
+                  "when": "At the end of each week.",
+                  "why": "The counts show where the effort is lost."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write how many were found, sent, replied and booked. Say which step is the weakest and what to change.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "sales-outreach",
+                        "lead-generation",
+                        "business-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to get a first client with free tools and a recorded walkthrough",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-get-a-first-client-with-free-tools-and-a-recorded-walkthrough",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:get-a-first-client-with-free-tools-and-a-recorded-walkthrough",
+                  "condition": "a part asks to get a first client with free tools and a recorded walkthrough"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "choose-one-target-and-one-offer"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:estimate-what-an-existing-codebase-would-cost-to-build: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:11.794Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:estimate-what-an-existing-codebase-would-cost-to-build",
+        "label": "Estimate what an existing codebase would cost to build",
+        "job": "Measures a codebase, turns lines into hours, researches current rates, converts to calendar time and team cost and compares with AI-assisted work. For an owner who wants a defensible value.",
+        "produces": "Line counts, hours by phase, sourced rates, calendar time and team cost per company kind, AI-assisted comparison with assumptions, and a shareable record with ranges.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "measure-the-codebase",
+              "kind": "always",
+              "to": "turn-lines-into-development-hours"
+            },
+            {
+              "from": "turn-lines-into-development-hours",
+              "kind": "always",
+              "to": "research-current-market-rates"
+            },
+            {
+              "from": "research-current-market-rates",
+              "kind": "always",
+              "to": "convert-hours-into-calendar-time"
+            },
+            {
+              "from": "convert-hours-into-calendar-time",
+              "kind": "always",
+              "to": "add-the-rest-of-the-team"
+            },
+            {
+              "from": "add-the-rest-of-the-team",
+              "kind": "always",
+              "to": "compare-with-ai-assisted-work-and-state-assumptions"
+            },
+            {
+              "from": "compare-with-ai-assisted-work-and-state-assumptions",
+              "kind": "always",
+              "to": "record-what-was-found-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cost-estimator-2 (file path /.agents/skills/cost-estimator-2/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Read the whole codebase and count lines by language and by kind (application code, native or low-level code, graphics-chip shaders, tests, documentation, build and configuration). Note complexity factors: frameworks used, system-level programming, graphics-chip work, outside services integrated, test coverage, documentation quality, and which planned phases are done and which remain. Use the project's own file listing, not a guess.",
+                  "done_when": "Line counts by language and kind exist, with a list of complexity factors and the phases done and remaining.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Application 41,200 lines; native 6,300; shaders 1,900; tests 9,800; documentation 3,100. Complexity: system plug-in, graphics-chip rendering, one outside speech service. Phases 1 to 3 done, 4 to 5 remaining.",
+                  "if_missing": "If part of the code cannot be read, count what can be read and list the rest as not counted.",
+                  "part_of": [
+                    "workflow:estimate-what-an-existing-codebase-would-cost-to-build"
+                  ],
+                  "step_id": "measure-the-codebase",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure the codebase",
+                  "when": "The person asks what the code would cost to write, or wants a value for work already done.",
+                  "why": "Every later number is a multiple of these counts; a wrong count spoils all of them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the whole codebase and count lines by language and by kind (application code, native or low-level code, graphics-chip shaders, tests, documentation, build and configuration). Note complexity factors: frameworks used, system-level programming, graphics-chip work, outside services integrated, test coverage, documentation quality, and which planned phases are done and which remain. Use the project's own file listing, not a guess.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-the-codebase",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cost-estimator-2 (file path /.agents/skills/cost-estimator-2/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "For a senior developer with five or more years of experience, divide lines of each kind by a rate for that kind: simple screens and create-read-update code 30 to 50 lines an hour; complex business logic 20 to 30; graphics-chip programming 10 to 20; native interoperation 10 to 20; video or audio processing 10 to 15; system extensions and plug-ins 8 to 12; thorough tests 25 to 40. Add time for architecture and design (15 to 20 percent of coding time), debugging (25 to 30), review and refactoring (10 to 15), documentation (10 to 15), integration and testing (20 to 25), and a learning curve for specialised technology (10 to 20). Show base hours and each added amount, split by phase done and remaining.",
+                  "done_when": "Base hours, each overhead in percent and in hours, and total hours exist, split by phase.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Base 2,150 hours; design 15 percent = 322; debugging 25 percent = 538; total 3,288 hours; phases 1 to 3 = 2,600, remaining 688.",
+                  "if_missing": "If a kind of code has no rate here, state the rate you chose, the reason, and a range.",
+                  "part_of": [
+                    "workflow:estimate-what-an-existing-codebase-would-cost-to-build"
+                  ],
+                  "step_id": "turn-lines-into-development-hours",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Turn lines into development hours",
+                  "when": "After the codebase is measured.",
+                  "why": "Productivity differs strongly by kind of code; one average rate would hide that."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For a senior developer with five or more years of experience, divide lines of each kind by a rate for that kind: simple screens and create-read-update code 30 to 50 lines an hour; complex business logic 20 to 30; graphics-chip programming 10 to 20; native interoperation 10 to 20; video or audio processing 10 to 15; system extensions and plug-ins 8 to 12; thorough tests 25 to 40. Add time for architecture and design (15 to 20 percent of coding time), debugging (25 to 30), review and refactoring (10 to 15), documentation (10 to 15), integration and testing (20 to 25), and a learning curve for specialised technology (10 to 20). Show base hours and each added amount, split by phase done and remaining.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "turn-lines-into-development-hours",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cost-estimator-2 (file path /.agents/skills/cost-estimator-2/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Search for the current hourly rate of senior developers, of developers with the specialised skill the project needs, of contractors against employees, and for regional differences. Write low, average and high rates with the source and date for each. Choose one recommended rate and give the reason (a rare specialised skill earns a premium).",
+                  "done_when": "Three rates with sources and dates and one recommended rate with its reason exist.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Low 85 (remote), average 125 (national), high 190 (large coastal city, specialised). Recommended 150 because the work needs system-extension skill.",
+                  "if_missing": "If searches return nothing current, use the last known rates, mark them stale and show the effect of a 20 percent change.",
+                  "part_of": [
+                    "workflow:estimate-what-an-existing-codebase-would-cost-to-build"
+                  ],
+                  "step_id": "research-current-market-rates",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Research current market rates",
+                  "when": "After hours are known.",
+                  "why": "A rate read today can be defended; a rate remembered cannot."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Search for the current hourly rate of senior developers, of developers with the specialised skill the project needs, of contractors against employees, and for regional differences. Write low, average and high rates with the source and date for each. Choose one recommended rate and give the reason (a rare specialised skill earns a premium).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "research-current-market-rates",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cost-estimator-2 (file path /.agents/skills/cost-estimator-2/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "People do not code forty hours a week. Estimate weekly time lost to standups, team meetings, one-to-ones, planning, reviews of others' work, messages, switching between tasks, unplanned meetings and administration. Set a coding efficiency by company kind: lean startup 60 to 70 percent, growth company 50 to 60, large company 40 to 50, bureaucratic company 30 to 40. Calendar weeks = raw hours / (40 x efficiency). Show the result for each company kind.",
+                  "done_when": "Calendar time exists for each company kind with its efficiency stated.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "3,288 hours at 55 percent = 3,288 / 22 = 149 weeks, about 2.9 years.",
+                  "if_missing": "If the person names one company kind, compute that one and keep the others as a comparison.",
+                  "part_of": [
+                    "workflow:estimate-what-an-existing-codebase-would-cost-to-build"
+                  ],
+                  "step_id": "convert-hours-into-calendar-time",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Convert hours into calendar time",
+                  "when": "After hours are known.",
+                  "why": "Cost in money and cost in calendar time are different facts; only the second explains why the same work takes a large company far longer."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "People do not code forty hours a week. Estimate weekly time lost to standups, team meetings, one-to-ones, planning, reviews of others' work, messages, switching between tasks, unplanned meetings and administration. Set a coding efficiency by company kind: lean startup 60 to 70 percent, growth company 50 to 60, large company 40 to 50, bureaucratic company 30 to 40. Calendar weeks = raw hours / (40 x efficiency). Show the result for each company kind.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "convert-hours-into-calendar-time",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cost-estimator-2 (file path /.agents/skills/cost-estimator-2/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Engineering is not the whole team. Add supporting roles as a ratio of engineering hours, each with a rate: product management 0.25 to 0.40, design 0.20 to 0.35, engineering management 0.12 to 0.20, quality testing 0.15 to 0.25, project management 0.08 to 0.15, technical writing 0.05 to 0.10, platform and deployment 0.10 to 0.20. Choose the share of each role by company kind (a solo founder uses none; a lean startup about 1.45 times engineering cost; a growth company about 2.2; a large company about 2.65). Full team cost = engineering cost x multiplier. Show a role-by-role hours and cost breakdown for one named company kind.",
+                  "done_when": "Engineering-only cost, full team cost for each company kind and one role breakdown exist.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Engineering 493,000. Growth company 2.2 x = 1,084,600; role breakdown lists hours, rate and cost for each role and totals 1,084,600.",
+                  "if_missing": "If the person wants engineering only, give that and mark the team multiplier as shown for reference.",
+                  "part_of": [
+                    "workflow:estimate-what-an-existing-codebase-would-cost-to-build"
+                  ],
+                  "step_id": "add-the-rest-of-the-team",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add the rest of the team",
+                  "when": "After rates and hours are set.",
+                  "why": "Value stated as engineering cost alone is understated for any company that has more than engineers."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Engineering is not the whole team. Add supporting roles as a ratio of engineering hours, each with a rate: product management 0.25 to 0.40, design 0.20 to 0.35, engineering management 0.12 to 0.20, quality testing 0.15 to 0.25, project management 0.08 to 0.15, technical writing 0.05 to 0.10, platform and deployment 0.10 to 0.20. Choose the share of each role by company kind (a solo founder uses none; a lean startup about 1.45 times engineering cost; a growth company about 2.2; a large company about 2.65). Full team cost = engineering cost x multiplier. Show a role-by-role hours and cost breakdown for one named company kind.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-the-rest-of-the-team",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cost-estimator-2 (file path /.agents/skills/cost-estimator-2/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Find the real working time of the AI-assisted work: read commit times, group commits within four hours into one session, and estimate each session from commit density (one or two commits about an hour, three to five about two, six to ten about three, more than ten about four hours). With no history, use file modification times; with neither, use lines divided by 200 to 500 lines per hour. Compute value per AI working hour = total value / AI hours for each value basis; speed multiple = human hours / AI hours; cost = subscription plus usage; savings and return = savings / cost. Write the assumptions: US market rates, full-time equivalent for all roles, scope of included work, and what is excluded (marketing and sales, legal, equipment, hosting, maintenance after launch).",
+                  "done_when": "Method used for AI hours is named; value per hour, speed multiple, cost, savings and return exist with every assumption written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Method: commit clustering, 38 sessions, 95 hours. 1,084,600 / 95 = 11,417 per AI hour. Speed multiple 3,288 / 95 = 34.6. Excluded: marketing, legal, hosting.",
+                  "if_missing": "If no timestamps exist, state that and give the lines-per-hour estimate with its range.",
+                  "part_of": [
+                    "workflow:estimate-what-an-existing-codebase-would-cost-to-build"
+                  ],
+                  "step_id": "compare-with-ai-assisted-work-and-state-assumptions",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Compare with AI-assisted work and state the assumptions",
+                  "when": "The person wants to know what the AI-assisted work was worth.",
+                  "why": "Value per working hour is the one figure that shows what the AI hours produced; without the method it cannot be trusted."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Find the real working time of the AI-assisted work: read commit times, group commits within four hours into one session, and estimate each session from commit density (one or two commits about an hour, three to five about two, six to ten about three, more than ten about four hours). With no history, use file modification times; with neither, use lines divided by 200 to 500 lines per hour. Compute value per AI working hour = total value / AI hours for each value basis; speed multiple = human hours / AI hours; cost = subscription plus usage; savings and return = savings / cost. Write the assumptions: US market rates, full-time equivalent for all roles, scope of included work, and what is excluded (marketing and sales, legal, equipment, hosting, maintenance after launch).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "compare-with-ai-assisted-work-and-state-assumptions",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of cost-estimator-2 (file path /.agents/skills/cost-estimator-2/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Write the estimate in a form that can be shared: metrics, hours, rates, calendar time, cost by scenario with confidence ranges, full team cost, AI comparison and assumptions. Name the areas of highest complexity that drive the cost and the one assumption that moves the total most.",
+                  "done_when": "A shareable record exists with ranges, assumptions and the largest cost drivers named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Largest drivers: system plug-in and graphics code (41 percent of hours). Biggest assumption: productivity rate for system extensions (a 30 percent change moves the total 12 percent).",
+                  "if_missing": "If the record has any unmeasured input, list it at the top.",
+                  "part_of": [
+                    "workflow:estimate-what-an-existing-codebase-would-cost-to-build"
+                  ],
+                  "step_id": "record-what-was-found-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "At the end of the estimate.",
+                  "why": "A single number invites false trust; ranges with named drivers let a reader judge it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the estimate in a form that can be shared: metrics, hours, rates, calendar time, cost by scenario with confidence ranges, full team cost, AI comparison and assumptions. Name the areas of highest complexity that drive the cost and the one assumption that moves the total most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "cost-question",
+                        "code-to-value"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to estimate what an existing codebase would cost to build",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-estimate-what-an-existing-codebase-would-cost-to-build",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:estimate-what-an-existing-codebase-would-cost-to-build",
+                  "condition": "a part asks to estimate what an existing codebase would cost to build"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "measure-the-codebase"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

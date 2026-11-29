@@ -1,0 +1,1201 @@
+{
+  "about": "workflow:build-a-targeted-lead-list-for-cold-outreach: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:48.406Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:build-a-targeted-lead-list-for-cold-outreach",
+        "label": "Build a targeted lead list for cold outreach",
+        "job": "Build a source-backed research list of businesses that fit the current offer, distinguish fit evidence from open qualification questions, verify their public contact routes by channel, and keep exact voice-judged first-touch drafts as held rows before any separately authorized dispatch.",
+        "produces": "Distinct prospect rows with source and why-now evidence, qualification gaps, public routes and channels, exact held draft rows with voice verdicts, counts by stage and an exact first proposed send with its remaining conditions; no send is claimed without channel confirmation.",
+        "source": {
+          "client_acquisition_source_adaptation": {
+            "adapted": "Existing offer and price_rules govern; no cold email before chosen valid sender postal address; draft-only DM/form queues are rows",
+            "adopted": [
+              {
+                "at": "1:33-3:02",
+                "lesson": "Outcome-first, high-ticket niche; owner, budget and capacity require evidence or qualification"
+              },
+              {
+                "at": "9:02-9:49",
+                "lesson": "One service and one outcome; source Meta Ads example is not current offer authority"
+              },
+              {
+                "at": "11:37-15:28",
+                "lesson": "Qualification, agreed booking/reminders, fast dependency-aware onboarding"
+              },
+              {
+                "at": "25:04-25:58",
+                "lesson": "Reply routing and stop/wrong-business suppression"
+              }
+            ],
+            "rejected": [
+              {
+                "at": "4:44",
+                "lesson": "Revenue less ad and management spend is not net profit"
+              },
+              {
+                "at": "23:02-23:18",
+                "lesson": "Pretending to be a customer to gain attention"
+              },
+              {
+                "at": "SMS/A2P",
+                "lesson": "Registration and a public number do not establish outreach consent"
+              }
+            ],
+            "source_run": "1795331086-97038982608000",
+            "url": "https://youtu.be/J4vlxYiPbfQ"
+          },
+          "from": "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=b83zwuCRQYw, https://www.youtube.com/watch?v=wwKBlt4ZL1Y, judged and drafted 2026-11-18 from the person's own kept rows",
+          "lesson_parts": [
+            {
+              "disposition": "adopt-with-qualification",
+              "end_ms": 231852,
+              "id": "J4vlxYiPbfQ:L03",
+              "start_ms": 133612,
+              "title": "High-ticket ICP and decision maker"
+            },
+            {
+              "disposition": "adapt-no-cold-sms-consent-not-A2P",
+              "end_ms": 692418,
+              "id": "J4vlxYiPbfQ:L07",
+              "start_ms": 605857,
+              "title": "Outreach channel and scheduling"
+            },
+            {
+              "disposition": "adapt-no-scraped-consent-assumption",
+              "end_ms": 1332825,
+              "id": "J4vlxYiPbfQ:L15",
+              "start_ms": 1151703,
+              "title": "Targeted public lead collection"
+            }
+          ],
+          "lesson_source_row": "source:youtube:J4vlxYiPbfQ",
+          "no_wake_because": "Manual research and draft preparation are requested for a named batch; no periodic acquisition or sending is authorized. Existing public-event chooser conditions remain available, but no automatic wake is added or enabled.",
+          "note": "Original kept method retained; source adaptation from J4vlxYiPbfQ is linked by lesson IDs and parent run, current pursuit row owners and existing workflow references.",
+          "source_run": "1795331086-97038982608000"
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-who-can-say-yes",
+              "kind": "always",
+              "to": "build-the-search"
+            },
+            {
+              "from": "build-the-search",
+              "kind": "always",
+              "to": "cut-to-the-export-limit"
+            },
+            {
+              "from": "cut-to-the-export-limit",
+              "kind": "always",
+              "to": "export-each-piece"
+            },
+            {
+              "from": "export-each-piece",
+              "kind": "always",
+              "to": "find-and-check-the-emails"
+            },
+            {
+              "from": "find-and-check-the-emails",
+              "kind": "always",
+              "to": "load-the-sending-setup"
+            },
+            {
+              "from": "load-the-sending-setup",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=b83zwuCRQYw, https://www.youtube.com/watch?v=wwKBlt4ZL1Y"
+                  ],
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Read the current offer and price_rules first. Define one service, one outcome and one niche for this run. For a booked-jobs acquisition offer, the video recommends high-ticket service businesses, for example roofers, custom builders, remodelers and deck builders, with an owner who decides and capacity to take more work. Keep ability to afford both management and ad spend as a qualification question unless public evidence establishes it; an expensive service category alone does not establish a particular company's budget. Marketing dissatisfaction, doing it themselves or no marketing are hypotheses until their own words or pages show them. Name each fit rule, its evidence requirement, and each unknown separately; current pricing decisions override the creator's tiers. Source: J4vlxYiPbfQ 1:33-3:02 and 9:02-9:49. This run keeps research, drafts and evidence as rows in the pursuit database, linked to the source run. Use an explicit channel and public business contact-route URL for each prospect; never guess private contact details. Research batch size is independent of the daily sending ceiling. No cold email is sent while the sender has no chosen physical postal address. A published business contact route is not consent to SMS; A2P registration is not consent. LinkedIn/Instagram messages and contact forms may be drafted and queued, using the connected owner account only at a later authorized dispatch; do not submit a form or send a message during a draft-only run. Queued means a held row, not a platform-scheduled send.",
+                  "done_when": "One sentence names the buyer role and the place, and every role in it can say yes or no without asking anyone.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'owners and directors of marketing at small agencies in one country'. Bad: 'anyone in marketing'.",
+                  "handoff": "work",
+                  "if_missing": "Ask the person who they have sold to before and which of those could sign alone. Write that.",
+                  "part_of": [
+                    "workflow:build-a-targeted-lead-list-for-cold-outreach"
+                  ],
+                  "step_id": "name-who-can-say-yes",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the people who can say yes alone",
+                  "when": "Before any list is searched or bought.",
+                  "why": "Long persona work before the first message makes the list narrow before data can speak; a rough target and real replies teach faster."
+                },
+                "input": {
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Read the current offer and price_rules first. Define one service, one outcome and one niche for this run. For a booked-jobs acquisition offer, the video recommends high-ticket service businesses, for example roofers, custom builders, remodelers and deck builders, with an owner who decides and capacity to take more work. Keep ability to afford both management and ad spend as a qualification question unless public evidence establishes it; an expensive service category alone does not establish a particular company's budget. Marketing dissatisfaction, doing it themselves or no marketing are hypotheses until their own words or pages show them. Name each fit rule, its evidence requirement, and each unknown separately; current pricing decisions override the creator's tiers. Source: J4vlxYiPbfQ 1:33-3:02 and 9:02-9:49. This run keeps research, drafts and evidence as rows in the pursuit database, linked to the source run. Use an explicit channel and public business contact-route URL for each prospect; never guess private contact details. Research batch size is independent of the daily sending ceiling. No cold email is sent while the sender has no chosen physical postal address. A published business contact route is not consent to SMS; A2P registration is not consent. LinkedIn/Instagram messages and contact forms may be drafted and queued, using the connected owner account only at a later authorized dispatch; do not submit a form or send a message during a draft-only run. Queued means a held row, not a platform-scheduled send.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-who-can-say-yes",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=b83zwuCRQYw, https://www.youtube.com/watch?v=wwKBlt4ZL1Y"
+                  ],
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Use public business sites and listings, or an authorized professional-network search, to find this run's chosen niche and geography. Record the source URL and literal evidence for every business. For every prospect keep a why-now signal: the dated public change and quote when available, or a clearly labelled current operational reason observed on the site with its check time; do not turn a page check date into an event date. No marketing or poor results cannot be inferred from not seeing ads. A business with no supported fit or no contact route stays unqualified, and does not count toward the target of fit businesses. Recent professional-network posting is a contactability signal, not proof of demand.",
+                  "done_when": "A saved search exists whose title entries all match the written role, and it is limited to recent posters.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 11 title variants, one country, one function, posted recently. Bad: one keyword typed in.",
+                  "handoff": "work",
+                  "if_missing": "If the tool shows too few people, widen the places or the function, never the seniority.",
+                  "part_of": [
+                    "workflow:build-a-targeted-lead-list-for-cold-outreach"
+                  ],
+                  "step_id": "build-the-search",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build the search and keep only people who recently posted",
+                  "when": "After the buyer role is written.",
+                  "why": "Many title variants and the recent-poster limit raise the share of results that can decide and will answer."
+                },
+                "input": {
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Use public business sites and listings, or an authorized professional-network search, to find this run's chosen niche and geography. Record the source URL and literal evidence for every business. For every prospect keep a why-now signal: the dated public change and quote when available, or a clearly labelled current operational reason observed on the site with its check time; do not turn a page check date into an event date. No marketing or poor results cannot be inferred from not seeing ads. A business with no supported fit or no contact route stays unqualified, and does not count toward the target of fit businesses. Recent professional-network posting is a contactability signal, not proof of demand.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-the-search",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=b83zwuCRQYw, https://www.youtube.com/watch?v=wwKBlt4ZL1Y"
+                  ],
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Read the current source/tool's actual export and platform limits, then split the research into compliant pieces. A number quoted by the video or an old workflow is not the platform's present limit. Deduplicate by canonical business domain, business identity and public route before counting the research batch; a 50-business research batch does not authorize 50 sends.",
+                  "done_when": "Every saved piece shows 2,500 results or fewer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'self-employed' (1,000) plus '11 to 50' (1,500) as one piece of 2,500. Bad: one search of 40,000.",
+                  "handoff": "work",
+                  "if_missing": "If one band alone is over 2,500, add the place or the title as a second cut.",
+                  "part_of": [
+                    "workflow:build-a-targeted-lead-list-for-cold-outreach"
+                  ],
+                  "step_id": "cut-to-the-export-limit",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Cut the search into pieces the export can take",
+                  "when": "When the search shows more than 2,500 results.",
+                  "why": "The scrape limit is fixed by the tool; the pieces do not need to be perfect because the aim is a wide net."
+                },
+                "input": {
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Read the current source/tool's actual export and platform limits, then split the research into compliant pieces. A number quoted by the video or an old workflow is not the platform's present limit. Deduplicate by canonical business domain, business identity and public route before counting the research batch; a 50-business research batch does not authorize 50 sends.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "cut-to-the-export-limit",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=b83zwuCRQYw, https://www.youtube.com/watch?v=wwKBlt4ZL1Y"
+                  ],
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Collect the research directly into existing pursuit rows, preserving each business identity, own-site URL, niche, public contact-route URL, channel, fit evidence, why-now evidence, observed time, unresolved qualification questions and source run. Keep no independent durable file list. Use the source's authorized read tool, without another person's login or bypassing access controls.",
+                  "done_when": "One result file exists per piece, named for its search, with a count of rows.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'decision makers, 11 to 50, agencies, one country, posted recently: 2,380 rows'.",
+                  "handoff": "work",
+                  "if_missing": "If the export fails to sign in, reconnect the session and run it again before changing anything else.",
+                  "part_of": [
+                    "workflow:build-a-targeted-lead-list-for-cold-outreach"
+                  ],
+                  "step_id": "export-each-piece",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Export each piece to a named file",
+                  "when": "After the pieces are cut.",
+                  "why": "Named files let the person see which search produced which reply later."
+                },
+                "input": {
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Collect the research directly into existing pursuit rows, preserving each business identity, own-site URL, niche, public contact-route URL, channel, fit evidence, why-now evidence, observed time, unresolved qualification questions and source run. Keep no independent durable file list. Use the source's authorized read tool, without another person's login or bypassing access controls.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "export-each-piece",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=b83zwuCRQYw, https://www.youtube.com/watch?v=wwKBlt4ZL1Y"
+                  ],
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "For an email channel only, use an address the business publishes or an authorized finder actually returns, and verify it before any later sending; never guess an address. For a contact form, verify the business's own form URL and its permitted purpose; for a social DM verify the business's own linked profile. Keep unavailable routes as unavailable. Email verification is not a prerequisite to researching or drafting another channel. Store drafts and contact routes as rows without printing contact digits in reports. This run keeps research, drafts and evidence as rows in the pursuit database, linked to the source run. Use an explicit channel and public business contact-route URL for each prospect; never guess private contact details. Research batch size is independent of the daily sending ceiling. No cold email is sent while the sender has no chosen physical postal address. A published business contact route is not consent to SMS; A2P registration is not consent. LinkedIn/Instagram messages and contact forms may be drafted and queued, using the connected owner account only at a later authorized dispatch; do not submit a form or send a message during a draft-only run. Queued means a held row, not a platform-scheduled send.",
+                  "done_when": "A list exists in which every row has a checked address, and the number kept against the number fed in is written down.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'fed 2,380, kept 710 checked'. Bad: 'sent to all 2,380'.",
+                  "handoff": "work",
+                  "if_missing": "If the kept share is under about a third, check the search before buying more checks.",
+                  "part_of": [
+                    "workflow:build-a-targeted-lead-list-for-cold-outreach"
+                  ],
+                  "step_id": "find-and-check-the-emails",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find an address for each person and keep only checked ones",
+                  "when": "After the files exist.",
+                  "why": "Sending to unchecked addresses harms the sending account; the loss rate must be known to size the next search."
+                },
+                "input": {
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "For an email channel only, use an address the business publishes or an authorized finder actually returns, and verify it before any later sending; never guess an address. For a contact form, verify the business's own form URL and its permitted purpose; for a social DM verify the business's own linked profile. Keep unavailable routes as unavailable. Email verification is not a prerequisite to researching or drafting another channel. Store drafts and contact routes as rows without printing contact digits in reports. This run keeps research, drafts and evidence as rows in the pursuit database, linked to the source run. Use an explicit channel and public business contact-route URL for each prospect; never guess private contact details. Research batch size is independent of the daily sending ceiling. No cold email is sent while the sender has no chosen physical postal address. A published business contact route is not consent to SMS; A2P registration is not consent. LinkedIn/Instagram messages and contact forms may be drafted and queued, using the connected owner account only at a later authorized dispatch; do not submit a form or send a message during a draft-only run. Queued means a held row, not a platform-scheduled send.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-and-check-the-emails",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=b83zwuCRQYw, https://www.youtube.com/watch?v=wwKBlt4ZL1Y"
+                  ],
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Keep every first-touch draft as a row with its channel, exact destination route, source evidence, owner voice-judge verdict and status. Do not load a live sending campaign in a draft-only run. Record the first proposed send exactly, including channel, business, text and remaining dispatch conditions; sent count remains zero until the channel tool confirms a real send. Before any later email send require the sender's chosen valid physical postal address, commercial identification and an effective opt-out, in addition to the checked recipient. Current account limits, suppression and rights govern any later dispatch. This run keeps research, drafts and evidence as rows in the pursuit database, linked to the source run. Use an explicit channel and public business contact-route URL for each prospect; never guess private contact details. Research batch size is independent of the daily sending ceiling. No cold email is sent while the sender has no chosen physical postal address. A published business contact route is not consent to SMS; A2P registration is not consent. LinkedIn/Instagram messages and contact forms may be drafted and queued, using the connected owner account only at a later authorized dispatch; do not submit a form or send a message during a draft-only run. Queued means a held row, not a platform-scheduled send.",
+                  "done_when": "The list is loaded, a daily ceiling is set in writing, and a first send has gone out.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'ceiling 500 a day; first 200 sent; replies go to the assistant'.",
+                  "handoff": "work",
+                  "if_missing": "If no message exists yet, stop here: a list without a message is not a campaign.",
+                  "part_of": [
+                    "workflow:build-a-targeted-lead-list-for-cold-outreach"
+                  ],
+                  "step_id": "load-the-sending-setup",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Load the list into a sending setup and set a daily ceiling",
+                  "when": "After the list is checked and a message exists.",
+                  "why": "A set daily ceiling protects deliverability; the assistant keeps the owner's time out of the loop."
+                },
+                "input": {
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Keep every first-touch draft as a row with its channel, exact destination route, source evidence, owner voice-judge verdict and status. Do not load a live sending campaign in a draft-only run. Record the first proposed send exactly, including channel, business, text and remaining dispatch conditions; sent count remains zero until the channel tool confirms a real send. Before any later email send require the sender's chosen valid physical postal address, commercial identification and an effective opt-out, in addition to the checked recipient. Current account limits, suppression and rights govern any later dispatch. This run keeps research, drafts and evidence as rows in the pursuit database, linked to the source run. Use an explicit channel and public business contact-route URL for each prospect; never guess private contact details. Research batch size is independent of the daily sending ceiling. No cold email is sent while the sender has no chosen physical postal address. A published business contact route is not consent to SMS; A2P registration is not consent. LinkedIn/Instagram messages and contact forms may be drafted and queued, using the connected owner account only at a later authorized dispatch; do not submit a form or send a message during a draft-only run. Queued means a held row, not a platform-scheduled send.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "load-the-sending-setup",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=bao3ogOcpiw, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=b83zwuCRQYw, https://www.youtube.com/watch?v=wwKBlt4ZL1Y"
+                  ],
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Read back the row counts by qualified business, channel, draft, voice verdict and blocked status. Record counts for every stage, duplicates excluded and zero sends unless tool-confirmed. Keep unknown budget, decision maker, team capacity and marketing dissatisfaction as open qualification questions. Report the exact first message and its route, and the bottleneck the measured rows actually show, without claiming replies, appointments, ROI or revenue that have not happened.",
+                  "done_when": "One record holds the counts for every step and names the weakest one.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'search 2,380; checked 710; sent 710; replies 31; weakest: checked share'.",
+                  "handoff": "work",
+                  "if_missing": "If counts are missing for a step, re-read that step's output before writing.",
+                  "part_of": [
+                    "workflow:build-a-targeted-lead-list-for-cold-outreach"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the list, its yield and what matters most next",
+                  "when": "At the end of a run, and again after replies arrive.",
+                  "why": "Without counts the person cannot tell whether the list or the message is failing."
+                },
+                "input": {
+                  "checks": [
+                    "Every claimed fact names source evidence; unknown qualification answers remain open",
+                    "Draft-only run sends nothing; channel and exact destination route are kept as rows",
+                    "Final proposed copy names its persisted owner voice-judge verdict or remains held"
+                  ],
+                  "do": "Read back the row counts by qualified business, channel, draft, voice verdict and blocked status. Record counts for every stage, duplicates excluded and zero sends unless tool-confirmed. Keep unknown budget, decision maker, team capacity and marketing dissatisfaction as open qualification questions. Report the exact first message and its route, and the bottleneck the measured rows actually show, without claiming replies, appointments, ROI or revenue that have not happened.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "lead-generation",
+                        "sales-outreach",
+                        "plan-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to build a targeted lead list for cold outreach",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-build-a-targeted-lead-list-for-cold-outreach",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:build-a-targeted-lead-list-for-cold-outreach",
+                  "condition": "a part asks to build a targeted lead list for cold outreach"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-who-can-say-yes"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

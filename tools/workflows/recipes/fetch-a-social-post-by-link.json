@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:fetch-a-social-post-by-link: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:12.309Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:fetch-a-social-post-by-link",
+        "label": "Fetch a social post by link",
+        "job": "Detects the platform from a link, tries a ladder of routes in order of cost, normalizes the post into one shape and keeps a day's copy. For anyone who needs a post's content from its address.",
+        "produces": "One normalized post with every field filled or null, or every route's failure listed, only requested extras, a day's kept copy and a short record of routes and cost.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "detect-the-platform",
+              "kind": "always",
+              "to": "pick-the-route-in-order"
+            },
+            {
+              "from": "pick-the-route-in-order",
+              "kind": "always",
+              "to": "try-each-route-and-note-failures"
+            },
+            {
+              "from": "try-each-route-and-note-failures",
+              "kind": "always",
+              "to": "normalize-the-post"
+            },
+            {
+              "from": "normalize-the-post",
+              "kind": "always",
+              "to": "add-the-extras-the-person-asked-for"
+            },
+            {
+              "from": "add-the-extras-the-person-asked-for",
+              "kind": "always",
+              "to": "keep-a-short-lived-copy"
+            },
+            {
+              "from": "keep-a-short-lived-copy",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='social-fetch' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Read the link's pattern to find where it comes from (the status or post path of a short-post site, a professional-network post or profile, a photo or reel, a short video, a decentralised post, a forum thread, a news-aggregator item, a threads post). A video link from a video site goes to the video watching job instead. If the link matches no pattern, ask the person what it is.",
+                  "done_when": "The platform and the post identifier are named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'forum thread id 123'. Fails: guessing a platform from the domain's name alone.",
+                  "if_missing": "If the pattern is unknown, ask.",
+                  "part_of": [
+                    "workflow:fetch-a-social-post-by-link"
+                  ],
+                  "step_id": "detect-the-platform",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Detect the platform from the link",
+                  "when": "Someone or something needs the content of a post by link.",
+                  "why": "Each platform has its own free and paid routes."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the link's pattern to find where it comes from (the status or post path of a short-post site, a professional-network post or profile, a photo or reel, a short video, a decentralised post, a forum thread, a news-aggregator item, a threads post). A video link from a video site goes to the video watching job instead. If the link matches no pattern, ask the person what it is.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "detect-the-platform",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='social-fetch' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Try routes in order and cheapest first: the platform's own public interface or embed endpoint, then a headless read of the public page, then an archived copy for older or deleted posts, then a paid data service (only if its key is set and the person has said depth is worth the cost, and confirm before spending), then a signed-in browser only with the person's explicit permission and a demonstrated gap in the earlier routes. Open platforms with public interfaces (Bluesky, Mastodon, news aggregator, Reddit) are free and reliable; closed ones (short-post, professional, photo, short video) usually give only a preview for free and need paid or scraped routes for threads and replies.",
+                  "done_when": "The ladder for this platform is listed in order with its cost.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'public endpoint, then headless read, then paid with permission'. Fails: paid first.",
+                  "if_missing": "If no route is possible, say which keys or permission would unlock one.",
+                  "part_of": [
+                    "workflow:fetch-a-social-post-by-link"
+                  ],
+                  "step_id": "pick-the-route-in-order",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the ladder of routes for it",
+                  "when": "The platform is known.",
+                  "why": "Free first protects money; a signed-in browser risks the person's session."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Try routes in order and cheapest first: the platform's own public interface or embed endpoint, then a headless read of the public page, then an archived copy for older or deleted posts, then a paid data service (only if its key is set and the person has said depth is worth the cost, and confirm before spending), then a signed-in browser only with the person's explicit permission and a demonstrated gap in the earlier routes. Open platforms with public interfaces (Bluesky, Mastodon, news aggregator, Reddit) are free and reliable; closed ones (short-post, professional, photo, short video) usually give only a preview for free and need paid or scraped routes for threads and replies.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-the-route-in-order",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='social-fetch' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Run the first route. On success parse and move on. On a failure (not found, payment needed, a login wall, empty body) note why and try the next. Space out calls in loops since limits are per platform and signed-in browsing can burn the session. Private or deleted posts cannot be rescued by any route: try the archive for deleted ones and stop. After the ladder is used up return a clear failure with each route, its reason and what would unlock it, never a hard fail on the first miss.",
+                  "done_when": "Either one route returned a post or every route's failure is listed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'route 1 failed 402, route 2 got text'. Fails: 'could not fetch'.",
+                  "if_missing": "If a route is blocked by an anti-bot wall, move on; do not retry the same call unchanged.",
+                  "part_of": [
+                    "workflow:fetch-a-social-post-by-link"
+                  ],
+                  "step_id": "try-each-route-and-note-failures",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Try each route and note what failed",
+                  "when": "The ladder is chosen.",
+                  "why": "A ladder makes failure of one step rarely fatal."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run the first route. On success parse and move on. On a failure (not found, payment needed, a login wall, empty body) note why and try the next. Space out calls in loops since limits are per platform and signed-in browsing can burn the session. Private or deleted posts cannot be rescued by any route: try the archive for deleted ones and stop. After the ladder is used up return a clear failure with each route, its reason and what would unlock it, never a hard fail on the first miss.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "try-each-route-and-note-failures",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='social-fetch' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Return the same structure from every platform: platform, link, fetched time, which route supplied it, author handle, name and verified state, posted time, text, media links, engagement counts (likes, reposts, replies, bookmarks, views), whether it is a thread, the thread and the replies. A field the platform lacks is null, not zero, since missing is not the same as none. When the only route was a picture, extract the text before returning it; downstream readers need fields, not an image.",
+                  "done_when": "Every field is filled or null and the text is present.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: bookmarks null on a platform without them. Fails: zero where unknown.",
+                  "if_missing": "If the text cannot be extracted, say the post is image-only and give its link.",
+                  "part_of": [
+                    "workflow:fetch-a-social-post-by-link"
+                  ],
+                  "step_id": "normalize-the-post",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Normalize into one shape",
+                  "when": "A route returned data.",
+                  "why": "One shape lets other work use any post the same way."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Return the same structure from every platform: platform, link, fetched time, which route supplied it, author handle, name and verified state, posted time, text, media links, engagement counts (likes, reposts, replies, bookmarks, views), whether it is a thread, the thread and the replies. A field the platform lacks is null, not zero, since missing is not the same as none. When the only route was a picture, extract the text before returning it; downstream readers need fields, not an image.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "normalize-the-post",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='social-fetch' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Fetch top-level replies when asked (one hop, extra quota), the whole thread when the post is part of a same-author thread, the raw response when debugging, and download media only on request into a folder named for the platform and post identifier (silent downloads fill the disk). The default is the post alone with media as links.",
+                  "done_when": "Only the extras asked for are added.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: replies added on request. Fails: media downloaded silently.",
+                  "if_missing": "If an extra needs a paid route, confirm before spending.",
+                  "part_of": [
+                    "workflow:fetch-a-social-post-by-link"
+                  ],
+                  "step_id": "add-the-extras-the-person-asked-for",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add replies, thread or media only when asked",
+                  "when": "The post is fetched and extras were asked for.",
+                  "why": "Extras cost quota, time and disk."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Fetch top-level replies when asked (one hop, extra quota), the whole thread when the post is part of a same-author thread, the raw response when debugging, and download media only on request into a folder named for the platform and post identifier (silent downloads fill the disk). The default is the post alone with media as links.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-the-extras-the-person-asked-for",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='social-fetch' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Where the person keeps fetched posts, keep each successful fetch for 24 hours under platform and post identifier so repeated references cost no quota. Skip the copy on request and for replies or threads, which age fast.",
+                  "done_when": "A repeat of the same link within a day is served from the kept copy.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: second fetch costs nothing. Fails: copy kept with replies for days.",
+                  "if_missing": "If there is no place for it, skip.",
+                  "part_of": [
+                    "workflow:fetch-a-social-post-by-link"
+                  ],
+                  "step_id": "keep-a-short-lived-copy",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep a day's copy",
+                  "when": "A fetch succeeded.",
+                  "why": "Repeated fetches burn paid quota."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Where the person keeps fetched posts, keep each successful fetch for 24 hours under platform and post identifier so repeated references cost no quota. Skip the copy on request and for replies or threads, which age fast.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-a-short-lived-copy",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where \"note.name\"='social-fetch' (all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Record which routes worked per platform, which failed and why, what was spent, and what matters most to do next (for example a key worth setting because a platform keeps failing on free routes).",
+                  "done_when": "A short record of routes, failures, cost and the most important next thing.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'closed platform needed paid every time; set the key'. Fails: only the post.",
+                  "if_missing": "If everything worked free, say so.",
+                  "part_of": [
+                    "workflow:fetch-a-social-post-by-link"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found",
+                  "when": "The fetch is done.",
+                  "why": "Repeated free failures are the sign that a paid route is justified."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record which routes worked per platform, which failed and why, what was spent, and what matters most to do next (for example a key worth setting because a platform keeps failing on free routes).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "link-shared",
+                        "post-to-read"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to fetch a social post by link",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-fetch-a-social-post-by-link",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:fetch-a-social-post-by-link",
+                  "condition": "a part asks to fetch a social post by link"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "detect-the-platform"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

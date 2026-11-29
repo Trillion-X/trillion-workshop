@@ -1,0 +1,940 @@
+{
+  "about": "workflow:get-past-a-black-screen-or-a-stuck-loading-screen: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:33.078Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:get-past-a-black-screen-or-a-stuck-loading-screen",
+        "label": "Get past a black screen or a stuck loading screen",
+        "job": "Clears saved settings that go wrong, updates runtime parts and graphics drivers, and tests again when a program shows a black screen or never finishes loading. For anyone who sees nothing or an endless loading screen.",
+        "produces": "The saved settings files removed, the runtime and driver updates, the graphics preference, and whether the screen now loads.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='JohnCreates', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vzhrV8tFSuI https://www.youtube.com/watch?v=QaKjyGtcD0o https://www.youtube.com/watch?v=FQ4XfKsWXHE https://www.youtube.com/watch?v=7spX1MAnqa8 https://www.youtube.com/watch?v=N6zYnMdauBw\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "delete-the-saved-settings-files",
+              "kind": "always",
+              "to": "install-the-runtime-parts-and-drivers"
+            },
+            {
+              "from": "install-the-runtime-parts-and-drivers",
+              "kind": "always",
+              "to": "set-high-performance-graphics-for-the-program"
+            },
+            {
+              "from": "set-high-performance-graphics-for-the-program",
+              "kind": "always",
+              "to": "verify-files-and-run-with-compatibility-settings"
+            },
+            {
+              "from": "verify-files-and-run-with-compatibility-settings",
+              "kind": "always",
+              "to": "restart-and-test-then-try-the-other-fix"
+            },
+            {
+              "from": "restart-and-test-then-try-the-other-fix",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vzhrV8tFSuI https://www.youtube.com/watch?v=QaKjyGtcD0o https://www.youtube.com/watch?v=FQ4XfKsWXHE https://www.youtube.com/watch?v=7spX1MAnqa8 https://www.youtube.com/watch?v=N6zYnMdauBw"
+                  ],
+                  "checks": [],
+                  "do": "Open the program's saved-settings folder in your user data and delete the small settings files for the program. It will create new ones on the next start. Copy them elsewhere first.",
+                  "done_when": "The files were copied elsewhere and deleted, and you can name them.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'copied two config files to my desktop and deleted them'. Fails: 'deleted the whole folder'.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot find the folder, search for the program's name in the user data folder.",
+                  "part_of": [
+                    "workflow:get-past-a-black-screen-or-a-stuck-loading-screen"
+                  ],
+                  "step_id": "delete-the-saved-settings-files",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Delete the saved settings files",
+                  "when": "A program or game shows a black screen, or stays on a loading screen without ending.",
+                  "why": "Damaged settings are the usual cause of a stuck load. This is the method of the creator JohnCreates, taught in 54 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Open the program's saved-settings folder in your user data and delete the small settings files for the program. It will create new ones on the next start. Copy them elsewhere first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "delete-the-saved-settings-files",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vzhrV8tFSuI https://www.youtube.com/watch?v=QaKjyGtcD0o https://www.youtube.com/watch?v=FQ4XfKsWXHE https://www.youtube.com/watch?v=7spX1MAnqa8 https://www.youtube.com/watch?v=N6zYnMdauBw"
+                  ],
+                  "checks": [],
+                  "do": "Install the newest versions of the runtime packages the program asks for, and the graphics driver from the maker of your card. Use the maker's tool to find old drivers. Restart.",
+                  "done_when": "The runtime packages and the driver are installed, and you restarted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'runtime pack and driver 551.86 installed; restarted'. Fails: 'did not restart'.",
+                  "handoff": "work",
+                  "if_missing": "If the install fails, note the error.",
+                  "part_of": [
+                    "workflow:get-past-a-black-screen-or-a-stuck-loading-screen"
+                  ],
+                  "step_id": "install-the-runtime-parts-and-drivers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Install the runtime parts and drivers",
+                  "when": "A program or game shows a black screen, or stays on a loading screen without ending.",
+                  "why": "A missing part gives a black screen."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Install the newest versions of the runtime packages the program asks for, and the graphics driver from the maker of your card. Use the maker's tool to find old drivers. Restart.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "install-the-runtime-parts-and-drivers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vzhrV8tFSuI https://www.youtube.com/watch?v=QaKjyGtcD0o https://www.youtube.com/watch?v=FQ4XfKsWXHE https://www.youtube.com/watch?v=7spX1MAnqa8 https://www.youtube.com/watch?v=N6zYnMdauBw"
+                  ],
+                  "checks": [],
+                  "do": "Add the program to the graphics settings list and choose high performance. If the list will not show it, browse to the program's main file.",
+                  "done_when": "The program shows high performance.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'high performance'. Fails: 'default'.",
+                  "handoff": "work",
+                  "if_missing": "If this has no effect, go to the next step.",
+                  "part_of": [
+                    "workflow:get-past-a-black-screen-or-a-stuck-loading-screen"
+                  ],
+                  "step_id": "set-high-performance-graphics-for-the-program",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set high performance graphics for the program",
+                  "when": "A program or game shows a black screen, or stays on a loading screen without ending.",
+                  "why": "Running on the wrong chip gives a black screen."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add the program to the graphics settings list and choose high performance. If the list will not show it, browse to the program's main file.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-high-performance-graphics-for-the-program",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vzhrV8tFSuI https://www.youtube.com/watch?v=QaKjyGtcD0o https://www.youtube.com/watch?v=FQ4XfKsWXHE https://www.youtube.com/watch?v=7spX1MAnqa8 https://www.youtube.com/watch?v=N6zYnMdauBw"
+                  ],
+                  "checks": [],
+                  "do": "Verify the program's files in its launcher if it has one, turn on compatibility mode, turn off full-screen optimizations and run as administrator.",
+                  "done_when": "File check passes and the three settings are on.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'verified; compatibility on'. Fails: 'unchecked'.",
+                  "handoff": "work",
+                  "if_missing": "If verification repairs files, run the program again.",
+                  "part_of": [
+                    "workflow:get-past-a-black-screen-or-a-stuck-loading-screen"
+                  ],
+                  "step_id": "verify-files-and-run-with-compatibility-settings",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Verify files and run with compatibility settings",
+                  "when": "A program or game shows a black screen, or stays on a loading screen without ending.",
+                  "why": "Missing files give an endless load."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Verify the program's files in its launcher if it has one, turn on compatibility mode, turn off full-screen optimizations and run as administrator.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "verify-files-and-run-with-compatibility-settings",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vzhrV8tFSuI https://www.youtube.com/watch?v=QaKjyGtcD0o https://www.youtube.com/watch?v=FQ4XfKsWXHE https://www.youtube.com/watch?v=7spX1MAnqa8 https://www.youtube.com/watch?v=N6zYnMdauBw"
+                  ],
+                  "checks": [],
+                  "do": "Restart the computer and start the program. If it still fails, read the maker's article on rendering settings and change one setting.",
+                  "done_when": "You started it after a restart and wrote the result.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'loads in 20 seconds'. Fails: 'maybe works'.",
+                  "handoff": "work",
+                  "if_missing": "If it still fails, record the exact error.",
+                  "part_of": [
+                    "workflow:get-past-a-black-screen-or-a-stuck-loading-screen"
+                  ],
+                  "step_id": "restart-and-test-then-try-the-other-fix",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Restart and test, then try one more fix",
+                  "when": "A program or game shows a black screen, or stays on a loading screen without ending.",
+                  "why": "A test after a clean restart is the real test."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Restart the computer and start the program. If it still fails, read the maker's article on rendering settings and change one setting.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "restart-and-test-then-try-the-other-fix",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='JohnCreates', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vzhrV8tFSuI https://www.youtube.com/watch?v=QaKjyGtcD0o https://www.youtube.com/watch?v=FQ4XfKsWXHE https://www.youtube.com/watch?v=7spX1MAnqa8 https://www.youtube.com/watch?v=N6zYnMdauBw"
+                  ],
+                  "checks": [],
+                  "do": "Write down which step ended the black or stuck screen.",
+                  "done_when": "A record exists with the step that worked or the final error.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'deleting the config file fixed it'. Fails: 'fine now'.",
+                  "handoff": "work",
+                  "if_missing": "If it did not work, record the screen and the steps.",
+                  "part_of": [
+                    "workflow:get-past-a-black-screen-or-a-stuck-loading-screen"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "A program or game shows a black screen, or stays on a loading screen without ending.",
+                  "why": "A record shows what to do first next time."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down which step ended the black or stuck screen.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "bug-report",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to get past a black screen or a stuck loading screen",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-get-past-a-black-screen-or-a-stuck-loading-screen",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:get-past-a-black-screen-or-a-stuck-loading-screen",
+                  "condition": "a part asks to get past a black screen or a stuck loading screen"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "delete-the-saved-settings-files"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

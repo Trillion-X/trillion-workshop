@@ -1,5 +1,5 @@
 {
-  "drafted_from": "tools/workflows/recipes/workflows.json (the workflow:reverse-engineer-how-something-grows row: input_schema and step setup with its submit shape); prices are example numbers, the real run reads them with tool:read-a-treg-endpoint-and-its-price",
+  "drafted_from": "its workflow_recipes row (the workflow:reverse-engineer-how-something-grows row: input_schema and step setup with its submit shape); prices are example numbers, the real run reads them with tool:read-a-treg-endpoint-and-its-price",
   "start_here": "Say to your AI: \"Run workflow:reverse-engineer-how-something-grows on https://example.com in quick mode with a 3 dollar budget; I want to grow my bakery's online pre-orders from 20 to 100 a month.\"",
   "lists": [],
   "no_lists_because": "The workflow keeps its findings in its own run answers and the person's treg balance, and names no list in its words, input or steps.",
@@ -51,7 +51,7 @@
       },
       "workflow": "workflow:reverse-engineer-how-something-grows",
       "step": "setup",
-      "given": "Read from the setup step of the row (tools/workflows/recipes/workflows.json). Synthetic values: the person says their domain is mybakery.example, stage early revenue, channels instagram; Search Console connected; tool:read-my-treg-balance answers 12.40 for team 1234; one priced endpoint (treg.web.map, 0.01 dollars per call, example price); the person answers continue.",
+      "given": "Read from the setup step of the row (its workflow_recipes row). Synthetic values: the person says their domain is mybakery.example, stage early revenue, channels instagram; Search Console connected; tool:read-my-treg-balance answers 12.40 for team 1234; one priced endpoint (treg.web.map, 0.01 dollars per call, example price); the person answers continue.",
       "hands_back": "{\"target\":\"https://example.com\",\"domain\":\"example.com\",\"mode\":\"quick\",\"budget_usd\":3,\"team_id\":1234,\"balance_start_usd\":12.4,\"plan\":[{\"step\":\"site\",\"endpoint\":\"treg.web.map\",\"price_usd\":0.01,\"unit\":\"call\"}],\"estimated_total_usd\":0.01,\"within_budget\":true,\"person_said\":\"continue\",\"window_months\":24,\"industry_packs\":[\"food-and-beverage\"],\"yours\":{\"domain\":\"mybakery.example\",\"stage\":\"early revenue\",\"channels\":[\"instagram\"],\"connected\":[\"Search Console\"]}}"
     }
   ]

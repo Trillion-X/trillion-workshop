@@ -1,0 +1,346 @@
+{
+  "about": "workflow:sell-what-the-pursuit-makes: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:21.600Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:sell-what-the-pursuit-makes",
+        "label": "Sell what your pursuit already makes",
+        "job": "Find what a pursuit already produces along the way (footage, notes, a method, a tool, a product, a book), pick what people would pay for without bending the pursuit toward whatever sells, offer it, and test several prices so as many people as possible can get in while the money funds the pursuit.",
+        "produces": "One offer of something the pursuit already makes, tested at two or more prices.",
+        "source": {
+          "from": "a method a person repeated across their work",
+          "note": "Nothing here names a subject, field or person: a bakery, a clinic, a coaching method and a book run the same steps. Every tool it names is in the Workshop."
+        },
+        "input_schema": {
+          "properties": {
+            "pursuit_id": {
+              "description": "The pursuit whose byproducts to sell (pursuit:...); the biggest one when left out",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find",
+              "kind": "always",
+              "to": "pick"
+            },
+            {
+              "from": "pick",
+              "kind": "always",
+              "to": "prices"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Read the pursuit and the person's files, recordings, posts and tools that came out of it. List every byproduct that exists or is about to, with where it is.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "find",
+                  "submit": {
+                    "properties": {
+                      "byproducts": {
+                        "items": {
+                          "properties": {
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "where": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "where"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "byproducts"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find what the pursuit already makes"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the pursuit and the person's files, recordings, posts and tools that came out of it. List every byproduct that exists or is about to, with where it is.",
+                  "submit": {
+                    "properties": {
+                      "byproducts": {
+                        "items": {
+                          "properties": {
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "where": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "where"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "byproducts"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "For each byproduct, say who would pay for it and the evidence (people asking for it, similar things selling), and whether selling it would pull the pursuit off course. Pick the first one to offer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "pick",
+                  "submit": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "keeps_pursuit_on_course": {
+                        "minLength": 10,
+                        "type": "string"
+                      },
+                      "picked": {
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "who_pays": {
+                        "minLength": 10,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "picked",
+                      "who_pays",
+                      "evidence",
+                      "keeps_pursuit_on_course"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick what people would pay for"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each byproduct, say who would pay for it and the evidence (people asking for it, similar things selling), and whether selling it would pull the pursuit off course. Pick the first one to offer.",
+                  "submit": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "keeps_pursuit_on_course": {
+                        "minLength": 10,
+                        "type": "string"
+                      },
+                      "picked": {
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "who_pays": {
+                        "minLength": 10,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "picked",
+                      "who_pays",
+                      "evidence",
+                      "keeps_pursuit_on_course"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Choose two or more prices: one low enough that most people who want it can get in, others that would fund the pursuit faster. Start a price experiment on the offer: pick each person's price with tool:choose-what-a-visitor-sees so each person keeps seeing the same price, and read the winner from payments with tool:credit-outcomes-to-candidates and tool:read-experiment-results; the winner is read from payments. When the offer does not exist yet, draft it for the person to approve first; nothing is charged or published without their approval.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "prices",
+                  "submit": {
+                    "properties": {
+                      "experiment": {
+                        "description": "The experiment or the draft offer it waits on",
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "prices": {
+                        "items": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "minItems": 2,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "prices",
+                      "experiment"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test several prices"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose two or more prices: one low enough that most people who want it can get in, others that would fund the pursuit faster. Start a price experiment on the offer: pick each person's price with tool:choose-what-a-visitor-sees so each person keeps seeing the same price, and read the winner from payments with tool:credit-outcomes-to-candidates and tool:read-experiment-results; the winner is read from payments. When the offer does not exist yet, draft it for the person to approve first; nothing is charged or published without their approval.",
+                  "submit": {
+                    "properties": {
+                      "experiment": {
+                        "description": "The experiment or the draft offer it waits on",
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "prices": {
+                        "items": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "minItems": 2,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "prices",
+                      "experiment"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "prices",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "product-idea",
+                        "pursuit-start"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "someone wants to sell something a pursuit already produces such as footage, notes, a method or a tool",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-wants-to-sell-something-a-pursuit-already-produces-such-as-footage-notes-a-method-or-a-tool",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:sell-what-the-pursuit-makes",
+                  "condition": "someone wants to sell something a pursuit already produces such as footage, notes, a method or a tool"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

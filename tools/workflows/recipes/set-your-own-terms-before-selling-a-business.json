@@ -1,0 +1,1115 @@
+{
+  "about": "workflow:set-your-own-terms-before-selling-a-business: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:31.841Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:set-your-own-terms-before-selling-a-business",
+        "label": "Set your own terms before selling a business",
+        "job": "Prepare to sell a business with a business that does not depend on the owner, trailing figures and a written term document given before any offer.",
+        "produces": "A list of owner-only jobs, a trailing figure, a term document, buyers who received it and a table of offers.",
+        "source": {
+          "from": "Ryan Daniel Moran's method, from 9 videos\", \"https://www.youtube.com/watch?v=W-niISr0S80\", \"https://www.youtube.com/watch?v=qxBrHjb1tNE\", \"https://www.youtube.com/watch?v=VrZ_2MElVr8\", \"https://www.youtube.com/watch?v=ejzxTcX20Rw\", \"https://www.youtube.com/watch?v=UECMqAYHbU8\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "remove-founder-risk",
+              "kind": "always",
+              "to": "use-trailing-figures"
+            },
+            {
+              "from": "use-trailing-figures",
+              "kind": "always",
+              "to": "write-a-term-document"
+            },
+            {
+              "from": "write-a-term-document",
+              "kind": "always",
+              "to": "give-the-terms-first"
+            },
+            {
+              "from": "give-the-terms-first",
+              "kind": "always",
+              "to": "add-value-before-signing"
+            },
+            {
+              "from": "add-value-before-signing",
+              "kind": "always",
+              "to": "choose-the-buyer"
+            },
+            {
+              "from": "choose-the-buyer",
+              "kind": "always",
+              "to": "record-the-sale-plan"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 9 videos",
+                    "https://www.youtube.com/watch?v=W-niISr0S80",
+                    "https://www.youtube.com/watch?v=qxBrHjb1tNE",
+                    "https://www.youtube.com/watch?v=VrZ_2MElVr8",
+                    "https://www.youtube.com/watch?v=ejzxTcX20Rw",
+                    "https://www.youtube.com/watch?v=UECMqAYHbU8"
+                  ],
+                  "checks": [],
+                  "do": "List what only the seller does. A business that depends on the founder is worth much less, so move each job to someone else or a written process.",
+                  "done_when": "A list of jobs only the seller does, with a plan for each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'3 jobs left: supplier calls, ads, support.'",
+                  "handoff": "work",
+                  "if_missing": "If the list is long, start with the largest.",
+                  "part_of": [
+                    "workflow:set-your-own-terms-before-selling-a-business"
+                  ],
+                  "step_id": "remove-founder-risk",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the business runs without the seller",
+                  "when": "Before any talk with buyers.",
+                  "why": "Ryan Daniel Moran's method, from 9 videos: walk into a sale with the seller's own terms written down, a business that does not depend on the seller, and trailing figures that show growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List what only the seller does. A business that depends on the founder is worth much less, so move each job to someone else or a written process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "remove-founder-risk",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 9 videos",
+                    "https://www.youtube.com/watch?v=W-niISr0S80",
+                    "https://www.youtube.com/watch?v=qxBrHjb1tNE",
+                    "https://www.youtube.com/watch?v=VrZ_2MElVr8",
+                    "https://www.youtube.com/watch?v=ejzxTcX20Rw",
+                    "https://www.youtube.com/watch?v=UECMqAYHbU8"
+                  ],
+                  "checks": [],
+                  "do": "Compute profit over the trailing twelve months, not the last calendar year, to show growth.",
+                  "done_when": "A trailing figure beside the calendar-year figure.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'1.75 million trailing against 1.5.'",
+                  "handoff": "work",
+                  "if_missing": "If books are not current, close the latest month first.",
+                  "part_of": [
+                    "workflow:set-your-own-terms-before-selling-a-business"
+                  ],
+                  "step_id": "use-trailing-figures",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Use the last twelve months of profit",
+                  "when": "Before the price is set.",
+                  "why": "Ryan Daniel Moran's method, from 9 videos: walk into a sale with the seller's own terms written down, a business that does not depend on the seller, and trailing figures that show growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Compute profit over the trailing twelve months, not the last calendar year, to show growth.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "use-trailing-figures",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 9 videos",
+                    "https://www.youtube.com/watch?v=W-niISr0S80",
+                    "https://www.youtube.com/watch?v=qxBrHjb1tNE",
+                    "https://www.youtube.com/watch?v=VrZ_2MElVr8",
+                    "https://www.youtube.com/watch?v=ejzxTcX20Rw",
+                    "https://www.youtube.com/watch?v=UECMqAYHbU8"
+                  ],
+                  "checks": [],
+                  "do": "State the lowest all-cash price with a close date, the structure wanted (earnout, rollover equity) and the seller's role after close.",
+                  "done_when": "A one to two page document with the three parts.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'No less than 10 million cash, close by June, six months role.'",
+                  "if_missing": "If unsure, set the floor first.",
+                  "part_of": [
+                    "workflow:set-your-own-terms-before-selling-a-business"
+                  ],
+                  "step_id": "write-a-term-document",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write a one-to-two page term document",
+                  "when": "After the figures are known.",
+                  "why": "Ryan Daniel Moran's method, from 9 videos: walk into a sale with the seller's own terms written down, a business that does not depend on the seller, and trailing figures that show growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "State the lowest all-cash price with a close date, the structure wanted (earnout, rollover equity) and the seller's role after close.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-a-term-document",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 9 videos",
+                    "https://www.youtube.com/watch?v=W-niISr0S80",
+                    "https://www.youtube.com/watch?v=qxBrHjb1tNE",
+                    "https://www.youtube.com/watch?v=VrZ_2MElVr8",
+                    "https://www.youtube.com/watch?v=ejzxTcX20Rw",
+                    "https://www.youtube.com/watch?v=UECMqAYHbU8"
+                  ],
+                  "checks": [],
+                  "do": "Give the document to each buyer, through a broker if one is used, at the start. Control the frame of the conversation.",
+                  "done_when": "Each buyer has received the document.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'5 of 5 buyers.'",
+                  "handoff": "work",
+                  "if_missing": "If a buyer sends theirs first, answer with the seller's.",
+                  "part_of": [
+                    "workflow:set-your-own-terms-before-selling-a-business"
+                  ],
+                  "step_id": "give-the-terms-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give the terms before the buyer's offer",
+                  "when": "At first contact.",
+                  "why": "Ryan Daniel Moran's method, from 9 videos: walk into a sale with the seller's own terms written down, a business that does not depend on the seller, and trailing figures that show growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Give the document to each buyer, through a broker if one is used, at the start. Control the frame of the conversation.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "give-the-terms-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 9 videos",
+                    "https://www.youtube.com/watch?v=W-niISr0S80",
+                    "https://www.youtube.com/watch?v=qxBrHjb1tNE",
+                    "https://www.youtube.com/watch?v=VrZ_2MElVr8",
+                    "https://www.youtube.com/watch?v=ejzxTcX20Rw",
+                    "https://www.youtube.com/watch?v=UECMqAYHbU8"
+                  ],
+                  "checks": [],
+                  "do": "Bring a projection and look for partnerships that raise value. A small earnout tied to revenue can bridge a gap.",
+                  "done_when": "A projection is attached.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'3-year projection.'",
+                  "handoff": "work",
+                  "if_missing": "If no projection, build one.",
+                  "part_of": [
+                    "workflow:set-your-own-terms-before-selling-a-business"
+                  ],
+                  "step_id": "add-value-before-signing",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add partnerships and a projection",
+                  "when": "During talks.",
+                  "why": "Ryan Daniel Moran's method, from 9 videos: walk into a sale with the seller's own terms written down, a business that does not depend on the seller, and trailing figures that show growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Bring a projection and look for partnerships that raise value. A small earnout tied to revenue can bridge a gap.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-value-before-signing",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 9 videos",
+                    "https://www.youtube.com/watch?v=W-niISr0S80",
+                    "https://www.youtube.com/watch?v=qxBrHjb1tNE",
+                    "https://www.youtube.com/watch?v=VrZ_2MElVr8",
+                    "https://www.youtube.com/watch?v=ejzxTcX20Rw",
+                    "https://www.youtube.com/watch?v=UECMqAYHbU8"
+                  ],
+                  "checks": [],
+                  "do": "Compare buyers by price and by who will grow the company. Different kinds of buyers pay different multiples.",
+                  "done_when": "A table of offers with the multiple.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Four offers, 4 to 6 times.'",
+                  "handoff": "work",
+                  "if_missing": "If one buyer, find more.",
+                  "part_of": [
+                    "workflow:set-your-own-terms-before-selling-a-business"
+                  ],
+                  "step_id": "choose-the-buyer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose the buyer who will grow it",
+                  "when": "At decision.",
+                  "why": "Ryan Daniel Moran's method, from 9 videos: walk into a sale with the seller's own terms written down, a business that does not depend on the seller, and trailing figures that show growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Compare buyers by price and by who will grow the company. Different kinds of buyers pay different multiples.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-buyer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 9 videos",
+                    "https://www.youtube.com/watch?v=W-niISr0S80",
+                    "https://www.youtube.com/watch?v=qxBrHjb1tNE",
+                    "https://www.youtube.com/watch?v=VrZ_2MElVr8",
+                    "https://www.youtube.com/watch?v=ejzxTcX20Rw",
+                    "https://www.youtube.com/watch?v=UECMqAYHbU8"
+                  ],
+                  "checks": [],
+                  "do": "Write the terms, the buyers and the one risk that matters most.",
+                  "done_when": "A record with terms, buyers and one risk.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Risk: founder dependence.'",
+                  "handoff": "work",
+                  "if_missing": "If a term is missing, set it.",
+                  "part_of": [
+                    "workflow:set-your-own-terms-before-selling-a-business"
+                  ],
+                  "step_id": "record-the-sale-plan",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the plan and what matters most",
+                  "when": "At the end.",
+                  "why": "Ryan Daniel Moran's method, from 9 videos: walk into a sale with the seller's own terms written down, a business that does not depend on the seller, and trailing figures that show growth."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the terms, the buyers and the one risk that matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-sale-plan",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "sale-coming",
+                        "money-decision"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to set your own terms before selling a business",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-set-your-own-terms-before-selling-a-business",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:set-your-own-terms-before-selling-a-business",
+                  "condition": "a part asks to set your own terms before selling a business"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "remove-founder-risk"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

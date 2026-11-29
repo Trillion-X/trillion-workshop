@@ -1,7 +1,8 @@
 // tools/workflows/read-data/derived-records.mjs
 //
-// What a workflow row holds that is made from the rest of it, never written by hand, when recipes are published
-// (do-work/rebuild-recipes.mjs) and checked on every shipped recipe (test/derived-records.test.mjs):
+// What a workflow row holds that is made from the rest of it, never written by hand: made when a recipe file is rendered
+// from its row (tool:render-a-workflow-file-from-its-row, which takes the wakes from withDerivedWakes) and checked on
+// every shipped recipe (test/derived-records.test.mjs):
 //   - `records`: the rights a run of the row holds when its tool takes them from the row (trillion-rust from_listed_row):
 //     `runs`, every tool id a step asks and every tool a tools:run step names with values given in the step (a server's
 //     tool keyed `<host>/<tool>`), and `rights`, one per ask the run's door answers (ask-rights.json) whose input names
@@ -79,14 +80,20 @@ export function chosenWakesOf(recipe) {
     }));
 }
 
+/** `recipe` with its conditions' wakes made again (its other wakes kept, in their order, before them). */
+export function withDerivedWakes(recipe) {
+  const own = (recipe.wakes ?? []).filter(wake => !String(wake.id).startsWith(FIRES_WHEN.chosen_wake.id_start));
+  const wakes = [...own, ...chosenWakesOf(recipe)];
+  const made = { ...recipe, wakes };
+  if (!wakes.length) delete made.wakes;
+  return made;
+}
+
 /** `recipe` with its made fields made again: `records` and its conditions' wakes (other wakes kept, in their order). Each
  *  field stays where it was in the row, so a row whose made fields are already right is the same row. */
 export function withDerivedRecords(recipe) {
   const records = recordsOf(recipe);
-  const own = (recipe.wakes ?? []).filter(wake => !String(wake.id).startsWith(FIRES_WHEN.chosen_wake.id_start));
-  const wakes = [...own, ...chosenWakesOf(recipe)];
-  const made = { ...recipe, wakes, records };
-  if (!wakes.length) delete made.wakes;
+  const made = { ...withDerivedWakes(recipe), records };
   if (!records) delete made.records;
   return made;
 }

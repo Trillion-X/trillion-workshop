@@ -50,9 +50,9 @@
    },
    "workflow": "workflow:get-found-in-search-and-answer-engines",
    "step": "list-pages",
-   "given": "Read from the row of workflow:get-found-in-search-and-answer-engines in tools/workflows/recipes/workflows.json: step list-pages reads <origin>/sitemap.xml with tool:read-public-web-page and answers {sitemap, pages}. The sitemap lists the home page, /menu and /wedding-cakes.",
+   "given": "Read from the row of workflow:get-found-in-search-and-answer-engines in its workflow_recipes row: step list-pages reads <origin>/sitemap.xml with tool:read-public-web-page and answers {sitemap, pages}. The sitemap lists the home page, /menu and /wedding-cakes.",
    "hands_back": "{\"sitemap\":\"https://bakery.example.com/sitemap.xml\",\"pages\":[\"https://bakery.example.com/\",\"https://bakery.example.com/menu\",\"https://bakery.example.com/wedding-cakes\"]}"
   }
  ],
- "drafted_from": "workflow:get-found-in-search-and-answer-engines's row in tools/workflows/recipes/workflows.json (input schema, steps and submit shapes); no test names it"
+ "drafted_from": "workflow:get-found-in-search-and-answer-engines's row in its workflow_recipes row (input schema, steps and submit shapes); no test names it"
 }

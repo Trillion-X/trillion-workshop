@@ -1,0 +1,1082 @@
+{
+  "about": "workflow:turn-research-into-a-plan: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:turn-research-into-a-plan",
+        "label": "Turn research into a plan",
+        "job": "Research a missing or weak capability across the whole industry and turn it into a facts-only plan document: current state, sourced findings, deepest cause, the constraint stack, and what everyone still gets wrong. No solutions or recommendations.",
+        "produces": "A facts-only plan document from research across the industry, audited by an independent reviewer.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "capability"
+          ],
+          "properties": {
+            "capability": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What is missing or needs hardening"
+            },
+            "where": {
+              "type": "string",
+              "description": "Which project, codebase or product it affects"
+            }
+          }
+        },
+        "source": {
+          "from": "an agent skill",
+          "note": "Its phases 0 to 6 are these steps, with phase 2's seventh lane as the per-system step."
+        },
+        "fires_when": [
+          {
+            "label": "someone asks to research a weak or missing capability and plan it",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "capability-gap",
+                        "plan-request",
+                        "research-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "scope",
+            "title": "Scope and hard constraints",
+            "do": "Before any research, write down the capability, what it affects, and every hard constraint. State each constraint as the outcome for the person or their AI, never as a number, technology or mechanism: for each, ask whether a different mechanism could deliver the same outcome, and if so rewrite it as that outcome. Give each constraint an id (like c1). Every constraint is listed now, before research; a later finding that breaks one is marked as removed by it, never offered as an option.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "capability",
+                "affects",
+                "constraints"
+              ],
+              "properties": {
+                "capability": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "affects": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "constraints": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "outcome",
+                      "why_not_a_mechanism"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "minLength": 15
+                      },
+                      "why_not_a_mechanism": {
+                        "type": "string",
+                        "minLength": 15,
+                        "description": "Why this is an outcome and not a guessed solution: no other mechanism would meet it better"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "distinct-at-least",
+                "path": [
+                  "this",
+                  "constraints",
+                  "*",
+                  "id"
+                ],
+                "count": 2,
+                "says": "Every constraint has its own id"
+              }
+            ]
+          },
+          {
+            "id": "current_state",
+            "title": "What exists now",
+            "do": "Audit what exists today before any web research. Search the codebase or product first; every claim names the file and line (or the exact screen or record) it rests on. For each thing that does not exist, list the searches you ran, because a claim that something is missing is only as good as the search behind it. Give each fact an id (like s1).",
+            "submit": {
+              "type": "object",
+              "required": [
+                "exists",
+                "missing"
+              ],
+              "properties": {
+                "exists": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "claim",
+                      "file",
+                      "line"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "claim": {
+                        "type": "string",
+                        "minLength": 10
+                      },
+                      "file": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "works": {
+                        "enum": [
+                          "works",
+                          "partial",
+                          "broken",
+                          "untested"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "claim",
+                      "searched"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "claim": {
+                        "type": "string",
+                        "minLength": 10
+                      },
+                      "searched": {
+                        "type": "array",
+                        "minItems": 2,
+                        "items": {
+                          "type": "string",
+                          "minLength": 3
+                        },
+                        "description": "Each search you ran and where, such as a pattern and a folder"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "excludes-words",
+                "path": [
+                  "this",
+                  "exists",
+                  "*",
+                  "claim"
+                ],
+                "words": [
+                  "probably",
+                  "should exist",
+                  "i think"
+                ],
+                "says": "Current state says only what was found, never what probably exists"
+              }
+            ]
+          },
+          {
+            "id": "research",
+            "title": "Industry research in six open lanes",
+            "do": "Run six research lanes, in parallel when you can, each with its own search strategy. Anti-bias rule: a lane's mandate is the constraint plus the question and never names a system; what the search turns up is the finding, and what you expected to find is noise. Lanes, by id: discovery (search from the constraint for every system that has addressed it, any era, including abandoned ones); failures (post-mortems, CVEs with CVSS scores, deprecations and what replaced them, scale walls with exact numbers); cutting-edge (papers from 2020 on, research systems and their real implementation status); domain-a and domain-b (two different domains, named as categories and never as systems, searched with different strategies); industry-floor (what the best share, what all of them still get wrong, and what nobody has built, derived from the gap and never from opinion). Every finding is one fact with a source web address, exact numbers, and whether it ships in production, is announced, is a research paper, or was abandoned. Facts only: no recommendations and no judgement words.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "lanes"
+              ],
+              "properties": {
+                "lanes": {
+                  "type": "array",
+                  "minItems": 6,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "mandate",
+                      "strategy",
+                      "findings"
+                    ],
+                    "properties": {
+                      "id": {
+                        "enum": [
+                          "discovery",
+                          "failures",
+                          "cutting-edge",
+                          "domain-a",
+                          "domain-b",
+                          "industry-floor"
+                        ]
+                      },
+                      "mandate": {
+                        "type": "string",
+                        "minLength": 20
+                      },
+                      "strategy": {
+                        "type": "string",
+                        "minLength": 10
+                      },
+                      "findings": {
+                        "type": "array",
+                        "minItems": 3,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "fact",
+                            "source",
+                            "status"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Unique across the whole run, like \"f12\""
+                            },
+                            "fact": {
+                              "type": "string",
+                              "minLength": 20,
+                              "description": "One fact, with exact numbers, versions and dates where they exist"
+                            },
+                            "source": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "status": {
+                              "enum": [
+                                "ships in production",
+                                "announced",
+                                "research paper",
+                                "abandoned"
+                              ]
+                            },
+                            "system": {
+                              "type": "string",
+                              "description": "The system this fact is about, when it is about one"
+                            }
+                          }
+                        }
+                      },
+                      "what_they_get_wrong": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "covers",
+                "path": [
+                  "this",
+                  "lanes",
+                  "*",
+                  "id"
+                ],
+                "values": [
+                  "discovery",
+                  "failures",
+                  "cutting-edge",
+                  "domain-a",
+                  "domain-b",
+                  "industry-floor"
+                ],
+                "says": "All six lanes are present: discovery, failures, cutting-edge, domain-a, domain-b, industry-floor"
+              },
+              {
+                "kind": "distinct-at-least",
+                "path": [
+                  "this",
+                  "lanes",
+                  "*",
+                  "findings",
+                  "*",
+                  "id"
+                ],
+                "count": 18,
+                "says": "At least 18 findings, each with its own id"
+              },
+              {
+                "kind": "distinct-at-least",
+                "path": [
+                  "this",
+                  "lanes",
+                  "*",
+                  "findings",
+                  "*",
+                  "source"
+                ],
+                "count": 12,
+                "says": "At least 12 different sources across the lanes"
+              },
+              {
+                "kind": "excludes-words",
+                "path": [
+                  "this",
+                  "lanes",
+                  "*",
+                  "findings",
+                  "*",
+                  "fact"
+                ],
+                "words": [
+                  "we should",
+                  "you should",
+                  "i recommend",
+                  "we recommend",
+                  "is recommended",
+                  "the best option",
+                  "the right choice",
+                  "should adopt",
+                  "elegant"
+                ],
+                "says": "Findings state facts, never advice or judgement"
+              }
+            ]
+          },
+          {
+            "id": "per_system",
+            "title": "Deep dive on the systems the search found",
+            "do": "Read every lane's findings and take each specific system the search turned up. For each, research how it does this capability specifically (not the system in general): its exact mechanism, its hard limits as numbers, its known failures here, and what it gets wrong here. Add no system the earlier lanes did not find.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "systems"
+              ],
+              "properties": {
+                "systems": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "system",
+                      "mechanism",
+                      "hard_limits",
+                      "gets_wrong",
+                      "findings"
+                    ],
+                    "properties": {
+                      "system": {
+                        "type": "string",
+                        "minLength": 2
+                      },
+                      "mechanism": {
+                        "type": "string",
+                        "minLength": 15
+                      },
+                      "hard_limits": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 3
+                        }
+                      },
+                      "gets_wrong": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 10
+                        }
+                      },
+                      "findings": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "fact",
+                            "source",
+                            "status"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Unique across the whole run, like \"f12\""
+                            },
+                            "fact": {
+                              "type": "string",
+                              "minLength": 20,
+                              "description": "One fact, with exact numbers, versions and dates where they exist"
+                            },
+                            "source": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "status": {
+                              "enum": [
+                                "ships in production",
+                                "announced",
+                                "research paper",
+                                "abandoned"
+                              ]
+                            },
+                            "system": {
+                              "type": "string",
+                              "description": "The system this fact is about, when it is about one"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "mentioned-in",
+                "path": [
+                  "this",
+                  "systems",
+                  "*",
+                  "system"
+                ],
+                "in": [
+                  "steps",
+                  "research",
+                  "lanes",
+                  "*",
+                  "findings",
+                  "*",
+                  "fact"
+                ],
+                "says": "Every system here was found by the earlier lanes: its name appears in one of their findings"
+              },
+              {
+                "kind": "excludes-words",
+                "path": [
+                  "this",
+                  "systems",
+                  "*",
+                  "findings",
+                  "*",
+                  "fact"
+                ],
+                "words": [
+                  "we should",
+                  "you should",
+                  "i recommend",
+                  "we recommend",
+                  "is recommended",
+                  "the best option",
+                  "the right choice",
+                  "should adopt",
+                  "elegant"
+                ],
+                "says": "Findings state facts, never advice or judgement"
+              }
+            ]
+          },
+          {
+            "id": "root_cause",
+            "title": "Deepest cause",
+            "do": "Trace why the capability is missing: ask why, then why of that answer, until you reach something that cannot be argued with. Each link cites, by id, the findings or current-state facts it rests on. Then name the deepest root, and say whether anything beyond it would remove the need for the fix.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "chain",
+                "deepest_root",
+                "beyond_it"
+              ],
+              "properties": {
+                "chain": {
+                  "type": "array",
+                  "minItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "why",
+                      "because",
+                      "cites"
+                    ],
+                    "properties": {
+                      "why": {
+                        "type": "string",
+                        "minLength": 5
+                      },
+                      "because": {
+                        "type": "string",
+                        "minLength": 10
+                      },
+                      "cites": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                },
+                "deepest_root": {
+                  "type": "string",
+                  "minLength": 15
+                },
+                "beyond_it": {
+                  "type": "string",
+                  "minLength": 10
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "chain",
+                  "*",
+                  "cites"
+                ],
+                "of": [
+                  [
+                    "steps",
+                    "current_state",
+                    "exists",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "current_state",
+                    "missing",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "research",
+                    "lanes",
+                    "*",
+                    "findings",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "per_system",
+                    "systems",
+                    "*",
+                    "findings",
+                    "*",
+                    "id"
+                  ]
+                ],
+                "says": "Every link cites findings or current-state facts that were admitted earlier, by id"
+              }
+            ]
+          },
+          {
+            "id": "constraint_stack",
+            "title": "Constraint stack",
+            "do": "Apply the constraints from the scope one at a time. For each, say which kinds of solution it removes and what survives. Then list every easy answer you can think of and which constraint removes it. Name the one to three regions that survive. Every constraint from the scope appears.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "rows",
+                "easy_answers",
+                "surviving_regions"
+              ],
+              "properties": {
+                "rows": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "constraint",
+                      "removes",
+                      "survivors"
+                    ],
+                    "properties": {
+                      "constraint": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "removes": {
+                        "type": "string",
+                        "minLength": 10
+                      },
+                      "survivors": {
+                        "type": "string",
+                        "minLength": 5
+                      }
+                    }
+                  }
+                },
+                "easy_answers": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "answer",
+                      "removed_by"
+                    ],
+                    "properties": {
+                      "answer": {
+                        "type": "string",
+                        "minLength": 5
+                      },
+                      "removed_by": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "surviving_regions": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "string",
+                    "minLength": 5
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "covers",
+                "path": [
+                  "this",
+                  "rows",
+                  "*",
+                  "constraint"
+                ],
+                "of": [
+                  "steps",
+                  "scope",
+                  "constraints",
+                  "*",
+                  "id"
+                ],
+                "says": "Every constraint from the scope is applied"
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "rows",
+                  "*",
+                  "constraint"
+                ],
+                "of": [
+                  "steps",
+                  "scope",
+                  "constraints",
+                  "*",
+                  "id"
+                ],
+                "says": "Every row names a constraint from the scope by its id"
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "easy_answers",
+                  "*",
+                  "removed_by"
+                ],
+                "of": [
+                  "steps",
+                  "scope",
+                  "constraints",
+                  "*",
+                  "id"
+                ],
+                "says": "Every easy answer is removed by a constraint from the scope, named by its id"
+              }
+            ]
+          },
+          {
+            "id": "plan",
+            "title": "Facts-only plan document",
+            "do": "Assemble the plan document from the steps above, facts only: sections for the current state, the deepest cause, the constraint stack, the industry floor, the risks from the failures lane, what the cutting edge has not yet reached, and above all what they all get wrong, which is the longest section. Every claim cites, by id, the findings or current-state facts it rests on. Keep the document where the person keeps documents and give its location.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "document",
+                "sections",
+                "what_they_all_get_wrong"
+              ],
+              "properties": {
+                "document": {
+                  "type": "string",
+                  "minLength": 3,
+                  "description": "Where the plan document is kept: a file name in the person's files, a path, or a web address"
+                },
+                "sections": {
+                  "type": "array",
+                  "minItems": 4,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "claims"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "claims": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "text",
+                            "cites"
+                          ],
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 10
+                            },
+                            "cites": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "what_they_all_get_wrong": {
+                  "type": "array",
+                  "minItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "gap",
+                      "cites"
+                    ],
+                    "properties": {
+                      "gap": {
+                        "type": "string",
+                        "minLength": 15
+                      },
+                      "cites": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "sections",
+                  "*",
+                  "claims",
+                  "*",
+                  "cites"
+                ],
+                "of": [
+                  [
+                    "steps",
+                    "current_state",
+                    "exists",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "current_state",
+                    "missing",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "research",
+                    "lanes",
+                    "*",
+                    "findings",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "per_system",
+                    "systems",
+                    "*",
+                    "findings",
+                    "*",
+                    "id"
+                  ]
+                ],
+                "says": "Every claim cites findings or current-state facts that were admitted earlier, by id"
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "what_they_all_get_wrong",
+                  "*",
+                  "cites"
+                ],
+                "of": [
+                  [
+                    "steps",
+                    "current_state",
+                    "exists",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "current_state",
+                    "missing",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "research",
+                    "lanes",
+                    "*",
+                    "findings",
+                    "*",
+                    "id"
+                  ],
+                  [
+                    "steps",
+                    "per_system",
+                    "systems",
+                    "*",
+                    "findings",
+                    "*",
+                    "id"
+                  ]
+                ],
+                "says": "Every gap cites findings that were admitted earlier, by id"
+              },
+              {
+                "kind": "excludes-words",
+                "path": [
+                  "this",
+                  "sections",
+                  "*",
+                  "claims",
+                  "*",
+                  "text"
+                ],
+                "words": [
+                  "we should",
+                  "you should",
+                  "i recommend",
+                  "we recommend",
+                  "is recommended",
+                  "the best option",
+                  "the right choice",
+                  "should adopt",
+                  "elegant"
+                ],
+                "says": "The plan states facts only, with no solutions or recommendations"
+              },
+              {
+                "kind": "excludes-words",
+                "path": [
+                  "this",
+                  "what_they_all_get_wrong",
+                  "*",
+                  "gap"
+                ],
+                "words": [
+                  "we should",
+                  "you should",
+                  "i recommend",
+                  "we recommend",
+                  "is recommended",
+                  "the best option",
+                  "the right choice",
+                  "should adopt",
+                  "elegant"
+                ],
+                "says": "The gaps are stated as facts, not advice"
+              }
+            ]
+          },
+          {
+            "id": "audit",
+            "title": "Audit convergence",
+            "do": "Have at least one independent reviewer, a different model when you can, audit the plan against these questions: is the deepest cause at bedrock; does any requirement fix one instance instead of the whole category; are three or more requirements the same primitive; is the research complete, with no major system or failure missing; are all hard constraints listed; does any easy answer survive the stack; is any fact stated twice where it could drift; does the document contain any recommendation; what research is missing; is any claim wrong or out of date. Fix the plan for every real finding and say for each how it was resolved (or that an earlier round already resolved it). Run another round when a round found real problems.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "rounds"
+              ],
+              "properties": {
+                "rounds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "reviewer",
+                      "findings"
+                    ],
+                    "properties": {
+                      "reviewer": {
+                        "type": "string",
+                        "minLength": 2,
+                        "description": "Which model or person reviewed it"
+                      },
+                      "findings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "question",
+                            "issue",
+                            "resolution"
+                          ],
+                          "properties": {
+                            "question": {
+                              "type": "string",
+                              "minLength": 3
+                            },
+                            "issue": {
+                              "type": "string",
+                              "minLength": 5
+                            },
+                            "resolution": {
+                              "type": "string",
+                              "minLength": 5
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "distinct-at-least",
+                "path": [
+                  "this",
+                  "rounds",
+                  "*",
+                  "reviewer"
+                ],
+                "count": 1,
+                "says": "At least one reviewer is named"
+              }
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-asks-to-research-a-weak-or-missing-capability-and-plan-it",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:turn-research-into-a-plan",
+                  "condition": "someone asks to research a weak or missing capability and plan it"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "scope"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

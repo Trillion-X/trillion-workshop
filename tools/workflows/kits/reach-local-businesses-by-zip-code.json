@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow row in tools/workflows/recipes/workflows.json, the shipped rule row local-businesses-by-place in tools/workflows/read-data/candidate-rules.json and tools/workflows/test/outreach-recipes.test.mjs",
+  "drafted_from": "workflow row in its workflow_recipes row, the shipped rule row local-businesses-by-place in tools/workflows/read-data/candidate-rules.json and tools/workflows/test/outreach-recipes.test.mjs",
   "start_here": "Say to your AI: \"Run workflow:reach-local-businesses-by-zip-code for roofers in zip code 00000, sending from hello@example.com (my main domain is example.com) in America/Chicago, SES region us-east-1, under product-roof-quotes, using the businesses my maps connection gives.\"",
   "lists": [],
   "no_lists_because": "The item names no list in its own words, input or steps, so it has no example rows to ship.",

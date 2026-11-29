@@ -1,0 +1,654 @@
+{
+  "about": "workflow:run-a-sales-call-by-a-stated-framework: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:03.499Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:run-a-sales-call-by-a-stated-framework",
+        "label": "Plan and check a sales call by a stated framework",
+        "job": "Writes the person's stated framework as ordered stages, plans each meeting by stage and checks a held call against each stage with quotes. For a seller using a named method.",
+        "produces": "Numbered stages, a plan per meeting with opening lines, a quote or missing per stage for a held call, and one chosen change for the next call.",
+        "source": {
+          "from": "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-call-by-a-stated-frameworkstep check-the-call-against-the-stages, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "state-the-framework",
+              "kind": "always",
+              "to": "plan-the-call"
+            },
+            {
+              "from": "plan-the-call",
+              "kind": "always",
+              "to": "check-the-call-against-the-stages"
+            },
+            {
+              "from": "check-the-call-against-the-stages",
+              "kind": "always",
+              "to": "choose-one-change"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-call-by-a-stated-frameworkstep state-the-framework"
+                  ],
+                  "checks": [],
+                  "do": "Read the framework the person states (or the saved record they point to). Write it as numbered stages in the order the source gives; for each stage give its name, what to say or do, what must be true before moving on, and the line that opens it. Keep the author's words for each stage; add no stage the source does not hold. When the source gives only some stages, write those and mark the rest 'not stated', and ask the person for them. When a framework is long, bring in the whole of it first, keeping every stage.",
+                  "done_when": "Every stage has a name, an order, what to do and a rule for moving on, or is marked not stated.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: stage 1 'clarify why they are on the call', stage 2 'label', the rest marked not stated. Fails: invented stages.",
+                  "if_missing": "If no framework is named, ask the person for it and write nothing.",
+                  "part_of": [
+                    "workflow:run-a-sales-call-by-a-stated-framework"
+                  ],
+                  "step_id": "state-the-framework",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the framework as ordered stages",
+                  "when": "The person states a sales call framework.",
+                  "why": "A check by stage needs the stages written first, in the author's order."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the framework the person states (or the saved record they point to). Write it as numbered stages in the order the source gives; for each stage give its name, what to say or do, what must be true before moving on, and the line that opens it. Keep the author's words for each stage; add no stage the source does not hold. When the source gives only some stages, write those and mark the rest 'not stated', and ask the person for them. When a framework is long, bring in the whole of it first, keeping every stage.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "state-the-framework",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-call-by-a-stated-frameworkstep plan-the-call"
+                  ],
+                  "checks": [],
+                  "do": "For the person's buyer and offer, write the plan of the call by stage with the opening line of each. The first stages come before any pitch: clarify why the buyer is on the call, label it, and understand the buyer's goal before saying anything else. For a large deal plan two meetings: meeting 1 holds no pitch; state the rules of the meeting up front, then spend about 20 minutes understanding the buyer's situation, and plan which questions open it; the pitch waits for meeting 2. For a small deal plan one call. Show the plan to the person; they change it.",
+                  "done_when": "Each meeting has its stages with opening lines, and the pitch comes after the buyer's goal.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: meeting 1 has rules up front and a 20-minute situation block, with no pitch line. Fails: a plan that pitches in minute 5.",
+                  "if_missing": "If the buyer is unknown, plan with the questions only and mark the buyer part 'to learn'.",
+                  "part_of": [
+                    "workflow:run-a-sales-call-by-a-stated-framework"
+                  ],
+                  "step_id": "plan-the-call",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Plan each meeting by the stages",
+                  "when": "The framework is written.",
+                  "why": "A call that pitches before it understands the buyer loses the buyer's own reasons."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the person's buyer and offer, write the plan of the call by stage with the opening line of each. The first stages come before any pitch: clarify why the buyer is on the call, label it, and understand the buyer's goal before saying anything else. For a large deal plan two meetings: meeting 1 holds no pitch; state the rules of the meeting up front, then spend about 20 minutes understanding the buyer's situation, and plan which questions open it; the pitch waits for meeting 2. For a small deal plan one call. Show the plan to the person; they change it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "plan-the-call",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-call-by-a-stated-frameworkstep check-the-call-against-the-stages"
+                  ],
+                  "checks": [],
+                  "do": "When the person gives a held call (a transcript or notes), read it. For each stage in order, quote the words of the call that show the stage was done, or write 'missing'. Mark any stage done out of order and say where the order broke. Mark whether the pitch came before the buyer's goal was stated in the buyer's own words, and quote both. Judge only from the call's words; add nothing the call does not show.",
+                  "done_when": "Every stage has a quote or 'missing', and the pitch is placed before or after the buyer's goal.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: stage 2 missing, pitch at 12:40, goal stated at 18:05 (quoted). Fails: a stage marked done with no quote.",
+                  "if_missing": "If no call is given, record an empty check and say the check waits for a call.",
+                  "part_of": [
+                    "workflow:run-a-sales-call-by-a-stated-framework"
+                  ],
+                  "step_id": "check-the-call-against-the-stages",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the call or notes against each stage",
+                  "when": "A call has been held.",
+                  "why": "The stages only help if the call is read against them, stage by stage."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the person gives a held call (a transcript or notes), read it. For each stage in order, quote the words of the call that show the stage was done, or write 'missing'. Mark any stage done out of order and say where the order broke. Mark whether the pitch came before the buyer's goal was stated in the buyer's own words, and quote both. Judge only from the call's words; add nothing the call does not show.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-call-against-the-stages",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-call-by-a-stated-frameworkstep choose-one-change"
+                  ],
+                  "checks": [],
+                  "do": "From the check, name the one stage change that would matter most for the next call (a stage to add, to move or to say differently), with the quote that shows why. Give the new opening line for it. Record what the check found. It is a proposal: the person decides, and the plan changes only when they agree.",
+                  "done_when": "One change with its quote and its new opening line is written, and the person has decided or the decision is open.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Add stage 2: label the call in the first minute', with the quote of the missing minute. Fails: five changes.",
+                  "if_missing": "If the check found every stage done in order, say so and propose no change.",
+                  "part_of": [
+                    "workflow:run-a-sales-call-by-a-stated-framework"
+                  ],
+                  "step_id": "choose-one-change",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose one change for the next call and record what was found",
+                  "when": "The check is written.",
+                  "why": "One change a call is what a person can actually do."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "From the check, name the one stage change that would matter most for the next call (a stage to add, to move or to say differently), with the quote that shows why. Give the new opening line for it. Record what the check found. It is a proposal: the person decides, and the plan changes only when they agree.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-one-change",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "sales-outreach",
+                        "meeting-notes"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to plan and check a sales call by a stated framework",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-plan-and-check-a-sales-call-by-a-stated-framework",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:run-a-sales-call-by-a-stated-framework",
+                  "condition": "a part asks to plan and check a sales call by a stated framework"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "state-the-framework"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

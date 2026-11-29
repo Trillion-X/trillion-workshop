@@ -1,0 +1,1444 @@
+{
+  "about": "workflow:fill-in-a-lean-canvas-with-evidence: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:12.443Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:fill-in-a-lean-canvas-with-evidence",
+        "label": "Fill in a Lean Canvas with evidence",
+        "job": "Ash Maurya's nine Lean Canvas boxes (customer segments, problem, unique value proposition, solution, channels, revenue streams, cost structure, key metrics, unfair advantage), each a plain checklist answered with evidence and checked by its own evidence question; there is no required order, and a box left blank is better than an invented answer.",
+        "produces": "The nine boxes, each with its answers, its evidence and its evidence check, and the boxes still open.",
+        "source": {
+          "from": "the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'",
+          "note": "Every leaf is a line of the conversation's own checklists, kept in its words; nothing here names a field, product or person, so tennis lessons, a software tool and a bakery run the same steps."
+        },
+        "input_schema": {
+          "properties": {
+            "known": {
+              "description": "What is already known, decided or tested, so the run starts from it instead of asking again.",
+              "type": "string"
+            },
+            "pursuit": {
+              "description": "The pursuit or business this run is for, in the person's words (for example: teaching people to hit a Federer-style forehand).",
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "customer-segments-who-exactly-are-the-customers",
+              "kind": "always",
+              "to": "problem-what-are-people-trying-to-accomplish-and"
+            },
+            {
+              "from": "problem-what-are-people-trying-to-accomplish-and",
+              "kind": "always",
+              "to": "unique-value-proposition-why-would-someone"
+            },
+            {
+              "from": "unique-value-proposition-why-would-someone",
+              "kind": "always",
+              "to": "solution-what-will-you-actually-provide"
+            },
+            {
+              "from": "solution-what-will-you-actually-provide",
+              "kind": "always",
+              "to": "channels-how-will-customers-discover-and"
+            },
+            {
+              "from": "channels-how-will-customers-discover-and",
+              "kind": "always",
+              "to": "revenue-streams-who-pays-for-what-and-how-much"
+            },
+            {
+              "from": "revenue-streams-who-pays-for-what-and-how-much",
+              "kind": "always",
+              "to": "cost-structure-what-does-it-cost-to-make-this"
+            },
+            {
+              "from": "cost-structure-what-does-it-cost-to-make-this",
+              "kind": "always",
+              "to": "key-metrics-what-numbers-tell-you-whether-the"
+            },
+            {
+              "from": "key-metrics-what-numbers-tell-you-whether-the",
+              "kind": "always",
+              "to": "unfair-advantage-why-would-your-business-remain"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Customer Segments - Who exactly are the customers?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify everyone involved:\n- List the people who might benefit from what you provide.\n- Identify who would actually use it.\n- Identify who would pay for it.\n- Identify who makes the buying decision.\n- Identify who might recommend or approve the purchase.\n- Identify who might deliver it or participate in providing it.\n- Separate these groups when they have different needs.\nFor example, in tennis instruction, the player, parent, coach, and club owner could all have different roles. They should not automatically be treated as the same customer.\nDivide the broad market into groups:\n- Group people by what they are trying to achieve.\n- Group them by what they currently use.\n- Group them by the circumstances causing them to seek change.\n- Group them by how often they encounter the need.\n- Group them by how much time or money they currently spend.\n- Group them by their ability to make a purchase.\n- Group them by how you can reach them.\nFind the earliest likely customers:\n- Identify people actively trying to improve their current situation.\n- Identify people dissatisfied with existing alternatives.\n- Identify people who have recently purchased or tried an alternative.\n- Identify people who already invest time or money in the outcome.\n- Identify people who can make a buying decision without unreasonable delays.\n- Check whether you can locate and contact those people.\n- Check whether enough similar people exist to support your intended business.\nVerify the groups:\n- Find real individuals matching each proposed group.\n- Conduct relevant customer interviews.\n- Compare their circumstances and behavior.\n- Remove distinctions that turn out not to matter.\n- Separate groups when their needs or buying behavior meaningfully differ.\n- Choose a starting group based on evidence.\nBox completed: You can describe who might pay, who would use the product, what distinguishes the earliest customers, and where to find them. Evidence check: Have you found actual people who match this description, or have you only invented a customer profile?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "customer-segments-who-exactly-are-the-customers",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Customer Segments - Who exactly are the customers?",
+                  "when": "When the run starts.",
+                  "why": "Maurya: Customer Segments - Who exactly are the customers?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify everyone involved:\n- List the people who might benefit from what you provide.\n- Identify who would actually use it.\n- Identify who would pay for it.\n- Identify who makes the buying decision.\n- Identify who might recommend or approve the purchase.\n- Identify who might deliver it or participate in providing it.\n- Separate these groups when they have different needs.\nFor example, in tennis instruction, the player, parent, coach, and club owner could all have different roles. They should not automatically be treated as the same customer.\nDivide the broad market into groups:\n- Group people by what they are trying to achieve.\n- Group them by what they currently use.\n- Group them by the circumstances causing them to seek change.\n- Group them by how often they encounter the need.\n- Group them by how much time or money they currently spend.\n- Group them by their ability to make a purchase.\n- Group them by how you can reach them.\nFind the earliest likely customers:\n- Identify people actively trying to improve their current situation.\n- Identify people dissatisfied with existing alternatives.\n- Identify people who have recently purchased or tried an alternative.\n- Identify people who already invest time or money in the outcome.\n- Identify people who can make a buying decision without unreasonable delays.\n- Check whether you can locate and contact those people.\n- Check whether enough similar people exist to support your intended business.\nVerify the groups:\n- Find real individuals matching each proposed group.\n- Conduct relevant customer interviews.\n- Compare their circumstances and behavior.\n- Remove distinctions that turn out not to matter.\n- Separate groups when their needs or buying behavior meaningfully differ.\n- Choose a starting group based on evidence.\nBox completed: You can describe who might pay, who would use the product, what distinguishes the earliest customers, and where to find them. Evidence check: Have you found actual people who match this description, or have you only invented a customer profile?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "customer-segments-who-exactly-are-the-customers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Problem - What are people trying to accomplish, and what is getting in their way?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify their desired result:\n- Ask what people are trying to accomplish.\n- Ask why they want that result.\n- Ask what caused them to pursue it.\n- Ask what success would look like.\n- Identify emotional, practical, financial, or social motivations.\n- Record their actual language.\nA desired outcome can be an improvement or a new possibility. It does not always need to start with dissatisfaction.\nIdentify what they do today:\n- List products they purchase.\n- List services they use.\n- List work they perform themselves.\n- List people they rely on.\n- List things they combine to get the result.\n- List what happens when they do nothing.\n- Include alternatives outside your expected product category.\nIdentify what is missing or unsatisfactory:\n- Ask what the current solution does well.\n- Ask what it fails to accomplish.\n- Ask what requires unnecessary effort.\n- Ask what causes frustration or uncertainty.\n- Ask what costs too much.\n- Ask what takes too long.\n- Ask what customers have tried to change.\n- Ask what prevents them from switching.\nDetermine how important each problem really is:\n- Find how frequently it occurs.\n- Determine the consequences when it occurs.\n- Determine what customers currently spend dealing with it.\n- Determine whether they have tried to fix it.\n- Determine whether they actively seek something better.\n- Compare different customer groups.\n- Select the one to three most consequential problems or unmet desires.\nCheck the evidence:\n- Can you name real people who experience this?\n- Can you point to specific occasions?\n- Do their actions support what they say?\n- Is there evidence that addressing it would matter?\n- Do you understand what they would have to give up to adopt a different approach?\nBox completed: One to three important problems or unmet desires, with the existing alternatives and evidence supporting each. Evidence check: If your proposed product disappeared from consideration, would the customer need or possibility still exist? If not, you may have invented a problem to justify your preferred solution.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "problem-what-are-people-trying-to-accomplish-and",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Problem - What are people trying to accomplish, and what is getting in their way?",
+                  "when": "After 'Customer Segments - Who exactly are the customers?', or first when what is already known makes this the part to test now.",
+                  "why": "Maurya: Problem - What are people trying to accomplish, and what is getting in their way?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify their desired result:\n- Ask what people are trying to accomplish.\n- Ask why they want that result.\n- Ask what caused them to pursue it.\n- Ask what success would look like.\n- Identify emotional, practical, financial, or social motivations.\n- Record their actual language.\nA desired outcome can be an improvement or a new possibility. It does not always need to start with dissatisfaction.\nIdentify what they do today:\n- List products they purchase.\n- List services they use.\n- List work they perform themselves.\n- List people they rely on.\n- List things they combine to get the result.\n- List what happens when they do nothing.\n- Include alternatives outside your expected product category.\nIdentify what is missing or unsatisfactory:\n- Ask what the current solution does well.\n- Ask what it fails to accomplish.\n- Ask what requires unnecessary effort.\n- Ask what causes frustration or uncertainty.\n- Ask what costs too much.\n- Ask what takes too long.\n- Ask what customers have tried to change.\n- Ask what prevents them from switching.\nDetermine how important each problem really is:\n- Find how frequently it occurs.\n- Determine the consequences when it occurs.\n- Determine what customers currently spend dealing with it.\n- Determine whether they have tried to fix it.\n- Determine whether they actively seek something better.\n- Compare different customer groups.\n- Select the one to three most consequential problems or unmet desires.\nCheck the evidence:\n- Can you name real people who experience this?\n- Can you point to specific occasions?\n- Do their actions support what they say?\n- Is there evidence that addressing it would matter?\n- Do you understand what they would have to give up to adopt a different approach?\nBox completed: One to three important problems or unmet desires, with the existing alternatives and evidence supporting each. Evidence check: If your proposed product disappeared from consideration, would the customer need or possibility still exist? If not, you may have invented a problem to justify your preferred solution.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "problem-what-are-people-trying-to-accomplish-and",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Unique Value Proposition - Why would someone choose your approach?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify the result worth promising:\n- Choose the customer group.\n- Choose the most important desired outcome.\n- Identify the existing alternative.\n- Determine what would make your approach meaningfully better.\n- Determine what you can actually deliver.\nWrite the promise:\n- State who it is for.\n- State what they can achieve.\n- State the meaningful difference, if one exists.\n- Use language they understand.\n- Remove unnecessary technical explanations.\n- Remove unsupported claims.\n- Keep the central message short enough to understand quickly.\nCompare it with existing promises:\n- Collect the promises made by alternative providers.\n- Identify what sounds identical.\n- Identify differences that customers actually care about.\n- Determine whether your distinction is understandable.\n- Determine whether it is credible.\n- Determine whether your offering can substantiate it.\nTest it:\n- Show the promise to relevant people.\n- Check what result they think you are offering.\n- Ask what makes it interesting or uninteresting.\n- Test competing messages.\n- Observe meaningful actions, not merely compliments.\n- Refine the wording.\n- Recheck that the promise matches the product.\nBox completed: A short promise specifying the customer, outcome, and important difference. Evidence check: Do people understand it, care about it, and take meaningful action because of it?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "unique-value-proposition-why-would-someone",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Unique Value Proposition - Why would someone choose your approach?",
+                  "when": "After 'Problem - What are people trying to accomplish, and what is getting in their way?', or first when what is already known makes this the part to test now.",
+                  "why": "Maurya: Unique Value Proposition - Why would someone choose your approach?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify the result worth promising:\n- Choose the customer group.\n- Choose the most important desired outcome.\n- Identify the existing alternative.\n- Determine what would make your approach meaningfully better.\n- Determine what you can actually deliver.\nWrite the promise:\n- State who it is for.\n- State what they can achieve.\n- State the meaningful difference, if one exists.\n- Use language they understand.\n- Remove unnecessary technical explanations.\n- Remove unsupported claims.\n- Keep the central message short enough to understand quickly.\nCompare it with existing promises:\n- Collect the promises made by alternative providers.\n- Identify what sounds identical.\n- Identify differences that customers actually care about.\n- Determine whether your distinction is understandable.\n- Determine whether it is credible.\n- Determine whether your offering can substantiate it.\nTest it:\n- Show the promise to relevant people.\n- Check what result they think you are offering.\n- Ask what makes it interesting or uninteresting.\n- Test competing messages.\n- Observe meaningful actions, not merely compliments.\n- Refine the wording.\n- Recheck that the promise matches the product.\nBox completed: A short promise specifying the customer, outcome, and important difference. Evidence check: Do people understand it, care about it, and take meaningful action because of it?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "unique-value-proposition-why-would-someone",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Solution - What will you actually provide?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nTranslate the desired outcome into necessary work:\n- Write the starting situation of the customer.\n- Write the result they want.\n- Identify the major obstacles between those two states.\n- Identify what must happen to overcome those obstacles.\n- Identify what the customer must do.\n- Identify what your business must do.\nGenerate ways of delivering it:\n- Consider direct personal service.\n- Consider group delivery.\n- Consider self-guided learning.\n- Consider software.\n- Consider physical products.\n- Consider delivery through an existing provider.\n- Consider combinations of these methods.\n- Consider whether an existing method can be improved rather than replaced.\nDetermine the smallest complete version:\n- Identify which activities are essential to delivering the result.\n- Identify which features are merely convenient.\n- Identify what can initially be done manually.\n- Identify what can initially use existing tools.\n- Remove unnecessary features.\n- Make sure the remaining version can still deliver meaningful value.\n- Estimate the time and money needed to create it.\nCheck whether it is worth building:\n- Demonstrate the proposed experience.\n- Let prospective customers react.\n- Investigate their objections.\n- Offer a genuine next step.\n- Test purchasing or another meaningful commitment.\n- Check whether you can deliver what has been promised.\n- Avoid building the complete version until there is sufficient reason to do so.\nBox completed: The simplest credible way to deliver the promised outcome. Evidence check: Can you demonstrate the approach, deliver the result, and obtain real customer commitment?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "solution-what-will-you-actually-provide",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Solution - What will you actually provide?",
+                  "when": "After 'Unique Value Proposition - Why would someone choose your approach?', or first when what is already known makes this the part to test now.",
+                  "why": "Maurya: Solution - What will you actually provide?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nTranslate the desired outcome into necessary work:\n- Write the starting situation of the customer.\n- Write the result they want.\n- Identify the major obstacles between those two states.\n- Identify what must happen to overcome those obstacles.\n- Identify what the customer must do.\n- Identify what your business must do.\nGenerate ways of delivering it:\n- Consider direct personal service.\n- Consider group delivery.\n- Consider self-guided learning.\n- Consider software.\n- Consider physical products.\n- Consider delivery through an existing provider.\n- Consider combinations of these methods.\n- Consider whether an existing method can be improved rather than replaced.\nDetermine the smallest complete version:\n- Identify which activities are essential to delivering the result.\n- Identify which features are merely convenient.\n- Identify what can initially be done manually.\n- Identify what can initially use existing tools.\n- Remove unnecessary features.\n- Make sure the remaining version can still deliver meaningful value.\n- Estimate the time and money needed to create it.\nCheck whether it is worth building:\n- Demonstrate the proposed experience.\n- Let prospective customers react.\n- Investigate their objections.\n- Offer a genuine next step.\n- Test purchasing or another meaningful commitment.\n- Check whether you can deliver what has been promised.\n- Avoid building the complete version until there is sufficient reason to do so.\nBox completed: The simplest credible way to deliver the promised outcome. Evidence check: Can you demonstrate the approach, deliver the result, and obtain real customer commitment?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "solution-what-will-you-actually-provide",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Channels - How will customers discover and purchase it?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nDescribe how customers currently discover alternatives:\n- Identify where they begin looking.\n- Identify who influences their choices.\n- Identify where they compare options.\n- Identify where they make purchases.\n- Identify what helps them trust a provider.\nWrite down possible ways to reach them:\n- Direct personal contact\n- Referrals and recommendations\n- Search engines\n- Social media content\n- Paid advertising\n- Communities\n- Events\n- Partnerships\n- Marketplaces and other existing sales platforms\nDetermine whether each channel can support the business:\n- Test whether you can reach suitable people.\n- Test whether they respond.\n- Test whether they become customers.\n- Measure the time and money required.\n- Determine whether the method is repeatable.\n- Determine whether it can support enough customers at the required cost.\n- Identify which channels depend on someone else granting access.\nChoose the channels to use first:\n- Select the strongest-supported method for getting early customers.\n- Identify methods worth developing for later growth.\n- Record what remains unproven.\n- Revisit the selection when customer or financial evidence changes.\nBox completed: The methods through which your business expects to reach and acquire customers. Evidence check: Can you demonstrate a repeatable way of reaching customers, or did you simply write \"Instagram,\" \"YouTube,\" or \"cold email\" in the box?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "channels-how-will-customers-discover-and",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Channels - How will customers discover and purchase it?",
+                  "when": "After 'Solution - What will you actually provide?', or first when what is already known makes this the part to test now.",
+                  "why": "Maurya: Channels - How will customers discover and purchase it?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nDescribe how customers currently discover alternatives:\n- Identify where they begin looking.\n- Identify who influences their choices.\n- Identify where they compare options.\n- Identify where they make purchases.\n- Identify what helps them trust a provider.\nWrite down possible ways to reach them:\n- Direct personal contact\n- Referrals and recommendations\n- Search engines\n- Social media content\n- Paid advertising\n- Communities\n- Events\n- Partnerships\n- Marketplaces and other existing sales platforms\nDetermine whether each channel can support the business:\n- Test whether you can reach suitable people.\n- Test whether they respond.\n- Test whether they become customers.\n- Measure the time and money required.\n- Determine whether the method is repeatable.\n- Determine whether it can support enough customers at the required cost.\n- Identify which channels depend on someone else granting access.\nChoose the channels to use first:\n- Select the strongest-supported method for getting early customers.\n- Identify methods worth developing for later growth.\n- Record what remains unproven.\n- Revisit the selection when customer or financial evidence changes.\nBox completed: The methods through which your business expects to reach and acquire customers. Evidence check: Can you demonstrate a repeatable way of reaching customers, or did you simply write \"Instagram,\" \"YouTube,\" or \"cold email\" in the box?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "channels-how-will-customers-discover-and",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Revenue Streams - Who pays, for what, and how much?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify what customers might pay for:\n- The delivered result\n- Time or expertise\n- Access to a service\n- An individual product\n- A completed project\n- Ongoing use\n- A transaction\n- A license or permission to use something\n- An improvement in performance\n- An introduction or successful connection\n- Something else that provides real value\nThese are possibilities to investigate, not requirements.\nIdentify who would pay:\n- The person receiving the result\n- A parent, employer, or sponsoring organization\n- A business serving the person\n- A third party benefiting from the activity\n- Multiple parties who receive different kinds of value\nInvestigate different payment arrangements:\n- One-time payment\n- Payment per session or use\n- Payment per completed project\n- Subscription\n- Package or bundle\n- Licensing\n- Payment based on a measured result\n- Transaction fees\n- Revenue sharing\n- Advertising or sponsorship\n- A combination of methods\nInvestigate possible prices:\n- Find what customers currently pay for alternatives.\n- Identify the value customers receive.\n- Determine the costs they avoid or benefits they gain.\n- Determine what a plausible price would need to cover.\n- Compare different prices and what each might include.\n- Determine which customers could reasonably pay each price.\n- Test actual offers rather than relying only on what people say they would pay.\nDetermine whether the price can support your goal:\nFor illustration, imagine you want \\$10,000 per month in revenue.\n- Average monthly revenue per customer: Customers needed\n- \\$20: 500\n- \\$100: 100\n- \\$500: 20\n- \\$2,000: 5\nThese are different businesses in important ways. Reaching 500 customers may require very different channels, delivery arrangements, and resources than reaching five customers.\n- Establish what level of revenue would constitute success.\n- Calculate how many customers would be needed at each proposed price.\n- Estimate whether that many suitable customers exist.\n- Estimate how many you could realistically reach.\n- Determine whether you could serve them effectively.\n- Estimate the cost of acquiring and delivering to them.\n- Reject arrangements that cannot plausibly work.\n- Test the most promising combinations.\nBox completed: A proposed way of earning revenue, a price, a paying customer, and a plausible number of customers. Evidence check: Have people actually paid or committed at the proposed price, or is the price still a guess?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "revenue-streams-who-pays-for-what-and-how-much",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Revenue Streams - Who pays, for what, and how much?",
+                  "when": "After 'Channels - How will customers discover and purchase it?', or first when what is already known makes this the part to test now.",
+                  "why": "Maurya: Revenue Streams - Who pays, for what, and how much?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify what customers might pay for:\n- The delivered result\n- Time or expertise\n- Access to a service\n- An individual product\n- A completed project\n- Ongoing use\n- A transaction\n- A license or permission to use something\n- An improvement in performance\n- An introduction or successful connection\n- Something else that provides real value\nThese are possibilities to investigate, not requirements.\nIdentify who would pay:\n- The person receiving the result\n- A parent, employer, or sponsoring organization\n- A business serving the person\n- A third party benefiting from the activity\n- Multiple parties who receive different kinds of value\nInvestigate different payment arrangements:\n- One-time payment\n- Payment per session or use\n- Payment per completed project\n- Subscription\n- Package or bundle\n- Licensing\n- Payment based on a measured result\n- Transaction fees\n- Revenue sharing\n- Advertising or sponsorship\n- A combination of methods\nInvestigate possible prices:\n- Find what customers currently pay for alternatives.\n- Identify the value customers receive.\n- Determine the costs they avoid or benefits they gain.\n- Determine what a plausible price would need to cover.\n- Compare different prices and what each might include.\n- Determine which customers could reasonably pay each price.\n- Test actual offers rather than relying only on what people say they would pay.\nDetermine whether the price can support your goal:\nFor illustration, imagine you want \\$10,000 per month in revenue.\n- Average monthly revenue per customer: Customers needed\n- \\$20: 500\n- \\$100: 100\n- \\$500: 20\n- \\$2,000: 5\nThese are different businesses in important ways. Reaching 500 customers may require very different channels, delivery arrangements, and resources than reaching five customers.\n- Establish what level of revenue would constitute success.\n- Calculate how many customers would be needed at each proposed price.\n- Estimate whether that many suitable customers exist.\n- Estimate how many you could realistically reach.\n- Determine whether you could serve them effectively.\n- Estimate the cost of acquiring and delivering to them.\n- Reject arrangements that cannot plausibly work.\n- Test the most promising combinations.\nBox completed: A proposed way of earning revenue, a price, a paying customer, and a plausible number of customers. Evidence check: Have people actually paid or committed at the proposed price, or is the price still a guess?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "revenue-streams-who-pays-for-what-and-how-much",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Cost Structure - What does it cost to make this business work?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify what you spend before serving a customer:\n- Research\n- Product development\n- Equipment\n- Software and subscriptions\n- Website or storefront\n- Initial marketing\n- Initial training\n- Necessary legal, accounting, and administrative work\nIdentify what you spend to acquire each customer:\n- Advertising\n- Sales commissions\n- Referral payments\n- Sales tools\n- Content production\n- Events and travel\n- Your own sales and marketing time\n- Other labor involved in acquiring customers\nIdentify what you spend delivering the product:\n- Labor and your own time\n- Materials\n- Equipment usage\n- Software or computing\n- Payment processing\n- Shipping or travel\n- Customer support\n- Refunds, replacements, or failed deliveries\n- Payments to delivery partners\nIdentify ongoing business expenses:\n- Rent or workspace\n- Salaries and contractors\n- Insurance\n- Utilities and connectivity\n- Software subscriptions\n- Equipment maintenance\n- Accounting and administration\n- Taxes and other applicable obligations\nCalculate whether the numbers work:\n- Calculate revenue from a typical customer.\n- Subtract the costs directly associated with serving that customer.\n- Estimate the cost of acquiring that customer.\n- Determine whether enough remains to support ongoing business expenses.\n- Calculate the number of customers needed to cover those expenses.\n- Estimate the working capital needed before customer payments arrive.\n- Test what happens if sales are slower or expenses higher than expected.\n- Check whether delivery costs rise, fall, or stay similar as you serve more people.\nBox completed: Estimated startup expenses, ongoing expenses, cost of acquiring customers, and cost of delivery. Evidence check: Are the costs based on supplier quotes, actual invoices, measured time, and real operating experience, or unsupported assumptions?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "cost-structure-what-does-it-cost-to-make-this",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Cost Structure - What does it cost to make this business work?",
+                  "when": "After 'Revenue Streams - Who pays, for what, and how much?', or first when what is already known makes this the part to test now.",
+                  "why": "Maurya: Cost Structure - What does it cost to make this business work?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify what you spend before serving a customer:\n- Research\n- Product development\n- Equipment\n- Software and subscriptions\n- Website or storefront\n- Initial marketing\n- Initial training\n- Necessary legal, accounting, and administrative work\nIdentify what you spend to acquire each customer:\n- Advertising\n- Sales commissions\n- Referral payments\n- Sales tools\n- Content production\n- Events and travel\n- Your own sales and marketing time\n- Other labor involved in acquiring customers\nIdentify what you spend delivering the product:\n- Labor and your own time\n- Materials\n- Equipment usage\n- Software or computing\n- Payment processing\n- Shipping or travel\n- Customer support\n- Refunds, replacements, or failed deliveries\n- Payments to delivery partners\nIdentify ongoing business expenses:\n- Rent or workspace\n- Salaries and contractors\n- Insurance\n- Utilities and connectivity\n- Software subscriptions\n- Equipment maintenance\n- Accounting and administration\n- Taxes and other applicable obligations\nCalculate whether the numbers work:\n- Calculate revenue from a typical customer.\n- Subtract the costs directly associated with serving that customer.\n- Estimate the cost of acquiring that customer.\n- Determine whether enough remains to support ongoing business expenses.\n- Calculate the number of customers needed to cover those expenses.\n- Estimate the working capital needed before customer payments arrive.\n- Test what happens if sales are slower or expenses higher than expected.\n- Check whether delivery costs rise, fall, or stay similar as you serve more people.\nBox completed: Estimated startup expenses, ongoing expenses, cost of acquiring customers, and cost of delivery. Evidence check: Are the costs based on supplier quotes, actual invoices, measured time, and real operating experience, or unsupported assumptions?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "cost-structure-what-does-it-cost-to-make-this",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Key Metrics - What numbers tell you whether the business is working?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify the steps customers must complete:\n- Discover the business.\n- Become interested.\n- Take a meaningful next step.\n- Purchase, where applicable.\n- Begin using the product.\n- Receive the intended value.\n- Continue, return, or purchase again.\n- Recommend or introduce others, where applicable.\nSelect the most important numbers:\nDepending on the business, these might include:\n- Suitable prospective customers reached\n- Qualified inquiries received\n- Purchases completed\n- Revenue earned\n- Cost per acquired customer\n- Successful customer outcomes\n- Customers returning\n- Customers canceling\n- Repeat purchases\n- Referrals producing new customers\n- Revenue remaining after delivery costs\nSet up measurement:\n- Decide precisely what counts as each event.\n- Record the date.\n- Record the customer or customer group.\n- Record the channel that brought them.\n- Record the relevant actions.\n- Record actual payments and refunds.\n- Record whether the promised result was delivered.\n- Check for missing or duplicate records.\nMeasure changes over time:\n- Compare each week or month with the preceding period.\n- Compare groups of customers who started at different times.\n- Compare channels.\n- Compare customer types.\n- Identify where results are improving.\n- Identify where they are deteriorating.\n- Identify which changes deserve investigation.\nAvoid misleading measurements:\n- Don't count views as customers.\n- Don't count likes as purchases.\n- Don't count interviews as proof of demand.\n- Don't count registrations as successful outcomes.\n- Don't count people who paid but never received value as satisfied customers.\n- Don't count work completed as evidence that the business is succeeding.\nBox completed: Three to five important numbers, definitions for each, and a reliable way to measure them. Evidence check: Can the numbers tell you what you should change next?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "key-metrics-what-numbers-tell-you-whether-the",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Key Metrics - What numbers tell you whether the business is working?",
+                  "when": "After 'Cost Structure - What does it cost to make this business work?', or first when what is already known makes this the part to test now.",
+                  "why": "Maurya: Key Metrics - What numbers tell you whether the business is working?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify the steps customers must complete:\n- Discover the business.\n- Become interested.\n- Take a meaningful next step.\n- Purchase, where applicable.\n- Begin using the product.\n- Receive the intended value.\n- Continue, return, or purchase again.\n- Recommend or introduce others, where applicable.\nSelect the most important numbers:\nDepending on the business, these might include:\n- Suitable prospective customers reached\n- Qualified inquiries received\n- Purchases completed\n- Revenue earned\n- Cost per acquired customer\n- Successful customer outcomes\n- Customers returning\n- Customers canceling\n- Repeat purchases\n- Referrals producing new customers\n- Revenue remaining after delivery costs\nSet up measurement:\n- Decide precisely what counts as each event.\n- Record the date.\n- Record the customer or customer group.\n- Record the channel that brought them.\n- Record the relevant actions.\n- Record actual payments and refunds.\n- Record whether the promised result was delivered.\n- Check for missing or duplicate records.\nMeasure changes over time:\n- Compare each week or month with the preceding period.\n- Compare groups of customers who started at different times.\n- Compare channels.\n- Compare customer types.\n- Identify where results are improving.\n- Identify where they are deteriorating.\n- Identify which changes deserve investigation.\nAvoid misleading measurements:\n- Don't count views as customers.\n- Don't count likes as purchases.\n- Don't count interviews as proof of demand.\n- Don't count registrations as successful outcomes.\n- Don't count people who paid but never received value as satisfied customers.\n- Don't count work completed as evidence that the business is succeeding.\nBox completed: Three to five important numbers, definitions for each, and a reliable way to measure them. Evidence check: Can the numbers tell you what you should change next?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "key-metrics-what-numbers-tell-you-whether-the",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ash Maurya's Lean Canvas (What is a Lean Canvas?, Running Lean), Unfair Advantage - Why would your business remain difficult to replace?, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify things you already possess:\n- Specialized knowledge\n- Proven abilities\n- Trusted relationships\n- Existing customers\n- Credibility with a particular group\n- Access to important distribution channels\n- Unique information you legitimately control\n- Equipment, capabilities, or resources that are difficult to reproduce\nInvestigate what competitors could copy:\n- Could they copy the main product features?\n- Could they copy the instruction or service method?\n- Could they hire someone with similar abilities?\n- Could they reach the same customers?\n- Could they offer a similar product at a lower price?\n- Could they reproduce your customer experience?\n- Could they purchase the same technology or equipment?\nInvestigate advantages that could grow over time:\n- Could customers become more satisfied as your experience increases?\n- Could your reputation become more valuable?\n- Could established relationships make distribution easier?\n- Could customers create value for one another?\n- Could your community become more useful as it grows?\n- Could accumulated experience make your delivery more reliable?\n- Could improved operations create a meaningful cost advantage?\n- Could customer trust or switching costs make replacement less attractive?\nDetermine whether the advantage is real:\n- Identify precisely what competitors would struggle to reproduce.\n- Identify what evidence supports that conclusion.\n- Determine whether customers actually value the advantage.\n- Determine how you would strengthen it.\n- Determine what could destroy it.\n- Identify whether you have the advantage now or merely hope to develop it.\nBox completed: A genuine, evidence-supported advantage, or an explicit statement that you do not yet have one. Evidence check: If a capable competitor reproduced your visible product, would you still have an important advantage? If you cannot answer, leave this box unfinished rather than inventing one.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:fill-in-a-lean-canvas-with-evidence"
+                  ],
+                  "step_id": "unfair-advantage-why-would-your-business-remain",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Unfair Advantage - Why would your business remain difficult to replace?",
+                  "when": "After 'Key Metrics - What numbers tell you whether the business is working?', or first when what is already known makes this the part to test now.",
+                  "why": "Maurya: Unfair Advantage - Why would your business remain difficult to replace?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nIdentify things you already possess:\n- Specialized knowledge\n- Proven abilities\n- Trusted relationships\n- Existing customers\n- Credibility with a particular group\n- Access to important distribution channels\n- Unique information you legitimately control\n- Equipment, capabilities, or resources that are difficult to reproduce\nInvestigate what competitors could copy:\n- Could they copy the main product features?\n- Could they copy the instruction or service method?\n- Could they hire someone with similar abilities?\n- Could they reach the same customers?\n- Could they offer a similar product at a lower price?\n- Could they reproduce your customer experience?\n- Could they purchase the same technology or equipment?\nInvestigate advantages that could grow over time:\n- Could customers become more satisfied as your experience increases?\n- Could your reputation become more valuable?\n- Could established relationships make distribution easier?\n- Could customers create value for one another?\n- Could your community become more useful as it grows?\n- Could accumulated experience make your delivery more reliable?\n- Could improved operations create a meaningful cost advantage?\n- Could customer trust or switching costs make replacement less attractive?\nDetermine whether the advantage is real:\n- Identify precisely what competitors would struggle to reproduce.\n- Identify what evidence supports that conclusion.\n- Determine whether customers actually value the advantage.\n- Determine how you would strengthen it.\n- Determine what could destroy it.\n- Identify whether you have the advantage now or merely hope to develop it.\nBox completed: A genuine, evidence-supported advantage, or an explicit statement that you do not yet have one. Evidence check: If a capable competitor reproduced your visible product, would you still have an important advantage? If you cannot answer, leave this box unfinished rather than inventing one.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "unfair-advantage-why-would-your-business-remain",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "business-idea",
+                        "plan-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to fill in a Lean Canvas with evidence",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-fill-in-a-lean-canvas-with-evidence",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:fill-in-a-lean-canvas-with-evidence",
+                  "condition": "a part asks to fill in a Lean Canvas with evidence"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "customer-segments-who-exactly-are-the-customers"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

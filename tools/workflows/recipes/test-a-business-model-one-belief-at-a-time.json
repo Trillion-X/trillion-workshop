@@ -1,0 +1,515 @@
+{
+  "about": "workflow:test-a-business-model-one-belief-at-a-time: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:test-a-business-model-one-belief-at-a-time",
+        "label": "Test a business model one belief at a time",
+        "job": "Ash Maurya's testing loop: write the business down as it is believed now, find the belief most likely to stop it (clarity, desirability, viability, feasibility), test that one, record how strong the evidence really is on a six-rung ladder from 'I think it is true' to 'the result has been repeated', and repeat until the business works.",
+        "produces": "The canvas as believed, the weakest important belief, the test run on it and its result, each belief's rung on the evidence ladder, and the next smallest useful action.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "pursuit": {
+              "type": "string",
+              "minLength": 3,
+              "description": "The pursuit or business this run is for, in the person's words (for example: teaching people to hit a Federer-style forehand)."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or tested, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'",
+          "note": "Every leaf is a line of the conversation's own checklists, kept in its words; nothing here names a field, product or person, so tennis lessons, a software tool and a bakery run the same steps."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to test a business model one belief at a time",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "business-idea",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job, when its checklists were made from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "write-down-your-current-best-explanation-of-the",
+            "title": "Write down your current best explanation of the business",
+            "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Choose a possible business direction.\n- Fill in the nine Lean Canvas boxes using what you currently believe.\n- Leave boxes blank when you genuinely do not know.\n- Identify which answers came from actual evidence.\n- Identify which answers came from conversations.\n- Identify which answers are guesses.\n- Record where the evidence can be found.\nMaurya recommends spending no more than approximately 20 minutes on the first version. This is a starting snapshot, not the end of the investigation.\n- Fill in the nine Lean Canvas boxes, spending about 20 minutes on this first version.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "checked",
+                "open"
+              ],
+              "properties": {
+                "checked": {
+                  "type": "array",
+                  "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "answer",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "answer": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each line not answerable yet, with what would answer it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "needs"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "When the run starts.",
+            "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+            "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+            "why": "Maurya: Write down your current best explanation of the business",
+            "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+            "came_from": [
+              "Ash Maurya's way of testing the canvas (Your Lean Canvas Is a Ladder of Beliefs; How I Pressure-Test a Product Idea Before Building Anything), Write down your current best explanation of the business, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+            ],
+            "part_of": [
+              "workflow:test-a-business-model-one-belief-at-a-time"
+            ]
+          },
+          {
+            "id": "find-the-assumption-most-likely-to-stop-the",
+            "title": "Find the assumption most likely to stop the business from working",
+            "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nDo you understand the customer and what they want?:\n- Can you describe the customer precisely?\n- Can you describe their desired outcome?\n- Can you identify what they currently do?\n- Can you explain why they might want to change?\n- Do you have real evidence supporting those answers?\nDo they want the change enough to act?:\n- Are they actively pursuing the outcome?\n- Have they invested money, time, or effort?\n- Are existing alternatives insufficient?\n- Can you identify a meaningful reason to choose your approach?\n- Is there evidence they would take action?\nCould it make financial sense?:\n- Is there a plausible paying customer?\n- Is there a plausible price?\n- Can enough customers be reached?\n- Can the result be delivered at a suitable cost?\n- Could revenue cover the full costs of the business?\nCan you actually deliver it?:\n- Do you have the necessary knowledge?\n- Do you have access to the necessary tools and equipment?\n- Can you test the essential method?\n- Can the result be delivered reliably?\n- Can the delivery method accommodate the number of customers needed?\nThese correspond to Maurya's tests of clarity, desirability, viability, and feasibility. He recommends investigating the weakest-supported important belief first, rather than automatically starting with product development.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "checked",
+                "open"
+              ],
+              "properties": {
+                "checked": {
+                  "type": "array",
+                  "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "answer",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "answer": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each line not answerable yet, with what would answer it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "needs"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "After 'Write down your current best explanation of the business', or first when what is already known makes this the part to test now.",
+            "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+            "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+            "why": "Maurya: Find the assumption most likely to stop the business from working",
+            "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+            "came_from": [
+              "Ash Maurya's way of testing the canvas (Your Lean Canvas Is a Ladder of Beliefs; How I Pressure-Test a Product Idea Before Building Anything), Find the assumption most likely to stop the business from working, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+            ],
+            "part_of": [
+              "workflow:test-a-business-model-one-belief-at-a-time"
+            ]
+          },
+          {
+            "id": "test-one-important-uncertainty",
+            "title": "Test one important uncertainty",
+            "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Write the exact question you need answered.\n- Decide what real-world observation would help answer it.\n- Determine who or what must be observed.\n- Choose a test appropriate to the uncertainty.\n- Decide what results would support or contradict the idea.\n- Run the test.\n- Save what happened.\n- Update the corresponding boxes in the canvas.\nFor example:\n- Unanswered question: What to do\n- Do these people actually want this outcome?: Interview recent users of existing alternatives and examine what they do\n- Which outcome matters most?: Compare real customer experiences and choices\n- Does this language resonate?: Test competing promises with comparable people\n- Can these customers be reached?: Try a specific outreach or distribution method\n- Will they pay?: Present a real offer and observe purchasing decisions\n- Can the result be delivered?: Deliver it to a small group and measure what happens\n- Can this work financially?: Compare actual revenue with actual acquisition and delivery costs\n- Can the business grow?: Attempt to acquire and serve another group of customers through the same repeatable process",
+            "submit": {
+              "type": "object",
+              "required": [
+                "checked",
+                "open"
+              ],
+              "properties": {
+                "checked": {
+                  "type": "array",
+                  "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "answer",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "answer": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each line not answerable yet, with what would answer it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "needs"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "After 'Find the assumption most likely to stop the business from working', or first when what is already known makes this the part to test now.",
+            "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+            "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+            "why": "Maurya: Test one important uncertainty",
+            "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+            "came_from": [
+              "Ash Maurya's way of testing the canvas (Your Lean Canvas Is a Ladder of Beliefs; How I Pressure-Test a Product Idea Before Building Anything), Test one important uncertainty, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+            ],
+            "part_of": [
+              "workflow:test-a-business-model-one-belief-at-a-time"
+            ]
+          },
+          {
+            "id": "record-how-strong-the-evidence-really-is",
+            "title": "Record how strong the evidence really is",
+            "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nFor each important belief, use a simple progression.\n- 1. I think it is true.\nYou have an idea but no supporting evidence yet.\n- 2. I have a reasonable explanation for it.\nYour reasoning is plausible, but reality hasn't established it.\n- 3. Customers have described experiencing it.\nReal conversations support the belief.\n- 4. Customers have acted in a way that supports it.\nYou observed behavior, not merely intentions.\n- 5. Customers have paid or made a meaningful commitment.\nThey were willing to give up something valuable for the promise.\n- 6. The result has been repeated.\nMultiple suitable customers have received value under conditions you could reproduce.\nFor every claim:\n- Save the supporting evidence.\n- Record its date.\n- Make clear who supplied it.\n- Record evidence that contradicts it.\n- Change your confidence when new evidence arrives.\n- Avoid calling something proven just because an AI or expert agrees with you.\nMaurya's October 29, 2026 interview guidance is especially relevant: preserve who said what, ask about past behavior, avoid leading the customer toward your idea, and use AI to organize transcripts without treating its interpretations as evidence.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "checked",
+                "open"
+              ],
+              "properties": {
+                "checked": {
+                  "type": "array",
+                  "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "answer",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "answer": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each line not answerable yet, with what would answer it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "needs"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "After 'Test one important uncertainty', or first when what is already known makes this the part to test now.",
+            "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+            "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+            "why": "Maurya: Record how strong the evidence really is",
+            "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+            "came_from": [
+              "Ash Maurya's way of testing the canvas (Your Lean Canvas Is a Ladder of Beliefs; How I Pressure-Test a Product Idea Before Building Anything), Record how strong the evidence really is, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+            ],
+            "part_of": [
+              "workflow:test-a-business-model-one-belief-at-a-time"
+            ]
+          },
+          {
+            "id": "repeat-until-you-have-a-business-that-works",
+            "title": "Repeat until you have a business that works",
+            "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Find customers.\n- Understand what they want.\n- Communicate a promise they understand.\n- Reach them through a repeatable method.\n- Get genuine purchasing commitments.\n- Deliver the result.\n- Check whether they received value.\n- Check whether the business earns enough to sustain that delivery.\n- Find the weakest part of this process.\n- Improve it.\n- Repeat with additional customers.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "checked",
+                "open"
+              ],
+              "properties": {
+                "checked": {
+                  "type": "array",
+                  "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "answer",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "answer": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each line not answerable yet, with what would answer it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "needs"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "After 'Record how strong the evidence really is', or first when what is already known makes this the part to test now.",
+            "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+            "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+            "why": "Maurya: Repeat until you have a business that works",
+            "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+            "came_from": [
+              "Ash Maurya's way of testing the canvas (Your Lean Canvas Is a Ladder of Beliefs; How I Pressure-Test a Product Idea Before Building Anything), Repeat until you have a business that works, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+            ],
+            "part_of": [
+              "workflow:test-a-business-model-one-belief-at-a-time"
+            ]
+          },
+          {
+            "id": "after-any-investigation-interview-test-sale-or",
+            "title": "Decide what to do next",
+            "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- What did I believe before?\n- What actually happened?\n- What did this establish?\n- What remains uncertain?\n- Which part of the business is currently preventing progress?\n- What is the smallest useful action that could resolve that uncertainty?\n- What would I do differently depending on the result?",
+            "submit": {
+              "type": "object",
+              "required": [
+                "checked",
+                "open"
+              ],
+              "properties": {
+                "checked": {
+                  "type": "array",
+                  "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "answer",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "answer": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each line not answerable yet, with what would answer it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "needs"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "After 'Repeat until you have a business that works', or first when what is already known makes this the part to test now.",
+            "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+            "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+            "why": "Maurya: Decide what to do next",
+            "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+            "came_from": [
+              "Ash Maurya's way of testing the canvas (Your Lean Canvas Is a Ladder of Beliefs; How I Pressure-Test a Product Idea Before Building Anything), Decide what to do next, as expanded in the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+            ],
+            "part_of": [
+              "workflow:test-a-business-model-one-belief-at-a-time"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-test-a-business-model-one-belief-at-a-time",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:test-a-business-model-one-belief-at-a-time",
+                  "condition": "a part asks to test a business model one belief at a time"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "write-down-your-current-best-explanation-of-the"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

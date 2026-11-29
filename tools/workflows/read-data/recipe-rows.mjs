@@ -6,9 +6,8 @@
 // that: it makes the recipe `payload` the validator and the runner take from the rows of one recipe.
 //
 //   recipeFromRows(recipeValues, stepValues[]) -> payload      one recipe from its row and its step rows
-//   recipesFromViews(workflowsView, stepsView) -> payload[]    every recipe of two published view files (or door pages)
 //
-// A row is `{ id, values }` (a published view file) or `{ id, value }` (the records door); both are read.
+// A row is `{ id, values }` or `{ id, value }` (the records door); both are read.
 
 
 const STEP_ANATOMY_TEXT = ['when', 'done_when', 'if_missing', 'why', 'good_answer'];
@@ -25,42 +24,6 @@ JSON_FIELDS.recipe.push('fires_when');
 JSON_FIELDS.recipe.push('kit');
 
 const valuesOf = row => row?.values ?? row?.value ?? {};
-
-/** Apply a checked local patch to exact editable list rows, preserving their row order; `step_row_removals` names step
- *  rows that go (a recipe that now holds its own definition keeps no step rows). */
-export function applyWorkflowRowUpdates(workflowsView, stepsView, updateData) {
-  if (updateData?.account_row_sync?.status !== 'pending' || updateData.account_row_sync.canonical_rows_readback !== false) {
-    throw new Error('Local workflow row updates require explicit pending account synchronization and no canonical row readback.');
-  }
-  const apply = (view, updates, label, newFields = [], removals = []) => {
-    if (!Array.isArray(view?.rows) || !Array.isArray(updates)) throw new Error(`${label} view and updates must be arrays of rows.`);
-    if (!Array.isArray(removals) || removals.some(id => typeof id !== 'string')) throw new Error(`${label} row removals must be a list of row ids.`);
-    // A removed row must be there to remove, so a patch made against another view is refused, not half applied.
-    const missing = removals.filter(id => !view.rows.some(row => row.id === id));
-    if (missing.length) throw new Error(`${label} rows ${missing.slice(0, 5).join(', ')} are not in the view, so they cannot be removed.`);
-    const removed = new Set(removals);
-    const rows = view.rows.filter(row => !removed.has(row.id)).map(row => ({ ...row, values: { ...valuesOf(row) } }));
-    for (const update of updates) {
-      if (!update || typeof update.id !== 'string' || !update.values || typeof update.values !== 'object' || Array.isArray(update.values)) {
-        throw new Error(`Every ${label} row update needs an id and values object.`);
-      }
-      const target = rows.find(row => row.id === update.id);
-      if (target) target.values = { ...target.values, ...update.values };
-      else {
-        if (update.values.recipe === undefined) throw new Error(`New ${label} row ${update.id} must include its recipe link.`);
-        rows.push({ id: update.id, values: { ...update.values } });
-      }
-    }
-    // A field the rows now hold and the view does not yet list is added after the others, once.
-    const added = newFields.filter(field => !view.fields?.some(known => known.id === field.id));
-    return { ...view, ...(added.length ? { fields: [...view.fields, ...added] } : {}), rows };
-  };
-  return {
-    workflows: apply(workflowsView, updateData.workflow_rows, 'workflow', updateData.workflow_fields),
-    steps: apply(stepsView, updateData.step_rows, 'workflow step', updateData.step_fields, updateData.step_row_removals ?? []),
-    account_row_sync: updateData.account_row_sync,
-  };
-}
 
 function parsed(text, where) {
   try { return JSON.parse(text); } catch { throw new Error(`${where} holds text that is not JSON.`); }
@@ -92,21 +55,4 @@ export function recipeFromRows(recipeRow, stepRows) {
     });
   }
   return payload;
-}
-
-// Every recipe of the two views, ordered by id. A step row links to its recipe row by that row's id; a step that links
-// to no recipe row is refused, so a view that lost a recipe cannot pass as a smaller catalogue.
-export function recipesFromViews(workflowsView, stepsView) {
-  const stepsOf = new Map();
-  for (const row of stepsView.rows) {
-    const link = valuesOf(row).recipe?.[0];
-    if (typeof link !== 'string') throw new Error(`Step ${row.id} links to no recipe.`);
-    if (!stepsOf.has(link)) stepsOf.set(link, []);
-    stepsOf.get(link).push(row);
-  }
-  const known = new Set(workflowsView.rows.map(row => row.id));
-  for (const link of stepsOf.keys()) if (!known.has(link)) throw new Error(`Steps link to recipe ${link}, which the workflows view does not hold.`);
-  return workflowsView.rows
-    .map(row => recipeFromRows(row, stepsOf.get(row.id) ?? []))
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

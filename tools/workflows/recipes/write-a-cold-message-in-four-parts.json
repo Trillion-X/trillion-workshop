@@ -1,0 +1,1082 @@
+{
+  "about": "workflow:write-a-cold-message-in-four-parts: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:27.571Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:write-a-cold-message-in-four-parts",
+        "label": "Write a cold message in four parts",
+        "job": "Helps a seller write a cold message that gets a reply. It names the one action wanted, writes as one person to one person, and builds the message from opener, who you are, a gift and one ask.",
+        "produces": "A message with an opener, an introduction with something given first, and one low-friction ask, plus a record of every variant with its reply rate over batches of at least 500 and the part to change next.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=uSTGNHGFOAo, https://www.youtube.com/watch?v=XE6VcwCBSqA, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=AKNKI9uXjdQ, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-the-one-goal",
+              "kind": "always",
+              "to": "write-as-one-person-to-one-person"
+            },
+            {
+              "from": "write-as-one-person-to-one-person",
+              "kind": "always",
+              "to": "write-the-personal-opener"
+            },
+            {
+              "from": "write-the-personal-opener",
+              "kind": "always",
+              "to": "say-who-you-are-and-offer-something"
+            },
+            {
+              "from": "say-who-you-are-and-offer-something",
+              "kind": "always",
+              "to": "close-with-one-low-friction-ask"
+            },
+            {
+              "from": "close-with-one-low-friction-ask",
+              "kind": "always",
+              "to": "send-in-batches-and-evolve"
+            },
+            {
+              "from": "send-in-batches-and-evolve",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=uSTGNHGFOAo, https://www.youtube.com/watch?v=XE6VcwCBSqA, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=AKNKI9uXjdQ"
+                  ],
+                  "checks": [],
+                  "do": "Choose one: reply, watch one asset, or book a call. Write it in one sentence; if it needs more, the goal is not ready. Cut the steps between reading and doing: for a call, offer the exact time ('can I ring you at 2:15?') instead of asking when they are free; for an asset, give a one-click link with its length.",
+                  "done_when": "One sentence states the goal, and the message later asks for exactly that.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'book a call for a lead-generation offer'. Bad: 'raise awareness and maybe talk'.",
+                  "handoff": "work",
+                  "if_missing": "If the goal cannot be said in one sentence, the sender has not decided why this campaign runs; decide first.",
+                  "part_of": [
+                    "workflow:write-a-cold-message-in-four-parts"
+                  ],
+                  "step_id": "name-the-one-goal",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the one thing the reader does after reading",
+                  "when": "Before any words of the message are written.",
+                  "why": "Each extra step between reading and acting loses readers; a single sentence goal keeps the message single-minded."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose one: reply, watch one asset, or book a call. Write it in one sentence; if it needs more, the goal is not ready. Cut the steps between reading and doing: for a call, offer the exact time ('can I ring you at 2:15?') instead of asking when they are free; for an asset, give a one-click link with its length.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-the-one-goal",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=uSTGNHGFOAo, https://www.youtube.com/watch?v=XE6VcwCBSqA, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=AKNKI9uXjdQ"
+                  ],
+                  "checks": [],
+                  "do": "Apply two tests. The text-message test: would a friend who saw it think it was a personal message? The corporate-signal test: remove 'hope this finds you well', the signature block and the word 'we'; say 'I'. Keep it short, casual and a little imperfect.",
+                  "done_when": "The draft passes both tests when read aloud as if it arrived from a stranger.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Hey Sam, saw your post about ...' Bad: 'We are a leading provider of ...'.",
+                  "handoff": "work",
+                  "if_missing": "If it still reads as a template, rewrite from how the sender writes to a distant acquaintance they trust.",
+                  "part_of": [
+                    "workflow:write-a-cold-message-in-four-parts"
+                  ],
+                  "step_id": "write-as-one-person-to-one-person",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write as one person to one person",
+                  "when": "While writing the first draft.",
+                  "why": "The person reading must believe it was written only for them; that belief carries every later step."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Apply two tests. The text-message test: would a friend who saw it think it was a personal message? The corporate-signal test: remove 'hope this finds you well', the signature block and the word 'we'; say 'I'. Keep it short, casual and a little imperfect.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-as-one-person-to-one-person",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=uSTGNHGFOAo, https://www.youtube.com/watch?v=XE6VcwCBSqA, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=AKNKI9uXjdQ"
+                  ],
+                  "checks": [],
+                  "do": "Begin with a greeting and one observation or thing in common. Keep it to two sentences, one if possible. Either state something true of almost everyone in that group (so it feels personal), or one real detail from their own site or work. Reject any line no human would notice, such as praise for their passion for process optimisation.",
+                  "done_when": "The opener is two sentences or fewer and a reader would ask 'who is this and do I know them?'.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Hey Sam, love your channel, it is very no-BS.' Bad: a long AI paragraph about their mission.",
+                  "handoff": "work",
+                  "if_missing": "If nothing real is available, use the general true-of-everyone line; never invent a specific fact.",
+                  "part_of": [
+                    "workflow:write-a-cold-message-in-four-parts"
+                  ],
+                  "step_id": "write-the-personal-opener",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write a two-sentence personal opener",
+                  "when": "After the goal is set.",
+                  "why": "The first words are the only part every reader reads; a believable opener buys the next 30 seconds."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Begin with a greeting and one observation or thing in common. Keep it to two sentences, one if possible. Either state something true of almost everyone in that group (so it feels personal), or one real detail from their own site or work. Reject any line no human would notice, such as praise for their passion for process optimisation.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-personal-opener",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=uSTGNHGFOAo, https://www.youtube.com/watch?v=XE6VcwCBSqA, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=AKNKI9uXjdQ"
+                  ],
+                  "checks": [],
+                  "do": "In one or two sentences say who you are in words that fit the reader. Then state the offer so it does not sound too good to be true, and give something small before asking: an insight about a fault on their page, a fix, or a short custom video. Do not make the ask directly; let it be implied by the gift.",
+                  "done_when": "The message gives one useful thing without asking for anything in return, and the offer is believable.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'I noticed your form drops the phone field on mobile; I recorded the fix, 30 seconds.' Bad: 'We guarantee ten times your leads.'",
+                  "handoff": "work",
+                  "if_missing": "If nothing useful can be given, find one fault on their page or one number about their market and give that.",
+                  "part_of": [
+                    "workflow:write-a-cold-message-in-four-parts"
+                  ],
+                  "step_id": "say-who-you-are-and-offer-something",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say who you are and give something first",
+                  "when": "After the opener.",
+                  "why": "Giving first lowers resistance and escalates through small agreements instead of one big ask."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "In one or two sentences say who you are in words that fit the reader. Then state the offer so it does not sound too good to be true, and give something small before asking: an insight about a fault on their page, a fix, or a short custom video. Do not make the ask directly; let it be implied by the gift.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "say-who-you-are-and-offer-something",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=uSTGNHGFOAo, https://www.youtube.com/watch?v=XE6VcwCBSqA, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=AKNKI9uXjdQ"
+                  ],
+                  "checks": [],
+                  "do": "End with the single ask named in step one, in the shape that takes the least effort: a one-word reply, one click, one proposed time. Do not stack asks.",
+                  "done_when": "The last sentence asks for exactly the one goal, and doing it takes one action.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Reply yes and I will send it.' Bad: 'Let me know your thoughts and times for a call and whether you want a demo.'",
+                  "handoff": "work",
+                  "if_missing": "If two asks remain, delete the weaker one.",
+                  "part_of": [
+                    "workflow:write-a-cold-message-in-four-parts"
+                  ],
+                  "step_id": "close-with-one-low-friction-ask",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Close with one low-friction ask",
+                  "when": "After the offer.",
+                  "why": "More steps lose more readers: prospects drop out for reasons that have nothing to do with the message."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "End with the single ask named in step one, in the shape that takes the least effort: a one-word reply, one click, one proposed time. Do not stack asks.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "close-with-one-low-friction-ask",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=uSTGNHGFOAo, https://www.youtube.com/watch?v=XE6VcwCBSqA, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=AKNKI9uXjdQ"
+                  ],
+                  "checks": [],
+                  "do": "Send each variant to 500 to 1,000 people so the result means something. Measure reply rate, open rate if visible, and calls booked. Drop the weakest variants and write new ones from the best one. Example: three campaigns at 10%, 2% and 2%: stop the two and build variants of the first.",
+                  "done_when": "Each variant has a measured reply rate over a batch of at least 500, and the next batch is built from the best.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'A 10%, B 2%, C 2%: stop B and C, write A2 and A3'. Bad: 'A seems fine.'",
+                  "handoff": "work",
+                  "if_missing": "If fewer than 500 can be sent, say the result is not yet reliable and do not decide from it.",
+                  "part_of": [
+                    "workflow:write-a-cold-message-in-four-parts"
+                  ],
+                  "step_id": "send-in-batches-and-evolve",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send in batches of 500 to 1,000 and evolve the winner",
+                  "when": "After the first batch has had time to reply.",
+                  "why": "A scientific loop of hypothesis, send, measure and change is how the message improves over time."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send each variant to 500 to 1,000 people so the result means something. Measure reply rate, open rate if visible, and calls booked. Drop the weakest variants and write new ones from the best one. Example: three campaigns at 10%, 2% and 2%: stop the two and build variants of the first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-in-batches-and-evolve",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=uSTGNHGFOAo, https://www.youtube.com/watch?v=XE6VcwCBSqA, https://www.youtube.com/watch?v=MTkiN_8xJCE, https://www.youtube.com/watch?v=oAWe5wFwHlo, https://www.youtube.com/watch?v=AKNKI9uXjdQ"
+                  ],
+                  "checks": [],
+                  "do": "Write each variant's text, batch size, reply rate and booked calls. Say which part is the weakest (opener, offer or ask) and the one change to try next.",
+                  "done_when": "A record holds every variant with its numbers and names the part to change next.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'A2: 500 sent, 9% replies; weakest part: opener'.",
+                  "handoff": "work",
+                  "if_missing": "If the numbers are not available, say so and do not estimate.",
+                  "part_of": [
+                    "workflow:write-a-cold-message-in-four-parts"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the message, its numbers and what matters most next",
+                  "when": "After each batch.",
+                  "why": "Without the numbers the next draft repeats the last mistake."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write each variant's text, batch size, reply rate and booked calls. Say which part is the weakest (opener, offer or ask) and the one change to try next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "sales-outreach",
+                        "message-test",
+                        "ad-to-write"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to write a cold message in four parts",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-write-a-cold-message-in-four-parts",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:write-a-cold-message-in-four-parts",
+                  "condition": "a part asks to write a cold message in four parts"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-the-one-goal"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

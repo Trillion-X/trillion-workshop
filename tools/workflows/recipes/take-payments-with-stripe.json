@@ -1,0 +1,402 @@
+{
+  "about": "workflow:take-payments-with-stripe: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:take-payments-with-stripe",
+        "label": "Take payments with Stripe",
+        "job": "Create the payment links from the person's offers, prove one purchase in Stripe test mode, find the completed checkout, reconcile the money, and handle an offer that pays another seller.",
+        "produces": "Payment links for each price option, one proven test purchase, and a money reconciliation.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "business": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of the credential that opens the business's own management database. The parent workflow passes it."
+                }
+              }
+            }
+          },
+          "required": [
+            "business"
+          ]
+        },
+        "source": {
+          "from": "business-on-the-account meta-workflow, generic and public",
+          "note": "Bottom of funnel. Live tools: set-up-stripe-payment-links, find-a-completed-stripe-checkout, stripe-events-read_money_since, start-a-stripe-checkout-that-pays-someone-else. Live route for a buyer is the payment link; start-a-stripe-checkout is live for in-app checkout. take-payments is not a live tool and is not named."
+        },
+        "fires_when": [
+          {
+            "label": "someone wants to start taking payments through Stripe for their offers",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "business-setup"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-facts",
+            "title": "Read the business facts",
+            "do": "Call tool:run-sql-in-my-database with { credential_name: input.business.credential_name, sql: \"SELECT coalesce(jsonb_object_agg(name, value), '{}'::jsonb) AS facts FROM business_facts\", params: [] }. Keep the returned facts object. If facts is {} (no fact rows yet), stop this stage: submit blocked with reason \"business facts missing\" and tell the person to run the parent workflow workflow:set-up-a-business-on-the-account step write-the-business-facts first.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "facts"
+              ],
+              "properties": {
+                "facts": {
+                  "type": "object"
+                },
+                "blocked": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "The payments stage starts.",
+            "done_when": "The facts value is read back and every field this stage uses is present in it, or the blocker names the missing field.",
+            "if_missing": "Ask the person for that field only (never invent it), then rerun this step.",
+            "why": "Every later step reads its names and values from this one row, so no stage asks the person for the same fact twice.",
+            "good_answer": "Passes: facts holds business_name, owner_name and channels exactly as business_facts keeps them. Fails: facts is an invented or guessed value, or a field this stage uses is absent without a blocker.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:write-the-business-facts",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:take-payments-with-stripe"
+            ]
+          },
+          {
+            "id": "set-up-payment-links",
+            "title": "Create the payment links for the offers in the person's records",
+            "do": "Call tool:set-up-stripe-payment-links with input {\"owner\": {\"from\": [\"steps\", \"read-facts\", \"facts\", \"owner_name\"]}, \"after_payment_url\": {\"from\": [\"steps\", \"read-facts\", \"facts\", \"seller_return_url\"]}}. The tool reads the offers from the offers table in the business database (the offer rows with their price options). It is safe to run again: links are found, not made twice. Webhook endpoints are not made here: the person adds the endpoint in the Stripe dashboard and keeps its secret in their held values.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "links"
+              ],
+              "properties": {
+                "links": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "retired": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:set-up-stripe-payment-links",
+              "input": {
+                "owner": {
+                  "from": [
+                    "steps",
+                    "read-facts",
+                    "facts",
+                    "owner_name"
+                  ]
+                },
+                "after_payment_url": {
+                  "from": [
+                    "steps",
+                    "read-facts",
+                    "facts",
+                    "seller_return_url"
+                  ]
+                }
+              }
+            },
+            "when": "The accounts stage check-stripe-seller answered can_be_paid true. Otherwise submit blocker: the seller is not yet paid-ready.",
+            "done_when": "links lists each payment link the tool found or made, one per price option.",
+            "if_missing": "If the offers table has no rows, submit a blocker: write the offer row first into the offers table (name and price in whole cents).",
+            "why": "A link that is not made is a buyer who cannot pay.",
+            "good_answer": "Passes: one link per price option of the offer. Fails: a link for an option the person no longer sells that still takes payments.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:bottom",
+              "L082",
+              "tool:set-up-stripe-payment-links input_schema"
+            ],
+            "part_of": [
+              "workflow:take-payments-with-stripe"
+            ]
+          },
+          {
+            "id": "prove-a-test-purchase",
+            "title": "Prove one purchase in Stripe test mode",
+            "do": "The proof uses the Stripe test mode of the person's account only. The person opens one payment link in test mode and pays with Stripe's published test card number (the person looks up the current test card in Stripe's documentation; the AI does not type a live card). Then go to find-the-completed-checkout. Never use a live key or a live link for this proof.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "test_purchase_made"
+              ],
+              "properties": {
+                "test_purchase_made": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "set-up-payment-links returned links.",
+            "done_when": "The person has replied that the test purchase was made in test mode.",
+            "if_missing": "If the person has not replied, submit false and leave the stage Not done.",
+            "why": "A payment link is trusted only after a purchase has gone through it once in test mode.",
+            "good_answer": "Passes: test_purchase_made true with the person's words naming test mode. Fails: a live purchase used as the proof.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:bottom",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:take-payments-with-stripe"
+            ]
+          },
+          {
+            "id": "find-the-completed-checkout",
+            "title": "Find the completed checkout for the offer",
+            "do": "Call tool:find-a-completed-stripe-checkout with input {\"offer_id\": \"<the offer id from set-up-payment-links>\", \"created_after_unix\": \"<unix seconds of the start of the test>\"}. The answer lists the checkout that completed. Keep its id.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "checkouts"
+              ],
+              "properties": {
+                "checkouts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:find-a-completed-stripe-checkout",
+              "input": {
+                "offer_id": "<the offer id from set-up-payment-links>",
+                "created_after_unix": "<unix seconds of the start of the test>"
+              }
+            },
+            "when": "prove-a-test-purchase returned test_purchase_made true.",
+            "done_when": "checkouts holds the completed test checkout.",
+            "if_missing": "If no checkout is found, submit checkouts empty and the reason: 'no completed checkout after the test time'.",
+            "why": "A completed checkout is the proof that the link, the price and the return address work together.",
+            "good_answer": "Passes: a checkout id for the test purchase. Fails: a checkout id from before the test.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:bottom",
+              "L082",
+              "tool:find-a-completed-stripe-checkout input_schema"
+            ],
+            "part_of": [
+              "workflow:take-payments-with-stripe"
+            ]
+          },
+          {
+            "id": "reconcile-the-money",
+            "title": "Reconcile the money in the period",
+            "do": "Call the tool that reads money events since a time (id stripe-events-read_money_since) with input {\"since\": \"<unix seconds of 7 days before today>\"}. The answer lists money events since that time. Compare the totals to the checkouts found; a difference is a gap.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "totals",
+                "difference_found"
+              ],
+              "properties": {
+                "totals": {
+                  "type": "object"
+                },
+                "difference_found": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:stripe-events-read_money_since",
+              "input": {
+                "since": "<unix seconds of 7 days before today>"
+              }
+            },
+            "when": "find-the-completed-checkout returned checkouts or the reason.",
+            "done_when": "totals holds the money totals and difference_found says whether they match the checkouts.",
+            "if_missing": "If the tool answers an error, submit it as a gap.",
+            "why": "The books match the checkouts only when this step says so.",
+            "good_answer": "Passes: difference_found true with the gap written. Fails: difference_found false with no comparison made.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:bottom",
+              "L082",
+              "the tool that reads money events since a time (id stripe-events-read_money_since) input_schema"
+            ],
+            "part_of": [
+              "workflow:take-payments-with-stripe"
+            ]
+          },
+          {
+            "id": "pay-a-third-seller",
+            "title": "Start a checkout that pays a different seller, only when facts names one",
+            "do": "Call tool:start-a-stripe-checkout-that-pays-someone-else with input {\"offer_id\": \"<the offer id>\", \"price_option_id\": \"<the price option id>\", \"payer_ref\": \"<the buyer's reference>\", \"success_url\": {\"from\": [\"steps\", \"read-facts\", \"facts\", \"seller_return_url\"]}, \"cancel_url\": {\"from\": [\"steps\", \"read-facts\", \"facts\", \"seller_return_url\"]}}. Use only for an offer the person sells on behalf of another seller. The seller is found by facts.payee_account_ref. The buyer is not charged in this proof: this step only makes the checkout.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "checkout_made"
+              ],
+              "properties": {
+                "checkout_made": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:start-a-stripe-checkout-that-pays-someone-else",
+              "input": {
+                "offer_id": "<the offer id>",
+                "price_option_id": "<the price option id>",
+                "payer_ref": "<the buyer's reference>",
+                "success_url": {
+                  "from": [
+                    "steps",
+                    "read-facts",
+                    "facts",
+                    "seller_return_url"
+                  ]
+                },
+                "cancel_url": {
+                  "from": [
+                    "steps",
+                    "read-facts",
+                    "facts",
+                    "seller_return_url"
+                  ]
+                }
+              }
+            },
+            "when": "facts.payee_account_ref is set. Otherwise submit Not applicable.",
+            "done_when": "checkout_made is true, or Not applicable.",
+            "if_missing": "If facts.payee_account_ref is absent, submit Not applicable.",
+            "why": "A checkout that pays another seller with a fee is a different money path and needs its own proof.",
+            "good_answer": "Passes: Not applicable when no payee is named. Fails: a checkout made for a payee who is not in facts.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:bottom",
+              "L082",
+              "tool:start-a-stripe-checkout-that-pays-someone-else input_schema"
+            ],
+            "part_of": [
+              "workflow:take-payments-with-stripe"
+            ]
+          },
+          {
+            "id": "record-the-stage",
+            "title": "Tick this stage on the checklist and write its gaps",
+            "do": "Run these statements in order with tool:run-sql-in-my-database on credential input.business.credential_name. (1) ALTER TABLE setup_stages ADD COLUMN IF NOT EXISTS steps_status jsonb, ADD COLUMN IF NOT EXISTS gaps text[], params []. (2) INSERT INTO setup_stages (stage, label, status, steps_status, gaps, kept_at) VALUES ($1, $2, $3, $4::jsonb, $5::text[], now()) ON CONFLICT (stage) DO UPDATE SET label = EXCLUDED.label, status = EXCLUDED.status, steps_status = EXCLUDED.steps_status, gaps = EXCLUDED.gaps, kept_at = now(), with params [\"payments\", \"Payments\", \"<Done | Not done | Gap | Blocked | Not applicable>\", \"<JSON text: one entry per step id of this workflow, in this order: read-facts, set-up-payment-links, prove-a-test-purchase, find-the-completed-checkout, reconcile-the-money, pay-a-third-seller; each value is Done, Not done, Gap or Not applicable>\", \"<each gap id written in (3)>\"]. (3) For every gap found in this run (a step that used its if_missing branch, a tool that is not live, or a choice the step did not decide), run ALTER TABLE setup_gaps ADD COLUMN IF NOT EXISTS evidence text, params [], then INSERT INTO setup_gaps (id, stage, step, undecided, chosen, evidence, status, kept_at) VALUES ($1, $2, $3, $4, $5, $6, 'open', now()) ON CONFLICT (id) DO UPDATE SET undecided = EXCLUDED.undecided, chosen = EXCLUDED.chosen, evidence = EXCLUDED.evidence, kept_at = now(), with params [\"payments:<step id>-<n>\", \"payments\", \"<step id>\", \"<what the step did not decide>\", \"<what this run did>\", \"<the tool answer or the missing field>\"]. The gap status is never changed here, so a closed gap stays closed. (4) Read back: SELECT stage, status, steps_status, gaps FROM setup_stages WHERE stage = $1 with params [\"payments\"], and SELECT id, status FROM setup_gaps WHERE id = ANY($1::text[]) with the gap ids. Status is Done only when every step is Done or Not applicable and no gap is open. Status is Blocked when a step lacks an input it cannot get. Status is Gap when a step lacks a live tool or a decided choice. Confirm the status and every gap id read back.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "status",
+                "gaps_written",
+                "row_read_back"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string"
+                },
+                "gaps_written": {
+                  "type": "integer"
+                },
+                "row_read_back": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "Every other step of this stage has finished or has been recorded as not done.",
+            "done_when": "setup_stages holds the stage row with the status and steps_status written here, and every gap row reads back with status open.",
+            "if_missing": "If setup_stages does not exist, the parent step make-the-checklist has not run: run it first, then rerun this step. If a write fails, submit the failure text and do not claim the stage Done.",
+            "why": "The checklist is the only place a person sees what is done, not done or open. A stage that is ticked Done with an open step or an unwritten gap makes the checklist false.",
+            "good_answer": "Passes: the row reads back with status Done only when every step is Done or Not applicable, and each gap found in the run has a gap row with status open. Fails: status Done while a step is Not done, or a gap found in the run is missing from setup_gaps.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:make-the-checklist",
+              "record:check:every-step-is-banana-explicit",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:take-payments-with-stripe"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-wants-to-start-taking-payments-through-stripe-for-their-offers",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:take-payments-with-stripe",
+                  "condition": "someone wants to start taking payments through Stripe for their offers"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-facts"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:find-a-completed-stripe-checkout",
+            "tool:set-up-stripe-payment-links",
+            "tool:start-a-stripe-checkout-that-pays-someone-else"
+          ]
+        }
+      }
+    }
+  ]
+}

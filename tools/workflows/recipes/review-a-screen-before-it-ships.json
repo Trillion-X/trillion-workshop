@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:review-a-screen-before-it-ships: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:02.102Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:review-a-screen-before-it-ships",
+        "label": "Review screens before they ship",
+        "job": "Runs lint, captures each screen at narrow and wide widths, probes keyboard, focus and loading traps, and walks the criteria. For a team deciding whether screens are ready to release.",
+        "produces": "A verdict with a ship line, findings sorted into blocking, should-fix, note and dismissed with measured evidence, captures, and the one finding that most blocks the screens' purpose.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "fix-the-scope",
+              "kind": "always",
+              "to": "run-lint-and-capture"
+            },
+            {
+              "from": "run-lint-and-capture",
+              "kind": "always",
+              "to": "probe-the-traps"
+            },
+            {
+              "from": "probe-the-traps",
+              "kind": "always",
+              "to": "walk-the-criteria"
+            },
+            {
+              "from": "walk-the-criteria",
+              "kind": "always",
+              "to": "sort-the-findings"
+            },
+            {
+              "from": "sort-the-findings",
+              "kind": "always",
+              "to": "write-the-verdict"
+            },
+            {
+              "from": "write-the-verdict",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='ui-review'"
+                  ],
+                  "checks": [],
+                  "do": "Take the screens the caller names; if none, the screens changed on the current branch; if none, the person's most-used routes. Write the purpose of each screen in one line and mark it assumed when the person did not give it. If an installed design system has its own rules, they come first and count as agreed criteria.",
+                  "done_when": "Every screen in scope has a one-line purpose marked given or assumed, and the criteria source is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'settings screen, purpose assumed: change account details'. Fails: 'the app'.",
+                  "if_missing": "If no screen can be named, ask for one route; do not review everything.",
+                  "part_of": [
+                    "workflow:review-a-screen-before-it-ships"
+                  ],
+                  "step_id": "fix-the-scope",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say what is reviewed",
+                  "when": "A screen, flow, prototype or running build is to be judged before it ships.",
+                  "why": "A review without a stated purpose can only judge taste."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Take the screens the caller names; if none, the screens changed on the current branch; if none, the person's most-used routes. Write the purpose of each screen in one line and mark it assumed when the person did not give it. If an installed design system has its own rules, they come first and count as agreed criteria.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "fix-the-scope",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='ui-review'"
+                  ],
+                  "checks": [],
+                  "do": "Run the project's own lint on the scoped files and record the command and exit code. Capture each screen at the narrowest and widest widths the app supports (390 and 1280 when unknown), in the states that matter, with one fresh navigation per width. Save each capture's accessibility tree. Run the project's accessibility scanner when it has one. Block every write to shared data while capturing.",
+                  "done_when": "Each screen has a capture and tree per width, a lint command with its exit code, and the scanner result or the reason it did not run.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'lint exit 0; settings-390.png, settings-1280.png, trees saved'. Fails: 'looked at the source'.",
+                  "if_missing": "If no browser or build is available, say the review rests on source only and mark every finding inferred.",
+                  "part_of": [
+                    "workflow:review-a-screen-before-it-ships"
+                  ],
+                  "step_id": "run-lint-and-capture",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run the project's own checks and capture the render",
+                  "when": "Scope is fixed.",
+                  "why": "The render is the evidence; a description or source only supports it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run the project's own lint on the scoped files and record the command and exit code. Capture each screen at the narrowest and widest widths the app supports (390 and 1280 when unknown), in the states that matter, with one fresh navigation per width. Save each capture's accessibility tree. Run the project's accessibility scanner when it has one. Block every write to shared data while capturing.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "run-lint-and-capture",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='ui-review'"
+                  ],
+                  "checks": [],
+                  "do": "For each screen measure: the keyboard path using real Tab presses, where focus lands after a close, loading and error states, a throttled tab, reduced motion, and a touch width. Measure press feedback with the browser's event timing entries and check each duration is under 100 ms. Judge a focus ring from the capture after reaching the control with real Tab presses. Never click anything that writes to shared data. Each probe gets a measured result or a reason it did not run.",
+                  "done_when": "Every probe has a number or a stated reason it was skipped.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Save press feedback 64 ms'. Fails: 'feels responsive' from a screenshot, which is invalid for responsiveness.",
+                  "if_missing": "If a probe cannot run, write why and mark findings that depend on it inferred.",
+                  "part_of": [
+                    "workflow:review-a-screen-before-it-ships"
+                  ],
+                  "step_id": "probe-the-traps",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Probe each screen's traps on a local build",
+                  "when": "Captures exist and the build is local.",
+                  "why": "Responsiveness and focus cannot be judged from a still picture."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each screen measure: the keyboard path using real Tab presses, where focus lands after a close, loading and error states, a throttled tab, reduced motion, and a touch width. Measure press feedback with the browser's event timing entries and check each duration is under 100 ms. Judge a focus ring from the capture after reaching the control with real Tab presses. Never click anything that writes to shared data. Each probe gets a measured result or a reason it did not run.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "probe-the-traps",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='ui-review'"
+                  ],
+                  "checks": [],
+                  "do": "Walk every criterion the review uses at each width. Each finding carries a criterion (number and name, or the design system's rule id), a findable location (the element by role and name with its capture, as in button 'Save changes' (settings-1280.png)), the width where it shows, and the evidence. Rank contrast, target size and keyboard problems. A change that only adds semantics is ranked; one that removes or restructures semantics goes to a person. A finding that rests on taste is dropped to Left out.",
+                  "done_when": "Every finding has criterion, location, width and measured evidence.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Label sits 24 px from its own field and 8 px from the next one (settings-390.png)'. Fails: 'the spacing feels tight'.",
+                  "if_missing": "If a finding is inferred, write it as the check that settles it.",
+                  "part_of": [
+                    "workflow:review-a-screen-before-it-ships"
+                  ],
+                  "step_id": "walk-the-criteria",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Walk the criteria at each width",
+                  "when": "Probes are done.",
+                  "why": "A finding nobody can find or measure cannot be fixed or disproved."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Walk every criterion the review uses at each width. Each finding carries a criterion (number and name, or the design system's rule id), a findable location (the element by role and name with its capture, as in button 'Save changes' (settings-1280.png)), the width where it shows, and the evidence. Rank contrast, target size and keyboard problems. A change that only adds semantics is ranked; one that removes or restructures semantics goes to a person. A finding that rests on taste is dropped to Left out.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "walk-the-criteria",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='ui-review'"
+                  ],
+                  "checks": [],
+                  "do": "When more than one reviewer is available, give each the same prompt, no persona, read only; the coordinator sorts every finding into blocking, should-fix, note or dismissed, naming who raised it and one line of reason. A finding raised by two reviewers on their own is the strongest signal. Dismiss nitpicks, hypotheticals nobody traced to a real call site, and 'I would have done it differently'. Within a bucket, put surfaces that write data first, then order by places hit. Alone, do the same.",
+                  "done_when": "Each finding sits in one bucket with its raiser and reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Enter in Email cancels the invite: blocking, raised by 2 reviewers'. Fails: an unsorted list.",
+                  "if_missing": "If there is only one reviewer, say so in the review record.",
+                  "part_of": [
+                    "workflow:review-a-screen-before-it-ships"
+                  ],
+                  "step_id": "sort-the-findings",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Sort findings into blocking, should-fix, note, dismissed",
+                  "when": "Findings are written.",
+                  "why": "Ranking tells the person what stops shipping and what can wait."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When more than one reviewer is available, give each the same prompt, no persona, read only; the coordinator sorts every finding into blocking, should-fix, note or dismissed, naming who raised it and one line of reason. A finding raised by two reviewers on their own is the strongest signal. Dismiss nitpicks, hypotheticals nobody traced to a real call site, and 'I would have done it differently'. Within a bucket, put surfaces that write data first, then order by places hit. Alone, do the same.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "sort-the-findings",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='ui-review'"
+                  ],
+                  "checks": [],
+                  "do": "Write the first line as the plain answer, then the ship line: any blocking finding makes it 'no'; an inferred blocking one makes it 'no, pending <the check>'; should-fix alone is 'yes, with fixes'; only notes is 'yes'. Then: the review record (source, tool, widths, date, criteria source, purpose given or assumed, assumptions and gaps); findings by bucket with the fix written as a check that fails on the current build; the edge cases each marked shown or not shown; what is for a person to decide (product decisions behind a fix; keeping the user's input is never one); dismissed and left out items with the raiser and reason. End with a Coverage line naming routes, widths, themes and probes measured, then what was not. Any claim that something works or is fixed names a command or capture from this session.",
+                  "done_when": "First line, ship line and summary agree; every command has its exit code; Coverage line present.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Ready to ship: no. Enter in Email cancels the invite (blocking 1, should-fix 2, 3 questions for a person).' Fails: a verdict with no evidence.",
+                  "if_missing": "If something was not measured, it goes in Coverage as not measured.",
+                  "part_of": [
+                    "workflow:review-a-screen-before-it-ships"
+                  ],
+                  "step_id": "write-the-verdict",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the verdict last",
+                  "when": "Findings are sorted.",
+                  "why": "A verdict that disagrees with its findings misleads the person."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the first line as the plain answer, then the ship line: any blocking finding makes it 'no'; an inferred blocking one makes it 'no, pending <the check>'; should-fix alone is 'yes, with fixes'; only notes is 'yes'. Then: the review record (source, tool, widths, date, criteria source, purpose given or assumed, assumptions and gaps); findings by bucket with the fix written as a check that fails on the current build; the edge cases each marked shown or not shown; what is for a person to decide (product decisions behind a fix; keeping the user's input is never one); dismissed and left out items with the raiser and reason. End with a Coverage line naming routes, widths, themes and probes measured, then what was not. Any claim that something works or is fixed names a command or capture from this session.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-verdict",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='ui-review'"
+                  ],
+                  "checks": [],
+                  "do": "Record the verdict, the count per bucket and the single finding that most blocks the person's purpose for these screens, where the person keeps the review's results, in that store's own way. Name no other process.",
+                  "done_when": "The review is kept with its captures, and the most important finding is stated first.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Kept: verdict no; most important: Enter cancels the invite'. Fails: findings left only in chat.",
+                  "if_missing": "If nowhere to keep it exists, give it in the reply and say it is not kept.",
+                  "part_of": [
+                    "workflow:review-a-screen-before-it-ships"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The verdict is written.",
+                  "why": "A later review needs the earlier one to show what changed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the verdict, the count per bucket and the single finding that most blocks the person's purpose for these screens, where the person keeps the review's results, in that store's own way. Name no other process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "qa-request",
+                        "ready-to-release"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to review screens before they ship",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-review-screens-before-they-ship",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:review-a-screen-before-it-ships",
+                  "condition": "a part asks to review screens before they ship"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "fix-the-scope"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

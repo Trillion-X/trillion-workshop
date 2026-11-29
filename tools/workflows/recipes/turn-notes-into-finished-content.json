@@ -1,0 +1,4417 @@
+{
+  "about": "workflow:turn-notes-into-finished-content: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:27.781Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:turn-notes-into-finished-content",
+        "label": "Turn notes into finished content",
+        "job": "Turn a person's notes, a recording or a principle into one finished piece in one of their formats (a post, thread, newsletter, article, script or talk): start from what they have already said, tell it as a story that changes the reader, write it in their format citing their own words, check every line against their copywriting laws and aloud, and run the copy judge before the draft is kept.",
+        "produces": "One finished piece in one of the person's formats, passed by the copy judge and kept as a draft.",
+        "source": {
+          "from": "a person's request",
+          "note": "Nothing here names a person, pursuit, platform or product. Names tools that no tool in the Workshop offers yet: tool:check-copy."
+        },
+        "input_schema": {
+          "properties": {
+            "format": {
+              "description": "The format it becomes (an id from the person's content formats, or its name)",
+              "minLength": 2,
+              "type": "string"
+            },
+            "material": {
+              "description": "The notes, words or principle the piece is made from, word for word",
+              "minLength": 20,
+              "type": "string"
+            },
+            "pursuit": {
+              "description": "The pursuit it is for, if there is one",
+              "type": "string"
+            }
+          },
+          "required": [
+            "material",
+            "format"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "own-work",
+              "kind": "always",
+              "to": "story"
+            },
+            {
+              "from": "story",
+              "kind": "always",
+              "to": "write"
+            },
+            {
+              "from": "write",
+              "kind": "always",
+              "to": "write#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "write#checks",
+              "kind": "on_result",
+              "to": "write#wrong"
+            },
+            {
+              "from": "write#wrong",
+              "kind": "always",
+              "to": "write#refused"
+            },
+            {
+              "from": "laws",
+              "kind": "always",
+              "to": "laws#read-0"
+            },
+            {
+              "from": "laws#read-0",
+              "kind": "always",
+              "to": "laws#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "laws#checks",
+              "kind": "on_result",
+              "to": "laws#wrong"
+            },
+            {
+              "from": "laws#wrong",
+              "kind": "always",
+              "to": "laws#refused"
+            },
+            {
+              "from": "judge",
+              "kind": "always",
+              "to": "judge#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "judge#checks",
+              "kind": "on_result",
+              "to": "judge#wrong"
+            },
+            {
+              "from": "judge#wrong",
+              "kind": "always",
+              "to": "judge#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "write#checks",
+              "kind": "on_result",
+              "to": "write#answer"
+            },
+            {
+              "from": "write#answer",
+              "kind": "always",
+              "to": "laws"
+            },
+            {
+              "from": "write#refused",
+              "kind": "on_failure",
+              "to": "write#again"
+            },
+            {
+              "from": "write#again",
+              "kind": "always",
+              "to": "write#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "write#again#checks",
+              "kind": "on_result",
+              "to": "write#again#wrong"
+            },
+            {
+              "from": "write#again#wrong",
+              "kind": "always",
+              "to": "write#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "write#again#checks",
+              "kind": "on_result",
+              "to": "write#answer"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "laws#checks",
+              "kind": "on_result",
+              "to": "laws#answer"
+            },
+            {
+              "from": "laws#answer",
+              "kind": "always",
+              "to": "judge"
+            },
+            {
+              "from": "laws#refused",
+              "kind": "on_failure",
+              "to": "laws#again"
+            },
+            {
+              "from": "laws#again",
+              "kind": "always",
+              "to": "laws#again#read-0"
+            },
+            {
+              "from": "laws#again#read-0",
+              "kind": "always",
+              "to": "laws#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "laws#again#checks",
+              "kind": "on_result",
+              "to": "laws#again#wrong"
+            },
+            {
+              "from": "laws#again#wrong",
+              "kind": "always",
+              "to": "laws#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "laws#again#checks",
+              "kind": "on_result",
+              "to": "laws#answer"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "judge#checks",
+              "kind": "on_result",
+              "to": "judge#answer"
+            },
+            {
+              "from": "judge#refused",
+              "kind": "on_failure",
+              "to": "judge#again"
+            },
+            {
+              "from": "judge#again",
+              "kind": "always",
+              "to": "judge#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "judge#again#checks",
+              "kind": "on_result",
+              "to": "judge#again#wrong"
+            },
+            {
+              "from": "judge#again#wrong",
+              "kind": "always",
+              "to": "judge#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "judge#again#checks",
+              "kind": "on_result",
+              "to": "judge#answer"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Search the person's own files, notes and the pursuit for what they have already said or written on this subject (their files, notes and pursuits). Keep their exact words that carry it and where each was found, and take the angle from their own point of view, not yours.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "own-work",
+                  "submit": {
+                    "properties": {
+                      "angle": {
+                        "description": "The angle, from their point of view",
+                        "minLength": 10,
+                        "type": "string"
+                      },
+                      "found_in": {
+                        "description": "Where each was found (a file, a note, a message)",
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "their_words": {
+                        "items": {
+                          "minLength": 5,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "their_words",
+                      "found_in",
+                      "angle"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Start from what they have already said"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Search the person's own files, notes and the pursuit for what they have already said or written on this subject (their files, notes and pursuits). Keep their exact words that carry it and where each was found, and take the angle from their own point of view, not yours.",
+                  "submit": {
+                    "properties": {
+                      "angle": {
+                        "description": "The angle, from their point of view",
+                        "minLength": 10,
+                        "type": "string"
+                      },
+                      "found_in": {
+                        "description": "Where each was found (a file, a note, a message)",
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "their_words": {
+                        "items": {
+                          "minLength": 5,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "their_words",
+                      "found_in",
+                      "angle"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "own-work",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Run workflow:method-tell-a-story (tool:run-workflow-definition with row workflow:method-tell-a-story and input { \"request\": the material, the angle and the format }) and walk every step to the end: the before, the change and the after; the part of the person that was stuck and the distinction that dissolves; every stage of the journey; the enhancers this length carries. Each of its steps is refused until every check is answered. Hand back its run_id and the core change it found.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "story",
+                  "submit": {
+                    "properties": {
+                      "core_change": {
+                        "description": "The before, what changed and the after, in one or two sentences",
+                        "minLength": 20,
+                        "type": "string"
+                      },
+                      "run_id": {
+                        "description": "The run of workflow:method-tell-a-story",
+                        "minLength": 5,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "run_id",
+                      "core_change"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Tell it as a story that changes the reader"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run workflow:method-tell-a-story (tool:run-workflow-definition with row workflow:method-tell-a-story and input { \"request\": the material, the angle and the format }) and walk every step to the end: the before, the change and the after; the part of the person that was stuck and the distinction that dissolves; every stage of the journey; the enhancers this length carries. Each of its steps is refused until every check is answered. Hand back its run_id and the core change it found.",
+                  "submit": {
+                    "properties": {
+                      "core_change": {
+                        "description": "The before, what changed and the after, in one or two sentences",
+                        "minLength": 20,
+                        "type": "string"
+                      },
+                      "run_id": {
+                        "description": "The run of workflow:method-tell-a-story",
+                        "minLength": 5,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "run_id",
+                      "core_change"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "story",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "subset-of",
+                      "of": [
+                        "steps",
+                        "own-work",
+                        "their_words",
+                        "*"
+                      ],
+                      "path": [
+                        "this",
+                        "cites",
+                        "*"
+                      ],
+                      "says": "Every cited passage is words the person actually said or wrote"
+                    }
+                  ],
+                  "do": "Write the piece in the format from the story that run wrote, citing the words of theirs it is built on. Quote each cited passage exactly as it was kept in the first step.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "write",
+                  "submit": {
+                    "properties": {
+                      "cites": {
+                        "description": "Their words the piece is built on, exactly as kept in the first step",
+                        "items": {
+                          "minLength": 5,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft",
+                      "cites"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write it in their format"
+                },
+                "input": {
+                  "checks": [
+                    "Every cited passage is words the person actually said or wrote"
+                  ],
+                  "do": "Write the piece in the format from the story that run wrote, citing the words of theirs it is built on. Quote each cited passage exactly as it was kept in the first step.",
+                  "submit": {
+                    "properties": {
+                      "cites": {
+                        "description": "Their words the piece is built on, exactly as kept in the first step",
+                        "items": {
+                          "minLength": 5,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft",
+                      "cites"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "value": {
+                              "$kind": "binding",
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "args": {
+                                            "value": "string"
+                                          },
+                                          "op": "op:core.equals"
+                                        },
+                                        {
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.if"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.map_to_nodes"
+                                }
+                              ],
+                              "values": [
+                                "steps",
+                                "own-work",
+                                "their_words",
+                                "*"
+                              ]
+                            }
+                          },
+                          "op": "op:core.concat_arrays"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": {
+                              "$kind": "binding",
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "args": {
+                                            "value": "string"
+                                          },
+                                          "op": "op:core.equals"
+                                        },
+                                        {
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.if"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.map_to_nodes"
+                                },
+                                {
+                                  "op": "op:core.array_unique"
+                                },
+                                {
+                                  "op": "op:core.array_length"
+                                }
+                              ],
+                              "values": [
+                                "steps",
+                                "own-work",
+                                "their_words",
+                                "*"
+                              ]
+                            }
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "write",
+                        "cites",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "write#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "write#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Every cited passage is words the person actually said or wrote",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": {
+                                      "$kind": "binding",
+                                      "take": "all",
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$v",
+                                            "template": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.type_of"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": "string"
+                                                  },
+                                                  "op": "op:core.equals"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "else": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$v"
+                                                      }
+                                                    },
+                                                    "then": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$v"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.trim"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.if"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.map_to_nodes"
+                                        }
+                                      ],
+                                      "values": [
+                                        "steps",
+                                        "own-work",
+                                        "their_words",
+                                        "*"
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.in_list"
+                                },
+                                {
+                                  "op": "op:core.not"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "write",
+                          "cites",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "write#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "write#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "write#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "subset-of",
+                      "of": [
+                        "steps",
+                        "own-work",
+                        "their_words",
+                        "*"
+                      ],
+                      "path": [
+                        "this",
+                        "cites",
+                        "*"
+                      ],
+                      "says": "Every cited passage is words the person actually said or wrote"
+                    }
+                  ],
+                  "corrects": "write",
+                  "do": "Write the piece in the format from the story that run wrote, citing the words of theirs it is built on. Quote each cited passage exactly as it was kept in the first step.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "write#again",
+                  "submit": {
+                    "properties": {
+                      "cites": {
+                        "description": "Their words the piece is built on, exactly as kept in the first step",
+                        "items": {
+                          "minLength": 5,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft",
+                      "cites"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write it in their format: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "Every cited passage is words the person actually said or wrote"
+                  ],
+                  "do": "Write the piece in the format from the story that run wrote, citing the words of theirs it is built on. Quote each cited passage exactly as it was kept in the first step.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "write#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "cites": {
+                        "description": "Their words the piece is built on, exactly as kept in the first step",
+                        "items": {
+                          "minLength": 5,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft",
+                      "cites"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "args": {
+                                    "value": "string"
+                                  },
+                                  "op": "op:core.equals"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "value": {
+                              "$kind": "binding",
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "args": {
+                                            "value": "string"
+                                          },
+                                          "op": "op:core.equals"
+                                        },
+                                        {
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.if"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.map_to_nodes"
+                                }
+                              ],
+                              "values": [
+                                "steps",
+                                "own-work",
+                                "their_words",
+                                "*"
+                              ]
+                            }
+                          },
+                          "op": "op:core.concat_arrays"
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": {
+                              "$kind": "binding",
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "args": {
+                                            "value": "string"
+                                          },
+                                          "op": "op:core.equals"
+                                        },
+                                        {
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.if"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.map_to_nodes"
+                                },
+                                {
+                                  "op": "op:core.array_unique"
+                                },
+                                {
+                                  "op": "op:core.array_length"
+                                }
+                              ],
+                              "values": [
+                                "steps",
+                                "own-work",
+                                "their_words",
+                                "*"
+                              ]
+                            }
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "write#again",
+                        "cites",
+                        "*"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "write#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "write#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Every cited passage is words the person actually said or wrote",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "item_var": "$v",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.type_of"
+                                  },
+                                  {
+                                    "args": {
+                                      "value": "string"
+                                    },
+                                    "op": "op:core.equals"
+                                  },
+                                  {
+                                    "args": {
+                                      "else": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        }
+                                      },
+                                      "then": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$v"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.to_string"
+                                          },
+                                          {
+                                            "op": "op:core.trim"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "op": "op:core.if"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": {
+                                      "$kind": "binding",
+                                      "take": "all",
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$v",
+                                            "template": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.type_of"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": "string"
+                                                  },
+                                                  "op": "op:core.equals"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "else": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$v"
+                                                      }
+                                                    },
+                                                    "then": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$v"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.trim"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.if"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "op": "op:core.map_to_nodes"
+                                        }
+                                      ],
+                                      "values": [
+                                        "steps",
+                                        "own-work",
+                                        "their_words",
+                                        "*"
+                                      ]
+                                    }
+                                  },
+                                  "op": "op:core.in_list"
+                                },
+                                {
+                                  "op": "op:core.not"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "write#again",
+                          "cites",
+                          "*"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "write#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "write#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "write#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "write#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "write",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "write#answer",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "catalog": "workflow",
+                      "kind": "exists",
+                      "path": [
+                        "this",
+                        "used",
+                        "*",
+                        "workflow_id"
+                      ],
+                      "says": "Every writing workflow named is one this account can find"
+                    }
+                  ],
+                  "do": "Open the person's copywriting laws and writing workflows (search the workflow recipes for: copywriting, plain words, their voice; workflow:write-product-words when they have none of their own) and check every line against them. Then say each sentence aloud in your head: complete sentences, numbers in words, a score said the way it is spoken. Rewrite every line that fails.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "laws",
+                  "submit": {
+                    "properties": {
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      },
+                      "used": {
+                        "items": {
+                          "properties": {
+                            "what_it_changed": {
+                              "minLength": 5,
+                              "type": "string"
+                            },
+                            "workflow_id": {
+                              "minLength": 10,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "workflow_id",
+                            "what_it_changed"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "used",
+                      "draft"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check every line against their copywriting laws"
+                },
+                "input": {
+                  "checks": [
+                    "Every writing workflow named is one this account can find"
+                  ],
+                  "do": "Open the person's copywriting laws and writing workflows (search the workflow recipes for: copywriting, plain words, their voice; workflow:write-product-words when they have none of their own) and check every line against them. Then say each sentence aloud in your head: complete sentences, numbers in words, a score said the way it is spoken. Rewrite every line that fails.",
+                  "submit": {
+                    "properties": {
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      },
+                      "used": {
+                        "items": {
+                          "properties": {
+                            "what_it_changed": {
+                              "minLength": 5,
+                              "type": "string"
+                            },
+                            "workflow_id": {
+                              "minLength": 10,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "workflow_id",
+                            "what_it_changed"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "used",
+                      "draft"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "laws",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "definition_id": "check-read:3be9c3d1064d1844281c07df9846015a",
+                "item_var": "item",
+                "source": {
+                  "$kind": "binding",
+                  "take": "all",
+                  "values": [
+                    "steps",
+                    "laws",
+                    "used",
+                    "*",
+                    "workflow_id"
+                  ]
+                },
+                "tolerate_item_errors": true
+              },
+              "id": "laws#read-0",
+              "kind": "loop"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "laws#read-0",
+                        "path": "output"
+                      },
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "path": "tolerated_error"
+                                },
+                                "op": "op:core.get_path"
+                              },
+                              {
+                                "op": "op:core.is_not_null"
+                              },
+                              {
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "found"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "value": false
+                                        },
+                                        "op": "op:core.equals"
+                                      }
+                                    ]
+                                  },
+                                  "then": true
+                                },
+                                "op": "op:core.if"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item"
+                              },
+                              "transform": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item",
+                                          "path": "tolerated_error.item"
+                                        }
+                                      },
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item",
+                                          "path": "id"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "laws#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "laws#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Every writing workflow named is one this account can find",
+                      "wrong": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "laws#read-0",
+                          "path": "output"
+                        },
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "path": "tolerated_error"
+                                  },
+                                  "op": "op:core.get_path"
+                                },
+                                {
+                                  "op": "op:core.is_not_null"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$item",
+                                        "path": "found"
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "value": false
+                                          },
+                                          "op": "op:core.equals"
+                                        }
+                                      ]
+                                    },
+                                    "then": true
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "values": [
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item",
+                                            "path": "tolerated_error.item"
+                                          }
+                                        },
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item",
+                                            "path": "id"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "op": "op:core.coalesce"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "laws#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "laws#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "laws#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "catalog": "workflow",
+                      "kind": "exists",
+                      "path": [
+                        "this",
+                        "used",
+                        "*",
+                        "workflow_id"
+                      ],
+                      "says": "Every writing workflow named is one this account can find"
+                    }
+                  ],
+                  "corrects": "laws",
+                  "do": "Open the person's copywriting laws and writing workflows (search the workflow recipes for: copywriting, plain words, their voice; workflow:write-product-words when they have none of their own) and check every line against them. Then say each sentence aloud in your head: complete sentences, numbers in words, a score said the way it is spoken. Rewrite every line that fails.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "laws#again",
+                  "submit": {
+                    "properties": {
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      },
+                      "used": {
+                        "items": {
+                          "properties": {
+                            "what_it_changed": {
+                              "minLength": 5,
+                              "type": "string"
+                            },
+                            "workflow_id": {
+                              "minLength": 10,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "workflow_id",
+                            "what_it_changed"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "used",
+                      "draft"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check every line against their copywriting laws: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "Every writing workflow named is one this account can find"
+                  ],
+                  "do": "Open the person's copywriting laws and writing workflows (search the workflow recipes for: copywriting, plain words, their voice; workflow:write-product-words when they have none of their own) and check every line against them. Then say each sentence aloud in your head: complete sentences, numbers in words, a score said the way it is spoken. Rewrite every line that fails.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "laws#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      },
+                      "used": {
+                        "items": {
+                          "properties": {
+                            "what_it_changed": {
+                              "minLength": 5,
+                              "type": "string"
+                            },
+                            "workflow_id": {
+                              "minLength": 10,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "workflow_id",
+                            "what_it_changed"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "used",
+                      "draft"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "laws#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "definition_id": "check-read:3be9c3d1064d1844281c07df9846015a",
+                "item_var": "item",
+                "source": {
+                  "$kind": "binding",
+                  "take": "all",
+                  "values": [
+                    "steps",
+                    "laws#again",
+                    "used",
+                    "*",
+                    "workflow_id"
+                  ]
+                },
+                "tolerate_item_errors": true
+              },
+              "id": "laws#again#read-0",
+              "kind": "loop"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "laws#again#read-0",
+                        "path": "output"
+                      },
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "path": "tolerated_error"
+                                },
+                                "op": "op:core.get_path"
+                              },
+                              {
+                                "op": "op:core.is_not_null"
+                              },
+                              {
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "found"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "value": false
+                                        },
+                                        "op": "op:core.equals"
+                                      }
+                                    ]
+                                  },
+                                  "then": true
+                                },
+                                "op": "op:core.if"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item"
+                              },
+                              "transform": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item",
+                                          "path": "tolerated_error.item"
+                                        }
+                                      },
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item",
+                                          "path": "id"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "laws#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "laws#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "Every writing workflow named is one this account can find",
+                      "wrong": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "laws#again#read-0",
+                          "path": "output"
+                        },
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "path": "tolerated_error"
+                                  },
+                                  "op": "op:core.get_path"
+                                },
+                                {
+                                  "op": "op:core.is_not_null"
+                                },
+                                {
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$item",
+                                        "path": "found"
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "value": false
+                                          },
+                                          "op": "op:core.equals"
+                                        }
+                                      ]
+                                    },
+                                    "then": true
+                                  },
+                                  "op": "op:core.if"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "values": [
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item",
+                                            "path": "tolerated_error.item"
+                                          }
+                                        },
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item",
+                                            "path": "id"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "op": "op:core.coalesce"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          },
+                          {
+                            "args": {
+                              "item_var": "$value",
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$value"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "format": "json"
+                                    },
+                                    "op": "op:core.stringify"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "laws#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "laws#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "laws#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "laws#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "laws",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "laws#answer",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "excludes-words",
+                      "path": [
+                        "this",
+                        "draft"
+                      ],
+                      "says": "The final words pass the copy rules",
+                      "words": [
+                        "delve",
+                        "leverage",
+                        "utilize",
+                        "facilitate",
+                        "empower",
+                        "streamline",
+                        "robust",
+                        "cutting-edge",
+                        "game changer",
+                        "elevate",
+                        "supercharge",
+                        "unlock",
+                        "seamless",
+                        "seamlessly",
+                        "effortless",
+                        "effortlessly",
+                        "transformative",
+                        "revolutionize",
+                        "synergy",
+                        "—",
+                        "1000x",
+                        "100x",
+                        "10x",
+                        "What is new",
+                        "and much more",
+                        "It takes a moment"
+                      ]
+                    }
+                  ],
+                  "do": "Run tool:check-copy on the draft ({ value: <the draft> }), rewrite every line it finds and run it again until it says \"Every sentence passes\". Then keep the draft in their files under /Content/ and link it to its pursuit when there is one. Hand back the final draft, what the judge said last and where it was kept.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "judge",
+                  "submit": {
+                    "properties": {
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      },
+                      "judge_said": {
+                        "description": "What tool:check-copy said on the final draft",
+                        "minLength": 5,
+                        "type": "string"
+                      },
+                      "kept_at": {
+                        "description": "Where the draft was kept in their files",
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft",
+                      "judge_said",
+                      "kept_at"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run the copy judge, then keep the draft"
+                },
+                "input": {
+                  "checks": [
+                    "The final words pass the copy rules"
+                  ],
+                  "do": "Run tool:check-copy on the draft ({ value: <the draft> }), rewrite every line it finds and run it again until it says \"Every sentence passes\". Then keep the draft in their files under /Content/ and link it to its pursuit when there is one. Hand back the final draft, what the judge said last and where it was kept.",
+                  "submit": {
+                    "properties": {
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      },
+                      "judge_said": {
+                        "description": "What tool:check-copy said on the final draft",
+                        "minLength": 5,
+                        "type": "string"
+                      },
+                      "kept_at": {
+                        "description": "Where the draft was kept in their files",
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft",
+                      "judge_said",
+                      "kept_at"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "judge",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": [
+                                          "delve",
+                                          "leverage",
+                                          "utilize",
+                                          "facilitate",
+                                          "empower",
+                                          "streamline",
+                                          "robust",
+                                          "cutting-edge",
+                                          "game changer",
+                                          "elevate",
+                                          "supercharge",
+                                          "unlock",
+                                          "seamless",
+                                          "seamlessly",
+                                          "effortless",
+                                          "effortlessly",
+                                          "transformative",
+                                          "revolutionize",
+                                          "synergy",
+                                          "—",
+                                          "1000x",
+                                          "100x",
+                                          "10x",
+                                          "What is new",
+                                          "and much more",
+                                          "It takes a moment"
+                                        ]
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$word",
+                                            "where": [
+                                              {
+                                                "args": {
+                                                  "values": [
+                                                    {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "op": "op:core.coalesce"
+                                              },
+                                              {
+                                                "args": {
+                                                  "value": {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$word"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.lower"
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                "op": "op:core.contains"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item"
+                              },
+                              "transform": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item"
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      },
+                                      " says ",
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "delve",
+                                            "leverage",
+                                            "utilize",
+                                            "facilitate",
+                                            "empower",
+                                            "streamline",
+                                            "robust",
+                                            "cutting-edge",
+                                            "game changer",
+                                            "elevate",
+                                            "supercharge",
+                                            "unlock",
+                                            "seamless",
+                                            "seamlessly",
+                                            "effortless",
+                                            "effortlessly",
+                                            "transformative",
+                                            "revolutionize",
+                                            "synergy",
+                                            "—",
+                                            "1000x",
+                                            "100x",
+                                            "10x",
+                                            "What is new",
+                                            "and much more",
+                                            "It takes a moment"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "predicate": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.filter_where"
+                                          },
+                                          {
+                                            "op": "op:core.first"
+                                          },
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.concat"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "judge",
+                        "draft"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "judge#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "judge#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "The final words pass the copy rules",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "delve",
+                                            "leverage",
+                                            "utilize",
+                                            "facilitate",
+                                            "empower",
+                                            "streamline",
+                                            "robust",
+                                            "cutting-edge",
+                                            "game changer",
+                                            "elevate",
+                                            "supercharge",
+                                            "unlock",
+                                            "seamless",
+                                            "seamlessly",
+                                            "effortless",
+                                            "effortlessly",
+                                            "transformative",
+                                            "revolutionize",
+                                            "synergy",
+                                            "—",
+                                            "1000x",
+                                            "100x",
+                                            "10x",
+                                            "What is new",
+                                            "and much more",
+                                            "It takes a moment"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "where": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "values": [
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item"
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        },
+                                        " says ",
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "literal",
+                                            "value": [
+                                              "delve",
+                                              "leverage",
+                                              "utilize",
+                                              "facilitate",
+                                              "empower",
+                                              "streamline",
+                                              "robust",
+                                              "cutting-edge",
+                                              "game changer",
+                                              "elevate",
+                                              "supercharge",
+                                              "unlock",
+                                              "seamless",
+                                              "seamlessly",
+                                              "effortless",
+                                              "effortlessly",
+                                              "transformative",
+                                              "revolutionize",
+                                              "synergy",
+                                              "—",
+                                              "1000x",
+                                              "100x",
+                                              "10x",
+                                              "What is new",
+                                              "and much more",
+                                              "It takes a moment"
+                                            ]
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "item_var": "$word",
+                                                "predicate": [
+                                                  {
+                                                    "args": {
+                                                      "values": [
+                                                        {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$item"
+                                                          },
+                                                          "transform": [
+                                                            {
+                                                              "op": "op:core.to_string"
+                                                            },
+                                                            {
+                                                              "op": "op:core.lower"
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    "op": "op:core.coalesce"
+                                                  },
+                                                  {
+                                                    "args": {
+                                                      "value": {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$word"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    "op": "op:core.contains"
+                                                  }
+                                                ]
+                                              },
+                                              "op": "op:core.filter_where"
+                                            },
+                                            {
+                                              "op": "op:core.first"
+                                            },
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "op": "op:core.concat"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "judge",
+                          "draft"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "judge#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "judge#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "judge#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "excludes-words",
+                      "path": [
+                        "this",
+                        "draft"
+                      ],
+                      "says": "The final words pass the copy rules",
+                      "words": [
+                        "delve",
+                        "leverage",
+                        "utilize",
+                        "facilitate",
+                        "empower",
+                        "streamline",
+                        "robust",
+                        "cutting-edge",
+                        "game changer",
+                        "elevate",
+                        "supercharge",
+                        "unlock",
+                        "seamless",
+                        "seamlessly",
+                        "effortless",
+                        "effortlessly",
+                        "transformative",
+                        "revolutionize",
+                        "synergy",
+                        "—",
+                        "1000x",
+                        "100x",
+                        "10x",
+                        "What is new",
+                        "and much more",
+                        "It takes a moment"
+                      ]
+                    }
+                  ],
+                  "corrects": "judge",
+                  "do": "Run tool:check-copy on the draft ({ value: <the draft> }), rewrite every line it finds and run it again until it says \"Every sentence passes\". Then keep the draft in their files under /Content/ and link it to its pursuit when there is one. Hand back the final draft, what the judge said last and where it was kept.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "judge#again",
+                  "submit": {
+                    "properties": {
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      },
+                      "judge_said": {
+                        "description": "What tool:check-copy said on the final draft",
+                        "minLength": 5,
+                        "type": "string"
+                      },
+                      "kept_at": {
+                        "description": "Where the draft was kept in their files",
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft",
+                      "judge_said",
+                      "kept_at"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run the copy judge, then keep the draft: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "The final words pass the copy rules"
+                  ],
+                  "do": "Run tool:check-copy on the draft ({ value: <the draft> }), rewrite every line it finds and run it again until it says \"Every sentence passes\". Then keep the draft in their files under /Content/ and link it to its pursuit when there is one. Hand back the final draft, what the judge said last and where it was kept.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "judge#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "draft": {
+                        "minLength": 40,
+                        "type": "string"
+                      },
+                      "judge_said": {
+                        "description": "What tool:check-copy said on the final draft",
+                        "minLength": 5,
+                        "type": "string"
+                      },
+                      "kept_at": {
+                        "description": "Where the draft was kept in their files",
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft",
+                      "judge_said",
+                      "kept_at"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "judge#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": [
+                                          "delve",
+                                          "leverage",
+                                          "utilize",
+                                          "facilitate",
+                                          "empower",
+                                          "streamline",
+                                          "robust",
+                                          "cutting-edge",
+                                          "game changer",
+                                          "elevate",
+                                          "supercharge",
+                                          "unlock",
+                                          "seamless",
+                                          "seamlessly",
+                                          "effortless",
+                                          "effortlessly",
+                                          "transformative",
+                                          "revolutionize",
+                                          "synergy",
+                                          "—",
+                                          "1000x",
+                                          "100x",
+                                          "10x",
+                                          "What is new",
+                                          "and much more",
+                                          "It takes a moment"
+                                        ]
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$word",
+                                            "where": [
+                                              {
+                                                "args": {
+                                                  "values": [
+                                                    {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "op": "op:core.coalesce"
+                                              },
+                                              {
+                                                "args": {
+                                                  "value": {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$word"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.lower"
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                "op": "op:core.contains"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item"
+                              },
+                              "transform": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item"
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      },
+                                      " says ",
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "delve",
+                                            "leverage",
+                                            "utilize",
+                                            "facilitate",
+                                            "empower",
+                                            "streamline",
+                                            "robust",
+                                            "cutting-edge",
+                                            "game changer",
+                                            "elevate",
+                                            "supercharge",
+                                            "unlock",
+                                            "seamless",
+                                            "seamlessly",
+                                            "effortless",
+                                            "effortlessly",
+                                            "transformative",
+                                            "revolutionize",
+                                            "synergy",
+                                            "—",
+                                            "1000x",
+                                            "100x",
+                                            "10x",
+                                            "What is new",
+                                            "and much more",
+                                            "It takes a moment"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "predicate": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.filter_where"
+                                          },
+                                          {
+                                            "op": "op:core.first"
+                                          },
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.concat"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "judge#again",
+                        "draft"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "judge#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "judge#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "The final words pass the copy rules",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "delve",
+                                            "leverage",
+                                            "utilize",
+                                            "facilitate",
+                                            "empower",
+                                            "streamline",
+                                            "robust",
+                                            "cutting-edge",
+                                            "game changer",
+                                            "elevate",
+                                            "supercharge",
+                                            "unlock",
+                                            "seamless",
+                                            "seamlessly",
+                                            "effortless",
+                                            "effortlessly",
+                                            "transformative",
+                                            "revolutionize",
+                                            "synergy",
+                                            "—",
+                                            "1000x",
+                                            "100x",
+                                            "10x",
+                                            "What is new",
+                                            "and much more",
+                                            "It takes a moment"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "where": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "values": [
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item"
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        },
+                                        " says ",
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "literal",
+                                            "value": [
+                                              "delve",
+                                              "leverage",
+                                              "utilize",
+                                              "facilitate",
+                                              "empower",
+                                              "streamline",
+                                              "robust",
+                                              "cutting-edge",
+                                              "game changer",
+                                              "elevate",
+                                              "supercharge",
+                                              "unlock",
+                                              "seamless",
+                                              "seamlessly",
+                                              "effortless",
+                                              "effortlessly",
+                                              "transformative",
+                                              "revolutionize",
+                                              "synergy",
+                                              "—",
+                                              "1000x",
+                                              "100x",
+                                              "10x",
+                                              "What is new",
+                                              "and much more",
+                                              "It takes a moment"
+                                            ]
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "item_var": "$word",
+                                                "predicate": [
+                                                  {
+                                                    "args": {
+                                                      "values": [
+                                                        {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$item"
+                                                          },
+                                                          "transform": [
+                                                            {
+                                                              "op": "op:core.to_string"
+                                                            },
+                                                            {
+                                                              "op": "op:core.lower"
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    "op": "op:core.coalesce"
+                                                  },
+                                                  {
+                                                    "args": {
+                                                      "value": {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$word"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    "op": "op:core.contains"
+                                                  }
+                                                ]
+                                              },
+                                              "op": "op:core.filter_where"
+                                            },
+                                            {
+                                              "op": "op:core.first"
+                                            },
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "op": "op:core.concat"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "judge#again",
+                          "draft"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "judge#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "judge#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "judge#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "judge#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "judge",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "judge#answer",
+              "kind": "return"
+            }
+          ],
+          "uses": [
+            {
+              "edges": [
+                {
+                  "from": "read",
+                  "kind": "always",
+                  "to": "found"
+                }
+              ],
+              "id": "check-read:3be9c3d1064d1844281c07df9846015a",
+              "is_active": true,
+              "kind": "workflow",
+              "name": "Look up one workflow",
+              "steps": [
+                {
+                  "config": {
+                    "context": {
+                      "step_id": "read",
+                      "title": "Look up one workflow"
+                    },
+                    "input": {
+                      "database": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "kept_in.database"
+                        }
+                      },
+                      "params": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "loop",
+                            "path": "item"
+                          },
+                          "transform": [
+                            {
+                              "op": "op:core.to_string"
+                            }
+                          ]
+                        }
+                      ],
+                      "sql": "SELECT recipe AS id FROM public.workflow_recipes WHERE recipe = $1"
+                    },
+                    "name": "tool:run-sql-in-my-database"
+                  },
+                  "id": "read",
+                  "kind": "ask"
+                },
+                {
+                  "config": {
+                    "value": {
+                      "found": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read",
+                          "path": "output.rows"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.array_length"
+                          },
+                          {
+                            "args": {
+                              "value": 1
+                            },
+                            "op": "op:core.ge"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "item"
+                        }
+                      }
+                    }
+                  },
+                  "id": "found",
+                  "kind": "return"
+                }
+              ],
+              "version": 1
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "content-idea",
+                        "notes"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "someone has notes, a recording or a principle and wants a finished post, thread, newsletter, article, script or talk",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-has-notes-a-recording-or-a-principle-and-wants-a-finished-post-thread-newsletter-article-script-or-talk",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:turn-notes-into-finished-content",
+                  "condition": "someone has notes, a recording or a principle and wants a finished post, thread, newsletter, article, script or talk"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "own-work"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:run-sql-in-my-database"
+          ]
+        }
+      }
+    }
+  ]
+}

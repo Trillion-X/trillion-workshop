@@ -1,0 +1,798 @@
+{
+  "about": "workflow:win-a-first-client-as-a-new-designer: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:37.584Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:win-a-first-client-as-a-new-designer",
+        "label": "Win a first client as a new designer",
+        "job": "Picks one lane of design, fills a portfolio with made work, sends ten people a week something made for them, and asks people already nearby.",
+        "produces": "A record of the lane, the pieces sent, replies, any clients and the one change to make next.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Carson Scott', 3 videos; read: https://www.youtube.com/watch?v=R_G40pc2iKM https://www.youtube.com/watch?v=lAbHmxngU2M https://www.youtube.com/watch?v=9O1vHIdpo0w, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "pick-one-lane",
+              "kind": "always",
+              "to": "make-your-own-work"
+            },
+            {
+              "from": "make-your-own-work",
+              "kind": "always",
+              "to": "reach-out-weekly-with-a-free-sample"
+            },
+            {
+              "from": "reach-out-weekly-with-a-free-sample",
+              "kind": "always",
+              "to": "ask-the-close-circle"
+            },
+            {
+              "from": "ask-the-close-circle",
+              "kind": "always",
+              "to": "record-the-client-search"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 3 videos; read: https://www.youtube.com/watch?v=R_G40pc2iKM https://www.youtube.com/watch?v=lAbHmxngU2M https://www.youtube.com/watch?v=9O1vHIdpo0w"
+                  ],
+                  "checks": [],
+                  "do": "Choose one lane of design (a kind of work with a kind of client) and specialize. People only hire for work they can see you have done.",
+                  "done_when": "One lane is written with the kind of client it serves.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Album cover art for bands'. Not: 'all kinds of design'.",
+                  "if_missing": "If torn, pick the kind of work you already enjoy making unpaid.",
+                  "part_of": [
+                    "workflow:win-a-first-client-as-a-new-designer"
+                  ],
+                  "step_id": "pick-one-lane",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick one kind of design work and specialize",
+                  "when": "Someone wants their first design client or job.",
+                  "why": "A narrow lane makes the portfolio and the message clear. This is Carson Scott's method, taught in 3 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose one lane of design (a kind of work with a kind of client) and specialize. People only hire for work they can see you have done.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-one-lane",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 3 videos; read: https://www.youtube.com/watch?v=R_G40pc2iKM https://www.youtube.com/watch?v=lAbHmxngU2M https://www.youtube.com/watch?v=9O1vHIdpo0w"
+                  ],
+                  "checks": [],
+                  "do": "Make your own projects in the lane, even if they do not go viral, and make concept work for known organizations in the lane. Share it publicly. Learn to take an idea to a real product if the lane involves products.",
+                  "done_when": "A portfolio of finished pieces in the lane, with dates, and at least some shared publicly.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'6 cover designs, 2 concept redesigns posted'. Not: 'sketches'.",
+                  "handoff": "work",
+                  "if_missing": "If no real client work, make concept work for a brand you like.",
+                  "part_of": [
+                    "workflow:win-a-first-client-as-a-new-designer"
+                  ],
+                  "step_id": "make-your-own-work",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Fill a portfolio with made work, including self-started projects",
+                  "when": "The lane is picked.",
+                  "why": "Self-made work shows what you can do before anyone pays."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make your own projects in the lane, even if they do not go viral, and make concept work for known organizations in the lane. Share it publicly. Learn to take an idea to a real product if the lane involves products.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-your-own-work",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 3 videos; read: https://www.youtube.com/watch?v=R_G40pc2iKM https://www.youtube.com/watch?v=lAbHmxngU2M https://www.youtube.com/watch?v=9O1vHIdpo0w"
+                  ],
+                  "checks": [],
+                  "do": "Every week list ten possible clients in the lane, find the manager or the owner if they are large, and make a free graphic for each. Send it with a short note saying you would like to keep working together. Expect few replies and keep going for months; the making improves your skill and a reply can come later.",
+                  "done_when": "A weekly list of ten with ten pieces sent and a log of replies.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Week 6: 10 sent, 1 reply'. Not: 'sent a template message'.",
+                  "handoff": "work",
+                  "if_missing": "If it is hard to find contacts, start with those reachable by direct message.",
+                  "part_of": [
+                    "workflow:win-a-first-client-as-a-new-designer"
+                  ],
+                  "step_id": "reach-out-weekly-with-a-free-sample",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Each week list ten people and send each something made for them",
+                  "when": "A portfolio exists.",
+                  "why": "Consistency finds the client who needs a designer when theirs quits."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Every week list ten possible clients in the lane, find the manager or the owner if they are large, and make a free graphic for each. Send it with a short note saying you would like to keep working together. Expect few replies and keep going for months; the making improves your skill and a reply can come later.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "reach-out-weekly-with-a-free-sample",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 3 videos; read: https://www.youtube.com/watch?v=R_G40pc2iKM https://www.youtube.com/watch?v=lAbHmxngU2M https://www.youtube.com/watch?v=9O1vHIdpo0w"
+                  ],
+                  "checks": [],
+                  "do": "Ask friends, family and friends of friends who need design; a first client is often closer than expected. When someone asks you for a second piece of work, offer a retainer and pitch yourself.",
+                  "done_when": "A list of nearby people asked and the offers made.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Asked 8 friends; 1 asked for a second item; pitched a monthly retainer'. Not: 'waiting to be found'.",
+                  "handoff": "work",
+                  "if_missing": "If nobody near you needs design, widen to friends of friends.",
+                  "part_of": [
+                    "workflow:win-a-first-client-as-a-new-designer"
+                  ],
+                  "step_id": "ask-the-close-circle",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Look for the first client among people already near you",
+                  "when": "Work is shared.",
+                  "why": "People who have seen your work come back when they need more."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask friends, family and friends of friends who need design; a first client is often closer than expected. When someone asks you for a second piece of work, offer a retainer and pitch yourself.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-the-close-circle",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 3 videos; read: https://www.youtube.com/watch?v=R_G40pc2iKM https://www.youtube.com/watch?v=lAbHmxngU2M https://www.youtube.com/watch?v=9O1vHIdpo0w"
+                  ],
+                  "checks": [],
+                  "do": "Write the lane, the pieces sent, replies, any clients and the one change next. Name no other process.",
+                  "done_when": "A record with counts and one next change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'40 sent, 3 replies, 1 paid; next: narrow the lane'. Not: 'worked on it'.",
+                  "handoff": "work",
+                  "if_missing": "If no replies, record the lane and the message to change.",
+                  "part_of": [
+                    "workflow:win-a-first-client-as-a-new-designer"
+                  ],
+                  "step_id": "record-the-client-search",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the results and what matters most next",
+                  "when": "A month of outreach has run.",
+                  "why": "The record shows the rate and what to change."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the lane, the pieces sent, replies, any clients and the one change next. Name no other process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-client-search",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "lead-generation",
+                        "sales-outreach"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to win a first client as a new designer",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-win-a-first-client-as-a-new-designer",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:win-a-first-client-as-a-new-designer",
+                  "condition": "a part asks to win a first client as a new designer"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "pick-one-lane"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,800 @@
+{
+  "about": "workflow:send-a-video-before-the-call: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:30.908Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:send-a-video-before-the-call",
+        "label": "Send an explainer video before the sales call",
+        "job": "Finds what the call keeps explaining, puts it in one video that frames the call, shows price and proof and says a decision comes on the call, and places it so the booker watches before talking to anyone. For someone who sells by call.",
+        "produces": "A list of repeated explanations, a video covering them with proof, a sending point, the number of calls per sale and a record with one change.",
+        "source": {
+          "from": "the person's old kept store, table library, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "choose-what-the-call-should-not-have-to-teach",
+              "kind": "always",
+              "to": "make-the-video-frame-the-conversation"
+            },
+            {
+              "from": "make-the-video-frame-the-conversation",
+              "kind": "always",
+              "to": "put-the-video-before-the-conversation"
+            },
+            {
+              "from": "put-the-video-before-the-conversation",
+              "kind": "always",
+              "to": "check-whether-callers-still-need-many-calls"
+            },
+            {
+              "from": "check-whether-callers-still-need-many-calls",
+              "kind": "always",
+              "to": "record-the-video-results-and-what-matters-now"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:U_s0ekwPK5g@3825#67, record:library:noE1MQPMvAc@2820#51; Alex Hormozi's method, from 9 videos; quotes at https://www.youtube.com/watch?v=tnDC4ZJ0oy8, https://www.youtube.com/watch?v=I82d3jxg_Aw, https://www.youtube.com/watch?v=Ds_Qp2U5I8U, https://www.youtube.com/watch?v=B2QbLzHvKbg, https://www.youtube.com/watch?v=U_s0ekwPK5g"
+                  ],
+                  "checks": [],
+                  "do": "List the facts and explanations the person on the call repeats every time (price ranges, how it works, why it is worth it). These go into recorded material, so the call can be about closing and not teaching. Put as much education as possible into the lowest-cost, one-to-many touchpoints, such as after an opt-in or before a call.",
+                  "done_when": "A list of repeated explanations exists and each is assigned to the video or to the call.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "List: price ranges, how long it takes, three customer stories. Video holds all three. Fails: 'we explain on the call as needed'.",
+                  "handoff": "work",
+                  "if_missing": "If nothing repeats, record that and stop; do not make a video for its own sake.",
+                  "part_of": [
+                    "workflow:send-a-video-before-the-call"
+                  ],
+                  "step_id": "choose-what-the-call-should-not-have-to-teach",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose what the call should not have to teach",
+                  "when": "before building anything",
+                  "why": "Alex Hormozi's method, from 9 videos. Education delivered once to many is cheaper than the same hour delivered live to each."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List the facts and explanations the person on the call repeats every time (price ranges, how it works, why it is worth it). These go into recorded material, so the call can be about closing and not teaching. Put as much education as possible into the lowest-cost, one-to-many touchpoints, such as after an opt-in or before a call.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-what-the-call-should-not-have-to-teach",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:I82d3jxg_Aw@3598#60, record:library:Ds_Qp2U5I8U@1223#25, record:library:HGZOxBfnF-E@490#10, record:library:tnDC4ZJ0oy8@2318#33; Alex Hormozi's method, from 9 videos; quotes at https://www.youtube.com/watch?v=tnDC4ZJ0oy8, https://www.youtube.com/watch?v=I82d3jxg_Aw, https://www.youtube.com/watch?v=Ds_Qp2U5I8U, https://www.youtube.com/watch?v=B2QbLzHvKbg, https://www.youtube.com/watch?v=U_s0ekwPK5g"
+                  ],
+                  "checks": [],
+                  "do": "Make one video that frames you and the conversation, gives price ranges and value, ends with real customer success stories as proof, and sets the expectation that a decision will be made on the call. After the proof, put the call-to-action.",
+                  "done_when": "The video covers the listed explanations, ends with proof and states that a decision comes on the call.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A 6-minute video: who I am, price range, three customer stories, 'on the call you decide yes or no'. Fails: a general promotion with no price or proof.",
+                  "handoff": "work",
+                  "if_missing": "If the video cannot be made yet, send a short written version with the same four parts and say so.",
+                  "part_of": [
+                    "workflow:send-a-video-before-the-call"
+                  ],
+                  "step_id": "make-the-video-frame-the-conversation",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the video frame the conversation",
+                  "when": "once the list is done",
+                  "why": "A booker who already knows the price and has seen proof brings fewer objections and a decision mindset."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make one video that frames you and the conversation, gives price ranges and value, ends with real customer success stories as proof, and sets the expectation that a decision will be made on the call. After the proof, put the call-to-action.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-video-frame-the-conversation",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:B2QbLzHvKbg@12746#186, record:library:B2QbLzHvKbg@21241#328, record:library:n6SHLmKcY0E@2995#51, record:library:tnDC4ZJ0oy8@809#5, record:library:Ds_Qp2U5I8U@1695#35; Alex Hormozi's method, from 9 videos; quotes at https://www.youtube.com/watch?v=tnDC4ZJ0oy8, https://www.youtube.com/watch?v=I82d3jxg_Aw, https://www.youtube.com/watch?v=Ds_Qp2U5I8U, https://www.youtube.com/watch?v=B2QbLzHvKbg, https://www.youtube.com/watch?v=U_s0ekwPK5g"
+                  ],
+                  "checks": [],
+                  "do": "Place the video in the path so that a booker watches it before talking to anyone: after a lead magnet and before the booking is offered, or sent by text right after the opt-in. Tell the booker plainly to watch it before the call. Where useful, show a second video while they wait to be seen.",
+                  "done_when": "Every booker is sent the video before the call, and the sending point is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "The video is the page after the lead magnet and is texted again after booking. Fails: the video lives on a page nobody is sent to.",
+                  "handoff": "work",
+                  "if_missing": "If the booker cannot watch beforehand, send it at booking and ask them to confirm they watched at the reminder.",
+                  "part_of": [
+                    "workflow:send-a-video-before-the-call"
+                  ],
+                  "step_id": "put-the-video-before-the-conversation",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Put the video before the first conversation",
+                  "when": "at the booking path",
+                  "why": "Context before the call is the whole purpose; a video no one sees is no video."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Place the video in the path so that a booker watches it before talking to anyone: after a lead magnet and before the booking is offered, or sent by text right after the opt-in. Tell the booker plainly to watch it before the call. Where useful, show a second video while they wait to be seen.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "put-the-video-before-the-conversation",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:StVqS0jD7Ls@8472#154; Alex Hormozi's method, from 9 videos; quotes at https://www.youtube.com/watch?v=tnDC4ZJ0oy8, https://www.youtube.com/watch?v=I82d3jxg_Aw, https://www.youtube.com/watch?v=Ds_Qp2U5I8U, https://www.youtube.com/watch?v=B2QbLzHvKbg, https://www.youtube.com/watch?v=U_s0ekwPK5g"
+                  ],
+                  "checks": [],
+                  "do": "Count how many calls each sale took. If many sales need two to four calls, the education before the first call is not enough: add to the video what the later calls had to explain.",
+                  "done_when": "The count of calls per sale is recorded and what was added to the video is named, or none was needed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'7 of 10 sales took 3 calls; the second call always explained financing; added it to the video.' Fails: no count.",
+                  "handoff": "work",
+                  "if_missing": "If calls per sale are not recorded, start recording them and say that now.",
+                  "part_of": [
+                    "workflow:send-a-video-before-the-call"
+                  ],
+                  "step_id": "check-whether-callers-still-need-many-calls",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check how many calls a sale needs",
+                  "when": "after a set of calls",
+                  "why": "A sale needing several calls means the first call was spent on teaching."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Count how many calls each sale took. If many sales need two to four calls, the education before the first call is not enough: add to the video what the later calls had to explain.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-whether-callers-still-need-many-calls",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:U_s0ekwPK5g@3825#67; Alex Hormozi's method, from 9 videos; quotes at https://www.youtube.com/watch?v=tnDC4ZJ0oy8, https://www.youtube.com/watch?v=I82d3jxg_Aw, https://www.youtube.com/watch?v=Ds_Qp2U5I8U, https://www.youtube.com/watch?v=B2QbLzHvKbg, https://www.youtube.com/watch?v=U_s0ekwPK5g"
+                  ],
+                  "checks": [],
+                  "do": "Record how many bookers got the video, how many watched it if known, the calls per sale, and the one change to the video or the path that matters most.",
+                  "done_when": "The record holds the counts and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'40 sent; 26 watched; 2.1 calls per sale; change: move price range earlier.' Fails: 'video is done'.",
+                  "handoff": "work",
+                  "if_missing": "If watching cannot be known, say so and note the confirmation asked in reminders instead.",
+                  "part_of": [
+                    "workflow:send-a-video-before-the-call"
+                  ],
+                  "step_id": "record-the-video-results-and-what-matters-now",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record how the video worked and what matters now",
+                  "when": "at the end of a run",
+                  "why": "The counts show whether bookers arrive informed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record how many bookers got the video, how many watched it if known, the calls per sale, and the one change to the video or the path that matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-video-results-and-what-matters-now",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "call-booked",
+                        "conversion-question",
+                        "lead-generation"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to send an explainer video before the sales call",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-send-an-explainer-video-before-the-sales-call",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:send-a-video-before-the-call",
+                  "condition": "a part asks to send an explainer video before the sales call"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "choose-what-the-call-should-not-have-to-teach"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

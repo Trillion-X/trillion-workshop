@@ -1,0 +1,514 @@
+{
+  "about": "workflow:account-for-every-ask-in-a-message: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:46.717Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:account-for-every-ask-in-a-message",
+        "label": "Account for every ask in a message",
+        "job": "Read one message whole, list every distinct ask in it with what will carry each one, and choose a result that can be checked, so no ask in a long message is dropped.",
+        "produces": "Every ask in the message, quoted, with what carries it, the result chosen and how it will be checked, and which ask matters most now.",
+        "source": {
+          "from": "the person's old kept store, table method, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-message-and-its-source",
+              "kind": "always",
+              "to": "list-every-ask-and-what-carries-it"
+            },
+            {
+              "from": "list-every-ask-and-what-carries-it",
+              "kind": "always",
+              "to": "choose-a-result-that-can-be-checked"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table method rows record:method:message-intake (steps scope, message-meaning)"
+                  ],
+                  "checks": [],
+                  "do": "Read the exact message and its source before choosing what to do. Write what the person said, what likely changed or is needed, and what in the original message supports that reading, with where the message came from.",
+                  "done_when": "The meaning is written in at least four words, the source is named, and a quote from the original supports the reading.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Said: 'the page still loads slow'. Needed: a faster page. Source: a voice note of 3 March 2:10 PM. Quote: 'still loads slow'.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:account-for-every-ask-in-a-message"
+                  ],
+                  "step_id": "read-the-message-and-its-source",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the exact message and where it came from",
+                  "when": "When the run starts.",
+                  "why": "Read one message whole, list every distinct ask in it with what will carry each one, and choose a result that can be checked, so no ask in a long message is dropped."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the exact message and its source before choosing what to do. Write what the person said, what likely changed or is needed, and what in the original message supports that reading, with where the message came from.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-message-and-its-source",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table method rows record:method:message-intake (step message-result, item rules)"
+                  ],
+                  "checks": [],
+                  "do": "List every distinct ask in the whole source, not only the kept words, each quoted. For each, say whether it asks for work to do, says how things should work, or is only background. For each, name what carries it (a job, a handoff, a decision, a workflow, a rule or a tool), or say why nothing does; for an ask about how things should work, only a named workflow, tool, saved rule, starting action or decision counts, and words in a note do not.",
+                  "done_when": "Every ask is quoted and has either what carries it or why nothing does.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Ask 'make it faster' is work to do, carried by a named job. Ask 'we should always check speed first' is how things should work, carried by a named saved rule.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:account-for-every-ask-in-a-message"
+                  ],
+                  "step_id": "list-every-ask-and-what-carries-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List every ask and what carries it",
+                  "when": "After 'Read the exact message and where it came from'.",
+                  "why": "Read one message whole, list every distinct ask in it with what will carry each one, and choose a result that can be checked, so no ask in a long message is dropped."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List every distinct ask in the whole source, not only the kept words, each quoted. For each, say whether it asks for work to do, says how things should work, or is only background. For each, name what carries it (a job, a handoff, a decision, a workflow, a rule or a tool), or say why nothing does; for an ask about how things should work, only a named workflow, tool, saved rule, starting action or decision counts, and words in a note do not.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-every-ask-and-what-carries-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table method rows record:method:message-intake (step message-result, backbone resolve)"
+                  ],
+                  "checks": [],
+                  "do": "Write the action to take, or the reason to keep the message only as context, in at least four words, and write how the result will be checked in at least four words. End by recording what was found and which ask matters most now.",
+                  "done_when": "The result and the way it will be checked are both written, and the run ends with what matters most now.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Result: a faster page reaches the person. Check: time the page on the real address before and after.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:account-for-every-ask-in-a-message"
+                  ],
+                  "step_id": "choose-a-result-that-can-be-checked",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose a result that can be checked",
+                  "when": "After 'List every ask and what carries it'.",
+                  "why": "Read one message whole, list every distinct ask in it with what will carry each one, and choose a result that can be checked, so no ask in a long message is dropped."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the action to take, or the reason to keep the message only as context, in at least four words, and write how the result will be checked in at least four words. End by recording what was found and which ask matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-a-result-that-can-be-checked",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "message-arrived",
+                        "request-to-sort"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to account for every ask in a message",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-account-for-every-ask-in-a-message",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:account-for-every-ask-in-a-message",
+                  "condition": "a part asks to account for every ask in a message"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-message-and-its-source"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

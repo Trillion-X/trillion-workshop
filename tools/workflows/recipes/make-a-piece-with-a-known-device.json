@@ -1,0 +1,654 @@
+{
+  "about": "workflow:make-a-piece-with-a-known-device: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.527Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-a-piece-with-a-known-device",
+        "label": "Make a piece with a known device",
+        "job": "Pick, from the content devices the person keeps, the one whose effect a moment needs, build it into their material, check the moment does what the device says, and keep their verdict on it.",
+        "produces": "The device chosen and why, the changed moment, a check of each thing the device says it does, and the person's verdict kept beside the device.",
+        "source": {
+          "from": "the person's old kept store, table content_devices, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "pick-the-device",
+              "kind": "always",
+              "to": "build-it-into-the-piece"
+            },
+            {
+              "from": "build-it-into-the-piece",
+              "kind": "always",
+              "to": "check-it-does-what-it-says"
+            },
+            {
+              "from": "check-it-does-what-it-says",
+              "kind": "always",
+              "to": "record-what-the-person-says-of-it"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table content_devices rows select id from content_devices where how_built is not null and how_built!=''"
+                  ],
+                  "checks": [],
+                  "do": "State what the moment has to do for the viewer. Search the person's kept devices by what each one does, where it fits and where it was already seen, and take the one whose effect matches. Hand back the device's id, why it fits, its kept build steps, and how far it was verified (a device nobody checked is a guess, so say so).",
+                  "done_when": "One device is named with the need it answers, its kept build steps and its verification level.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the moment needs the viewer's objection met before the how-to; this device does that; build steps 1 to 3 as kept; checked on 1 piece'. Fails: 'use a hook' with no device named.",
+                  "if_missing": "If no kept device fits, say so and describe the move the need calls for; do not stretch the nearest device.",
+                  "part_of": [
+                    "workflow:make-a-piece-with-a-known-device"
+                  ],
+                  "step_id": "pick-the-device",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the device the moment needs",
+                  "when": "The piece has a moment that needs a move, such as an opening, a reveal, a turn or an ending.",
+                  "why": "A device only helps when it answers a stated need; the kept build steps are what made it work where it was seen."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "State what the moment has to do for the viewer. Search the person's kept devices by what each one does, where it fits and where it was already seen, and take the one whose effect matches. Hand back the device's id, why it fits, its kept build steps, and how far it was verified (a device nobody checked is a guess, so say so).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-the-device",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table content_devices rows select id from content_devices where how_built is not null and how_built!=''"
+                  ],
+                  "checks": [],
+                  "do": "Follow the device's kept build steps on the person's own material, in the tool the person works in. Where a step names a thing the person's material does not hold, say which one is missing and what stands in for it. Write the changed moment where the person keeps made pieces and hand back its place and what was done for each build step.",
+                  "done_when": "Every build step has what was done or what stood in for it, and the changed moment exists.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'step 1 found the frame at 0:41; step 2 zoomed to 130 percent over 8 frames'. Fails: 'added the device'.",
+                  "if_missing": "If a build step cannot be done with the person's material, hand back which step and why, and stop before inventing a substitute.",
+                  "part_of": [
+                    "workflow:make-a-piece-with-a-known-device"
+                  ],
+                  "step_id": "build-it-into-the-piece",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build the device into the piece",
+                  "when": "A device was picked.",
+                  "why": "The kept steps are the recipe; skipping one makes it a different move."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Follow the device's kept build steps on the person's own material, in the tool the person works in. Where a step names a thing the person's material does not hold, say which one is missing and what stands in for it. Write the changed moment where the person keeps made pieces and hand back its place and what was done for each build step.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-it-into-the-piece",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table content_devices rows select id from content_devices where how_built is not null and how_built!=''"
+                  ],
+                  "checks": [],
+                  "do": "Play the changed moment and compare it with what the device says it does for the viewer. Hand back, for each thing the device says it does, whether the moment does it and what you saw, heard or measured.",
+                  "done_when": "Each thing the device says it does has a verdict and what backs it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the objection is spoken before the demo starts, at 0:12; the viewer hears it before any result'. Fails: 'looks fine'.",
+                  "if_missing": "If the moment does not do what the device says, change the build and play it again before handing it back.",
+                  "part_of": [
+                    "workflow:make-a-piece-with-a-known-device"
+                  ],
+                  "step_id": "check-it-does-what-it-says",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the moment does what the device says",
+                  "when": "The device was built into the piece.",
+                  "why": "A device that is built but does not do its job is decoration."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Play the changed moment and compare it with what the device says it does for the viewer. Hand back, for each thing the device says it does, whether the moment does it and what you saw, heard or measured.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-it-does-what-it-says",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table content_devices rows select id from content_devices where how_built is not null and how_built!=''"
+                  ],
+                  "checks": [],
+                  "do": "Show the person the moment. Keep their verdict on the device in their own words beside the device, with the piece and moment it was used in, and raise the device's verification level only as far as the check and their verdict support. Finish by recording what was found and what matters most now.",
+                  "done_when": "The verdict is kept beside the device with the piece it was used in, and the verification level matches the evidence.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'verdict: works, use it more; used in piece 14 at 0:12; now checked on 2 pieces'. Fails: 'verified' with no piece named.",
+                  "if_missing": "If the person has not seen it yet, keep the check result and leave the verdict empty; do not guess one.",
+                  "part_of": [
+                    "workflow:make-a-piece-with-a-known-device"
+                  ],
+                  "step_id": "record-what-the-person-says-of-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep the person's verdict on the device",
+                  "when": "The moment was checked.",
+                  "why": "Verification only means something when each level points at a piece it was seen working in."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Show the person the moment. Keep their verdict on the device in their own words beside the device, with the piece and moment it was used in, and raise the device's verification level only as far as the check and their verdict support. Finish by recording what was found and what matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-the-person-says-of-it",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "piece-to-make",
+                        "content-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make a piece with a known device",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-a-piece-with-a-known-device",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-a-piece-with-a-known-device",
+                  "condition": "a part asks to make a piece with a known device"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "pick-the-device"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

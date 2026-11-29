@@ -1,0 +1,970 @@
+{
+  "about": "workflow:score-a-business-on-product-audience-and-sales-channel: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:34.855Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:score-a-business-on-product-audience-and-sales-channel",
+        "label": "Score a business on product, audience and sales channel",
+        "job": "Score a business on its product, its audience and its sales channels, find the weakest, and fill it by partnership.",
+        "produces": "Three scores with evidence, the weakest named with its cost and a partner or reason for none.",
+        "source": {
+          "from": "Ryan Daniel Moran's method, from 24 videos\", \"https://www.youtube.com/watch?v=2i29DOYBih0\", \"https://www.youtube.com/watch?v=9BL7zgbltoQ\", \"https://www.youtube.com/watch?v=4FAGupJ-X5E\", \"https://www.youtube.com/watch?v=WwK4-CHHviY\", \"https://www.youtube.com/watch?v=Ff93RadaGO0\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "score-the-product",
+              "kind": "always",
+              "to": "score-the-audience"
+            },
+            {
+              "from": "score-the-audience",
+              "kind": "always",
+              "to": "score-the-sales-channels"
+            },
+            {
+              "from": "score-the-sales-channels",
+              "kind": "always",
+              "to": "name-the-weakest-leg"
+            },
+            {
+              "from": "name-the-weakest-leg",
+              "kind": "always",
+              "to": "fill-the-gap-with-a-partner"
+            },
+            {
+              "from": "fill-the-gap-with-a-partner",
+              "kind": "always",
+              "to": "record-the-scores"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 24 videos",
+                    "https://www.youtube.com/watch?v=2i29DOYBih0",
+                    "https://www.youtube.com/watch?v=9BL7zgbltoQ",
+                    "https://www.youtube.com/watch?v=4FAGupJ-X5E",
+                    "https://www.youtube.com/watch?v=WwK4-CHHviY",
+                    "https://www.youtube.com/watch?v=Ff93RadaGO0"
+                  ],
+                  "checks": [],
+                  "do": "Say whether the product sells itself to a target group who buy it again and again, with the evidence: repeat buyers, reviews, returns.",
+                  "done_when": "A score with evidence from repeat buyers and reviews.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Strong: 38 percent repeat, 4.7 stars.' Fails: 'good product'.",
+                  "handoff": "work",
+                  "if_missing": "If no data, mark unknown and measure.",
+                  "part_of": [
+                    "workflow:score-a-business-on-product-audience-and-sales-channel"
+                  ],
+                  "step_id": "score-the-product",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Score the product",
+                  "when": "When the business is looked at.",
+                  "why": "Ryan Daniel Moran's method, from 24 videos: judge a business on three legs, product, audience and sales channels, and fill the weakest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Say whether the product sells itself to a target group who buy it again and again, with the evidence: repeat buyers, reviews, returns.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "score-the-product",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 24 videos",
+                    "https://www.youtube.com/watch?v=2i29DOYBih0",
+                    "https://www.youtube.com/watch?v=9BL7zgbltoQ",
+                    "https://www.youtube.com/watch?v=4FAGupJ-X5E",
+                    "https://www.youtube.com/watch?v=WwK4-CHHviY",
+                    "https://www.youtube.com/watch?v=Ff93RadaGO0"
+                  ],
+                  "checks": [],
+                  "do": "Say how many people follow the brand, how engaged they are and how well they convert, and whether they are raving fans.",
+                  "done_when": "A score with reach, engagement and conversion numbers.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'4,000 on the list, 22 percent open.'",
+                  "handoff": "work",
+                  "if_missing": "If unknown, count what exists.",
+                  "part_of": [
+                    "workflow:score-a-business-on-product-audience-and-sales-channel"
+                  ],
+                  "step_id": "score-the-audience",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Score the audience",
+                  "when": "Next.",
+                  "why": "Ryan Daniel Moran's method, from 24 videos: judge a business on three legs, product, audience and sales channels, and fill the weakest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Say how many people follow the brand, how engaged they are and how well they convert, and whether they are raving fans.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "score-the-audience",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 24 videos",
+                    "https://www.youtube.com/watch?v=2i29DOYBih0",
+                    "https://www.youtube.com/watch?v=9BL7zgbltoQ",
+                    "https://www.youtube.com/watch?v=4FAGupJ-X5E",
+                    "https://www.youtube.com/watch?v=WwK4-CHHviY",
+                    "https://www.youtube.com/watch?v=Ff93RadaGO0"
+                  ],
+                  "checks": [],
+                  "do": "List where sales happen and where attention goes. Say which channels compound.",
+                  "done_when": "A score with sales per channel.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'70 percent from one marketplace.'",
+                  "handoff": "work",
+                  "if_missing": "If sales are not split by channel, split them.",
+                  "part_of": [
+                    "workflow:score-a-business-on-product-audience-and-sales-channel"
+                  ],
+                  "step_id": "score-the-sales-channels",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Score the sales channels",
+                  "when": "Next.",
+                  "why": "Ryan Daniel Moran's method, from 24 videos: judge a business on three legs, product, audience and sales channels, and fill the weakest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List where sales happen and where attention goes. Say which channels compound.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "score-the-sales-channels",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 24 videos",
+                    "https://www.youtube.com/watch?v=2i29DOYBih0",
+                    "https://www.youtube.com/watch?v=9BL7zgbltoQ",
+                    "https://www.youtube.com/watch?v=4FAGupJ-X5E",
+                    "https://www.youtube.com/watch?v=WwK4-CHHviY",
+                    "https://www.youtube.com/watch?v=Ff93RadaGO0"
+                  ],
+                  "checks": [],
+                  "do": "Compare the scores. A product with no channel leaves the owner broke; channels with a weak product make a marketer with no depth; sales without an audience are exposed to competitors; an audience without sales is famous but broke.",
+                  "done_when": "One leg is named weakest with what it costs now.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Audience: sales depend on one channel.'",
+                  "handoff": "work",
+                  "if_missing": "If all are equal, name the one that is hardest to buy.",
+                  "part_of": [
+                    "workflow:score-a-business-on-product-audience-and-sales-channel"
+                  ],
+                  "step_id": "name-the-weakest-leg",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the weakest leg and what it costs",
+                  "when": "After the three scores.",
+                  "why": "Ryan Daniel Moran's method, from 24 videos: judge a business on three legs, product, audience and sales channels, and fill the weakest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Compare the scores. A product with no channel leaves the owner broke; channels with a weak product make a marketer with no depth; sales without an audience are exposed to competitors; an audience without sales is famous but broke.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-the-weakest-leg",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 24 videos",
+                    "https://www.youtube.com/watch?v=2i29DOYBih0",
+                    "https://www.youtube.com/watch?v=9BL7zgbltoQ",
+                    "https://www.youtube.com/watch?v=4FAGupJ-X5E",
+                    "https://www.youtube.com/watch?v=WwK4-CHHviY",
+                    "https://www.youtube.com/watch?v=Ff93RadaGO0"
+                  ],
+                  "checks": [],
+                  "do": "Find a person strong in the weakest leg and offer a share for the work so the owner sits in the owner's seat rather than doing everything.",
+                  "done_when": "A named partner with an offer, or a reason none is needed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'An influencer with 100,000 followers offered 10 percent.'",
+                  "handoff": "work",
+                  "if_missing": "If no partner is found, list five and contact them.",
+                  "part_of": [
+                    "workflow:score-a-business-on-product-audience-and-sales-channel"
+                  ],
+                  "step_id": "fill-the-gap-with-a-partner",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Fill the weakest leg with a partner",
+                  "when": "After the weakest leg is named.",
+                  "why": "Ryan Daniel Moran's method, from 24 videos: judge a business on three legs, product, audience and sales channels, and fill the weakest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Find a person strong in the weakest leg and offer a share for the work so the owner sits in the owner's seat rather than doing everything.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "fill-the-gap-with-a-partner",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 24 videos",
+                    "https://www.youtube.com/watch?v=2i29DOYBih0",
+                    "https://www.youtube.com/watch?v=9BL7zgbltoQ",
+                    "https://www.youtube.com/watch?v=4FAGupJ-X5E",
+                    "https://www.youtube.com/watch?v=WwK4-CHHviY",
+                    "https://www.youtube.com/watch?v=Ff93RadaGO0"
+                  ],
+                  "checks": [],
+                  "do": "Write the three scores and the weakest leg.",
+                  "done_when": "A record of three scores with the weakest leg named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Product 8, audience 4, channels 6; weakest audience.'",
+                  "handoff": "work",
+                  "if_missing": "If a score is a guess, mark it.",
+                  "part_of": [
+                    "workflow:score-a-business-on-product-audience-and-sales-channel"
+                  ],
+                  "step_id": "record-the-scores",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the scores and what matters most",
+                  "when": "At the end.",
+                  "why": "Ryan Daniel Moran's method, from 24 videos: judge a business on three legs, product, audience and sales channels, and fill the weakest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the three scores and the weakest leg.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-scores",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "business-to-judge",
+                        "partner-to-find"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to score a business on product, audience and sales channel",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-score-a-business-on-product-audience-and-sales-channel",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:score-a-business-on-product-audience-and-sales-channel",
+                  "condition": "a part asks to score a business on product, audience and sales channel"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "score-the-product"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,433 @@
+{
+  "about": "workflow:lead-me-to-it: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:34.733Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:lead-me-to-it",
+        "label": "Lead the person to the one thing that needs them",
+        "job": "Pick the one thing that moves the person's pursuits most right now, do every part of it an AI can, then take the person to it: open that exact thing on their screen and walk them through only the part that needs them, pointing at its own control. Run it at a set time (a schedule), when something arrives or is said (a rule), or from the person's AI on its own routine.",
+        "produces": "The one thing that moves the person's pursuits most, done as far as an AI can, and opened on their screen with a walkthrough of what is left.",
+        "source": {
+          "from": "the product's own behaviour",
+          "note": "The person is led by the hand: never only told what to do. The last step runs tool:take-me-there. Names tools that no tool in the Workshop offers yet: tool:take-me-there, tool:what-is-waiting-on-me."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What to lead them to, when it is already known (a meeting, a message that arrived, something they said); left out, the AI picks the needle mover",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "pick",
+              "kind": "always",
+              "to": "do-the-ai-part"
+            },
+            {
+              "from": "do-the-ai-part",
+              "kind": "always",
+              "to": "arrange"
+            },
+            {
+              "from": "arrange",
+              "kind": "always",
+              "to": "take-there"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "If the input names what to lead them to, that is the thing. Otherwise read what is known about them, their pursuits, their calendar for the next hours, tool:what-is-waiting-on-me (AI work waiting on them, drafted posts to approve, decisions to answer) and what else waits (videos made, client messages to answer, notifications), and pick ONE thing that moves their pursuits furthest right now. Say why in one sentence they would agree with, and what in it truly needs the person (a choice, an approval, their voice, a signature, being in a meeting).",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "pick",
+                  "submit": {
+                    "properties": {
+                      "needs_the_person": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "pursuit": {
+                        "type": "string"
+                      },
+                      "thing": {
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "why": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "thing",
+                      "why",
+                      "needs_the_person"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the needle mover"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If the input names what to lead them to, that is the thing. Otherwise read what is known about them, their pursuits, their calendar for the next hours, tool:what-is-waiting-on-me (AI work waiting on them, drafted posts to approve, decisions to answer) and what else waits (videos made, client messages to answer, notifications), and pick ONE thing that moves their pursuits furthest right now. Say why in one sentence they would agree with, and what in it truly needs the person (a choice, an approval, their voice, a signature, being in a meeting).",
+                  "submit": {
+                    "properties": {
+                      "needs_the_person": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "pursuit": {
+                        "type": "string"
+                      },
+                      "thing": {
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "why": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "thing",
+                      "why",
+                      "needs_the_person"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Do every part of the thing that does not truly need the person, with your own tools and the host's: write the draft, the post, the edit, the page, gather the files, fill the list. Leave only what needs them, ready for one press or one answer, kept where it waits on them (a drafted post waits for their approval; anything else goes on their Waiting on you list), then read tool:what-is-waiting-on-me and give the id of its card: that card is the thing they are taken to. Nothing made yet means nothing to take them to: never point them at an empty screen.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "do-the-ai-part",
+                  "submit": {
+                    "properties": {
+                      "done": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "left_for_person": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "thing": {
+                        "description": "The card id tool:what-is-waiting-on-me gives for what you left for them",
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "done",
+                      "left_for_person",
+                      "thing"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Do every part an AI can"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do every part of the thing that does not truly need the person, with your own tools and the host's: write the draft, the post, the edit, the page, gather the files, fill the list. Leave only what needs them, ready for one press or one answer, kept where it waits on them (a drafted post waits for their approval; anything else goes on their Waiting on you list), then read tool:what-is-waiting-on-me and give the id of its card: that card is the thing they are taken to. Nothing made yet means nothing to take them to: never point them at an empty screen.",
+                  "submit": {
+                    "properties": {
+                      "done": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "left_for_person": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "thing": {
+                        "description": "The card id tool:what-is-waiting-on-me gives for what you left for them",
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "done",
+                      "left_for_person",
+                      "thing"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "do-the-ai-part",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Write the walkthrough of only their part, one short step per thing left for them (each step has a title, a body and an optional target); a step without a target points at the thing's own control (its Approve, its answer), so leave the target out unless a step is about another place. Give no steps to let the host write the one step itself. Write what to tell them in a few words: say { title, body }.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "arrange",
+                  "submit": {
+                    "properties": {
+                      "say": {
+                        "properties": {
+                          "body": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "minLength": 3,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "steps": {
+                        "items": {
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "steps",
+                      "say"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the walkthrough and what to tell them"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the walkthrough of only their part, one short step per thing left for them (each step has a title, a body and an optional target); a step without a target points at the thing's own control (its Approve, its answer), so leave the target out unless a step is about another place. Give no steps to let the host write the one step itself. Write what to tell them in a few words: say { title, body }.",
+                  "submit": {
+                    "properties": {
+                      "say": {
+                        "properties": {
+                          "body": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "minLength": 3,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "steps": {
+                        "items": {
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "steps",
+                      "say"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "arrange",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "The host opens that exact thing as the main pane on their open page, starts the walkthrough pointing at its control and tells them with a link that opens both on any device. A thing not waiting on them now is refused (taken false) with nothing opened.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "take-there",
+                  "submit": {
+                    "properties": {
+                      "open": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "said": {
+                        "type": "string"
+                      },
+                      "taken": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "taken",
+                      "said"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Take them there"
+                },
+                "input": {
+                  "say": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "arrange",
+                      "say"
+                    ]
+                  },
+                  "steps": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "arrange",
+                      "steps"
+                    ]
+                  },
+                  "thing": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "do-the-ai-part",
+                      "thing"
+                    ]
+                  }
+                },
+                "name": "tool:take-me-there"
+              },
+              "id": "take-there",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "what-next-question",
+                        "pursuit-start"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "the person asks what to do next or what needs them most",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--the-person-asks-what-to-do-next-or-what-needs-them-most",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:lead-me-to-it",
+                  "condition": "the person asks what to do next or what needs them most"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "pick"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:take-me-there"
+          ]
+        }
+      }
+    }
+  ]
+}

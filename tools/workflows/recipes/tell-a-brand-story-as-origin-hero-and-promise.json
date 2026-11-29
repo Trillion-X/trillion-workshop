@@ -1,0 +1,355 @@
+{
+  "about": "workflow:tell-a-brand-story-as-origin-hero-and-promise: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:tell-a-brand-story-as-origin-hero-and-promise",
+        "label": "Tell a brand story as origin, hero and promise",
+        "job": "Writes the origin as a story with a conflict, the customer as the hero of a journey, and the promise as a concrete change with a feeling and proof, then plans them as short episodes.",
+        "produces": "A series plan listing each episode with its part, character and scene, and a record naming the part of the story to strengthen.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=K3zdhoKuRb8, https://www.youtube.com/watch?v=Lz2Sft150eE, https://www.youtube.com/watch?v=Ho4LBfsSyi8, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to tell a brand story as origin, hero and promise",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "story-to-tell",
+                        "content-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=K3zdhoKuRb8, https://www.youtube.com/watch?v=Lz2Sft150eE, https://www.youtube.com/watch?v=Ho4LBfsSyi8; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "write-the-origin",
+            "title": "Write the origin: the tension that made the founder start",
+            "do": "Write the founding reason as a short story with its context and its conflict: what the founder saw, spent or could not find, and the first win that showed another way. Tell it for the audience, not for the founder: it must confirm something the listener already half believes.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The person is writing a brand story, an about page, a pitch or a series of posts.",
+            "done_when": "The origin is a short story with a stated context and a stated conflict, and one sentence says what the listener should already believe after hearing it.",
+            "if_missing": "If the person has no tension to name, ask what they could not find or what went wrong first, and use their words.",
+            "why": "A story told about the founder bores the audience; one that shows a tension the audience shares makes them listen.",
+            "good_answer": "Passes: 'We spent heavily on shoots, then a phone video of people using the product beat every ad.' Fails: 'We began in 2019 because we love quality.'",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=K3zdhoKuRb8, https://www.youtube.com/watch?v=Lz2Sft150eE, https://www.youtube.com/watch?v=Ho4LBfsSyi8"
+            ],
+            "part_of": [
+              "workflow:tell-a-brand-story-as-origin-hero-and-promise"
+            ]
+          },
+          {
+            "id": "write-the-hero-as-the-customer",
+            "title": "Write the hero as the customer and the journey the product is part of",
+            "do": "Write the customer as the one the story is about: where they are before, the journey the product is part of, and where they arrive. Use the customer's own words for the starting place.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The origin is written.",
+            "done_when": "The hero is described by a before and an after in the customer's own words, and the product appears only as a part of the journey.",
+            "if_missing": "If customer words are missing, read reviews and messages before writing.",
+            "why": "People buy to become the hero of their own story, not to hear about the brand.",
+            "good_answer": "Passes: a person with red spots at the start and clear skin and confidence at the end. Fails: the product's features listed with a customer's name.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=K3zdhoKuRb8, https://www.youtube.com/watch?v=Lz2Sft150eE, https://www.youtube.com/watch?v=Ho4LBfsSyi8"
+            ],
+            "part_of": [
+              "workflow:tell-a-brand-story-as-origin-hero-and-promise"
+            ]
+          },
+          {
+            "id": "write-the-promise-and-back-it",
+            "title": "Write the promise: the concrete change, the feeling and the proof",
+            "do": "Write the promise as the concrete change a customer will see, the emotional payoff that goes with it (such as confidence, freedom or belonging), and how it is backed by data, testimonials or social proof anchored in one clear number. Say it in everyday words, never in company language.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The hero is written.",
+            "done_when": "The promise holds a concrete change, a feeling and at least one number or testimonial, and reads aloud in plain words.",
+            "if_missing": "If there is no proof yet, say so in the promise record and name the proof to collect.",
+            "why": "A promise with no proof sounds like every other brand.",
+            "good_answer": "Passes: 'Less sugar every day, with a number from the label, and a place to belong.' Fails: 'We deliver premium wellness solutions.'",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=K3zdhoKuRb8, https://www.youtube.com/watch?v=Lz2Sft150eE, https://www.youtube.com/watch?v=Ho4LBfsSyi8"
+            ],
+            "part_of": [
+              "workflow:tell-a-brand-story-as-origin-hero-and-promise"
+            ]
+          },
+          {
+            "id": "turn-the-story-into-a-series-and-record",
+            "title": "Turn each part into a short episode and record what matters most",
+            "do": "Plan the three parts as short episodes or as a run of six to twelve linked posts that read from first to last like a short film, each with its character and scene. Record what story was told, what each episode shows and the one part of the story that matters most to strengthen next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The promise is written.",
+            "done_when": "A series plan lists each episode with its part, character and scene, and the record names the most important part to strengthen.",
+            "if_missing": "If the budget is small, make the series of still posts and say what is left out.",
+            "why": "A story told in order stays with people longer than separate posts.",
+            "good_answer": "Passes: three mini scenes, one for each part, with the characters named. Fails: three posts that each repeat the slogan.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=K3zdhoKuRb8, https://www.youtube.com/watch?v=Lz2Sft150eE, https://www.youtube.com/watch?v=Ho4LBfsSyi8"
+            ],
+            "part_of": [
+              "workflow:tell-a-brand-story-as-origin-hero-and-promise"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-tell-a-brand-story-as-origin-hero-and-promise",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:tell-a-brand-story-as-origin-hero-and-promise",
+                  "condition": "a part asks to tell a brand story as origin, hero and promise"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "write-the-origin"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1081 @@
+{
+  "about": "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:34.738Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to",
+        "label": "Make a plain product feel premium and worth belonging to",
+        "job": "Names a shared enemy bigger than the category, writes what owning the product says about the owner, lifts the product into a richer category, and builds a member loop. Ends with a five-question score.",
+        "produces": "A record of each layer (enemy, identity, category lift, member plan, loop) and the weakest layer to fix next.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Carson Scott', 4 videos; read: https://www.youtube.com/watch?v=yTjBLeidEzk https://www.youtube.com/watch?v=VUlKnmDj4aE https://www.youtube.com/watch?v=n5JV3le6WMY https://www.youtube.com/watch?v=JP6QqR7YGZE, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find-the-bigger-enemy",
+              "kind": "always",
+              "to": "say-what-owning-it-says"
+            },
+            {
+              "from": "say-what-owning-it-says",
+              "kind": "always",
+              "to": "lift-the-category-in-the-buyers-head"
+            },
+            {
+              "from": "lift-the-category-in-the-buyers-head",
+              "kind": "always",
+              "to": "capture-identity-after-purchase"
+            },
+            {
+              "from": "capture-identity-after-purchase",
+              "kind": "always",
+              "to": "build-the-return-loop"
+            },
+            {
+              "from": "build-the-return-loop",
+              "kind": "always",
+              "to": "score-the-brand"
+            },
+            {
+              "from": "score-the-brand",
+              "kind": "always",
+              "to": "record-the-brand-position"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 4 videos; read: https://www.youtube.com/watch?v=yTjBLeidEzk https://www.youtube.com/watch?v=VUlKnmDj4aE https://www.youtube.com/watch?v=n5JV3le6WMY https://www.youtube.com/watch?v=JP6QqR7YGZE"
+                  ],
+                  "checks": [],
+                  "do": "Do not name a competitor. Name the problem the whole category leaves unsolved (for example the thing the product protects people from) and put it in the first screen of the page and the first lines of the copy. Say the enemy in one sentence.",
+                  "done_when": "The enemy is written in one sentence and appears in the top of the page and the copy brief.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Dirty water is the enemy; first screen says so'. Not: 'we have better features than brand X'.",
+                  "handoff": "work",
+                  "if_missing": "If no bigger enemy exists, ask what the buyer is afraid of or tired of when they use the category.",
+                  "part_of": [
+                    "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to"
+                  ],
+                  "step_id": "find-the-bigger-enemy",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name a shared enemy bigger than the category",
+                  "when": "A product in a plain, low-interest category needs a reason to be loved.",
+                  "why": "A shared enemy gives people something to join; feature comparison makes the product a commodity. This is Carson Scott's method, taught in 4 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do not name a competitor. Name the problem the whole category leaves unsolved (for example the thing the product protects people from) and put it in the first screen of the page and the first lines of the copy. Say the enemy in one sentence.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-the-bigger-enemy",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 4 videos; read: https://www.youtube.com/watch?v=yTjBLeidEzk https://www.youtube.com/watch?v=VUlKnmDj4aE https://www.youtube.com/watch?v=n5JV3le6WMY https://www.youtube.com/watch?v=JP6QqR7YGZE"
+                  ],
+                  "checks": [],
+                  "do": "Finish the sentence 'owning this says I am someone who...' using both a flattering reason (looks good, a small flex) and a caring reason (healthier, kinder, better). Check the answer against buyers; every touchpoint should reinforce it.",
+                  "done_when": "An identity sentence with a flattering and a caring reason, checked against at least five buyers' words.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Someone who eats intentionally and likes it on the counter'. Not: 'a quality product'.",
+                  "handoff": "work",
+                  "if_missing": "If buyers cannot say it, rewrite and test again.",
+                  "part_of": [
+                    "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to"
+                  ],
+                  "step_id": "say-what-owning-it-says",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write what owning it says about the owner",
+                  "when": "The enemy is named.",
+                  "why": "Each purchase is a brick in the buyer's picture of themselves."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Finish the sentence 'owning this says I am someone who...' using both a flattering reason (looks good, a small flex) and a caring reason (healthier, kinder, better). Check the answer against buyers; every touchpoint should reinforce it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "say-what-owning-it-says",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 4 videos; read: https://www.youtube.com/watch?v=yTjBLeidEzk https://www.youtube.com/watch?v=VUlKnmDj4aE https://www.youtube.com/watch?v=n5JV3le6WMY https://www.youtube.com/watch?v=JP6QqR7YGZE"
+                  ],
+                  "checks": [],
+                  "do": "Change how the product looks, is packaged or used so a stranger would put it in a higher category: a form that can sit on display, a design someone gifts, a squeeze bottle instead of the usual pack. Ask what a stranger would call it if they picked it up cold.",
+                  "done_when": "A form, pack or design change is chosen with the category a stranger would now name.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Bandages in a stackable tin that stays on the counter: giftable'. Not: 'new logo'.",
+                  "handoff": "work",
+                  "if_missing": "If the form cannot change, change the packaging and name.",
+                  "part_of": [
+                    "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to"
+                  ],
+                  "step_id": "lift-the-category-in-the-buyers-head",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Move the product into a richer category through its form",
+                  "when": "The identity is written.",
+                  "why": "The shape of the product does positioning work before any copy is read."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Change how the product looks, is packaged or used so a stranger would put it in a higher category: a form that can sit on display, a design someone gifts, a squeeze bottle instead of the usual pack. Ask what a stranger would call it if they picked it up cold.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "lift-the-category-in-the-buyers-head",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 4 videos; read: https://www.youtube.com/watch?v=yTjBLeidEzk https://www.youtube.com/watch?v=VUlKnmDj4aE https://www.youtube.com/watch?v=n5JV3le6WMY https://www.youtube.com/watch?v=JP6QqR7YGZE"
+                  ],
+                  "checks": [],
+                  "do": "Plan what happens after purchase: a shared vocabulary for customers, a way to join, merchandise, content, and a name for the members. Use some scarcity where it suits.",
+                  "done_when": "A written plan with the vocabulary, the joining route and one item for members.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Customers are called X; waiting list; merch; story content'. Not: a loyalty discount only.",
+                  "handoff": "work",
+                  "if_missing": "If budget is small, start with the vocabulary and one content series.",
+                  "part_of": [
+                    "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to"
+                  ],
+                  "step_id": "capture-identity-after-purchase",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Turn buyers into members after they buy",
+                  "when": "A category lift is chosen.",
+                  "why": "Members recruit others and lower the cost of getting customers."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Plan what happens after purchase: a shared vocabulary for customers, a way to join, merchandise, content, and a name for the members. Use some scarcity where it suits.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "capture-identity-after-purchase",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 4 videos; read: https://www.youtube.com/watch?v=yTjBLeidEzk https://www.youtube.com/watch?v=VUlKnmDj4aE https://www.youtube.com/watch?v=n5JV3le6WMY https://www.youtube.com/watch?v=JP6QqR7YGZE"
+                  ],
+                  "checks": [],
+                  "do": "Offer related products to the same person, refresh designs or run partnerships to bring new audiences, and measure how much revenue would stay if paid acquisition stopped.",
+                  "done_when": "A list of loop moves and the share of revenue that would remain without paid acquisition.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Related items; limited prints; 30% would remain'. Not: 'more ads'.",
+                  "handoff": "work",
+                  "if_missing": "If the share is unknown, estimate from repeat customers and referrals.",
+                  "part_of": [
+                    "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to"
+                  ],
+                  "step_id": "build-the-return-loop",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build a loop that turns members into recruiters",
+                  "when": "Members exist.",
+                  "why": "The loop makes acquisition cost fall while competitors' rises."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Offer related products to the same person, refresh designs or run partnerships to bring new audiences, and measure how much revenue would stay if paid acquisition stopped.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-the-return-loop",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 4 videos; read: https://www.youtube.com/watch?v=yTjBLeidEzk https://www.youtube.com/watch?v=VUlKnmDj4aE https://www.youtube.com/watch?v=n5JV3le6WMY https://www.youtube.com/watch?v=JP6QqR7YGZE"
+                  ],
+                  "checks": [],
+                  "do": "Ask: can you name your enemy in one sentence; what category would a stranger put the product in; would a customer admit to being your fan; what share of revenue would stay without paid acquisition; would buyers explain why they bought by a worldview rather than a feature or price. Score each and write the weakest layer.",
+                  "done_when": "Five answers scored and the weakest layer named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Enemy clear; category unclear; weakest: category'. Not: 'brand is strong'.",
+                  "handoff": "work",
+                  "if_missing": "If buyers have not been asked, ask five before scoring.",
+                  "part_of": [
+                    "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to"
+                  ],
+                  "step_id": "score-the-brand",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Score the brand on five questions",
+                  "when": "The layers are drafted.",
+                  "why": "A low score means the product is still in the commodity lane."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask: can you name your enemy in one sentence; what category would a stranger put the product in; would a customer admit to being your fan; what share of revenue would stay without paid acquisition; would buyers explain why they bought by a worldview rather than a feature or price. Score each and write the weakest layer.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "score-the-brand",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Carson Scott', 4 videos; read: https://www.youtube.com/watch?v=yTjBLeidEzk https://www.youtube.com/watch?v=VUlKnmDj4aE https://www.youtube.com/watch?v=n5JV3le6WMY https://www.youtube.com/watch?v=JP6QqR7YGZE"
+                  ],
+                  "checks": [],
+                  "do": "Write the enemy, identity, category lift, member plan, loop and the weakest layer to fix next. Name no other process.",
+                  "done_when": "A record with each layer and one next fix.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Enemy and identity set; weakest: loop; next: related product'. Not: 'branding done'.",
+                  "handoff": "work",
+                  "if_missing": "If a layer is empty, write what is needed to fill it.",
+                  "part_of": [
+                    "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to"
+                  ],
+                  "step_id": "record-the-brand-position",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the position and what matters most next",
+                  "when": "The scoring is done.",
+                  "why": "A record keeps the brand consistent across new work."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the enemy, identity, category lift, member plan, loop and the weakest layer to fix next. Name no other process.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-brand-position",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "product-idea",
+                        "framework-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make a plain product feel premium and worth belonging to",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-a-plain-product-feel-premium-and-worth-belonging-to",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-a-plain-product-category-feel-premium-and-worth-belonging-to",
+                  "condition": "a part asks to make a plain product feel premium and worth belonging to"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find-the-bigger-enemy"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,654 @@
+{
+  "about": "workflow:recreate-a-screen-from-a-screenshot: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.528Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:recreate-a-screen-from-a-screenshot",
+        "label": "Rebuild a screen from a screenshot, matching it exactly",
+        "job": "Rebuilds one screen from a screenshot by measuring its colours, sizes and elements, then comparing the result side by side. For anyone who has an image of a screen and needs it working.",
+        "produces": "A complete self-contained screen matching the screenshot, with pressed states and overflow behaviour, and a list of any remaining visible differences.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-screenshot-for-measurements",
+              "kind": "always",
+              "to": "build-the-whole-screen-element-by-element"
+            },
+            {
+              "from": "build-the-whole-screen-element-by-element",
+              "kind": "always",
+              "to": "add-the-behaviour-the-image-cannot-show"
+            },
+            {
+              "from": "add-the-behaviour-the-image-cannot-show",
+              "kind": "always",
+              "to": "compare-with-the-original-and-fix-the-differences"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of copy-cat-ui-design (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "From the screenshot, extract: the main background colour and the main accent colour as exact values; heading and body text colours separately; the start and end colours of any gradient; whether the type is serif, sans-serif or monospace; heading, body and caption sizes; weights; letter spacing and line height; the radius of every button, card and container; padding and margin of every element; shadows; icon sizes and positions; the layout structure (column, row, grid); and any navigation bar.",
+                  "done_when": "Every item above has a measured or read value.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A measurements sheet with a value for each element.",
+                  "if_missing": "If a value cannot be read from the image, estimate it and mark it estimated.",
+                  "part_of": [
+                    "workflow:recreate-a-screen-from-a-screenshot"
+                  ],
+                  "step_id": "read-the-screenshot-for-measurements",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the screenshot for measurements",
+                  "when": "Someone gives a screenshot or reference of a screen and asks to match it or recreate it.",
+                  "why": "Matching needs numbers, not impressions."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "From the screenshot, extract: the main background colour and the main accent colour as exact values; heading and body text colours separately; the start and end colours of any gradient; whether the type is serif, sans-serif or monospace; heading, body and caption sizes; weights; letter spacing and line height; the radius of every button, card and container; padding and margin of every element; shadows; icon sizes and positions; the layout structure (column, row, grid); and any navigation bar.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-screenshot-for-measurements",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of copy-cat-ui-design (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Build one complete, self-contained screen. Each button matches in size, colour, radius, label and shadow; each card in padding, background, border and shadow; each input in border, placeholder style and height; each list item in spacing, icon placement and divider; each sheet or dialog in handle, background and padding. Use placeholder images of the same size for photos and faces. Add nothing that is not in the screenshot and remove nothing that is; use no placeholder text unless it appears in the screenshot.",
+                  "done_when": "Every element of the screenshot appears with its measured properties and nothing extra.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A rendered screen whose element list equals the screenshot's.",
+                  "if_missing": "If the reference is partial, build only what it shows and say what is out of view.",
+                  "part_of": [
+                    "workflow:recreate-a-screen-from-a-screenshot"
+                  ],
+                  "step_id": "build-the-whole-screen-element-by-element",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build the whole screen, element by element",
+                  "when": "The measurements exist.",
+                  "why": "A copy that adds or drops elements is a different screen."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Build one complete, self-contained screen. Each button matches in size, colour, radius, label and shadow; each card in padding, background, border and shadow; each input in border, placeholder style and height; each list item in spacing, icon placement and divider; each sheet or dialog in handle, background and padding. Use placeholder images of the same size for photos and faces. Add nothing that is not in the screenshot and remove nothing that is; use no placeholder text unless it appears in the screenshot.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-the-whole-screen-element-by-element",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of copy-cat-ui-design (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Add pressed styling to every button, scrolling where content clearly overflows, and a layout that adapts to different screen heights. Add no other behaviour.",
+                  "done_when": "Buttons show a pressed state, overflow scrolls, and the layout holds at other heights.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A short check list with each result.",
+                  "if_missing": "If a behaviour is unclear, leave it out and say so.",
+                  "part_of": [
+                    "workflow:recreate-a-screen-from-a-screenshot"
+                  ],
+                  "step_id": "add-the-behaviour-the-image-cannot-show",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add the behaviour the image cannot show",
+                  "when": "The static screen matches.",
+                  "why": "Only these three behaviours follow from a still image."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add pressed styling to every button, scrolling where content clearly overflows, and a layout that adapts to different screen heights. Add no other behaviour.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-the-behaviour-the-image-cannot-show",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of copy-cat-ui-design (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Render the screen and put it beside the screenshot at the same size. List every visible difference (colour, size, spacing, radius, shadow, position, missing or extra element) and fix each until the render looks identical. Record what was found, what could not be matched and what matters most next.",
+                  "done_when": "A side-by-side shows no visible difference, or the remaining ones are listed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A side-by-side image and a short list of remaining differences.",
+                  "if_missing": "If a font is not available, name the nearest and say so.",
+                  "part_of": [
+                    "workflow:recreate-a-screen-from-a-screenshot"
+                  ],
+                  "step_id": "compare-with-the-original-and-fix-the-differences",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Compare with the original and fix the differences",
+                  "when": "The screen renders.",
+                  "why": "Identical when rendered is the stated bar."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Render the screen and put it beside the screenshot at the same size. List every visible difference (colour, size, spacing, radius, shadow, position, missing or extra element) and fix each until the render looks identical. Record what was found, what could not be matched and what matters most next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "compare-with-the-original-and-fix-the-differences",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "design-request",
+                        "piece-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to rebuild a screen from a screenshot, matching it exactly",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-rebuild-a-screen-from-a-screenshot-matching-it-exactly",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:recreate-a-screen-from-a-screenshot",
+                  "condition": "a part asks to rebuild a screen from a screenshot, matching it exactly"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-screenshot-for-measurements"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

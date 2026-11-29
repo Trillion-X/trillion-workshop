@@ -1,0 +1,974 @@
+{
+  "about": "workflow:write-a-problem-first-proposal-during-the-sales-call: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:36.904Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:write-a-problem-first-proposal-during-the-sales-call",
+        "label": "Write a problem-first proposal during the sales call",
+        "job": "Turns notes taken live on a sales call into a proposal that spends most of its pages on the buyer's problem and its monthly cost. Made for a freelancer or small agency who wants to send it before the call ends.",
+        "produces": "A proposal with the problem costed, a goal tree that adds up, the agreement and a way to pay inside it, and a logged outcome with a reason.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=UVLeX600irk, https://www.youtube.com/watch?v=jyFqnQqkS64, https://www.youtube.com/watch?v=viN9gX030T4, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-line-rules-for-proposal",
+              "kind": "always",
+              "to": "capture-the-call-while-it-happens"
+            },
+            {
+              "from": "capture-the-call-while-it-happens",
+              "kind": "always",
+              "to": "make-the-problem-at-least-half"
+            },
+            {
+              "from": "make-the-problem-at-least-half",
+              "kind": "always",
+              "to": "break-the-problem-into-a-tree"
+            },
+            {
+              "from": "break-the-problem-into-a-tree",
+              "kind": "always",
+              "to": "turn-notes-into-polished-segments"
+            },
+            {
+              "from": "turn-notes-into-polished-segments",
+              "kind": "always",
+              "to": "attach-the-agreement-and-payment"
+            },
+            {
+              "from": "attach-the-agreement-and-payment",
+              "kind": "always",
+              "to": "send-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "step_id": "read-the-line-rules-for-proposal",
+                  "title": "Read the line's rules for proposal"
+                },
+                "input": {
+                  "credential_name": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "line_credential"
+                    }
+                  },
+                  "params": [
+                    "proposal"
+                  ],
+                  "sql": "SELECT rule_id, stage, rule, source FROM line_rules WHERE stage = $1 ORDER BY rule_id"
+                },
+                "name": "tool:run-sql-in-my-database"
+              },
+              "id": "read-the-line-rules-for-proposal",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=UVLeX600irk, https://www.youtube.com/watch?v=jyFqnQqkS64, https://www.youtube.com/watch?v=viN9gX030T4"
+                  ],
+                  "checks": [],
+                  "do": "During the call, fill a short form: the contact's name, company and email, the outcome (proposal to be sent, not a fit, or flaked), a one-sentence description of their business, their problem in their own words, a rough solution in bullet points, the platforms needed, how long and how much. Ask the magic question: 'If you could summarise your problem as shortly as possible, what is it?' and write what they say word for word. Add to the price if the client looks hard to work with.",
+                  "done_when": "A filled form exists before the call ends, with the problem in the client's own words.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Problem (their words): we lose three days a week typing orders twice.'",
+                  "handoff": "work",
+                  "if_missing": "If the call is over, fill it within minutes from notes; do not rewrite from memory later.",
+                  "part_of": [
+                    "workflow:write-a-problem-first-proposal-during-the-sales-call"
+                  ],
+                  "step_id": "capture-the-call-while-it-happens",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Capture the call in about two minutes while it happens",
+                  "when": "During the sales call.",
+                  "why": "Rough notes are enough if the polishing is done afterwards; the speed lets the proposal reach the client the same day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "During the call, fill a short form: the contact's name, company and email, the outcome (proposal to be sent, not a fit, or flaked), a one-sentence description of their business, their problem in their own words, a rough solution in bullet points, the platforms needed, how long and how much. Ask the magic question: 'If you could summarise your problem as shortly as possible, what is it?' and write what they say word for word. Add to the price if the client looks hard to work with.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "capture-the-call-while-it-happens",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=UVLeX600irk, https://www.youtube.com/watch?v=jyFqnQqkS64, https://www.youtube.com/watch?v=viN9gX030T4"
+                  ],
+                  "checks": [],
+                  "do": "Diagnose the problem and paraphrase it so well that the client sees it said better than they could. Put a money number on each part, in the form 'X is costing you $N a month. Here is why.' Write in the first person, to them, not to their business. The solution takes less than half; logistics and legal are the rest.",
+                  "done_when": "More than half the pages describe the problem, and each problem has a stated monthly cost and a reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: three headings each with a monthly cost and a reason. Bad: a one-page solution pitch.",
+                  "handoff": "work",
+                  "if_missing": "If no cost can be computed, ask the client one more number on the next message.",
+                  "part_of": [
+                    "workflow:write-a-problem-first-proposal-during-the-sales-call"
+                  ],
+                  "step_id": "make-the-problem-at-least-half",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make at least half the proposal about the problem",
+                  "when": "When drafting the proposal.",
+                  "why": "A proposal is a test: do you understand the problem and can you say it back better than they can."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Diagnose the problem and paraphrase it so well that the client sees it said better than they could. Put a money number on each part, in the form 'X is costing you $N a month. Here is why.' Write in the first person, to them, not to their business. The solution takes less than half; logistics and legal are the rest.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-problem-at-least-half",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=UVLeX600irk, https://www.youtube.com/watch?v=jyFqnQqkS64, https://www.youtube.com/watch?v=viN9gX030T4"
+                  ],
+                  "checks": [],
+                  "do": "Put the client's goal at the top and split it into drivers that do not overlap and together cover all of it. Example: to grow from $100,000 to $300,000 a month, either current clients pay more or there are more clients; then split each again (raise the price without changing the offer, or improve the offer and raise the price). Show the tree so the client follows the reasoning.",
+                  "done_when": "A tree exists in which no two branches overlap and every branch ends in something the offer changes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: two top branches, each with two sub-branches. Bad: a list of loose complaints.",
+                  "handoff": "work",
+                  "if_missing": "If branches overlap, merge them; if something is missing, add a branch.",
+                  "part_of": [
+                    "workflow:write-a-problem-first-proposal-during-the-sales-call"
+                  ],
+                  "step_id": "break-the-problem-into-a-tree",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Break the problem into a tree that adds up",
+                  "when": "After the problem is written.",
+                  "why": "Most of the value is getting the client to convince themselves by following simple reasoning."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put the client's goal at the top and split it into drivers that do not overlap and together cover all of it. Example: to grow from $100,000 to $300,000 a month, either current clients pay more or there are more clients; then split each again (raise the price without changing the offer, or improve the offer and raise the price). Show the tree so the client follows the reasoning.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "break-the-problem-into-a-tree",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=UVLeX600irk, https://www.youtube.com/watch?v=jyFqnQqkS64, https://www.youtube.com/watch?v=viN9gX030T4"
+                  ],
+                  "checks": [],
+                  "do": "Pass the form to an AI to write the title, problem statement, solution statement and timeline from the rough notes into a proposal template with fixed variables. Keep the structure rigid; the fixed parts stay fixed and only the marked parts are generated. Read every generated part before sending.",
+                  "done_when": "Every generated segment was read by the person, and the template's fixed parts are unchanged.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'AI wrote the problem and timeline; I fixed one date'.",
+                  "handoff": "work",
+                  "if_missing": "If an AI segment is wrong, rewrite that segment by hand and keep the rest.",
+                  "part_of": [
+                    "workflow:write-a-problem-first-proposal-during-the-sales-call"
+                  ],
+                  "step_id": "turn-notes-into-polished-segments",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Turn the rough notes into polished segments",
+                  "when": "After the call.",
+                  "why": "Polished proposals sent while the lead is warm beat long manual design that keeps the person away from selling."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pass the form to an AI to write the title, problem statement, solution statement and timeline from the rough notes into a proposal template with fixed variables. Keep the structure rigid; the fixed parts stay fixed and only the marked parts are generated. Read every generated part before sending.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "turn-notes-into-polished-segments",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=UVLeX600irk, https://www.youtube.com/watch?v=jyFqnQqkS64, https://www.youtube.com/watch?v=viN9gX030T4"
+                  ],
+                  "checks": [],
+                  "do": "Put the agreement and the invoice inside the proposal so signing and paying are one step, not three.",
+                  "done_when": "The proposal contains the agreement and a way to pay.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: one document the client signs and pays from.",
+                  "handoff": "work",
+                  "if_missing": "If the payment cannot be attached, include the payment link on the last page.",
+                  "part_of": [
+                    "workflow:write-a-problem-first-proposal-during-the-sales-call"
+                  ],
+                  "step_id": "attach-the-agreement-and-payment",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Attach the agreement and the first payment to the proposal",
+                  "when": "Before sending.",
+                  "why": "Every extra step between yes and money loses clients."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put the agreement and the invoice inside the proposal so signing and paying are one step, not three.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "attach-the-agreement-and-payment",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Nick Saraev, https://www.youtube.com/watch?v=UVLeX600irk, https://www.youtube.com/watch?v=jyFqnQqkS64, https://www.youtube.com/watch?v=viN9gX030T4"
+                  ],
+                  "checks": [],
+                  "do": "Send before the call ends or right after. Log the outcome (sent, won, lost, flaked) and the likely reason, and say what part of the proposal mattered most or should change.",
+                  "done_when": "Each proposal has a logged outcome and a one-line reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'won; the monthly-cost headings were quoted back in the reply'.",
+                  "handoff": "work",
+                  "if_missing": "If the outcome is unknown after a week, send one follow-up and log that.",
+                  "part_of": [
+                    "workflow:write-a-problem-first-proposal-during-the-sales-call"
+                  ],
+                  "step_id": "send-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send it, then record the outcome and what matters most next",
+                  "when": "After sending, and when the client decides.",
+                  "why": "Over time the log shows which proposals win."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send before the call ends or right after. Log the outcome (sent, won, lost, flaked) and the likely reason, and say what part of the proposal mattered most or should change.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "sales-outreach",
+                        "pricing-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to write a problem-first proposal during the sales call",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-write-a-problem-first-proposal-during-the-sales-call",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:write-a-problem-first-proposal-during-the-sales-call",
+                  "condition": "a part asks to write a problem-first proposal during the sales call"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-line-rules-for-proposal"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:run-sql-in-my-database"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,320 @@
+{
+  "about": "workflow:method-build-a-product: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:method-build-a-product",
+        "label": "Build a product",
+        "job": "Build a product people reach, use and pay for: research the field, name the change, find the constraints, test the design against every case, build the real running thing with its free extras, name it plainly, do it completely, and prove it with real people.",
+        "produces": "A product people reach, use and pay for, built and named from the research, the constraints and the tested design.",
+        "made_from": [
+          "workflow:method-research-plan-build",
+          "workflow:method-name-question-delete",
+          "workflow:method-contact-reality",
+          "workflow:method-find-the-constraints",
+          "workflow:method-test-a-design-against-every-case",
+          "workflow:method-build-the-real-thing",
+          "workflow:method-name-things-by-what-they-do",
+          "workflow:method-do-it-completely",
+          "workflow:method-plan-only-what-helps"
+        ],
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "request"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 10,
+              "description": "What you are deciding, designing or building, in plain words"
+            }
+          }
+        },
+        "source": {
+          "from": "a decision method"
+        },
+        "fires_when": [
+          {
+            "label": "someone wants a product that people reach, use and pay for",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "product-idea",
+                        "business-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "research-plan-build",
+            "title": "Research the field, then plan and build it end to end",
+            "do": "Start the workflow \"Research the field, then plan and build it end to end\" (tool:run-workflow-definition with row workflow:method-research-plan-build and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-research-plan-build"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          },
+          {
+            "id": "name-question-delete",
+            "title": "Name the change, question it, delete, then simplify",
+            "do": "Start the workflow \"Name the change, question it, delete, then simplify\" (tool:run-workflow-definition with row workflow:method-name-question-delete and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-name-question-delete"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          },
+          {
+            "id": "contact-reality",
+            "title": "Make contact with reality",
+            "do": "Start the workflow \"Make contact with reality\" (tool:run-workflow-definition with row workflow:method-contact-reality and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-contact-reality"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          },
+          {
+            "id": "find-the-constraints",
+            "title": "Find the constraints that leave one right answer",
+            "do": "Start the workflow \"Find the constraints that leave one right answer\" (tool:run-workflow-definition with row workflow:method-find-the-constraints and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-find-the-constraints"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          },
+          {
+            "id": "test-a-design-against-every-case",
+            "title": "Test a design against every case it will meet",
+            "do": "Start the workflow \"Test a design against every case it will meet\" (tool:run-workflow-definition with row workflow:method-test-a-design-against-every-case and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-test-a-design-against-every-case"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          },
+          {
+            "id": "build-the-real-thing",
+            "title": "Build the real thing people use, not a demo",
+            "do": "Start the workflow \"Build the real thing people use, not a demo\" (tool:run-workflow-definition with row workflow:method-build-the-real-thing and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-build-the-real-thing"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          },
+          {
+            "id": "name-things-by-what-they-do",
+            "title": "Name things by what they do",
+            "do": "Start the workflow \"Name things by what they do\" (tool:run-workflow-definition with row workflow:method-name-things-by-what-they-do and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-name-things-by-what-they-do"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          },
+          {
+            "id": "do-it-completely",
+            "title": "Do it completely and correctly the first time",
+            "do": "Start the workflow \"Do it completely and correctly the first time\" (tool:run-workflow-definition with row workflow:method-do-it-completely and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-do-it-completely"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          },
+          {
+            "id": "plan-only-what-helps",
+            "title": "Write only the plan that helps, then do it",
+            "do": "Start the workflow \"Write only the plan that helps, then do it\" (tool:run-workflow-definition with row workflow:method-plan-only-what-helps and input { \"request\": this run's request }), walk every step of it to the end, then hand back its run id and the one thing it changed in what you are building.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "changed"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The run id tool:run-workflow-definition returned for workflow:method-plan-only-what-helps"
+                },
+                "changed": {
+                  "type": "string",
+                  "minLength": 20,
+                  "description": "What that workflow changed in the design or the build"
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-wants-a-product-that-people-reach-use-and-pay-for",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:method-build-a-product",
+                  "condition": "someone wants a product that people reach, use and pay for"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "research-plan-build"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

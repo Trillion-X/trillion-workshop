@@ -39,5 +39,5 @@
       "hands_back": "{\"status\":\"paused\",\"waiting\":[{\"step_id\":\"say-what-counts-and-where-it-is-kept\",\"asks\":\"ai\"}]}: the run waits at 'Say what counts as a payment fact and where the seller keeps their rows' for what was found (found) and what is still open (open)."
     }
   ],
-  "drafted_from": "workflow:keep-each-payment-where-the-seller-keeps-their-rows's own rows in published/workflows.json and published/workflow-steps.json, and its run on the workflow engine on 2026-11-18"
+  "drafted_from": "workflow:keep-each-payment-where-the-seller-keeps-their-rows's own workflow_recipes row, and its run on the workflow engine on 2026-11-18"
 }
