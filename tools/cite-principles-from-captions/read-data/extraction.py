@@ -219,13 +219,17 @@ def content_words(rule, statement):
 
 
 def _support_spans(text):
-    """Raw token spans preserve attached numeric suffixes that Captions.words omits (for example 62%)."""
+    """Keep numeric lexemes whole; other words use the caption word boundaries around punctuation."""
     for match in re.finditer(r"[\w'’$.,%]+", (text or "").replace("’", "'")):
         token = match.group(0).strip(".,")
-        word = _number_or_word(token)
-        if word:
-            start = match.start() + len(match.group(0)) - len(match.group(0).lstrip(".,"))
-            yield start, start + len(token), word
+        start = match.start() + len(match.group(0)) - len(match.group(0).lstrip(".,"))
+        if re.search(r"\d", token):
+            yield start, start + len(token), _number_or_word(token)
+        else:
+            for word in WORD.finditer(token):
+                folded = _norm(word.group(0))
+                if folded:
+                    yield start + word.start(), start + word.end(), folded
 
 
 def _support_tokens(text):
@@ -243,8 +247,9 @@ def carried(rule, statement, captions, placed, within, video):
     """
     words = content_words(rule, statement)
     beside = _support_tokens(" ".join(str(video.get(field) or "") for field in rule.get("also_in", [])))
-    wanted = [word for word in words if word not in beside and word not in _support_tokens(placed["quote"])]
-    if not wanted:
+    wanted = [word for word in words if word not in beside]
+    held = _support_tokens(placed["quote"])
+    if all(word in held for word in wanted):
         return placed, []
     start = captions.text.find(placed["quote"])
     first, last = captions.line_at(start), captions.line_at(start + len(placed["quote"]) - 1)
@@ -291,8 +296,13 @@ def carried(rule, statement, captions, placed, within, video):
             s = min(s, raw_start)
         if end_word == right + 1 and first_word >= left:
             e = max(e, raw_end)
+    quote = captions.text[s:e]
+    held = _support_tokens(quote)
+    missing = [word for word in wanted if word not in held]
+    if missing:
+        return None, missing
     t, t_end = captions.seconds(s, e)
-    return {"quote": captions.text[s:e], "t": t, "t_end": t_end, "match": placed["match"], "requoted": True}, []
+    return {"quote": quote, "t": t, "t_end": t_end, "match": placed["match"], "requoted": True}, []
 
 
 def guest_of(rules, video):
