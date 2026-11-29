@@ -1,8 +1,8 @@
 // tools/workflows/read-data/workflow-rows.mjs
 //
 // The one reader of the workflow rows. A workflow is a row of the workflow_recipes table in the person's own database (the
-// original); the Workshop ships no copy of the rows. The rows are read through the trillion command
-// (tool:run-sql-in-my-database), from the database read-data/workflow-rows.json names, in batches that setting sizes.
+// original); the Workshop ships no copy of the rows. The caller supplies its database and tool runner. The shared
+// settings name the table and batch size, and the runner reads through tool:run-sql-in-my-database.
 //
 // workflowRows() -> [row]: every row, each with its own columns (recipe, title, definition, kit, ...).
 // rowRecipes() -> [payload]: each row as the recipe payload its file would carry (render-a-workflow-file-from-its-row
@@ -29,8 +29,19 @@ export class NoRowsReachable extends Error {
   constructor(why) { super(`no workflow rows reachable: ${why}`); this.name = 'NoRowsReachable'; }
 }
 
-// One statement through the trillion command; `run` is replaceable so the fixture test needs no database.
-export function sqlRows(sql, params, { run = execFileSync, setting = SETTING } = {}) {
+// One statement through the caller's tool runner; `run` is replaceable so the fixture test needs no database.
+function liveSetting() {
+  const { WORKFLOW_ROWS_DATABASE: database, WORKFLOW_ROWS_COMMAND: command } = process.env;
+  if (!database || !command) {
+    throw new NoRowsReachable('set WORKFLOW_ROWS_DATABASE and WORKFLOW_ROWS_COMMAND for the database the caller owns');
+  }
+  if (!/^[a-z][a-z0-9_]*$/.test(database)) {
+    throw new NoRowsReachable('WORKFLOW_ROWS_DATABASE must name a Postgres database');
+  }
+  return { ...SETTING, database, command };
+}
+
+export function sqlRows(sql, params, { run = execFileSync, setting = liveSetting() } = {}) {
   const request = JSON.stringify({ database: setting.database, sql, params });
   // A door that took the call but could not say its outcome names a request key; the same call is asked again under that
   // key (the door never runs it twice), up to the setting's tries.
@@ -53,10 +64,11 @@ export function sqlRows(sql, params, { run = execFileSync, setting = SETTING } =
   return answer.result.rows;
 }
 
-let held = null;
+const held = new Map();
 
-export function workflowRows({ run = execFileSync, setting = SETTING, cacheDir = join(homedir(), '.cache', 'trillion-workshop') } = {}) {
-  if (held && run === execFileSync) return held;
+export function workflowRows({ run = execFileSync, setting = liveSetting(), cacheDir = join(homedir(), '.cache', 'trillion-workshop') } = {}) {
+  const source = JSON.stringify([setting.command, setting.database, setting.table, cacheDir]);
+  if (run === execFileSync && held.has(source)) return held.get(source);
   const sql = (q, p = []) => sqlRows(q, p, { run, setting });
   // One small read names every row and the md5 of its text; only a row whose md5 differs from the last read is read again.
   const marks = sql(`select recipe, md5(t::text) mark from ${setting.table} t order by recipe`);
@@ -84,7 +96,7 @@ export function workflowRows({ run = execFileSync, setting = SETTING, cacheDir =
     renameSync(`${cache}.part`, cache);
   }
   const answer = marks.map(({ recipe }) => rows[recipe].row);
-  if (run === execFileSync) held = answer;
+  if (run === execFileSync) held.set(source, answer);
   return answer;
 }
 

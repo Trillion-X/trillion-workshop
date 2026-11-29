@@ -1,5 +1,5 @@
 // tools/workflows/read-data/workflow-rows.mjs: the reader fails by name when no door, no database or no rows answer, and
-// reads every row in batches. The trillion command is replaced by a stub; no database is reached.
+// reads every row in batches. The tool runner is replaced by a stub; no database is reached.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NoRowsReachable, workflowRows, rowRecipes, recipesAndRows } from '../read-data/workflow-rows.mjs';
 
-const setting = { database: 'shop_for_who_runs_it', table: 'workflow_recipes', batch: 2, tries: 3, command: 'trillion' };
+const setting = { database: 'shop_for_who_runs_it', table: 'workflow_recipes', batch: 2, tries: 3, command: 'example-runner' };
 const cacheDir = () => mkdtempSync(join(tmpdir(), 'workflow-rows-'));
 const row = id => ({ recipe: id, title: id, job: 'Keep a note', produces: 'a note', input_schema: { type: 'object' }, source: { from: 'test' }, kept_at: '2026-11-28 08:00:00+00',
   definition: { steps: [{ id: 'done', kind: 'return', config: { value: 1 } }], edges: [] } });
@@ -20,12 +20,34 @@ function stub(rows, calls = []) {
   };
 }
 
-test('no trillion command, a refusal, or an empty table fails by name and never answers an empty list', () => {
-  const missing = () => { const error = new Error('spawn trillion ENOENT'); error.code = 'ENOENT'; throw error; };
+test('no tool runner, a refusal, or an empty table fails by name and never answers an empty list', () => {
+  const missing = () => { const error = new Error('spawn example-runner ENOENT'); error.code = 'ENOENT'; throw error; };
   assert.throws(() => workflowRows({ run: missing, setting, cacheDir: cacheDir() }), (error) => error instanceof NoRowsReachable && /not on this computer/.test(error.message));
   const refused = () => { const error = new Error('exit 1'); error.stderr = 'the door did not answer'; throw error; };
-  assert.throws(() => workflowRows({ run: refused, setting, cacheDir: cacheDir() }), /no workflow rows reachable: trillion answered the door did not answer/);
+  assert.throws(() => workflowRows({ run: refused, setting, cacheDir: cacheDir() }), /no workflow rows reachable: example-runner answered the door did not answer/);
   assert.throws(() => workflowRows({ run: stub([]), setting, cacheDir: cacheDir() }), /holds no rows/);
+});
+
+test('the shared reader requires the caller to name its database and runner', (t) => {
+  const names = ['WORKFLOW_ROWS_DATABASE', 'WORKFLOW_ROWS_COMMAND'];
+  const before = names.map(name => process.env[name]);
+  t.after(() => names.forEach((name, at) => {
+    if (before[at] === undefined) delete process.env[name];
+    else process.env[name] = before[at];
+  }));
+  names.forEach(name => { delete process.env[name]; });
+  let calls = 0;
+  const run = (command, args) => {
+    calls += 1;
+    assert.equal(command, 'selected-runner');
+    assert.equal(JSON.parse(args[2]).database, 'selected_database');
+    return stub([row('workflow:selected')])(command, args);
+  };
+  assert.throws(() => workflowRows({ run, cacheDir: cacheDir() }), /WORKFLOW_ROWS_DATABASE and WORKFLOW_ROWS_COMMAND/);
+  assert.equal(calls, 0);
+  process.env.WORKFLOW_ROWS_DATABASE = 'selected_database';
+  process.env.WORKFLOW_ROWS_COMMAND = 'selected-runner';
+  assert.deepEqual(workflowRows({ run, cacheDir: cacheDir() }).map(item => item.recipe), ['workflow:selected']);
 });
 
 test('a call the door could not tell the outcome of is asked again under the key it names, and gives up after its tries', () => {
