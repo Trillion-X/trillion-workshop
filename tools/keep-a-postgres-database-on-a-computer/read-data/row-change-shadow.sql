@@ -5,7 +5,7 @@
 DO $row_change_shadow$
 DECLARE
   overload oid;
-  owner_id oid := (current_user::regrole)::oid;
+  owner_id oid := pg_catalog.quote_ident(current_user)::regrole;
   trusted_aliases text[] := coalesce(
     ARRAY(SELECT jsonb_array_elements_text(
       coalesce(nullif(current_setting('watcher_parity.trusted_owner_aliases', true), ''), '[]')::jsonb
@@ -48,7 +48,7 @@ BEGIN
         AND pg_has_role(r.oid, owner_id, 'MEMBER')
         AND has_database_privilege(r.oid, current_database(), 'CONNECT')
         AND (has_function_privilege(r.oid, overload, 'EXECUTE')
-             OR pg_has_role(r.oid, (current_user::regrole)::oid, 'SET'))
+             OR pg_has_role(r.oid, owner_id, 'SET'))
     ) THEN
       RAISE EXCEPTION 'An additional database login can act with the raw logical message right';
     END IF;
@@ -76,13 +76,15 @@ BEGIN
   REVOKE ALL ON SCHEMA watcher_parity FROM PUBLIC;
   CREATE OR REPLACE FUNCTION watcher_parity.shadow_row_change() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog, pg_temp AS $emit$
+  DECLARE
+    payload jsonb;
   BEGIN
     IF TG_RELID <> 'public.row_changes'::regclass OR TG_OP <> 'INSERT' OR TG_WHEN <> 'AFTER' THEN
       RAISE EXCEPTION 'The shadow emitter only consumes committed legacy insert records';
     END IF;
     -- Construct the same JSON envelope from values the old watcher will read;
     -- carry the original xid8 and position as decimal strings, never JS numbers.
-    PERFORM pg_catalog.pg_logical_emit_message(true, 'row-change.v1', pg_catalog.jsonb_build_object(
+    payload := pg_catalog.jsonb_build_object(
       'where', current_database(),
       'txid', NEW.txid::text,
       'position', NEW.position::text,
@@ -92,7 +94,14 @@ BEGIN
       'before', NEW.before,
       'after', NEW.after,
       'changed_by', NEW.changed_by
-    )::text);
+    );
+    IF to_regprocedure('change_event_payloads.keep(jsonb)') IS NOT NULL THEN
+      PERFORM change_event_payloads.keep(payload);
+    END IF;
+    IF to_regprocedure('change_event_activity.observe(timestamptz)') IS NOT NULL THEN
+      PERFORM change_event_activity.observe(NEW.at);
+    END IF;
+    PERFORM pg_catalog.pg_logical_emit_message(true, 'row-change.v1', payload::text);
     RETURN NULL;
   END;
   $emit$;

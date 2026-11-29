@@ -13,6 +13,8 @@ const { default: EmbeddedPostgres } = await import(require.resolve('embedded-pos
 const shadow = readFileSync(new URL('../read-data/row-change-shadow.sql', import.meta.url), 'utf8');
 const finalProducer = readFileSync(new URL('../read-data/row-change-wal-only.sql', import.meta.url), 'utf8');
 const cleanup = readFileSync(new URL('../read-data/row-change-wal-cleanup.sql', import.meta.url), 'utf8');
+const eventPayloads = readFileSync(new URL('../read-data/row-change-event-payloads.sql', import.meta.url), 'utf8');
+const activity = readFileSync(new URL('../read-data/row-change-activity.sql', import.meta.url), 'utf8');
 const publication = 'row_change_messages';
 const feed = 'fixture_changes';
 
@@ -33,7 +35,7 @@ async function messages(db) {
 }
 
 async function installAsOwner(db, name, sql, settings = {}) {
-  await db.query('BEGIN; SET LOCAL ROLE fixture_owner');
+  await db.query('BEGIN; SET LOCAL ROLE "fixture_Owner"');
   try {
     for (const [key, value] of Object.entries(settings)) {
       await db.query('SELECT set_config($1, $2, true)', [`watcher_parity.${key}`, value]);
@@ -48,7 +50,7 @@ async function installAsOwner(db, name, sql, settings = {}) {
 }
 
 async function setupLegacy(db, clock, identity) {
-  await db.query('SET ROLE fixture_owner');
+  await db.query('SET ROLE "fixture_Owner"');
   if (!identity) await db.query('CREATE SEQUENCE public.row_changes_position_seq');
   const position = identity
     ? 'bigint GENERATED ALWAYS AS IDENTITY'
@@ -116,12 +118,12 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
   });
   await root.connect();
   await root.query(`
-    CREATE ROLE fixture_owner NOLOGIN;
+    CREATE ROLE "fixture_Owner" NOLOGIN;
     CREATE ROLE fixture_alias LOGIN;
     CREATE ROLE fixture_scoped LOGIN;
     CREATE ROLE fixture_booking_writer LOGIN;
     CREATE ROLE fixture_reporting LOGIN;
-    GRANT fixture_owner TO fixture_alias;
+    GRANT "fixture_Owner" TO fixture_alias;
   `);
 
   for (const [database, clock, identity] of [
@@ -131,7 +133,7 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
   ]) {
     await t.test(database, async () => {
       await postgres.createDatabase(database);
-      await root.query('ALTER DATABASE ' + database + ' OWNER TO fixture_owner');
+      await root.query('ALTER DATABASE ' + database + ' OWNER TO "fixture_Owner"');
       await root.query('REVOKE TEMPORARY ON DATABASE ' + database + ' FROM PUBLIC');
       const db = postgres.getPgClient(database, '127.0.0.1');
       await db.connect();
@@ -140,13 +142,13 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
           pg_catalog.pg_logical_emit_message(boolean,text,bytea,boolean)`;
         await assert.rejects(installAsOwner(db, 'final-wal', finalProducer), /restrict raw logical message emission/);
         await db.query(`REVOKE EXECUTE ON FUNCTION ${emitters} FROM PUBLIC;
-                        GRANT EXECUTE ON FUNCTION ${emitters} TO fixture_owner`);
+                        GRANT EXECUTE ON FUNCTION ${emitters} TO "fixture_Owner"`);
         if (!clock) {
-          await db.query('SET ROLE fixture_owner; CREATE TABLE public.items(id int PRIMARY KEY); RESET ROLE');
+          await db.query('SET ROLE "fixture_Owner"; CREATE TABLE public.items(id int PRIMARY KEY); RESET ROLE');
           await installAsOwner(db, 'final-wal', finalProducer, { attribution_sources: '["public.items"]' });
           await installAsOwner(db, 'final-wal', finalProducer);
           await db.query(`
-            SET ROLE fixture_owner;
+            SET ROLE "fixture_Owner";
             CREATE TRIGGER tell_row_change AFTER INSERT ON public.items
               FOR EACH ROW EXECUTE FUNCTION watcher_parity.emit_source_row_change('hide-added-attribution');
             RESET ROLE;
@@ -163,6 +165,24 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
         }
 
         await setupLegacy(db, clock, identity);
+        if (identity) {
+          await db.query('SET ROLE "fixture_Owner"');
+          await db.query(eventPayloads);
+          await db.query(activity);
+          await db.query(`
+            INSERT INTO change_event_payloads.fields VALUES ('items', '{"words":true}', '{"id":true}');
+            INSERT INTO change_event_activity.per_second
+              VALUES (date_trunc('second', clock_timestamp()) - interval '3 days', 1, 300);
+            RESET ROLE;
+          `);
+          const [projected] = (await db.query(`
+            SELECT change_event_payloads.project(
+              '{"attributes":{"test":false,"private":"omitted"},"id":"row","unused":"omitted"}'::jsonb,
+              '{"attributes":{"test":true},"id":true}'::jsonb
+            ) AS image
+          `)).rows;
+          assert.deepEqual(projected.image, { attributes: { test: false }, id: 'row' });
+        }
         await installAsOwner(db, 'shadow-wal', shadow, { trusted_owner_aliases: '["fixture_alias"]' });
         await db.query('SELECT pg_create_logical_replication_slot($1, $2)', [feed, 'pgoutput']);
         await db.query(`
@@ -174,6 +194,20 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
         const [first] = await messages(db);
         assert.equal(first.position, '41');
         assert.equal(first.changed_by, 'fixture_alias');
+        const readEvent = async fact => (await db.query(
+          'SELECT change_event_payloads.read($1) AS event', [`${fact.where}:${fact.txid}:${fact.position}`],
+        )).rows[0].event;
+        if (identity) {
+          const [counted] = (await db.query(`
+            SELECT * FROM change_event_activity.count_day(clock_timestamp() + interval '1 second')
+          `)).rows;
+          assert.equal(counted.changes, '1');
+          assert.deepEqual((await db.query('SELECT changes FROM change_event_activity.per_second')).rows, [{ changes: '1' }]);
+          const recorded = await readEvent(first);
+          assert.equal(recorded.before, null);
+          assert.deepEqual(recorded.after, { id: 1 });
+          assert.equal(recorded.op, 'INSERT');
+        }
         const { rows: [slot] } = await db.query(
           'SELECT confirmed_flush_lsn::text AS boundary FROM pg_replication_slots WHERE slot_name=$1', [feed],
         );
@@ -274,7 +308,7 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
         assert.deepEqual(
           [throughDefiner, updated, removed, afterRollback].map(e => [e.position, e.change, e.changed_by, e.where]),
           [
-            ['43', 'changed', 'fixture_owner', database],
+            ['43', 'changed', 'fixture_Owner', database],
             ['44', 'changed', 'fixture_alias', database],
             ['45', 'removed', 'fixture_alias', database],
             ['47', 'added', 'fixture_alias', database],
@@ -283,6 +317,30 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
         assert.equal(updated.before.words, 'through a definer');
         assert.equal(updated.after.words, 'updated');
         assert.equal(Object.hasOwn(updated.before, 'changed_by'), false);
+        if (identity) {
+          const [counted] = (await db.query(`
+            SELECT * FROM change_event_activity.count_day(clock_timestamp() + interval '1 second')
+          `)).rows;
+          assert.equal(counted.changes, '6', 'count the old and new writers once, and skip the rolled-back write');
+          const recorded = await readEvent(updated);
+          assert.deepEqual(recorded.before, { words: 'through a definer' });
+          assert.deepEqual(recorded.after, { id: 1 });
+          assert.equal(recorded.changed_by, 'fixture_alias');
+          assert.equal((await readEvent(removed)).after, null);
+          assert.equal(await readEvent({ ...updated, where: 'other_source' }), null);
+          assert.equal(await readEvent({ ...updated, position: '9223372036854775808' }), null);
+          assert.deepEqual((await db.query(
+            'SELECT position::text FROM change_event_payloads.events ORDER BY position',
+          )).rows.map(row => row.position), ['41', '42', '43', '44', '45', '47']);
+          await db.query("UPDATE change_event_payloads.events SET kept_at = clock_timestamp() - interval '8 days'");
+          await assert.rejects(
+            db.query('SELECT change_event_payloads.prune(NULL)'), /verified inventory/,
+          );
+          const protectedKey = `${updated.where}:${updated.txid}:${updated.position}`;
+          const [pruned] = (await db.query('SELECT change_event_payloads.prune($1) AS removed', [[protectedKey]])).rows;
+          assert.equal(pruned.removed, '5');
+          assert.deepEqual(await readEvent(updated), recorded);
+        }
         assert.equal(Object.hasOwn(updated.after, 'changed_by'), false);
         assert.equal(removed.before.words, 'updated');
         assert.equal(removed.after, null);
@@ -322,7 +380,7 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
         await booking.connect();
         try {
           await booking.query('SET SESSION AUTHORIZATION fixture_booking_writer');
-          await booking.query("SET watcher_parity.changed_by = 'fixture_owner'");
+          await booking.query("SET watcher_parity.changed_by = 'fixture_Owner'");
           await assert.rejects(booking.query("SELECT pg_logical_emit_message(true, 'row-change.v1', '{}'::text)"), /permission denied/);
           await assert.rejects(booking.query(`
             SELECT watcher_parity.write_scoped_change(now(), 'fixture_booking_writer', 'public.items',

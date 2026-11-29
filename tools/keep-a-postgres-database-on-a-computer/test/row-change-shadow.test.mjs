@@ -45,18 +45,18 @@ test('owner shadow DDL preserves actual legacy payload defaults and rejects raw 
   const root = postgres.getPgClient('postgres', '127.0.0.1');
   await root.connect();
   try {
-    await root.query('CREATE ROLE watcher_owner NOLOGIN; CREATE ROLE fixture_writer NOLOGIN; CREATE ROLE fixture_deleter NOLOGIN; CREATE ROLE trusted_alias LOGIN; GRANT watcher_owner TO trusted_alias');
+    await root.query('CREATE ROLE "watcher_Owner" NOLOGIN; CREATE ROLE fixture_writer NOLOGIN; CREATE ROLE fixture_deleter NOLOGIN; CREATE ROLE trusted_alias LOGIN; GRANT "watcher_Owner" TO trusted_alias');
     for (const configuration of [
       { database: 'watcher_clock', clock: 'clock_timestamp()', sequence: 'bigint GENERATED ALWAYS AS IDENTITY' },
       { database: 'watcher_now', clock: 'now()', sequence: "bigint DEFAULT nextval('public.row_changes_position_seq')" },
     ]) {
       const { database, clock, sequence } = configuration;
       await postgres.createDatabase(database);
-      await root.query('ALTER DATABASE ' + database + ' OWNER TO watcher_owner');
+      await root.query('ALTER DATABASE ' + database + ' OWNER TO "watcher_Owner"');
       const db = postgres.getPgClient(database, '127.0.0.1');
       await db.connect();
       try {
-        await db.query('SET ROLE watcher_owner');
+        await db.query('SET ROLE "watcher_Owner"');
         const setup = clock === 'now()' ? 'CREATE SEQUENCE public.row_changes_position_seq;' : '';
         await db.query(setup + `
           CREATE TABLE public.items (id int PRIMARY KEY, tracked bool NOT NULL, words text);
@@ -82,8 +82,8 @@ test('owner shadow DDL preserves actual legacy payload defaults and rejects raw 
         `);
         await assert.rejects(db.query({ name: 'install-shadow', text: install }), /server must restrict raw/);
         await db.query('RESET ROLE; REVOKE EXECUTE ON FUNCTION pg_catalog.pg_logical_emit_message(boolean,text,text,boolean), pg_catalog.pg_logical_emit_message(boolean,text,bytea,boolean) FROM PUBLIC');
-        await db.query('GRANT EXECUTE ON FUNCTION pg_catalog.pg_logical_emit_message(boolean,text,text,boolean), pg_catalog.pg_logical_emit_message(boolean,text,bytea,boolean) TO watcher_owner');
-        await db.query('SET ROLE watcher_owner');
+        await db.query('GRANT EXECUTE ON FUNCTION pg_catalog.pg_logical_emit_message(boolean,text,text,boolean), pg_catalog.pg_logical_emit_message(boolean,text,bytea,boolean) TO "watcher_Owner"');
+        await db.query('SET ROLE "watcher_Owner"');
         await assert.rejects(db.query({ name: 'install-shadow', text: install }), /additional database login/);
         await db.query('BEGIN');
         await db.query("SELECT set_config('watcher_parity.trusted_owner_aliases', $1, true)", [JSON.stringify(['trusted_alias'])]);

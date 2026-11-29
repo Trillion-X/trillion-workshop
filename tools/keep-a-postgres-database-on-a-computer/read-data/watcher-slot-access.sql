@@ -8,7 +8,7 @@ DECLARE
   slot text := nullif(current_setting('watcher_replication.slot', true), '');
   publication text := nullif(current_setting('watcher_replication.publication', true), '');
   worker_id oid;
-  admin_id oid := (current_user::regrole)::oid;
+  admin_id oid := pg_catalog.quote_ident(current_user)::regrole;
   kept record;
 BEGIN
   PERFORM set_config('search_path', 'pg_catalog, pg_temp', true);
@@ -71,7 +71,7 @@ BEGIN
     feed_key integer;
   BEGIN
     SELECT * INTO STRICT own FROM watcher_replication.feed;
-    IF own.database_name <> current_database() OR own.worker_id <> (session_user::regrole)::oid
+    IF own.database_name <> current_database() OR own.worker_id <> pg_catalog.quote_ident(session_user)::regrole
        OR EXISTS (SELECT 1 FROM pg_roles WHERE oid = own.worker_id AND
             (rolsuper OR rolreplication OR rolcreaterole OR rolcreatedb OR rolbypassrls))
        OR EXISTS (SELECT 1 FROM pg_auth_members WHERE member = own.worker_id) THEN

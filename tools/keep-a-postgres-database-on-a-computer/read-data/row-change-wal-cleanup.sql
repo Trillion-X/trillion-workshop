@@ -14,7 +14,7 @@ DECLARE
 BEGIN
   PERFORM set_config('search_path', 'pg_catalog, pg_temp', true);
   IF NOT EXISTS (
-    SELECT 1 FROM pg_database WHERE datname = current_database() AND datdba = (current_user::regrole)::oid
+    SELECT 1 FROM pg_database WHERE datname = current_database() AND pg_get_userbyid(datdba) = current_user
   ) THEN
     RAISE EXCEPTION 'Remove the old log as this database owner';
   END IF;

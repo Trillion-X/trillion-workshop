@@ -6,7 +6,7 @@ DO $wal_only$
 DECLARE
   legacy_log regclass := to_regclass('public.row_changes');
   legacy_recorder regprocedure := to_regprocedure('public.record_row_change()');
-  owner_id oid := (current_user::regrole)::oid;
+  owner_id oid := pg_catalog.quote_ident(current_user)::regrole;
   overload oid;
   source_table record;
   source_trigger record;
@@ -199,14 +199,24 @@ BEGIN
 
   CREATE FUNCTION watcher_parity.write_source_change(
     change_at timestamptz, changed_by name, place name, operation text, old_row jsonb, new_row jsonb
-  ) RETURNS void LANGUAGE sql SET search_path TO pg_catalog, pg_temp AS $write$
-    SELECT pg_catalog.pg_logical_emit_message(true, 'row-change.v1', pg_catalog.jsonb_build_object(
+  ) RETURNS void LANGUAGE plpgsql SET search_path TO pg_catalog, pg_temp AS $write$
+  DECLARE
+    payload jsonb := pg_catalog.jsonb_build_object(
       'where', current_database(), 'txid', pg_current_xact_id()::text,
       'position', nextval('watcher_parity.row_change_position')::text,
       'place', place,
       'change', CASE operation WHEN 'INSERT' THEN 'added' WHEN 'UPDATE' THEN 'changed' WHEN 'DELETE' THEN 'removed' END,
       'at', change_at, 'before', old_row, 'after', new_row, 'changed_by', changed_by
-    )::text)
+    );
+  BEGIN
+    IF to_regprocedure('change_event_payloads.keep(jsonb)') IS NOT NULL THEN
+      PERFORM change_event_payloads.keep(payload);
+    END IF;
+    IF to_regprocedure('change_event_activity.observe(timestamptz)') IS NOT NULL THEN
+      PERFORM change_event_activity.observe(change_at);
+    END IF;
+    PERFORM pg_catalog.pg_logical_emit_message(true, 'row-change.v1', payload::text);
+  END;
   $write$;
   REVOKE EXECUTE ON FUNCTION watcher_parity.write_source_change(timestamptz,name,name,text,jsonb,jsonb) FROM PUBLIC;
 
