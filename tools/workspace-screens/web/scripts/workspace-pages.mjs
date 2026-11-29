@@ -65,6 +65,14 @@ export function screenPrefixes(program = JSON.parse(readFileSync(PROGRAM, 'utf8'
 /** The page a front door's prefix rule reads for a prefix: `/record/about/` is `record.about.prefix.html`. */
 export const prefixPage = prefix => `${prefix.slice(1, -1).replaceAll('/', '.')}.prefix.html`;
 
+/** The workspace page's extra addresses and the files that answer them on its computer. */
+export function screenPageRoutes(program = JSON.parse(readFileSync(PROGRAM, 'utf8')), surfaces = toolScreenSurfaces()) {
+  return [
+    ...screenAddresses(program, surfaces).map(path => ({ path, page: `${path.slice(1)}.html` })),
+    ...screenPrefixes(program, surfaces).map(prefix => ({ path: `${prefix}*`, page: prefixPage(prefix) })),
+  ];
+}
+
 /** The workspace's pages for `origin` and its site `{ name }`. */
 export function workspacePages(origin, site) {
   const url = URL.canParse(origin) ? new URL(origin) : null;
@@ -82,7 +90,6 @@ export function workspacePages(origin, site) {
   const modules = [...readScreenModules(dirname(out)).values()].flatMap(({ bundle, bytes }) =>
     untarGz(bytes, { withBytes: true }).map(file => ({ page: decodeURIComponent(moduleAddress(bundle, file.name)).slice(1), bytes: Buffer.from(file.bytes) })));
   const workspace = pages.find(({ page }) => page === 'workspace.html');
-  const alone = workspace ? screenAddresses().map(path => ({ page: `${path.slice(1)}.html`, bytes: workspace.bytes })) : [];
-  const prefixed = workspace ? screenPrefixes().map(prefix => ({ page: prefixPage(prefix), bytes: workspace.bytes })) : [];
-  return [...pages, ...alone, ...prefixed, ...modules].sort((a, b) => (a.page < b.page ? -1 : 1));
+  const aliases = workspace ? screenPageRoutes().map(({ page }) => ({ page, bytes: workspace.bytes })) : [];
+  return [...pages, ...aliases, ...modules].sort((a, b) => (a.page < b.page ? -1 : 1));
 }

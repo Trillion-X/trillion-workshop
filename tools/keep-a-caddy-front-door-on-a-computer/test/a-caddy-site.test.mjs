@@ -141,12 +141,17 @@ test('Caddy loads the gateway page route alongside sign-in and the engine', { sk
   const { pages_root, ...door } = single;
   const site = {
     ...door,
-    page_routes: ['tools/workspace-screens/web/caddy-route-owned-pages.caddy'],
-    page_paths: ['/workspace', '/workspace/*', '/home', '/menu-bar'],
+    page_routes: ['tools/workspace-screens/web/caddy-route-workspace-pages.mjs'],
     pools: { ...door.pools, page_owner: { listen: ['127.0.0.1:7204'], health_uri: '/readyz', health_interval: '1s', try_duration: '5s' } },
   };
   const path = join(mkdtempSync(join(tmpdir(), 'gateway-page-owner-')), 'Caddyfile');
-  writeFileSync(path, (await siteFile(site, [])).text);
+  const { text } = await siteFile(site, []);
+  const paths = text.match(/@workspace_pages \{\n\s+method GET HEAD\n\s+path ([^\n]+)/)?.[1].split(' ');
+  for (const address of ['/home', '/menu-bar', '/grants', '/workspace/*', '/workshop/modules/*', '/file/*', '/record/about/*', '/home.html', '/file.prefix.html']) {
+    assert.ok(paths?.includes(address), address);
+  }
+  for (const address of ['/api/auth/*', '/mcp', '/cli/*']) assert.ok(!paths.includes(address), address);
+  writeFileSync(path, text);
   const reply = spawnSync('caddy', ['validate', '--config', path, '--adapter', 'caddyfile'], { encoding: 'utf8' });
   assert.equal(reply.status, 0, reply.stderr);
 });
