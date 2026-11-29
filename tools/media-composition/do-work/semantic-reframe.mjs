@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {runOwnedProcess} from '../../process-session/do-work/run-owned-process.mjs';
 import {trackToReframe} from './auto-reframe.mjs';
 
-const detector=fileURLToPath(new URL('../../motion-analysis/do-work/process-scripts/reel/detect_subject_track.py',import.meta.url));
+const detector=fileURLToPath(new URL('../../track-and-compare-movement/do-work/process-scripts/reel/detect_subject_track.py',import.meta.url));
 
 /** Strict semantic producer boundary. Confidence denotes detector tier, not
  * calibrated probability or identity continuity. Center is explicit fallback. */

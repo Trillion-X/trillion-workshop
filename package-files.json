@@ -380,6 +380,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:add-decision-evidence": [
@@ -3921,6 +3928,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:ask-a-command-line-mcp-server-once": [
@@ -4756,6 +4770,13 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:blur-faces-not-agreed-in-a-picture": [
@@ -4909,6 +4930,13 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:break-down-visits-and-sales": [
@@ -6888,6 +6916,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:change-what-holds-me": [
@@ -13312,6 +13347,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:decide-a-nudge": [
@@ -16020,6 +16062,13 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:enroll-an-observer-in-challenges": [
@@ -16299,6 +16348,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:export-records-as-list-rows": [],
@@ -16465,6 +16521,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:fade-live-ink-marks": [
@@ -16973,6 +17036,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:find-beats": [
@@ -17138,6 +17208,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:find-cold-rows": [
@@ -17389,6 +17466,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:find-faces": [
@@ -17557,6 +17641,13 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:find-files-in-an-index": [
@@ -18668,6 +18759,13 @@
     "node_modules/react"
    ],
    "at": "/opt/node_modules/react"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:find-repeated-voice-edits": [
@@ -18929,6 +19027,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:find-silence": [
@@ -19094,6 +19199,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:find-the-account-of-a-service": [
@@ -21075,6 +21187,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:grade-and-repair-speech-audio": [],
@@ -21710,6 +21829,13 @@
     "webrtcvad-wheels"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:hear-sources": [
@@ -21949,6 +22075,13 @@
     "webrtcvad-wheels"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:heat-of-a-row": [
@@ -26881,6 +27014,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:leave-a-shared-pursuit": [
@@ -30381,6 +30521,13 @@
     "webrtcvad-wheels"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:listen-to-a-generated-voice-take-word-by-word": [],
@@ -31751,6 +31898,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:make-examples-from-picks": [
@@ -32208,6 +32362,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:make-sound-effect-from-moss-on-my-computer": [
@@ -32364,6 +32525,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:make-sound-effect-from-stable-audio-3-on-my-computer": [
@@ -32520,6 +32688,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:make-sound-effects-for-a-video-from-hunyuan-foley-on-my-computer": [
@@ -32676,6 +32851,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:make-spoken-line-candidates-one-slot-at-a-time": [],
@@ -33416,6 +33598,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:match-rows": [
@@ -33911,6 +34100,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:measure-narration-takes": [],
@@ -34618,6 +34814,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:move-a-booking-on-my-calendar": [
@@ -35563,6 +35766,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:name-my-next-commitment": [
@@ -38326,6 +38536,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:pick-fired-rules": [
@@ -52936,6 +53153,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:refresh-measurement-history": [
@@ -54153,6 +54377,13 @@
     "pillow"
    ],
    "at": "/opt/media-composition/do-work"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:render-an-overlay-insert-for-a-cut": [
@@ -69691,6 +69922,13 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
   }
  ],
  "tool:withdraw-a-referral-code": [
