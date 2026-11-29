@@ -19,8 +19,9 @@
 // - Recovering an interrupted publication and swapping the new generation in hold the published folder's own lock
 //   (compiled-modules.mjs withPublishedModules), taken inside the target ownership, so readers wait only for the swap.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { ENGINE_REPOSITORY, withCrateBuilds, workspaceOf } from './build-crate-for-a-web-host.mjs';
 import { BUILT_CRATES_FOLDER, COMPILED_MODULES, ENGINE_COMPONENTS, PAGE_COMPILED_MODULES, TOOLS, WORKSHOP, committedModulesCurrent, compiledFileIdentities, crateSourceFingerprint, recoverCompiledModulePublication, withPublishedModules } from './compiled-modules.mjs';
 import { verifyEngineToolData } from './verify-engine-tool-data.mjs';
@@ -94,8 +95,12 @@ await withCrateBuilds(async builds => {
   // including manifests/configuration; unrelated native crates beside a module dependency do not enter its build.
   const fingerprint = await crateSourceFingerprint(crateDirs, sourceFiles, workspace_commits, { verifyWorkingTree: true });
   if (await committedModulesCurrent(crateDirs, sourceFiles, fingerprint)) {
-    process.stdout.write('compiled modules already match current source; reused completed output\n');
-    return;
+    // The source revision also identifies the published tool projection. It can change while the crate inputs stay identical.
+    const recorded = JSON.parse(readFileSync(join(BUILT_CRATES_FOLDER, 'fingerprint.json'), 'utf8'));
+    if (isDeepStrictEqual(recorded.workspace_commits, workspace_commits)) {
+      process.stdout.write('compiled modules already match current source; reused completed output\n');
+      return;
+    }
   }
   const stageParent = dirname(resolve(BUILT_CRATES_FOLDER));
   mkdirSync(stageParent, { recursive: true });
