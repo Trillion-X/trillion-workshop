@@ -245,8 +245,9 @@
   white-space: normal;
   align-items: center;
   appearance: none;
-  /* A row of the list, never a button face: no fill and no edge at rest; hovered and chosen it takes the screen look's list
-     fills (--glass-bg-hover, --glass-bg-active), the way a list shows its selection, and never an outline of its own. */
+  /* A row of the list, never a button face: no fill and no edge at rest; hovered, the look's hover fill (--glass-bg-hover).
+     Chosen, it wears the look's chosen colours, the ones its chosen tab wears (the primary fill and its words,
+     --button-primary-bg and --button-primary-text), flat, as a list marks its selection: a hover never looks chosen. */
   background: transparent;
   border: 0;
   border-radius: var(--radius-control, 11px);
@@ -269,8 +270,17 @@
   outline-offset: 2px;
 }
 
-.libraryItem[data-active='true'] {
-  background: var(--glass-bg-active);
+.libraryItem[data-active='true'],
+.libraryItem[data-active='true']:hover {
+  background: var(--button-primary-bg);
+}
+
+.libraryItem[data-active='true'] .itemCopy strong {
+  color: var(--button-primary-text);
+}
+
+.libraryItem[data-active='true'] .itemCopy span {
+  color: color-mix(in srgb, var(--button-primary-text) 72%, transparent);
 }
 
 .libraryItem[data-obscured='true'] {
