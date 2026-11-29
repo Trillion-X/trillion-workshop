@@ -1,26 +1,25 @@
 {
-  "_what": "One workflow every change the person's store tells wakes. Whatever tells a change (a Postgres table the person's AI attached record_row_change() to, read by the noticer; or any store the person's AI taught to tell its changes, workflow:tell-me-when-something-changes) tells a something-changed fact that carries the change itself: where (the vault name of what is watched), place (what changed, in the store's own name), change (added, changed or removed), at, key (the change's own key in the store's words), before and after as JSON text when each fits a fact field, and kinds (a JSON list of the kinds of change the teller's own rules gave it, for example a booking waiter row's shape.kinds). This run first reads the person's own workflow rows that could follow the change: from the store their switch names (input own.credential_name), then from each store its own.also_read lists (the other pursuits whose workflow rows live on the same computer: a sign-in fact's own store keeps no workflow rows, and a row change names its bare database, never a vault name, so the switch names the stores and the fact never does), and from the changed store itself when its vault name says it is a database connection (ends in -connection), each with one SELECT of workflow_recipes through tool:run-sql-in-my-database. The SELECT keeps only the conditions the change could meet, judged as the formula engine judges the change's part {place, change, where, kinds, after}: a group whose 'and' rules hold one it cannot meet, or whose 'or' rules are all such, is left in the store (a rule it cannot meet: is_any_of on a choice field whose value is not listed, has_any_of on a tags field that holds none of the values, is_not_empty on a value that is empty; a rule on before, on another kind of field, or of another operator is never judged there) and hands back only each row's recipe, its kept conditions and kept_in (the store, when the row keeps its own definition), so the answer stays a few KB however many rows the store holds; when two stores hold a row of the same id, the first store named keeps it and the chooser names the other in its answer's shadowed list; a store that cannot be read (no workflow_recipes table, unreachable) reads as no rows, so the installed workflows are still chosen. It makes the change one part (where, place, change, before, after and kinds as a list) and asks tool:choose-the-workflows-that-fire which workflows' fires_when conditions keep that part, the person's own row winning over an installed recipe of the same id (an installed workflow whose own row was left in the store is judged by its installed conditions). For each choice an installed recipe holds, it tells one workflow-chosen fact {workflow, condition, where, place, change, key, after, at}: eight fields, the most one fact holds, so before stays out and a chosen workflow that needs it reads it by key; after stays, because a fact a service told (a TidyCal booking) has no row to read back and the history keeper (keep-each-told-change-in-the-history) binds fact.after (dropping it from 11:50 AM CST Nov 21 2026 left every TidyCal statement's after empty from about 6:55 PM); that workflow starts from its own wake, under its own switch and its own rights, with the input its condition names. For each choice that is the person's row alone (or one own.over_installed lists), it reads that row's definition where it is kept and tells one workflow-chosen-from-rows fact carrying the definition and the condition's input, which tool:run-a-workflow's wake a-workflow-was-chosen runs. The event id is the event id the engine admitted the change under (input.fact_id: one per change its teller told, so a second change of the same row is a second choice), or the change's own key when the change is handed in directly, plus the workflow and the condition, so a retried run tells each choice once. Its wake keeps no facts while it is switched off (replay names only within_ms, so while_off_ms is 0): this wake hears every change a computer's noticers tell, and an engine keeps at most 64 owed facts for all its wakes together, so a switched-off router that kept six hours of changes filled them in about twenty minutes and the computer admitted no fact for any wake (the Mac, 6:07-6:27 AM CST Nov 21 2026); a change on a computer whose router is off is not routed there. Unfunded facts are still owed for a day while it is on.",
+  "_what": "Routes a something-changed fact from any producer to the workflows whose conditions it meets. The plan makes a part with where, place, change, before, after, and kinds. The condition chooser reads the parsed part, while the original fact carries the change as it arrived. Each pursuit keeps workflow:read-my-workflows with the reader settings. Each reader has a unique string id and names a tool and input for list and get, in priority order. List returns rows for the chooser with the reader id in kept_in when a row has a runnable definition. Get returns that definition and its run input. The first reader to return a workflow id supplies its conditions. A failed list contributes no rows and installed workflows can still match. With no reader settings, only installed workflows are considered. An installed workflow (unless own.over_installed names its id) starts from its own wake. A selected runnable row starts from its owning reader’s definition. Distinct conditions and changes have distinct event ids that stay the same on retries. The router keeps no facts while switched off. While the switch is on, an unfunded fact can still reach the router within one day.",
   "records": [
     {
       "payload": {
         "kind": "workflow-recipe",
         "id": "workflow:route-each-row-change",
         "label": "Tell the workflows a row change calls for",
-        "job": "When a row of the person's own database is added, changed or removed, tell every workflow whose conditions say it follows that kind of change, so each starts from its own wake with that change",
-        "produces": "one workflow-chosen fact for each workflow a row change calls for",
+        "job": "When a producer tells of an addition, change, or removal, tell each workflow whose conditions match so it starts with the change",
+        "produces": "One chosen-workflow fact per matching workflow and condition",
         "input_schema": {
           "type": "object",
           "properties": {
             "fact": {
               "type": "object",
-              "description": "The something-changed fact that woke this run: where, place (what changed, in the store's own name), change (added, changed or removed), at, key, and before and after as JSON text when they fit"
+              "description": "The something-changed fact, with where, place, change, at, key, and any before, after, and kinds as JSON text"
             }
           }
         },
         "wakes": [
           {
             "id": "a-row-changed",
-            "needs_input": ["kept_in.database"],
             "on": {
               "fact": {
                 "kind": "something-changed",
@@ -42,7 +41,6 @@
           },
           {
             "id": "a-service-told-a-change",
-            "needs_input": ["kept_in.database"],
             "on": {
               "fact": {
                 "kind": "something-changed",
@@ -75,66 +73,83 @@
               "kind": "return",
               "config": {
                 "value": {
-                  "stores": [
-                    {
-                      "$kind": "binding",
-                      "select": {
-                        "from": "input",
-                        "path": "own.credential_name"
-                      }
-                    },
-                    {
-                      "$kind": "binding",
-                      "select": {
-                        "from": "input",
-                        "path": "own.also_read"
-                      },
-                      "transform": [
-                        {
-                          "op": "op:core.if_null",
-                          "args": {
-                            "fallback": []
-                          }
-                        }
-                      ]
-                    },
-                    {
+                  "part": {
+                    "where": {
                       "$kind": "binding",
                       "select": {
                         "from": "input",
                         "path": "fact.where"
+                      }
+                    },
+                    "place": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "fact.place"
+                      }
+                    },
+                    "change": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "fact.change"
+                      }
+                    },
+                    "before": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "fact.before"
                       },
-                      "resolve_nested_bindings": true,
                       "transform": [
                         {
-                          "op": "op:core.if_null",
-                          "args": {
-                            "fallback": ""
-                          }
-                        },
-                        {
-                          "op": "op:core.ends_with",
-                          "args": {
-                            "suffix": "-connection"
-                          }
-                        },
-                        {
-                          "op": "op:core.if",
-                          "args": {
-                            "then": {
-                              "$kind": "binding",
-                              "select": {
-                                "from": "input",
-                                "path": "fact.where"
-                              }
-                            },
-                            "else": null
-                          }
+                          "op": "op:core.json_parse"
                         }
-                      ]
+                      ],
+                      "resolve_nested_bindings": false
+                    },
+                    "after": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "fact.after"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.json_parse"
+                        }
+                      ],
+                      "resolve_nested_bindings": false
+                    },
+                    "kinds": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "fact.kinds"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.json_parse"
+                        }
+                      ],
+                      "resolve_nested_bindings": false
                     }
-                  ]
+                  }
                 }
+              }
+            },
+            {
+              "id": "readers",
+              "kind": "action",
+              "config": {
+                "definition_id": "workflow:read-my-workflows"
+              }
+            },
+            {
+              "id": "no-readers",
+              "kind": "return",
+              "config": {
+                "value": {}
               }
             },
             {
@@ -145,31 +160,22 @@
                   "$kind": "binding",
                   "select": {
                     "from": "steps",
-                    "key": "plan",
-                    "path": "output.stores"
+                    "key": "readers",
+                    "path": "output.readers"
                   },
                   "transform": [
                     {
-                      "op": "op:core.array_flatten"
-                    },
-                    {
-                      "op": "op:core.filter_where",
+                      "op": "op:core.if_null",
                       "args": {
-                        "predicate": [
-                          {
-                            "op": "op:core.is_not_null"
-                          }
-                        ]
+                        "fallback": []
                       }
-                    },
-                    {
-                      "op": "op:core.array_unique"
                     }
-                  ]
+                  ],
+                  "resolve_nested_bindings": false
                 },
-                "item_var": "store",
+                "item_var": "reader",
                 "parallel": false,
-                "definition_id": "workflow:route-each-row-change:read-one-store"
+                "definition_id": "workflow:route-each-row-change:list-with-one-reader"
               }
             },
             {
@@ -180,62 +186,11 @@
                 "input": {
                   "parts": [
                     {
-                      "where": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "input",
-                          "path": "fact.where"
-                        }
-                      },
-                      "place": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "input",
-                          "path": "fact.place"
-                        }
-                      },
-                      "change": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "input",
-                          "path": "fact.change"
-                        }
-                      },
-                      "before": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "input",
-                          "path": "fact.before"
-                        },
-                        "transform": [
-                          {
-                            "op": "op:core.json_parse"
-                          }
-                        ]
-                      },
-                      "after": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "input",
-                          "path": "fact.after"
-                        },
-                        "transform": [
-                          {
-                            "op": "op:core.json_parse"
-                          }
-                        ]
-                      },
-                      "kinds": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "input",
-                          "path": "fact.kinds"
-                        },
-                        "transform": [
-                          {
-                            "op": "op:core.json_parse"
-                          }
-                        ]
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "plan",
+                        "path": "output.part"
                       }
                     }
                   ],
@@ -370,6 +325,21 @@
           "edges": [
             {
               "from": "plan",
+              "to": "readers",
+              "kind": "always"
+            },
+            {
+              "from": "readers",
+              "to": "read-own",
+              "kind": "always"
+            },
+            {
+              "from": "readers",
+              "to": "no-readers",
+              "kind": "on_failure"
+            },
+            {
+              "from": "no-readers",
               "to": "read-own",
               "kind": "always"
             },
@@ -391,8 +361,8 @@
           ],
           "uses": [
             {
-              "id": "workflow:route-each-row-change:read-one-store",
-              "name": "Read the workflow rows of one store whose conditions could keep the change",
+              "id": "workflow:route-each-row-change:list-with-one-reader",
+              "name": "Read the conditions one reader holds for the change",
               "kind": "workflow",
               "is_active": true,
               "version": 1,
@@ -401,60 +371,20 @@
                   "id": "read",
                   "kind": "ask",
                   "config": {
-                    "name": "tool:run-sql-in-my-database",
+                    "name": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "reader.list.tool"
+                      }
+                    },
                     "input": {
-                      "credential_name": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "loop",
-                          "path": "store"
-                        }
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "reader.list.input"
                       },
-                      "sql": "WITH part AS (SELECT jsonb_build_object('place', $1::text, 'change', $2::text, 'where', $3::text, 'kinds', nullif($4::text, '')::jsonb, 'after', nullif($6::text, '')::jsonb) AS p),\nconditions AS (\n  SELECT r.recipe, r.definition, c.value AS c, c.ordinality AS n\n  FROM workflow_recipes r CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.fires_when) = 'array' THEN r.fires_when ELSE '[]'::jsonb END) WITH ORDINALITY c),\njudged AS (\n  SELECT k.recipe, k.definition, k.c, k.n, k.c #>> '{condition,tree,combinator}' AS combinator, array_agg(m.misses) FILTER (WHERE m.misses IS NOT NULL) AS misses\n  FROM conditions k\n  LEFT JOIN LATERAL (\n    SELECT CASE\n      WHEN rule ->> 'kind' IS DISTINCT FROM 'rule' OR coalesce(rule ->> 'negate', 'false') <> 'false' OR field IS NULL OR path[1] = 'before' THEN false\n      WHEN rule ->> 'operator' = 'is_any_of' AND field ->> 'kind' = 'choice' AND jsonb_typeof(rule #> '{params,values}') = 'array'\n        THEN coalesce(jsonb_typeof(v), 'null') IN ('string', 'number', 'boolean', 'null') AND NOT rule #> '{params,values}' @> jsonb_build_array(coalesce(v, 'null'::jsonb))\n      WHEN rule ->> 'operator' = 'has_any_of' AND field ->> 'kind' = 'tags' AND jsonb_typeof(rule #> '{params,values}') = 'array'\n        THEN coalesce(jsonb_typeof(v), 'null') IN ('null', 'string')\n          OR (jsonb_typeof(v) = 'array' AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v) e WHERE jsonb_typeof(e) <> 'string' OR rule #> '{params,values}' @> jsonb_build_array(e)))\n      WHEN rule ->> 'operator' = 'is_not_empty' AND field ->> 'kind' IN ('text', 'tags', 'choice')\n        THEN v IS NULL OR v IN ('null'::jsonb, '\"\"'::jsonb, '[]'::jsonb)\n      ELSE false END AS misses\n    FROM jsonb_array_elements(CASE WHEN k.c #>> '{condition,tree,kind}' = 'group' AND coalesce(k.c #>> '{condition,tree,negate}', 'false') = 'false' AND jsonb_typeof(k.c #> '{condition,tree,rules}') = 'array' THEN k.c #> '{condition,tree,rules}' ELSE '[]'::jsonb END) rule\n    LEFT JOIN LATERAL (SELECT f FROM jsonb_array_elements(CASE WHEN jsonb_typeof(k.c #> '{condition,fields}') = 'array' THEN k.c #> '{condition,fields}' ELSE '[]'::jsonb END) f WHERE f ->> 'id' = rule ->> 'field' LIMIT 1) fd(field) ON true\n    CROSS JOIN LATERAL (SELECT ARRAY(SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(field -> 'path') = 'array' THEN field -> 'path' ELSE jsonb_build_array(field ->> 'id') END)) AS path) pa\n    CROSS JOIN LATERAL (SELECT (SELECT p FROM part) #> pa.path AS v) va) m ON true\n  GROUP BY k.recipe, k.definition, k.c, k.n),\ncan_hold AS (\n  SELECT * FROM judged\n  WHERE NOT ((combinator = 'and' AND true = ANY(coalesce(misses, '{}'))) OR (combinator = 'or' AND cardinality(coalesce(misses, '{}')) > 0 AND false <> ALL(misses))))\nSELECT recipe AS id, jsonb_strip_nulls(jsonb_build_object('recipe', recipe,\n  'fires_when', jsonb_agg(jsonb_strip_nulls(jsonb_build_object('label', c -> 'label', 'condition', c -> 'condition', 'made_by', c -> 'made_by', 'state', c -> 'state', 'weight', c -> 'weight', 'input', c -> 'input')) ORDER BY n),\n  'kept_in', CASE WHEN jsonb_typeof(min(definition::text)::jsonb) = 'object' THEN $5::text END)) AS value\nFROM can_hold GROUP BY recipe ORDER BY recipe",
-                      "params": [
-                        {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "input",
-                            "path": "fact.place"
-                          }
-                        },
-                        {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "input",
-                            "path": "fact.change"
-                          }
-                        },
-                        {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "input",
-                            "path": "fact.where"
-                          }
-                        },
-                        {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "input",
-                            "path": "fact.kinds"
-                          }
-                        },
-                        {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "loop",
-                            "path": "store"
-                          }
-                        },
-                        {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "input",
-                            "path": "fact.after"
-                          }
-                        }
-                      ]
+                      "resolve_nested_bindings": true
                     }
                   }
                 },
@@ -626,35 +556,69 @@
               "version": 1,
               "steps": [
                 {
+                  "id": "pick-reader",
+                  "kind": "return",
+                  "config": {
+                    "value": {
+                      "reader": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "readers",
+                          "path": "output.readers"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.find_where",
+                            "args": {
+                              "predicate": [
+                                {
+                                  "op": "op:core.get_path",
+                                  "args": {
+                                    "path": "id"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.eq",
+                                  "args": {
+                                    "value": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "loop",
+                                        "path": "chosen.kept_in"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "resolve_nested_bindings": false
+                      }
+                    }
+                  }
+                },
+                {
                   "id": "read-definition",
                   "kind": "ask",
                   "config": {
-                    "name": "tool:run-sql-in-my-database",
+                    "name": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "pick-reader",
+                        "path": "output.reader.get.tool"
+                      }
+                    },
                     "input": {
-                      "credential_name": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "loop",
-                          "path": "chosen.kept_in"
-                        }
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "pick-reader",
+                        "path": "output.reader.get.input"
                       },
-                      "sql": "SELECT jsonb_build_object('id', recipe, 'name', coalesce(title, recipe), 'kind', 'workflow', 'is_active', true, 'version', 1) || definition AS definition, coalesce($2::jsonb, '{}'::jsonb) || jsonb_build_object('kept_in', jsonb_build_object('database', current_database())) AS input FROM workflow_recipes WHERE recipe = $1::text AND jsonb_typeof(definition) = 'object'",
-                      "params": [
-                        {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "loop",
-                            "path": "chosen.workflow"
-                          }
-                        },
-                        {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "loop",
-                            "path": "chosen.input"
-                          }
-                        }
-                      ]
+                      "resolve_nested_bindings": true
                     }
                   }
                 },
@@ -809,6 +773,11 @@
               ],
               "edges": [
                 {
+                  "from": "pick-reader",
+                  "to": "read-definition",
+                  "kind": "always"
+                },
+                {
                   "from": "read-definition",
                   "to": "tell",
                   "kind": "always"
@@ -835,8 +804,7 @@
             }
           ],
           "runs": [
-            "tool:choose-the-workflows-that-fire",
-            "tool:run-sql-in-my-database"
+            "tool:choose-the-workflows-that-fire"
           ]
         }
       }

@@ -7,6 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { postgresWorkflowReader, withWorkflowReaders } from './fixtures/postgres-workflow-reader.mjs';
 import { runAsTheTool } from '../../write-a-job-done-in-several-steps-have/read-data/run-a-workflow.mjs';
 import { chooseTheWorkflowsThatFire } from '../read-data/choose-the-workflows-that-fire.mjs';
 
@@ -84,7 +85,7 @@ async function routeWith(explain) {
     async operation(name, input) { told.push(input); return { result: { admitted: true } }; },
   };
   const fact = { kind: 'something-changed', where: SHOP, place: 'payment_events', change: 'added', at: '2026-11-22T13:00:00.000Z', key: `${SHOP}:41:7`, after: JSON.stringify({ id: 'pay_1' }) };
-  const run = await runAsTheTool({ run: { row: ROUTER.id, own: { credential_name: HOME }, ...ROUTER.wakes[0].input }, woken_by: { kind: 'something-changed', event_id: 'fact-payment_events-added', payload: fact, coalesced: 0 } }, door);
+  const run = await runAsTheTool({ run: { recipe: withWorkflowReaders(ROUTER, [postgresWorkflowReader(HOME)]), input: { ...ROUTER.wakes[0].input } }, woken_by: { kind: 'something-changed', event_id: 'fact-payment_events-added', payload: fact, coalesced: 0 } }, door);
   return { run, asked, told, chosen };
 }
 
