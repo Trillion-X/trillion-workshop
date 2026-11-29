@@ -37,7 +37,7 @@ test('the row runs on the person\'s computer and names the script that exists', 
 });
 
 test('the pure readers keep their promises', () => {
-  for (const file of ['test_captions.py', 'test_extraction.py', 'test_verify.py', 'test_model.py', 'test_workshop_receipt.py', 'test_model_safety.py']) {
+  for (const file of ['test_captions.py', 'test_extraction.py', 'test_verify.py', 'test_model.py', 'test_workshop_receipt.py', 'test_model_safety.py', 'test_part_receipts.py']) {
     const out = run(join(folder, 'test', file));
     assert.equal(out.status, 0, out.stderr);
   }
@@ -318,6 +318,7 @@ test('extract asks the model about every part, keeps each quote as the caption w
     assert.deepEqual(done().filter(d => d.failed_parts).map(d => [d.video, d.rows]), [['xvid1', 0]], 'a video with a part that failed keeps no rows');
     assert.equal(JSON.parse(readFileSync(progress)).totals.completed_videos, 6, 'failed video does not count complete');
     const second = await extract('--attempts', '1', '--coverage-out', progress);
+    assert.equal(second.status, 0, second.stderr);
     assert.equal(lastLine(second.stdout).videos, 1, 'the next run asks only for the video that failed');
     const manifest = JSON.parse(readFileSync(progress));
     assert.equal(manifest.totals.completed_videos, 7);

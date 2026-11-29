@@ -2079,8 +2079,11 @@
                         {
                           "op": "op:core.equals",
                           "args": {
-                            "value": false
+                            "value": true
                           }
+                        },
+                        {
+                          "op": "op:core.not"
                         }
                       ]
                     }
