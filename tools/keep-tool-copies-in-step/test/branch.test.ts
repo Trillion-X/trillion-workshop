@@ -23,7 +23,7 @@ const syncRefs = (repo: string) => Object.keys(refsOf(repo)).filter(ref => ref.s
 /** A registry pointer at `commit` that takes only `paths` of tools/<name>, its files_blake3 over exactly those files. */
 function pathsRegistry(registry: string, up: Upstream, name: string, paths: string[], commit = up.commit): void {
   const digests = Object.fromEntries(paths.map(path => [path, fileDigest(execFileSync('git', ['-C', up.work, 'show', `${commit}:tools/${name}/${path}`]))]));
-  const tools = { [name]: { repo: up.bare, path: `tools/${name}`, commit, paths, files_blake3: identityOfDigests(digests), what_it_does: `The stand-in ${name}.`, needs_tools: [] } };
+  const tools = { [name]: { repo: up.bare, path: `tools/${name}`, commit, paths, files_blake3: identityOfDigests(digests), what_it_does: `The stand-in ${name}.` } };
   writeFileSync(join(registry, 'tools-in-this-registry.json'), `${JSON.stringify({ _what: 'A stand-in registry.', tools }, null, 2)}\n`);
 }
 

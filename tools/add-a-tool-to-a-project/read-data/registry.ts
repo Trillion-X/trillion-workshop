@@ -2,9 +2,10 @@
 //
 // PURPOSE
 //   Reads a registry of tool pointers (`tools-in-this-registry.json`) and checks every pointer's shape: a pointer names a
-//   repository, a folder in it, a full commit, the BLAKE3 identity of the folder's files at that commit and the sibling
-//   folders it needs. A pointer with `paths` takes only those files of its folder (a large shared folder is taken by the
-//   files its users reach, not whole).
+//   repository, a folder in it, a full commit and the BLAKE3 identity of the folder's files at that commit. A pointer with
+//   `paths` takes only those files of its folder (a large shared folder is taken by the files its users reach, not whole).
+//   What a tool needs is not a pointer's: it is what the files it takes import (read-data/project-files.ts foldersReached),
+//   so a needs list a pointer still carries is not read.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Only a full 40-hex commit is a pointer's commit (a branch or a short name moves; a pointer must not).
@@ -35,7 +36,6 @@ export type Pointer = {
   commit: string;
   files_blake3: Hex64;
   what_it_does: string;
-  needs_tools: string[];
   paths?: string[];
 };
 export type Registry = { address: string; tools: Record<string, Pointer> };
@@ -60,11 +60,10 @@ export function checkPointer(name: string, value: unknown): Pointer {
   if (typeof p.commit !== 'string' || !COMMIT.test(p.commit)) bad('has a commit that is not a full 40-hex commit');
   if (typeof p.files_blake3 !== 'string' || !HEX64.test(p.files_blake3)) bad('has a files_blake3 that is not 64 hex');
   if (typeof p.what_it_does !== 'string') bad('says no what_it_does');
-  if (!Array.isArray(p.needs_tools) || !p.needs_tools.every(n => typeof n === 'string' && TOOL_NAME.test(n))) bad('has needs_tools that are not tool names');
   if (p.paths !== undefined && (!Array.isArray(p.paths) || p.paths.length === 0 || !p.paths.every(isInsidePath))) bad('has paths that are not files inside its folder');
   return {
     repo: p.repo as string, path: p.path as string, commit: p.commit as string, files_blake3: p.files_blake3 as string,
-    what_it_does: p.what_it_does as string, needs_tools: [...(p.needs_tools as string[])],
+    what_it_does: p.what_it_does as string,
     ...(p.paths ? { paths: [...(p.paths as string[])] } : {}),
   };
 }
@@ -141,7 +140,7 @@ async function registryText(from: string, clones: string[]): Promise<{ address: 
   return { address, text: await answer.text() };
 }
 
-/** Reads and checks a whole registry. Every needs_tools name must itself be a tool of the registry. */
+/** Reads and checks a whole registry. */
 export async function readRegistry(from: string, clones: string[] = []): Promise<Registry> {
   const { address, text } = await registryText(from, clones);
   let kept: unknown;
@@ -150,8 +149,5 @@ export async function readRegistry(from: string, clones: string[] = []): Promise
   if (tools === null || typeof tools !== 'object' || Array.isArray(tools)) throw new BadFrom(`The registry at ${address} has no tools object.`);
   const checked: Record<string, Pointer> = {};
   for (const [name, value] of Object.entries(tools as Record<string, unknown>)) checked[name] = checkPointer(name, value);
-  for (const [name, pointer] of Object.entries(checked)) {
-    for (const need of pointer.needs_tools) if (!checked[need]) throw new BadFrom(`The pointer ${JSON.stringify(name)} needs ${JSON.stringify(need)}, which the registry does not hold.`);
-  }
   return { address, tools: checked };
 }

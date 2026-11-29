@@ -3,7 +3,7 @@
 // PURPOSE
 //   tool:add-a-tool-to-a-project. Copies one tool folder, and every folder it needs, into a project, where the project
 //   owns and edits it like any of its own code, at the place the project's own layout wants it. The pointer comes from a
-//   registry (tools-in-this-registry.json: repo, folder, commit, files_blake3, needs_tools) or is given directly as {repo,
+//   registry (tools-in-this-registry.json: repo, folder, commit, files_blake3, paths) or is given directly as {repo,
 //   path, commit}. The files are fetched at the pinned commit, their identity is checked against the pointer, they are
 //   written as `<project>/<into>/<folder>/`, one line per folder (its place as `at`) is written in the project's record
 //   where-each-tool-comes-from.json with a compare-and-set, and each new folder's own `prepare` command (DATA in its card)
@@ -23,8 +23,11 @@
 //   3. A folder the project already holds is never overwritten: the same pointer is `already`; an edited copy is refused
 //      with the diff; another version from the same source is refused (that is a sync); another source under the same
 //      name is refused (name-clash) unless the asked tool is given another folder name with `as`.
-//   4. The needs (needs_tools) are DATA: the registry pointer's list and the tool's card's list. The tool never reads a
-//      tool's code. Needs that loop (A needs B, B needs A) copy each folder once.
+//   4. Needs are the tools a copy's own files import, read by the same parser as the rewrite (read-data/project-files.ts
+//      foldersReached); nothing else is a need, and no pointer or card lists them. Every reached tool comes in the same
+//      add; a reached tool the registry holds no pointer for is refused (not-in-registry). A copy that takes only some
+//      files (a pointer's `paths`) needs only what those files reach. Needs that loop (A imports B, B imports A) copy each
+//      folder once. The record line's needs_tools keeps what was read, for the closure and the sync.
 //   5. What makes a folder ready (prepare) is DATA in the folder's card, run as words in the folder, never through a shell;
 //      this file names no package ecosystem. Its outputs are never in the record: `files` holds only fetched files.
 //   6. Writes stay inside the project, at each line's `at` and in the record's folder; the project must be inside the
@@ -54,7 +57,7 @@ import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-da
 import { BadCard, OldCardName, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RecordChanged, importMapOf, placeOf, readProjectRecord, recordPlace, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
-import { projectCopy } from '../read-data/project-files.ts';
+import { foldersReached, projectCopy } from '../read-data/project-files.ts';
 
 export type Direct = { repo: string; path: string; commit: string };
 export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; prepare?: boolean; clones?: string[] };
@@ -70,7 +73,7 @@ export type AddOutput = { added: Added[]; already: string[]; refused: Refusal[];
 
 // One folder of the set being added: where it comes from and, when it is new, its fetched files and card facts.
 type Wanted = { folder: string; from: Exclude<FromWhere, 'made-here'>; repo: string; path: string; commit: string;
-  files_blake3: Hex64 | null; paths?: string[]; needs: string[] };
+  files_blake3: Hex64 | null; paths?: string[] };
 type Member = { folder: string; at: string; from: Exclude<FromWhere, 'made-here'>; source: { repo: string; path: string }; commit: string; files_blake3: Hex64; needs: string[];
   fetched: Fetched | null; prepare: string[] | null };
 
@@ -154,7 +157,7 @@ async function rootOf(input: AddInput, record: RecordFile, clones: string[]): Pr
       if (error instanceof BadFrom) return { tool: input.tool, why: 'bad-from', said: error.message };
       throw error;
     }
-    return { registry: null, root: { folder, from: { repo: recorded, path, commit }, repo, path, commit, files_blake3: null, needs: [] } };
+    return { registry: null, root: { folder, from: { repo: recorded, path, commit }, repo, path, commit, files_blake3: null } };
   }
   const address = input.from ?? record.registry;
   if (typeof address !== 'string') return { tool: input.tool, why: 'bad-from', said: 'No from was given and the project record names no registry.' };
@@ -168,10 +171,27 @@ async function rootOf(input: AddInput, record: RecordFile, clones: string[]): Pr
   return { registry, root: wantedFromRegistry(registry, input.tool, folder) };
 }
 
+/** The tools the source folders a copy's files import name: in the registry, its pointer of that repository and folder
+ *  (the one named as the folder when two are); beside a direct pointer, the sibling folder of the same commit. A folder
+ *  the registry holds no pointer for is refused (not-in-registry), naming it. */
+function toolsImported(registry: Registry | null, wanted: Wanted, folders: string[]): { needs: string[] } | Refusal {
+  if (!registry) return { needs: folders.map(folder => posix.basename(folder)) };
+  const needs: string[] = [];
+  for (const folder of folders) {
+    const pointing = Object.entries(registry.tools).filter(([, p]) => p.repo === wanted.repo && p.path === folder).map(([name]) => name);
+    const name = pointing.includes(posix.basename(folder)) ? posix.basename(folder) : pointing.length === 1 ? pointing[0] : undefined;
+    if (name === undefined) {
+      return { tool: wanted.folder, why: 'not-in-registry', said: `${wanted.folder}'s files import ${folder}, which ${registry.address} holds ${pointing.length ? `${pointing.length} pointers to (${pointing.join(', ')})` : 'no pointer to'}.` };
+    }
+    if (name !== wanted.folder) needs.push(name);
+  }
+  return { needs: [...new Set(needs)].sort() };
+}
+
 const wantedFromRegistry = (registry: Registry, name: string, folder: string): Wanted => {
   const p = registry.tools[name];
   return { folder, from: { registry: registry.address, tool: name }, repo: p.repo, path: p.path, commit: p.commit,
-    files_blake3: p.files_blake3, ...(p.paths ? { paths: p.paths } : {}), needs: p.needs_tools };
+    files_blake3: p.files_blake3, ...(p.paths ? { paths: p.paths } : {}) };
 };
 
 /** Adds the asked tool and every folder it needs to the project. See the invariants above. */
@@ -242,7 +262,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
       const source = { repo: 'repo' in wanted.from ? wanted.from.repo : wanted.repo, path: wanted.path };
       const at = line ? line.at : posix.join(into || '.', wanted.folder);
       const here = join(project, at);
-      let needs = wanted.needs;
+      let needs: string[] = [];
       if (line && sameFrom(line.from, wanted.from)) {
         const same = wanted.files_blake3 === null ? line.copied_at_commit === wanted.commit : line.copied_at_files_blake3 === wanted.files_blake3;
         const clean = unedited(here, line);
@@ -280,7 +300,9 @@ export async function add(input: AddInput): Promise<AddOutput> {
           if (error instanceof OldCardName) { refused.push({ tool: wanted.folder, why: 'old-card-name', said: error.message }); continue; }
           throw error;
         }
-        needs = [...new Set([...wanted.needs, ...card.needs_tools])].sort();
+        const reached = toolsImported(registry, wanted, foldersReached(fetched.files, wanted.path));
+        if ('why' in reached) { refused.push(reached); continue; }
+        needs = reached.needs;
         members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: wanted.commit, files_blake3: fetched.files_blake3, needs, fetched, prepare: card.prepare });
       }
       for (const need of needs) {
@@ -289,7 +311,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
           queue.push(wantedFromRegistry(registry, need, need));
         } else {
           const path = posix.join(posix.dirname(wanted.path), need);
-          queue.push({ folder: need, from: { repo: wanted.repo, path, commit: wanted.commit }, repo: wanted.repo, path, commit: wanted.commit, files_blake3: null, needs: [] });
+          queue.push({ folder: need, from: { repo: wanted.repo, path, commit: wanted.commit }, repo: wanted.repo, path, commit: wanted.commit, files_blake3: null });
         }
       }
     }

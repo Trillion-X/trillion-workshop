@@ -1,10 +1,13 @@
 // A copied file's requests of another tool are written by import name (read-data/project-files.ts), every request form the
 // tools use, in every code file kind; requests inside the tool, outside every tool and in comments stay; a fresh copy's
-// digests are the written form, so adding it again is `already`; a request of a tool the project has no copy of is
-// refused naming that tool, and nothing is written.
+// digests are the written form, so adding it again is `already`. A copy's needs are the tools its files import: every one
+// comes in the same add (two tools that import each other included), only what a `paths` copy's files reach is a need,
+// and a reached tool the registry holds no pointer for is refused, naming it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { manifestIdentity } from '../../content-identity/read-data/manifest.mjs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { IMPORT_ROOT, RECORD_FILE } from '../read-data/record.ts';
@@ -37,7 +40,7 @@ const sources: Record<string, string> = {
 
 test('requests of another tool are written by import name; the rest stay; adding again is already', async () => {
   const { repo, commit } = makeRepo({ ...standInTool('ui'), ...standInTool('booking'), ...sources });
-  const registry = makeRegistry(repo, commit, { ui: [], booking: ['ui'] });
+  const registry = makeRegistry(repo, commit, ['ui', 'booking']);
   const project = emptyProject();
   const ui = await add({ project, tool: 'ui', from: registry, into: 'src/components', prepare: false });
   assert.deepEqual(ui.refused, []);
@@ -78,17 +81,50 @@ test('requests of another tool are written by import name; the rest stay; adding
   assert.deepEqual(again.already.sort(), ['booking', 'ui']);
 });
 
-test('a copy whose file reaches a tool the project has no copy of is refused, naming the tool, and nothing is written', async () => {
+test('a tool the files import that the registry holds no pointer for is refused, naming it, and nothing is written', async () => {
   const { repo, commit } = makeRepo({ ...standInTool('ui'), ...standInTool('booking'), ...sources });
-  const registry = makeRegistry(repo, commit, { ui: [], booking: [] });
+  const registry = makeRegistry(repo, commit, ['booking']);
   const project = emptyProject();
   const output = await add({ project, tool: 'booking', from: registry, prepare: false });
   assert.deepEqual(output.added, []);
-  assert.deepEqual(output.refused.map(one => [one.tool, one.why, one.missing_tool]), [['booking', 'import-reaches-no-copy', 'ui']]);
-  assert.match(output.refused[0].said, /9 requests of booking reach the tool ui, which the project has no copy of/);
+  assert.deepEqual(output.refused.map(one => [one.tool, one.why]), [['booking', 'not-in-registry']]);
+  assert.match(output.refused[0].said, /booking's files import tools\/ui, which .* holds no pointer to/);
   assert.equal(existsSync(join(project, RECORD_FILE)), false);
   assert.equal(existsSync(join(project, 'booking')), false);
-  // With ui copied first, the same add is taken.
-  assert.deepEqual((await add({ project, tool: 'ui', from: registry, prepare: false })).refused, []);
-  assert.deepEqual((await add({ project, tool: 'booking', clones: [registry], prepare: false })).refused, []);
+});
+
+test('two tools that import each other come in one add into an empty project', async () => {
+  const { repo, commit } = makeRepo({
+    ...standInTool('ui'), 'tools/ui/show/ContactCard.tsx': "import { FormSteps } from '../../ask/show/FormSteps.tsx';\nexport const Card = FormSteps;\n",
+    ...standInTool('ask'), 'tools/ask/show/FormSteps.tsx': "import { Button } from '../../ui/show/Button.tsx';\nexport const FormSteps = Button;\n",
+    'tools/ui/show/Button.tsx': 'export const Button = 1;\n',
+  });
+  const registry = makeRegistry(repo, commit, ['ui', 'ask']);
+  const project = emptyProject();
+  const output = await add({ project, tool: 'ui', from: registry, into: 'src/components', prepare: false });
+  assert.deepEqual(output.refused, []);
+  assert.deepEqual(output.added.map(one => one.tool).sort(), ['ask', 'ui']);
+  const record = JSON.parse(readFileSync(join(project, RECORD_FILE), 'utf8'));
+  assert.deepEqual([record.tools.ui.needs_tools, record.tools.ask.needs_tools], [['ask'], ['ui']]);
+  assert.equal(record.tools.ask.at, 'src/components/ask');
+  assert.equal(readFileSync(join(project, 'src/components/ask/show/FormSteps.tsx'), 'utf8').split('\n')[0],
+    `import { Button } from '${IMPORT_ROOT}ui/show/Button.tsx';`);
+});
+
+test('a copy that takes only some files (a pointer\'s paths) brings only the tools those files import', async () => {
+  const { repo, commit } = makeRepo({ ...standInTool('ui'), ...standInTool('extra'), ...standInTool('ask'),
+    'tools/ui/show/Taken.tsx': "import { a } from '../../ask/do-work/x.mjs';\nexport const t = a;\n",
+    'tools/ui/show/Left.tsx': "import { e } from '../../extra/do-work/x.mjs';\nexport const l = e;\n" });
+  const registry = makeRegistry(repo, commit, ['ui', 'ask', 'extra']);
+  const pointers = join(registry, 'tools-in-this-registry.json');
+  const held = JSON.parse(readFileSync(pointers, 'utf8'));
+  const paths = ['do-work/x.mjs', 'show/Taken.tsx', 'what-this-tool-does-and-how-to-run-it.json'];
+  const files = paths.map(path => [path, execFileSync('git', ['-C', repo, 'show', `${commit}:tools/ui/${path}`])] as [string, Buffer]);
+  held.tools.ui = { ...held.tools.ui, paths, files_blake3: manifestIdentity(files) };
+  writeFileSync(pointers, `${JSON.stringify(held, null, 2)}\n`);
+  const project = emptyProject();
+  const output = await add({ project, tool: 'ui', from: registry, prepare: false });
+  assert.deepEqual(output.refused, []);
+  assert.deepEqual(output.added.map(one => one.tool).sort(), ['ask', 'ui']);
+  assert.equal(existsSync(join(project, 'extra')), false, 'a tool only a file outside the paths imports is not a need');
 });

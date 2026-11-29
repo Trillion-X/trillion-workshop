@@ -32,8 +32,8 @@ function strings(value, at = '$') {
 const isLocalPath = text => text.startsWith('/') || text.startsWith('~') || /^[A-Za-z]:[\\/]/.test(text) || text.startsWith('file:') || text.includes('\\');
 
 test('the record names registries and repos by reachable addresses and holds no path of this computer', async () => {
-  const { repo, commit } = makeRepo({ ...standInTool('greet', { needs_tools: ['helper'] }), ...standInTool('helper'), ...standInTool('wave') });
-  const registry = makeRegistry(repo, commit, { greet: ['helper'], helper: [] });
+  const { repo, commit } = makeRepo({ ...standInTool('greet', {}, ['helper']), ...standInTool('helper'), ...standInTool('wave') });
+  const registry = makeRegistry(repo, commit, ['greet', 'helper']);
   const project = emptyProject();
 
   const fromRegistry = await add({ project, tool: 'greet', from: registry, prepare: false });
@@ -60,7 +60,7 @@ test('the record names registries and repos by reachable addresses and holds no 
 
 test('a local registry or repo with no origin address is refused and nothing is written', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const bare = scratch('registry-without-origin');
   writeFileSync(join(bare, 'tools-in-this-registry.json'), readFileSync(join(registry, 'tools-in-this-registry.json')));
   const repoWithoutOrigin = scratch('repo-without-origin');

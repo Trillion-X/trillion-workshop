@@ -48,12 +48,11 @@ export function pinOf(repo: string, commit: string, path: string): string {
   return manifestIdentity(tarFiles(archive).map(([name, bytes]: [string, Buffer]) => [name.slice(path.length + 1), bytes]));
 }
 
-/** A registry folder pointing at `tools/<name>` of the repo for each name, with the given needs. */
-export function makeRegistry(repo: string, commit: string, needs: Record<string, string[]>): string {
+/** A registry folder pointing at `tools/<name>` of the repo for each name. */
+export function makeRegistry(repo: string, commit: string, names: string[]): string {
   const registry = scratch('registry');
-  const tools = Object.fromEntries(Object.entries(needs).map(([name, needsTools]) => [name, {
-    repo, path: `tools/${name}`, commit, files_blake3: pinOf(repo, commit, `tools/${name}`),
-    what_it_does: `The stand-in ${name}.`, needs_tools: needsTools,
+  const tools = Object.fromEntries(names.map(name => [name, {
+    repo, path: `tools/${name}`, commit, files_blake3: pinOf(repo, commit, `tools/${name}`), what_it_does: `The stand-in ${name}.`,
   }]));
   writeFileSync(join(registry, 'tools-in-this-registry.json'), `${JSON.stringify({ _what: 'A stand-in registry.', tools }, null, 2)}\n`);
   withOrigin(registry);
@@ -68,8 +67,9 @@ export const emptyProject = (): string => {
   return project;
 };
 
-/** A plain stand-in tool: a card with the given extra facts and one do-work file. */
-export const standInTool = (name: string, card: Record<string, unknown> = {}): Record<string, string> => ({
+/** A plain stand-in tool: a card with the given extra facts and one do-work file, which imports each tool of `imports`
+ *  (what makes them its needs). */
+export const standInTool = (name: string, card: Record<string, unknown> = {}, imports: string[] = []): Record<string, string> => ({
   [`tools/${name}/what-this-tool-does-and-how-to-run-it.json`]: `${JSON.stringify({ records: [], ...card }, null, 2)}\n`,
-  [`tools/${name}/do-work/x.mjs`]: `export const name = ${JSON.stringify(name)};\n`,
+  [`tools/${name}/do-work/x.mjs`]: `${imports.map(other => `import '../../${other}/do-work/x.mjs';\n`).join('')}export const name = ${JSON.stringify(name)};\n`,
 });

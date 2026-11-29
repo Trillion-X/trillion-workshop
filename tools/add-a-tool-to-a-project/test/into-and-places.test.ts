@@ -14,7 +14,7 @@ const recordOf = (project: string, at = '') => JSON.parse(readFileSync(join(proj
 
 test('a tool added into src/components/ui lives there, and its line says so', async () => {
   const { repo, commit } = makeRepo(standInTool('ui'));
-  const registry = makeRegistry(repo, commit, { ui: [] });
+  const registry = makeRegistry(repo, commit, ['ui']);
   const project = emptyProject();
   const output = await add({ project, tool: 'ui', from: registry, into: 'src/components/ui' });
   assert.deepEqual(output.refused, []);
@@ -27,8 +27,8 @@ test('a tool added into src/components/ui lives there, and its line says so', as
 });
 
 test('a second tool that needs the first finds it at its recorded place', async () => {
-  const { repo, commit } = makeRepo({ ...standInTool('ui'), ...standInTool('booking') });
-  const registry = makeRegistry(repo, commit, { ui: [], booking: ['ui'] });
+  const { repo, commit } = makeRepo({ ...standInTool('ui'), ...standInTool('booking', {}, ['ui']) });
+  const registry = makeRegistry(repo, commit, ['ui', 'booking']);
   const project = emptyProject();
   await add({ project, tool: 'ui', from: registry, into: 'src/components/ui' });
   const second = await add({ project, tool: 'booking', into: 'lib/tools', clones: [registry] });
@@ -48,7 +48,7 @@ test('a second tool that needs the first finds it at its recorded place', async 
 
 test('a place that climbs out, is absolute or passes through a link is refused, and nothing is written', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const project = emptyProject();
   const outside = scratch('outside');
   symlinkSync(outside, join(project, 'linked'));
@@ -66,7 +66,7 @@ test('a place that climbs out, is absolute or passes through a link is refused, 
 
 test('the record is the project\'s one record file wherever it is, and two are refused', async () => {
   const { repo, commit } = makeRepo({ ...standInTool('greet'), ...standInTool('wave') });
-  const registry = makeRegistry(repo, commit, { greet: [], wave: [] });
+  const registry = makeRegistry(repo, commit, ['greet', 'wave']);
   const project = emptyProject();
   const first = await add({ project, tool: 'greet', from: registry, record_at: 'tools' });
   assert.deepEqual(first.refused, []);

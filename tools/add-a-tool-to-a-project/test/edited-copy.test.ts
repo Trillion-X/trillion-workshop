@@ -9,7 +9,7 @@ import { emptyProject, makeRegistry, makeRepo, standInTool } from './fixtures.ts
 
 test('an edited copy is refused with its diff and left untouched', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const project = emptyProject();
   await add({ project, tool: 'greet', from: registry });
   const edited = join(project, 'greet', 'do-work', 'x.mjs');

@@ -19,12 +19,12 @@ test('a card\'s prepare runs in the copied folder', async () => {
   const prepare = ['node', '-e', 'require("node:fs").writeFileSync("ready.txt", process.cwd())'];
   const { repo, commit } = makeRepo(standInTool('greet', { prepare }));
   const project = emptyProject();
-  const output = await add({ project, tool: 'greet', from: makeRegistry(repo, commit, { greet: [] }) });
+  const output = await add({ project, tool: 'greet', from: makeRegistry(repo, commit, ['greet']) });
   assert.deepEqual(output.prepared, ['greet']);
   // The prepare's own working folder, as the system names it (on macOS /var is /private/var).
   const folder = realpathSync(join(project, 'greet'));
   assert.equal(readFileSync(join(folder, 'ready.txt'), 'utf8'), folder);
   const skipped = emptyProject();
-  const unprepared = await add({ project: skipped, tool: 'greet', from: makeRegistry(repo, commit, { greet: [] }), prepare: false });
+  const unprepared = await add({ project: skipped, tool: 'greet', from: makeRegistry(repo, commit, ['greet']), prepare: false });
   assert.deepEqual(unprepared.prepared, []);
 });

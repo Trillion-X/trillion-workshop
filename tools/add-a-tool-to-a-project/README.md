@@ -34,7 +34,7 @@ A record line (keyed by the folder's name):
 | `synced` | `true` for a copy a sync keeps in step; `false` is a deliberate fork |
 | `copied_at_commit` | the source commit the files came from |
 | `copied_at_files_blake3` | the manifest identity of the files (`tools/content-identity/read-data/manifest.mjs`): BLAKE3 of the JSON text of `{path: BLAKE3 hex}`, keys in byte order, bare 64 hex |
-| `needs_tools` | the folders this folder needs, each found at its own line's `at` |
+| `needs_tools` | the folders this folder's files import (its needs, read by the rewrite's parser), each found at its own line's `at` |
 | `closure_blake3` | the manifest identity of `{folder: copied_at_files_blake3}` over this folder and every folder it reaches through `needs_tools` |
 | `files` | path (relative to the folder) to BLAKE3 hex, for every file that came from the pointer |
 | `executable_files` | names of files executable in the source version, kept alongside the content fingerprints |
@@ -44,7 +44,7 @@ A record line (keyed by the folder's name):
 ## How it runs
 
 1. The pointer is read: from a registry (`tools-in-this-registry.json`: `repo`, `path`, `commit`, `files_blake3`,
-   `needs_tools`, and `paths` when only some files of a large folder are taken), or given directly as `{repo, path, commit}`.
+   and `paths` when only some files of a large folder are taken), or given directly as `{repo, path, commit}`.
    Without `from`, the registry the record names (`registry`, set on the first registry add) is read.
    `from` may be a local folder or file (read here), a git repository address (`.git`, ssh or `user@host:path`: its
    default branch's `tools-in-this-registry.json`, read by a depth-1 fetch), or an https address of the file. What the
@@ -57,8 +57,12 @@ A record line (keyed by the folder's name):
    of the folder's contents, it is a depth-1, blob-less fetch. Then a sparse checkout of only the folder and `git archive`
    of its files, read by the content-identity owner. The identity must equal the pointer's `files_blake3`; a commit id
    names every file in it, so the files and the record are the same bytes whichever way they came.
-3. The needs of a folder are DATA: the registry pointer's `needs_tools` and the card's `needs_tools`. A direct pointer's
-   needs are the sibling folders of the same commit. Needs that loop copy each folder once.
+3. A folder's needs are the tools its own files import, read by the same parser as the rewrite
+   (`read-data/project-files.ts` `foldersReached`); nothing else is a need, and no pointer or card lists them. Every
+   reached tool comes in the same add: from a registry, its pointer of that repository and folder; beside a direct
+   pointer, the sibling folder of the same commit. A reached tool the registry holds no pointer for is refused
+   `not-in-registry`, naming it. A copy that takes only a pointer's `paths` needs only what those files import. Needs that
+   loop (two tools that import each other) come in one add and copy each folder once.
 4. Every copied code file (.ts, .tsx, .mjs, .js and the other JavaScript and TypeScript kinds) is written as it belongs in
    the project, by one rule (`read-data/project-files.ts` `projectModule`, which tool:keep-tool-copies-in-step imports):
    a relative request that leaves the file's own tool for another tool (static import, export from, dynamic `import()`,
@@ -78,11 +82,11 @@ A record line (keyed by the folder's name):
    `"trillion-workshop/tools/<folder>": ["./<at>"]` and `"trillion-workshop/tools/<folder>/*": ["./<at>/*"]`
    (`read-data/record.ts` `importMapOf`). A bundler (Next.js,
    tsc) resolves a copy anywhere through them. Node itself resolves a bare import only through a package's `exports`,
-   whose targets must stay inside that package's folder, so a copy that Node loads natively (not bundled) stays inside
-   the folder of the package that maps it.
+   whose targets must stay inside that package's folder (`ERR_INVALID_PACKAGE_TARGET` otherwise), so a project whose
+   copies Node loads natively from more than one folder resolves the names with a resolve hook that reads the same
+   record lines (each `at`).
 
-The card is `what-this-tool-does-and-how-to-run-it.json` and nothing else; its top-level `prepare` and `needs_tools` are
-the two facts read. A folder whose card still has the old name `tool-rows.json` is refused (`old-card-name`), naming the
+The card is `what-this-tool-does-and-how-to-run-it.json` and nothing else; its top-level `prepare` is the one fact read. A folder whose card still has the old name `tool-rows.json` is refused (`old-card-name`), naming the
 folder.
 
 ## Invariants
@@ -116,6 +120,6 @@ reason; `edited-copy` also carries `diff`.
 | `read-data/registry.ts` | `readRegistry(from, clones)`, `checkPointer`: the pointer shape; `addressOf`, `isReachableAddress`: the address a record keeps |
 | `read-data/fetch-folder.ts` | `FetchedCommit`: one commit per (repo, commit), borrowed from a local clone that holds it or fetched; `folder(path, paths)`; `objectsHolding(clone, commit)` |
 | `read-data/record.ts` | `readProjectRecord`, `writeProjectRecord` (lock, compare-and-set, rename); `recordPlace`, `recordPlaceIn` (the project's one record); `placeOf` (a place inside the project); `importMapOf` |
-| `read-data/card.ts` | `cardFacts`: `needs_tools` and `prepare` from the card |
+| `read-data/card.ts` | `cardFacts`: `prepare` from the card |
 | `read-data/diff-text.ts` | `unifiedDiff` for the edited-copy refusal |
 | `test/*.test.ts` | `node --import ./test-helpers/own-tmpdir.mjs --test tools/add-a-tool-to-a-project/test/*.test.ts` |

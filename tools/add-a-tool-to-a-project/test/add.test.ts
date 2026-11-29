@@ -10,7 +10,7 @@ import { emptyProject, makeRegistry, makeRepo, originAddress, pinOf, standInTool
 
 test('add writes the pointer\'s files and one record line for them', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const project = emptyProject();
   const output = await add({ project, tool: 'greet', from: registry });
   const pin = pinOf(repo, commit, 'tools/greet');

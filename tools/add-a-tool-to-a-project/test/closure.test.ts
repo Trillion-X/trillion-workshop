@@ -1,7 +1,7 @@
-// Adding a tool also adds the sibling folders it needs. The caller's native Node package exports the recorded import
+// Adding a tool also adds the sibling folders its files import. The caller's native Node package exports the recorded import
 // names, so hash-content-with-blake3 can reach content-identity and hash "abc" to the published BLAKE3 vector.
 // content-identity's own tests import tools/workflows, which this project does not copy, so its pointer takes only the
-// files it runs (`paths`), as a registry pointer does; the whole folder is refused (import-reaches-no-copy).
+// files it runs (`paths`), as a registry pointer does; the whole folder needs workflows, which this registry does not hold.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -20,10 +20,11 @@ test('a tool\'s needs come with it and its sibling imports resolve', async () =>
   // Made-up copies of the two committed folders under the test's own temp folder, each with its card.
   const files = committed(['tools/hash-content-with-blake3', 'tools/content-identity']);
   const { repo, commit } = makeRepo(files);
-  const registry = makeRegistry(repo, commit, { 'hash-content-with-blake3': ['content-identity'], 'content-identity': [] });
+  const registry = makeRegistry(repo, commit, ['hash-content-with-blake3', 'content-identity']);
   const project = emptyProject();
   const whole = await add({ project, tool: 'hash-content-with-blake3', from: registry });
-  assert.deepEqual(whole.refused.map(r => [r.tool, r.why, r.missing_tool]), [['content-identity', 'import-reaches-no-copy', 'workflows']]);
+  assert.deepEqual(whole.refused.map(r => [r.tool, r.why]), [['content-identity', 'not-in-registry']]);
+  assert.match(whole.refused[0].said, /files import tools\/workflows/);
   const pointers = join(registry, 'tools-in-this-registry.json');
   const held = JSON.parse(readFileSync(pointers, 'utf8'));
   const folder = 'tools/content-identity/';

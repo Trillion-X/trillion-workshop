@@ -12,21 +12,23 @@ import { emptyProject, pinOf, scratch, withOrigin } from '../../add-a-tool-to-a-
 import { apply, plan, type Io } from '../do-work/sync.ts';
 import { TEXT, commitUpstream, git, makeUpstream, projectWith, publish, refsOf, remoteOf, toolFiles, type Upstream, PLACE } from './fixtures.ts';
 
+/** app's run file: it imports base, which is what makes base its need. */
+const APP = `import '../../base/do-work/run.mjs';\n${TEXT}`;
 const recordFile = (project: string) => join(project, PLACE, RECORD_FILE);
 const record = (project: string) => JSON.parse(readFileSync(recordFile(project), 'utf8'));
 
-/** A registry where app needs base, each pointer at its own commit. */
+/** A registry of app and base (app's files import base), each pointer at its own commit. */
 function needsRegistry(registry: string, up: Upstream, commits: { app: string; base: string }, repo: string): void {
-  const pointer = (name: 'app' | 'base', needs: string[]) => ({ repo, path: `tools/${name}`, commit: commits[name],
-    files_blake3: pinOf(up.work, commits[name], `tools/${name}`), what_it_does: `The stand-in ${name}.`, needs_tools: needs });
+  const pointer = (name: 'app' | 'base') => ({ repo, path: `tools/${name}`, commit: commits[name],
+    files_blake3: pinOf(up.work, commits[name], `tools/${name}`), what_it_does: `The stand-in ${name}.` });
   writeFileSync(join(registry, 'tools-in-this-registry.json'),
-    `${JSON.stringify({ _what: 'A stand-in registry.', tools: { app: pointer('app', ['base']), base: pointer('base', []) } }, null, 2)}\n`);
+    `${JSON.stringify({ _what: 'A stand-in registry.', tools: { app: pointer('app'), base: pointer('base') } }, null, 2)}\n`);
 }
 
 /** A git project holding app and the base it needs, copied by the add tool; then base alone changes upstream, and the
  *  registry names `repo` as where both come from. */
 async function baseMoved() {
-  const up = makeUpstream({ ...toolFiles('app'), ...toolFiles('base') });
+  const up = makeUpstream({ ...toolFiles('app', APP), ...toolFiles('base') });
   const first = up.commit;
   const registry = scratch('registry');
   needsRegistry(registry, up, { app: first, base: first }, up.bare);

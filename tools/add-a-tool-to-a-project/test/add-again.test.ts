@@ -10,7 +10,7 @@ import { emptyProject, makeRegistry, makeRepo, standInTool } from './fixtures.ts
 
 test('adding a tool the project already holds unchanged writes nothing', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const project = emptyProject();
   await add({ project, tool: 'greet', from: registry });
   const recordFile = join(project, 'where-each-tool-comes-from.json');

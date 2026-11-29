@@ -13,7 +13,7 @@ test('a folder with only the old card name is refused, naming the folder', async
     'tools/greet/do-work/x.mjs': 'export const name = "greet";\n',
   });
   const project = emptyProject();
-  const output = await add({ project, tool: 'greet', from: makeRegistry(repo, commit, { greet: [] }) });
+  const output = await add({ project, tool: 'greet', from: makeRegistry(repo, commit, ['greet']) });
   assert.deepEqual(output.refused.map(r => r.why), ['old-card-name']);
   assert.match(output.refused[0].said, /^tools\/greet: its card has the old name tool-rows\.json/);
   assert.deepEqual(output.added, []);

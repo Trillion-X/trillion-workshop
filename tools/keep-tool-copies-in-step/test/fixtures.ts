@@ -49,7 +49,7 @@ export function commitUpstream(up: Upstream, files: Record<string, string | null
  *  folder by default, or an owner's address whose commits the work clone holds, read through `clones`). */
 export function writeRegistry(registry: string, up: Upstream, names: string[], commit = up.commit, repo = up.bare): void {
   const tools = Object.fromEntries(names.map(name => [name, { repo, path: `tools/${name}`, commit,
-    files_blake3: pinOf(up.work, commit, `tools/${name}`), what_it_does: `The stand-in ${name}.`, needs_tools: [] }]));
+    files_blake3: pinOf(up.work, commit, `tools/${name}`), what_it_does: `The stand-in ${name}.` }]));
   writeFileSync(join(registry, 'tools-in-this-registry.json'), `${JSON.stringify({ _what: 'A stand-in registry.', tools }, null, 2)}\n`);
 }
 

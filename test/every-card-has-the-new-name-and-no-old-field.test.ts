@@ -5,7 +5,7 @@
 //   - in each row's invoke and in each invoke.by_input.variants.<name> (a merge patch over the invoke), run is a list of
 //     words (or, on an on-your-computer row, its text template), key is a list of objects, may_reach is a list of host
 //     names, and argv, credential_mounts, internet, hosts and a credential_injections item's hosts are absent;
-//   - the card's optional prepare is a non-empty list of texts, and its optional needs_tools names distinct tool folders.
+//   - the card's optional prepare is a non-empty list of texts, and it lists no needs_tools: needs are what a tool imports.
 // Rows a tool-row-source lists from a records file are checked the same way, and the file they are listed from is never
 // named tool-rows.json. The test reader's own refusals (test-helpers/tool-rows.mjs) are checked to name what they refuse.
 import test from 'node:test';
@@ -107,9 +107,8 @@ test('every card is a records list of row payloads that name their run with the 
   assert.deepEqual(problems, [], problems.join('\n'));
 });
 
-test('a card\'s prepare and needs_tools, when present, are a list of texts and distinct tool folders', () => {
+test('a card\'s prepare, when present, is a list of texts, and no card lists needs_tools (needs are what a tool imports)', () => {
   const problems: string[] = [];
-  const known = new Set(toolFolders);
   for (const folder of cards) {
     const label = `tools/${folder}/${CARD}`;
     const card = read(join(tools, folder, CARD));
@@ -119,17 +118,7 @@ test('a card\'s prepare and needs_tools, when present, are a list of texts and d
       if (!Array.isArray(prepare) || prepare.length === 0) problems.push(`${label} prepare is not a non-empty list`);
       else prepare.forEach((step, at) => { if (typeof step !== 'string' || step.trim() === '') problems.push(`${label} prepare[${at}] is not a text`); });
     }
-    if (Object.hasOwn(card, 'needs_tools')) {
-      const needs = card.needs_tools;
-      if (!Array.isArray(needs)) problems.push(`${label} needs_tools is not a list`);
-      else {
-        needs.forEach((name, at) => {
-          if (typeof name !== 'string') problems.push(`${label} needs_tools[${at}] is not a text`);
-          else if (!known.has(name)) problems.push(`${label} needs_tools[${at}] names ${name}, which is not a tools folder`);
-        });
-        if (new Set(needs).size !== needs.length) problems.push(`${label} needs_tools names a folder twice`);
-      }
-    }
+    if (Object.hasOwn(card, 'needs_tools')) problems.push(`${label} lists needs_tools; a tool's needs are the tools its files import (tools/add-a-tool-to-a-project read-data/project-files.ts foldersReached)`);
   }
   assert.deepEqual(problems, [], problems.join('\n'));
 });

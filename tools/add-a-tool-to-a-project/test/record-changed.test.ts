@@ -9,7 +9,7 @@ import { emptyProject, makeRegistry, makeRepo, standInTool } from './fixtures.ts
 
 test('a held record lock refuses the add; a dead holder\'s lock is taken over', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const project = emptyProject();
   const lock = join(project, '.where-each-tool-comes-from.lock');
   writeFileSync(lock, JSON.stringify({ pid: process.pid }));

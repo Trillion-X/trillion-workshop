@@ -13,7 +13,7 @@ test('prepare from the card makes the folder ready and stays out of the record',
     'tools/say/requirements.txt': '\n',
     'tools/say/say.py': 'print("hello")\n',
   });
-  const registry = makeRegistry(repo, commit, { say: [] });
+  const registry = makeRegistry(repo, commit, ['say']);
   const project = emptyProject();
   const output = await add({ project, tool: 'say', from: registry });
   assert.deepEqual(output.refused, []);

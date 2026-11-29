@@ -42,7 +42,8 @@
 //      is read instead of the network, exactly as the add tool reads it. Nothing is imported from outside the Workshop.
 //   9. Upstream and base files are compared as they belong in the project, written by the add tool's one rule
 //      (read-data/project-files.ts projectModule: a request of another tool by its import name), so an upstream change
-//      comes in rewritten and the next plan finds it none-changed. An upstream file that reaches a tool the project has no
+//      comes in rewritten and the next plan finds it none-changed; a taken version's needs_tools become the record lines
+//      its files import (the add tool's rule: needs are imports). An upstream file that reaches a tool the project has no
 //      copy of refuses that tool (import-reaches-no-copy) and nothing is pushed for it.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
@@ -139,6 +140,8 @@ type Computed = PlannedTool & {
   fetched?: Fetched;
   projected?: FileMap;
   placed?: Fetched['files'];
+  /** The record lines the upstream files import: the line's needs_tools once this version is taken. */
+  reached?: string[];
   commitDir?: string;
   copies?: CopyPlace[];
   project: Map<string, ProjectFile>;
@@ -329,7 +332,7 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
       diffs.set(path, note + threeWayDiff(path, b, projectNow.get(path)?.bytes ?? null, upstreamNow.get(path)?.bytes ?? null));
     }
     computed.push({ ...plain, state: settled.tool, files: settled.files, upstream_commit: upstream.commit,
-      ...(settled.renames.length ? { renames: settled.renames } : {}), upstream, fetched, placed: placed.files,
+      ...(settled.renames.length ? { renames: settled.renames } : {}), upstream, fetched, placed: placed.files, reached: placed.reached,
       projected: placed.projected, commitDir, copies, project: projectNow, merged, diffs });
   }
   // A change in any needed tool is an upstream change of this tool (plan 30.3, B3): its closure_blake3, made as the add
@@ -506,7 +509,7 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
     const { projected_files: _previous, ...previous } = one.line;
     const { repo, path, commit } = one.upstream!;
     lines[one.name] = { ...previous, copied_at_commit: commit, copied_at_files_blake3: one.fetched!.files_blake3,
-      files: one.fetched!.digests, ...(isReachableAddress(repo) ? { source: { repo, path } } : {}),
+      files: one.fetched!.digests, needs_tools: one.reached!, ...(isReachableAddress(repo) ? { source: { repo, path } } : {}),
       executable_files: one.fetched!.files.filter(([, , executable]) => executable).map(([path]) => path).sort(),
       ...(Object.keys(one.projected!).length ? { projected_files: one.projected } : {}),
       ...(typeof one.line.from === 'object' && 'repo' in one.line.from ? { from: { ...one.line.from, commit } } : {}) };

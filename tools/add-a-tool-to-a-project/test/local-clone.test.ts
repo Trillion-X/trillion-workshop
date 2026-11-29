@@ -42,8 +42,8 @@ function registryNaming(registry: string, repo: string): string {
 }
 
 test('a clone holding the commit gives the same files and record bytes as the fetch, and is left unchanged', async () => {
-  const { repo, commit } = makeRepo({ ...standInTool('greet', { needs_tools: ['helper'] }), ...standInTool('helper') });
-  const registry = makeRegistry(repo, commit, { greet: ['helper'], helper: [] });
+  const { repo, commit } = makeRepo({ ...standInTool('greet', {}, ['helper']), ...standInTool('helper') });
+  const registry = makeRegistry(repo, commit, ['greet', 'helper']);
   const clone = scratch('clone');
   execFileSync('git', ['clone', '-q', repo, clone]);
   const before = snapshot(clone);
@@ -65,7 +65,7 @@ test('a clone holding the commit gives the same files and record bytes as the fe
 
 test('a clone holding the commit is read without reaching the repo the pointer names', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const unreachable = registryNaming(makeRegistry(repo, commit, { greet: [] }), join(scratch('gone'), 'no-such-repo.git'));
+  const unreachable = registryNaming(makeRegistry(repo, commit, ['greet']), join(scratch('gone'), 'no-such-repo.git'));
   const clone = scratch('clone');
   execFileSync('git', ['clone', '-q', repo, clone]);
 
@@ -78,7 +78,7 @@ test('a clone holding the commit is read without reaching the repo the pointer n
 
 test('a clone without the commit is passed over and the commit is fetched', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const other = makeRepo(standInTool('other')).repo;
   assert.equal(objectsHolding(other, commit), null);
   assert.equal(objectsHolding(scratch('not-git'), commit), null);
@@ -90,7 +90,7 @@ test('a clone without the commit is passed over and the commit is fetched', asyn
 test('a partial clone that holds the commit but not its file contents falls back to the fetch and fetches nothing into itself', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
   git(repo, 'config', 'uploadpack.allowFilter', 'true');
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const partial = scratch('partial');
   execFileSync('git', ['clone', '-q', '--no-checkout', '--filter=blob:none', `file://${repo}`, partial]);
   assert.ok(objectsHolding(partial, commit), 'the partial clone holds the commit');
@@ -103,7 +103,7 @@ test('a partial clone that holds the commit but not its file contents falls back
 
 test('clones that is not a list of folders is refused and nothing is written', async () => {
   const { repo, commit } = makeRepo(standInTool('greet'));
-  const registry = makeRegistry(repo, commit, { greet: [] });
+  const registry = makeRegistry(repo, commit, ['greet']);
   const project = emptyProject();
   const output = await add({ project, tool: 'greet', from: registry, clones: 'here' as unknown as string[] });
   assert.deepEqual(output.refused.map(r => r.why), ['bad-from']);
