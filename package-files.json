@@ -26283,6 +26283,36 @@
  ],
  "tool:keep-tool-copies-in-step": [
   {
+   "packages": [
+    "ssh2"
+   ],
+   "at": "/opt/node_modules/ssh2"
+  },
+  {
+   "packages": [
+    "asn1"
+   ],
+   "at": "/opt/node_modules/asn1"
+  },
+  {
+   "packages": [
+    "safer-buffer"
+   ],
+   "at": "/opt/node_modules/safer-buffer"
+  },
+  {
+   "packages": [
+    "bcrypt-pbkdf"
+   ],
+   "at": "/opt/node_modules/bcrypt-pbkdf"
+  },
+  {
+   "packages": [
+    "tweetnacl"
+   ],
+   "at": "/opt/node_modules/tweetnacl"
+  },
+  {
    "package": "keep-tool-copies-in-step",
    "paths": [
     "do-work",

@@ -127,9 +127,9 @@ descriptor.
 - An HTTPS login holds `username` and `password`. The credential helper responds to the exact repository, with
   TLS verification on and redirects and tracing off.
 - An SSH login holds `ssh: {endpoint, private_key, host_key}`. The endpoint is an SSH Git URL with the user and
-  repository path. The host key is the server's trusted `ssh-ed25519` public key. The runner loads each private
-  key into its own OpenSSH agent through stdin, uses it only for that exact repository, and stops the agent
-  when the run finishes.
+  repository path. The host key is the server's trusted `ssh-ed25519` public key. Git's transport requests the
+  exact repository key over a private pipe. It verifies the server before signing in and uses the engine's
+  existing network proxy when the engine supplies one.
 
 Each run makes its own clone in the tool's state folder and cleans it up when the run ends. Overlapping runs never share a checkout or Git index.
 The run needs that folder read and written, the system's git, and the network to the project's and the sources' git

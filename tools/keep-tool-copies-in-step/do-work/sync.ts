@@ -47,7 +47,6 @@
 //      copy of refuses that tool (import-reaches-no-copy) and nothing is pushed for it.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +56,7 @@ import { BadFrom, isInsidePath, isReachableAddress, readRegistry, type Hex64, ty
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched, type FileMap } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
 import { BadPlace, IMPORT_ROOT, RECORD_FILE, placeOf, readProjectRecord, recordPlaceIn, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
-import { gitEnv, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
+import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
 import { isCode, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
@@ -113,7 +112,7 @@ const SIGNER = { GIT_AUTHOR_NAME: 'tool:keep-tool-copies-in-step', GIT_AUTHOR_EM
 
 /** One git call; its stdout, or GitRefused carrying what git said. */
 function git(dir: string | null, args: string[], { env = gitEnv(), input }: { env?: NodeJS.ProcessEnv; input?: Uint8Array } = {}): string {
-  const done = spawnSync('git', dir === null ? args : ['-C', dir, ...args], { env, input, maxBuffer: 1 << 30 });
+  const done = runGit(dir === null ? args : ['-C', dir, ...args], { env, input, maxBuffer: 1 << 30 });
   if (done.error) throw done.error;
   if (done.status !== 0) throw new GitRefused(`git ${args.find(a => !a.startsWith('-')) ?? args[0]} refused: ${done.stderr.toString('utf8').trim()}`);
   return done.stdout.toString('utf8').trim();
@@ -161,7 +160,7 @@ function projectFiles(project: string, place: string): Map<string, ProjectFile> 
     const stat = lstatSync(file);
     if (stat.isFile()) files.set(relativePath, { bytes: readFileSync(file), executable: (stat.mode & 0o111) !== 0 });
   };
-  const inGit = spawnSync('git', ['-C', project, 'rev-parse', '--is-inside-work-tree'], { env: gitEnv() });
+  const inGit = runGit(['-C', project, 'rev-parse', '--is-inside-work-tree'], { env: gitEnv() });
   if (inGit.status === 0 && inGit.stdout.toString('utf8').trim() === 'true') {
     const listed = git(project, ['ls-files', '-z', '-c', '-o', '--exclude-standard', '--', `${place}/`]);
     const prefix = `${place}/`;
@@ -434,12 +433,12 @@ export function pushSyncBranch(dir: string, repo: string, commit: string, ref: s
   if (!SYNC_REF.test(ref) || ref.includes('..')) throw new RefRefused(`refusing to push ${ref}: only sync/upstream review refs can be pushed.`);
   if (!COMMIT.test(commit)) throw new RefRefused(`refusing to push ${commit}: not a full commit id.`);
   // An empty lease permits creation only, including when the existing ref could be fast-forwarded.
-  const done = spawnSync('git', ['-C', dir, 'push', '--porcelain', '--no-verify', `--force-with-lease=${ref}:`, '--', repo, `${commit}:${ref}`], { env: gitEnv(), maxBuffer: 1 << 24 });
+  const done = runGit(['-C', dir, 'push', '--porcelain', '--no-verify', `--force-with-lease=${ref}:`, '--', repo, `${commit}:${ref}`], { env: gitEnv(), maxBuffer: 1 << 24 });
   if (done.error) throw done.error;
   const said = `${done.stdout.toString('utf8')}${done.stderr.toString('utf8')}`;
   const line = done.stdout.toString('utf8').split('\n').find(row => row.split('\t')[1] === `${commit}:${ref}`);
   if (done.status !== 0 || !line) {
-    const remote = spawnSync('git', ['-C', dir, 'ls-remote', '--refs', '--', repo, ref], { env: gitEnv(), encoding: 'utf8' });
+    const remote = runGit(['-C', dir, 'ls-remote', '--refs', '--', repo, ref], { env: gitEnv(), encoding: 'utf8' });
     const present = remote.status === 0 ? remote.stdout.trim() : '';
     if (present === `${commit}\t${ref}`) return { created: false };
     if (present) throw new OccupiedSyncBranch(`A different commit occupies ${ref}.`);
