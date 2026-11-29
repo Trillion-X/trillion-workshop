@@ -95,3 +95,29 @@ test('needsComputerOf reads only the field, and only an id the pin rule accepts'
   assert.equal(needsComputerOf(refused('not a computer/../x'), []), null);
   assert.equal(needsComputerOf({ code: 'tools_tool_credential_unavailable', answer: { detail: { needs_computer: 'always-on' } } }, []), null);
 });
+
+// The one helper every caller of a door goes through (main's op and call, and door-op.mjs for programs such as wf).
+test('sendFollowingTheCopy: an unpinned refusal naming a computer is sent there once, with that pin, through the client for it', async () => {
+  const { sendFollowingTheCopy } = await import('../do-work/command.mjs');
+  const sends = [];
+  const said = [];
+  const send = async (client, pins) => {
+    sends.push([client, pins]);
+    if (pins.length === 0) throw Object.assign(new Error('kept elsewhere'), { code: CODE, answer: { detail: { needs_computer: 'always-on' } } });
+    return 'rows';
+  };
+  const sent = await sendFollowingTheCopy({ client: 'here', send, clientFor: computer => `door-for-${computer}`, said: words => said.push(words) });
+  assert.deepEqual(sent, { answer: 'rows', client: 'door-for-always-on', pins: ['always-on'] });
+  assert.deepEqual(sends, [['here', []], ['door-for-always-on', ['always-on']]]);
+  assert.ok(said[0].includes('always-on'));
+});
+
+test('sendFollowingTheCopy: a pinned send, and a refusal with no computer field, are thrown as they are with one send', async () => {
+  const { sendFollowingTheCopy } = await import('../do-work/command.mjs');
+  for (const [pins, refusal] of [[['this-mac'], { code: CODE, answer: { detail: { needs_computer: 'always-on' } } }], [[], { code: 'tools_tool_credential_unavailable' }]]) {
+    let count = 0;
+    const send = async () => { count += 1; throw Object.assign(new Error('refused'), refusal); };
+    await assert.rejects(sendFollowingTheCopy({ client: 'here', pins, send, clientFor: () => 'there' }), /refused/);
+    assert.equal(count, 1);
+  }
+});

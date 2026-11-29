@@ -676,6 +676,26 @@ export function needsComputerOf(error, pins, { rules = settings } = {}) {
   return typeof computer === 'string' && new RegExp(rules.engine.pins.id_pattern).test(computer) ? computer : null;
 }
 
+/** One send, and at most one more: `send(client, pins)` answers the call through `client` with the route `pins` (the
+ *  computers asked, [] for none). An unpinned call refused because its credential is kept only on another computer
+ *  (needsComputerOf) is sent once more, pinned to that computer, through `clientFor(computer)`: the door a pinned call goes to,
+ *  whose meeting point carries it only to a computer the person's own account announced. `said(words)` is told why before
+ *  the second send. Answers { answer, client, pins }: the answer, and the client and pins that answered it. A pinned call, a
+ *  refusal with no computer field and the second send's own refusal are thrown as they are, so there is never a third send.
+ *  Every caller of a door goes through this one helper: the person's `op` and `call` (main) and a program's (door-op.mjs). */
+export async function sendFollowingTheCopy({ client, pins = [], send, clientFor, said = () => {}, rules = settings }) {
+  try {
+    return { answer: await send(client, pins), client, pins };
+  } catch (error) {
+    const computer = needsComputerOf(error, pins, { rules });
+    if (computer === null) throw error;
+    said(fill(rules.words.needs_computer_hop, { computer }));
+    const there = await clientFor(computer);
+    const hop = [computer];
+    return { answer: await send(there, hop), client: there, pins: hop };
+  }
+}
+
 /** The door this run talks to: `asked` (--origin or {CLI}_ORIGIN); else, for the account's key or a sign-in made for this site, the Mac app's local door
  *  when this computer has one; else the origin a sign-in was made at, else the declared address (`declared`, {CLI}_ORIGIN); with none the run is
  *  refused. { mcp, origin, name, local, public (the declared address), localMcp }: `localMcp` is this computer's local door, named when another door refuses the key. */
@@ -2251,20 +2271,13 @@ export async function main(argv, seams = {}) {
     // (needsComputerOf) is sent once to that computer, pinned there, through the door a pinned call goes to; the meeting
     // point carries it only to a computer the person's own account announced. Each answer says which computer answered.
     const sendOnce = async (sending, routeFor) => {
-      try {
-        const answer = whole(await sending(client, await routeFor(client, pinned)));
-        say(answeredByWords(client.door, pinned.pins, { verbose: flags.verbose === true }));
-        return answer;
-      } catch (error) {
-        const computer = needsComputerOf(error, pinned.pins);
-        if (computer === null) throw error;
-        say(fill(settings.words.needs_computer_hop, { which: client.door.name, computer }));
-        const hop = { pins: [computer] };
-        const there = await signedInClient({ ...context, flags: { ...flags, pin: [computer] } });
-        const answer = whole(await sending(there, await routeFor(there, hop)));
-        say(answeredByWords(there.door, hop.pins, { verbose: flags.verbose === true }));
-        return answer;
-      }
+      const sent = await sendFollowingTheCopy({
+        client, pins: pinned.pins ?? [], said: say,
+        send: async (at, pins) => whole(await sending(at, await routeFor(at, pins.length ? { pins } : {}))),
+        clientFor: computer => signedInClient({ ...context, flags: { ...flags, pin: [computer] } }),
+      });
+      say(answeredByWords(sent.client.door, sent.pins.length ? sent.pins : pinned.pins, { verbose: flags.verbose === true }));
+      return sent.answer;
     };
     if (command === 'call') {
       const tool = need(words[0], `Name the tool: ${cliName()} call TOOL JSON, with an id from ${cliName()} tools.`);

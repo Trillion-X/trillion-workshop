@@ -53,7 +53,7 @@ fn own_index() -> Vec<Value> {
     const SQL: &str = "select recipe, title, fires_when, coalesce(definition->>'name', title) as job, coalesce((select string_agg(case when jsonb_typeof(s->'config'->'context'->'title') = 'string' then s->'config'->'context'->>'title' else '' end || ' ' || case when jsonb_typeof(s->'config'->'input'->'do') = 'string' then s->'config'->'input'->>'do' else '' end, ' ') from jsonb_array_elements(coalesce(definition->'steps', '[]'::jsonb)) s), '') as words from workflow_recipes where definition is not null order by recipe";
     let mut entries = vec![];
     for store in config()["stores"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        match sql_read(store, SQL, json!([])) {
+        match store_read(store, SQL, json!([])) {
             Ok(rows) => for row in rows {
                 let Some(id) = row["recipe"].as_str().map(String::from) else { continue };
                 let mut kinds = BTreeSet::new();
@@ -74,7 +74,7 @@ fn own_index() -> Vec<Value> {
 fn own_definition(recipe: &str) -> Option<Value> {
     const SQL: &str = "select recipe, title, definition, input_schema from workflow_recipes where recipe = $1 and definition is not null";
     for store in config()["stores"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        let Ok(rows) = sql_read(store, SQL, json!([recipe])) else { eprintln!("wf: {recipe} could not be read from {store}"); continue };
+        let Ok(rows) = store_read(store, SQL, json!([recipe])) else { eprintln!("wf: {recipe} could not be read from {store}"); continue };
         let Some(row) = rows.into_iter().next() else { continue };
         let mut definition = row["definition"].clone();
         let fields = definition.as_object_mut()?;
@@ -116,9 +116,23 @@ fn placed_door_op() -> Result<String, String> {
 fn database_of(store: &str) -> String { store.strip_suffix("-connection").unwrap_or(store).to_string() }
 
 fn sql_read(database: &str, sql: &str, params: Value) -> Result<Vec<Value>, String> {
+    read_with_retries(|| sql_rows(database, sql, params.clone()))
+}
+
+/// A read of one of the person's kept-workflow stores (`stores` in wf.json): sent unpinned, so the door answers it on the
+/// computer whose vault keeps that store's login. A store whose login this computer gave up keeps a secret row naming the
+/// computer that holds it, the engine refuses the read naming that computer (tools_tool_credential_needs_computer), and the
+/// door (door-op.mjs, sendFollowingTheCopy) sends it there once. Nov 29 2026: one pursuit's workflow_recipes live on the
+/// always-on computer, and a read pinned to this one never reached them. Only these reads move: every other statement wf sends (its runs, its answers,
+/// its writes) stays pinned to $WF_PIN, so a step that writes never runs on another computer.
+fn store_read(database: &str, sql: &str, params: Value) -> Result<Vec<Value>, String> {
+    read_with_retries(|| sql_rows_pinned(database, sql, params.clone(), None))
+}
+
+fn read_with_retries(mut read: impl FnMut() -> Result<Vec<Value>, String>) -> Result<Vec<Value>, String> {
     let mut last = String::new();
     for attempt in 0..3u64 {
-        match sql_rows(database, sql, params.clone()) {
+        match read() {
             Ok(rows) => return Ok(rows),
             Err(why) => { last = why; std::thread::sleep(std::time::Duration::from_secs(1 + attempt)); }
         }
@@ -127,8 +141,15 @@ fn sql_read(database: &str, sql: &str, params: Value) -> Result<Vec<Value>, Stri
 }
 
 fn sql_rows(database: &str, sql: &str, params: Value) -> Result<Vec<Value>, String> {
-    let out = door(json!({ "kind": "op", "method": "tools:run", "pins": [wf_pin()],
-        "input": { "tool": "tool:run-sql-in-my-database", "input": { "database": database, "sql": sql, "params": params } } }))?;
+    sql_rows_pinned(database, sql, params, Some(wf_pin()))
+}
+
+/// One statement through the door: pinned to `pin` when given, else unpinned (`store_read`).
+fn sql_rows_pinned(database: &str, sql: &str, params: Value, pin: Option<String>) -> Result<Vec<Value>, String> {
+    let mut request = json!({ "kind": "op", "method": "tools:run",
+        "input": { "tool": "tool:run-sql-in-my-database", "input": { "database": database, "sql": sql, "params": params } } });
+    if let Some(pin) = pin { request["pins"] = json!([pin]); }
+    let out = door(request)?;
     if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).trim().to_string()); }
     let answer: Value = serde_json::from_slice(&out.stdout).unwrap_or(Value::Null);
     if answer["exit_code"].as_i64().unwrap_or(0) != 0 {

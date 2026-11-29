@@ -19,7 +19,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { CommandError, appNodeToRunUnder, credentialFor, doorFor, engineClient, opWhole, pinRouteOf, routeOf, siteOf, speakFor, uploadOf } from './command.mjs';
+import { CommandError, appNodeToRunUnder, credentialFor, doorFor, engineClient, opWhole, pinRouteOf, routeOf, sendFollowingTheCopy, siteOf, speakFor, uploadOf } from './command.mjs';
 
 // The mark a run started again under the app's node carries (command.json env.rerun), so it never starts another.
 const RERUN = JSON.parse(readFileSync(new URL('./command.json', import.meta.url), 'utf8')).env.rerun;
@@ -38,17 +38,22 @@ export function requestOf(text) {
 }
 
 /** The answer of one request, as `op` or `call` would print it: a string as it is, anything else as indented JSON. */
-export async function doorAnswer(request, { fetchImpl = fetch } = {}) {
+export async function doorAnswer(request, { fetchImpl = fetch, say = text => process.stderr.write(`${text}\n`) } = {}) {
   speakFor(siteOf({ invoked: request.cli }));
   const credential = await credentialFor({ fetchImpl });
   if (!credential) throw new CommandError('No sign-in or key is kept on this computer for this command: run its login first.', { status: 3 });
-  const door = doorFor({ asked: request.origin ?? null, credential });
-  const client = engineClient({ door, credential, fetchImpl });
+  const clientAt = pinned => engineClient({ door: doorFor({ asked: request.origin ?? null, credential, pinned }), credential, fetchImpl });
   const requestKey = request.request_key ?? randomUUID();
   const upload = uploadOf(request.upload);
-  const answer = request.kind === 'call'
-    ? await opWhole(client, null, 'tools:run', { tool: request.tool, input: request.input ?? {} }, { requestKey, route: await routeOf(client, request.tool), upload })
-    : await opWhole(client, request.address ?? null, request.method, request.input ?? {}, { requestKey, route: pinRouteOf({ pin: request.pins }), upload });
+  const asked = pinRouteOf({ pin: request.pins }).pins ?? [];
+  // The same one send and at most one more as `op` and `call` (command.mjs sendFollowingTheCopy): an unpinned request refused
+  // because its credential is kept only on another computer goes once to that computer, pinned there; a pinned one never moves.
+  const { answer } = await sendFollowingTheCopy({
+    client: clientAt(asked.length > 0), pins: asked, said: say, clientFor: () => clientAt(true),
+    send: async (client, pins) => request.kind === 'call'
+      ? opWhole(client, null, 'tools:run', { tool: request.tool, input: request.input ?? {} }, { requestKey, route: { ...await routeOf(client, request.tool), ...(pins.length ? { pins } : {}) }, upload })
+      : opWhole(client, request.address ?? null, request.method, request.input ?? {}, { requestKey, route: pins.length ? { pins } : {}, upload }),
+  });
   return typeof answer === 'string' ? answer : JSON.stringify(answer, null, 2);
 }
 
