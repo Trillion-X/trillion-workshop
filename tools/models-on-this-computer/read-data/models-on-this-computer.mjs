@@ -83,7 +83,7 @@ const modelKey = row => `${row.url}\0${row.model ?? row.id}`;
 // A server that refused this request's shape (400-499: the model takes no tool calls, the input is too long) is working;
 // resting it would silence its other asks for the pause. Only silence, a failing server or a full queue rests a model.
 const refusedTheAsk = error => Boolean(error?.said) || (error?.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429);
-const whyNot = error => (error?.said ?? (error?.status ? `answered ${error.status}` : error?.name === 'TimeoutError' ? 'did not answer in time' : 'is not running'));
+const whyNot = error => (error?.said ?? (error?.status ? `answered ${error.status}` : error?.name === 'TimeoutError' ? 'did not answer in time' : error instanceof SyntaxError ? 'answered invalid JSON' : 'is not running'));
 
 // The fields a job's row says its answer must have (`answer_has`) that this reply lacks: its content is read as one JSON
 // object, and each named field must be words. A reply lacking any is that model's failure, so the next model is asked;
@@ -292,7 +292,19 @@ export async function askLocal(handed, settings, { priority = 0 } = {}) {
       ...(Number.isInteger(input.seed) ? { seed: input.seed } : {}),
     }, job.timeout_seconds ?? row.timeout_seconds, input.parts === true)), settings.retry_after_seconds, failures, priority);
     const because = picked.why ? { chosen_because: picked.why } : {};
-    return found ? { ...found.reply, model: found.row.model, served_by: found.row.id, ...because } : noAnswer(settings, failures, because);
+    if (!found) return noAnswer(settings, failures, because);
+    // Selection is not service: a later row may have answered. These fields describe this owner's
+    // selection and observed prior failures, never metadata supplied by a provider's response body.
+    const reply = { ...found.reply };
+    for (const field of ['chosen_because', 'initial_selection', 'prior_failures']) delete reply[field];
+    const fallback = picked.row && (picked.row.id !== found.row.id || picked.row.model !== found.row.model);
+    return { ...reply, model: found.row.model, served_by: found.row.id, ...because,
+      ...(fallback ? {
+        chosen_because: `${found.row.id} answered after ${picked.row.id} did not provide an accepted answer.`,
+        initial_selection: { served_by: picked.row.id, model: picked.row.model, ...because },
+      } : {}),
+      ...(failures.length ? { prior_failures: failures } : {}),
+    };
   }
   if (input.state !== undefined && input.questions && typeof input.questions === 'object') {
     const failures = [];
