@@ -26,6 +26,10 @@
 import { curve, random, tangle } from '../scroll-thread/thread-geometry.mjs';
 import setup from './thread-cover.json' with { type: 'json' };
 
+/** The cover's element name (invariant 7) and the page global its script sets: named once, here. */
+export const COVER_ELEMENT = 'trillion-cover';
+export const COVER_GLOBAL = 'trillionCover';
+
 /** Draws the cover into `root` and plays it; returns `{ lift() }`, which dissolves the cover and removes `root`.
  *  `geometry` is `{ random, tangle, curve }` from thread-geometry.mjs; `settings` is thread-cover.json.
  *  @param {{random: Function, tangle: Function, curve: Function}} geometry @param {HTMLElement} root @param {any} settings
@@ -307,28 +311,64 @@ export function runThreadCover(geometry, root, settings) {
 
 /** The cover's rules: its own opaque layer over everything, the thread and needle, the quote in the middle. */
 export function threadCoverCss(look = setup.look) {
-  return `trillion-cover{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;`
+  return `${COVER_ELEMENT}{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;`
     + `background:${look.paper};color:${look.ink}}`
-    + '.trillion-cover__mesh{position:absolute;inset:0;opacity:0;pointer-events:none}'
-    + '.trillion-cover__thread{position:absolute;inset:0;width:100%;height:100%;overflow:visible}'
-    + '.trillion-cover__quote{position:relative;margin:0;padding:0 1.5rem;max-width:34rem;text-align:center;transform:translateY(9vh)}'
-    + `.trillion-cover__quote blockquote{margin:0;font-family:${look.quote_font};font-size:clamp(1.15rem,2.6vw,1.6rem);line-height:1.45}`
-    + `.trillion-cover__quote figcaption{margin-top:.9rem;font-family:${look.by_font};font-size:.8125rem;color:${look.quiet}}`;
+    + `.${COVER_ELEMENT}__mesh{position:absolute;inset:0;opacity:0;pointer-events:none}`
+    + `.${COVER_ELEMENT}__thread{position:absolute;inset:0;width:100%;height:100%;overflow:visible}`
+    + `.${COVER_ELEMENT}__quote{position:relative;margin:0;padding:0 1.5rem;max-width:34rem;text-align:center;transform:translateY(9vh)}`
+    + `.${COVER_ELEMENT}__quote blockquote{margin:0;font-family:${look.quote_font};font-size:clamp(1.15rem,2.6vw,1.6rem);line-height:1.45}`
+    + `.${COVER_ELEMENT}__quote figcaption{margin-top:.9rem;font-family:${look.by_font};font-size:.8125rem;color:${look.quiet}}`;
 }
 
-/** The cover as the first bytes of a page body: its element, rules and script, which draw it before any file arrives
- *  and set `window.trillionCover`. When a host app draws the cover (invariant 5) the page removes its own at once. */
-export function threadCoverHtml(settings = setup) {
+/** The rules of the first frame the page's markup draws (threadCoverHtml): the straight thread and the needle at its end,
+ *  placed as runThreadCover's `measure` places them (thread-cover.json layout), in CSS lengths, so the first frame lands
+ *  where the drawn loop starts. */
+function firstFrameCss(settings) {
+  const { layout, look } = settings;
+  const needle = `max(${layout.needle_min}px,${layout.needle_share * 100}vmin)`;
+  const end = `calc(${layout.right * 100}% - ${layout.needle_back} * ${needle})`;
+  return '.thread-cover__still{position:absolute;inset:0;pointer-events:none}'
+    + `.thread-cover__still-thread{position:absolute;left:${layout.left * 100}%;top:${layout.row * 100}%;height:3px;`
+    + `width:calc(${(layout.right - layout.left) * 100}% - ${layout.needle_back} * ${needle});transform:translateY(-50%);border-radius:3px;background:${look.thread}}`
+    + `.thread-cover__still-needle{position:absolute;left:${end};top:${layout.row * 100}%;width:calc(2.2 * ${needle});transform:translate(-50%,-50%)}`
+    + '.thread-cover__still-needle svg{display:block;width:100%;height:auto;overflow:visible}';
+}
+
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+
+/** The cover's first frame in markup, inside its element: the straight thread, the needle at its end and the first quote,
+ *  so the cover paints whole before its script runs (and stays whole where scripts never run). */
+function firstFrameHtml(settings) {
+  const first = settings.quotes[0];
+  const needle = coverNeedleSvg(settings).replace(/^<\?xml[^>]*>\s*/, '').trim();
+  return `<${COVER_ELEMENT} role="status" aria-label="${escapeHtml(settings.label)}">`
+    + `<span class="thread-cover__still" aria-hidden="true"><i class="thread-cover__still-thread"></i><span class="thread-cover__still-needle">${needle}</span></span>`
+    + `<figure class="${COVER_ELEMENT}__quote"><blockquote>${escapeHtml(first.words)}</blockquote><figcaption>${escapeHtml(first.by)}</figcaption></figure>`
+    + `</${COVER_ELEMENT}>`;
+}
+
+/** The cover as the first bytes of a page body: its rules, its element holding its first frame in markup (the straight
+ *  thread, the needle and the first quote), and the script that plays it and sets `window.trillionCover`. When a host app
+ *  draws the cover (invariant 5) the page removes its own at once. With `liftOnLoad`, for a page with no app of its own to
+ *  call `liftOpeningCover()`, the cover lifts once the page has loaded and its type is ready, or at the latest
+ *  `timing_ms.lift_at_most` after it began. */
+export function threadCoverHtml(settings = setup, { liftOnLoad = false } = {}) {
   const data = JSON.stringify(settings).replace(/</g, '\\u003c');
-  const script = '(function(){var root=document.querySelector("trillion-cover");if(!root)return;'
+  const lifts = liftOnLoad
+    ? `var lift=function(){window.${COVER_GLOBAL}.lift()};`
+      + 'var loaded=function(){if(document.fonts&&document.fonts.ready)document.fonts.ready.then(lift,lift);else lift()};'
+      + 'if(document.readyState==="complete")loaded();else window.addEventListener("load",loaded,{once:true});'
+      + `setTimeout(lift,${settings.timing_ms.lift_at_most});`
+    : '';
+  const script = `(function(){var root=document.querySelector("${COVER_ELEMENT}");if(!root)return;`
     // Under a host app, lift() settles once the host says its own cover has finished dissolving (`lifted()`), or after
     // the dissolve's own time and a margin if the host never says.
-    + 'if(window.__trillionCoverHost){root.remove();var gone,after=new Promise(function(done){gone=done});'
-    + 'window.trillionCover={lifted:function(){gone()},lift:function(){try{window.webkit.messageHandlers.trillionCover.postMessage("ready")}catch(e){gone()}'
-    + `setTimeout(gone,${settings.timing_ms.dissolve + 1500});return after}};return}`
+    + `if(window.__${COVER_GLOBAL}Host){root.remove();var gone,after=new Promise(function(done){gone=done});`
+    + `window.${COVER_GLOBAL}={lifted:function(){gone()},lift:function(){try{window.webkit.messageHandlers.${COVER_GLOBAL}.postMessage("ready")}catch(e){gone()}`
+    + `setTimeout(gone,${settings.timing_ms.dissolve + 1500});return after}};${lifts}return}`
     + `var geometry={random:${random},tangle:${tangle},curve:${curve}};`
-    + `window.trillionCover=(${runThreadCover})(geometry,root,${data})})();`;
-  return `<style>${threadCoverCss(settings.look)}</style><trillion-cover></trillion-cover><script>${script}</script>`;
+    + `window.${COVER_GLOBAL}=(${runThreadCover})(geometry,root,${data});${lifts}})();`;
+  return `<style>${threadCoverCss(settings.look)}${firstFrameCss(settings)}</style>${firstFrameHtml(settings)}<script>${script}</script>`;
 }
 
 /** The needle alone as a picture, pointing right with its eye at the centre: what a host app draws natively for the
@@ -354,13 +394,13 @@ export function threadCoverPage(settings = setup, look = { faces: '', palette: {
 
 /** Draws the cover over a page that already runs scripts (the Chrome extension's windows); returns `{ lift() }`. */
 export function mountThreadCover(doc = document, settings = setup) {
-  if (!doc.getElementById('trillion-cover-rules')) {
+  if (!doc.getElementById(`${COVER_ELEMENT}-rules`)) {
     const rules = doc.createElement('style');
-    rules.id = 'trillion-cover-rules';
+    rules.id = `${COVER_ELEMENT}-rules`;
     rules.textContent = threadCoverCss(settings.look);
     doc.head.append(rules);
   }
-  const root = doc.createElement('trillion-cover');
+  const root = doc.createElement(COVER_ELEMENT);
   doc.body.append(root);
   return runThreadCover({ random, tangle, curve }, root, settings);
 }
@@ -368,6 +408,6 @@ export function mountThreadCover(doc = document, settings = setup) {
 /** Lifts the cover the page drew from its first bytes (threadCoverHtml) once the page is ready. A page with no cover
  *  (a host app drew its own, or none was drawn) has nothing to lift. */
 export function liftOpeningCover() {
-  const cover = window.trillionCover;
+  const cover = window[COVER_GLOBAL];
   return cover ? cover.lift() : Promise.resolve();
 }
