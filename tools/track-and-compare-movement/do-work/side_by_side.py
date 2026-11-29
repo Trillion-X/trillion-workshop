@@ -42,6 +42,7 @@ import sys
 
 import numpy as np
 
+SEEK_LEAD_S = 1.0   # how far before contact a source frame grab starts decoding
 CHECK = {"min_match_db": 35.0, "max_offset_frames": 1, "search": 3}
 
 
@@ -131,9 +132,17 @@ def shown(side, cell):
 def source_contact(side, cell):
     cw, ch, cx, cy = side["crop"]
     w, h, _, _ = shown(side, cell)
-    vf = f"select='eq(n\\,{side['contact_frame']})',crop={cw}:{ch}:{cx}:{cy},scale={w}:{h}:flags=lanczos"
+    # Seek to just before contact instead of decoding from the first frame: over a byte-range stream every frame
+    # decoded before contact is bytes read again, once per clip made from the same recording. An input seek drops
+    # the frames before `start`, so contact is frame `n` counted from there (within a frame of a variable rate).
+    fps, n = float(side.get("fps") or 0), int(side["contact_frame"])
+    start = max(0.0, n / fps - SEEK_LEAD_S) if fps > 0 else 0.0
+    if start > 0:
+        n -= math.ceil(start * fps - 1e-6)
+    vf = f"select='eq(n\\,{n})',crop={cw}:{ch}:{cx}:{cy},scale={w}:{h}:flags=lanczos"
     vf += ",hflip" if side.get("mirror") else ""
-    return gray(["ffmpeg", "-v", "error", "-i", side["source"], "-vf", vf, "-frames:v", "1", "-f", "rawvideo",
+    seek = ["-ss", f"{start:.6f}"] if start > 0 else []
+    return gray(["ffmpeg", "-v", "error", *seek, "-i", side["source"], "-vf", vf, "-frames:v", "1", "-f", "rawvideo",
                  "-pix_fmt", "gray", "-"], (h, w))[0]
 
 

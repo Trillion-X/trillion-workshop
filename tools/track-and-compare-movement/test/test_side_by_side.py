@@ -106,5 +106,36 @@ class MakeAndCheck(unittest.TestCase):
         self.assertTrue(Path(out["sheet"]).stat().st_size > 0)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class ContactFrameGrab(unittest.TestCase):
+    """A source's contact frame is grabbed by seeking near it, and it is the same frame decoding from the start gives."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = Path(tempfile.mkdtemp(prefix="contact-grab-test-"))
+        cls.video = cls.dir / "long.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=30:duration=12",
+                        "-c:v", "libx264", "-crf", "10", "-g", "90", "-pix_fmt", "yuv420p", str(cls.video)], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir)
+
+    def grab(self, frame, lead):
+        old, M.SEEK_LEAD_S = M.SEEK_LEAD_S, lead
+        try:
+            return M.source_contact({"source": str(self.video), "fps": 30, "contact_frame": frame, "crop": [320, 240, 0, 0]}, [320, 240])
+        finally:
+            M.SEEK_LEAD_S = old
+
+    def test_a_seeked_grab_is_the_frame_a_grab_from_the_start_gives(self):
+        for frame in (10, 29, 30, 31, 200, 301, 347):
+            near, whole = self.grab(frame, 1.0), self.grab(frame, 1e9)
+            self.assertTrue((near == whole).all(), f"frame {frame} differs after seeking")
+
+    def test_neighbouring_frames_differ_so_the_test_can_tell_them_apart(self):
+        self.assertFalse((self.grab(200, 1e9) == self.grab(201, 1e9)).all())
+
+
 if __name__ == "__main__":
     unittest.main()
