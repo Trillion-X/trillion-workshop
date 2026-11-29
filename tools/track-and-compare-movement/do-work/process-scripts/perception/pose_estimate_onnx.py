@@ -28,7 +28,7 @@
 #                         [--ffmpeg ffmpeg] [--conf 0.25] [--iou 0.7] [--max-frames N] [--no-cache]
 
 from __future__ import annotations
-import argparse, json, os, re, subprocess, sys, time
+import argparse, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +44,7 @@ from pose_schema import COCO as COCO17, canonicalize_pose_track          # SSOT 
 import pose_onnx
 
 from model_location import model_path               # where the models are found at run time (never a tracked link)
+from window_frames import stream_video_info
 
 DEFAULT_ONNX_CHECKPOINT = model_path("yolo11n-pose.onnx")
 
@@ -66,30 +67,43 @@ def _probe_video(ffmpeg: str, video: str):
     return w, h, fps
 
 
-def _iter_frames(ffmpeg: str, video: str, w: int, h: int):
+def _iter_frames(ffmpeg: str, video: str, w: int, h: int, *, streamed=False,
+                 max_frames=0, expected_frames=0):
     """Yield (i, HxWx3 uint8 RGB) by piping the mounted ffmpeg as raw rgb24. No cv2."""
     frame_bytes = w * h * 3
-    proc = subprocess.Popen(
-        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", video,
-         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=frame_bytes * 2)
-    i = 0
-    try:
-        while True:
-            buf = proc.stdout.read(frame_bytes)
-            if len(buf) < frame_bytes:
-                break
-            yield i, np.frombuffer(buf, np.uint8).reshape(h, w, 3)
-            i += 1
-    finally:
-        proc.stdout.close()
-        rc = proc.wait()
-        err = proc.stderr.read().decode("utf-8", "replace")
-        proc.stderr.close()
-        # Fail-closed: if ffmpeg errored AND we got no frames, the decode is a hard failure (don't
-        # silently emit an empty pose — that would let a broken upload look like "no person found").
-        if rc not in (0, None) and i == 0:
-            raise RuntimeError(f"ffmpeg decode failed (rc={rc}):\n{err[-800:]}")
+    argv = [ffmpeg, "-hide_banner", "-loglevel", "error"]
+    if streamed:
+        argv += ["-xerror"]
+    argv += ["-i", video]
+    if streamed:
+        argv += ["-map", "0:v:0", "-fps_mode", "passthrough"]
+    if max_frames:
+        argv += ["-frames:v", str(max_frames)]
+    argv += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    # A long broken read can fill a stderr pipe before the picture pipe is drained.
+    with tempfile.TemporaryFile() as errors:
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=errors, bufsize=frame_bytes * 2)
+        i = 0
+        finished = False
+        try:
+            while True:
+                buf = proc.stdout.read(frame_bytes)
+                if len(buf) < frame_bytes:
+                    finished = True
+                    break
+                yield i, np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+                i += 1
+        finally:
+            proc.stdout.close()
+            if not finished and proc.poll() is None:
+                proc.terminate()
+            rc = proc.wait()
+        if streamed and (rc != 0 or buf or i == 0 or expected_frames and i != expected_frames):
+            raise RuntimeError(f"stream decode failed after {i} frames (expected {expected_frames or 'unknown'}, ffmpeg exit {rc})")
+        if rc != 0 and i == 0:
+            errors.seek(0, os.SEEK_END)
+            errors.seek(max(0, errors.tell() - 800))
+            raise RuntimeError(f"ffmpeg decode failed (rc={rc}):\n{errors.read().decode('utf-8', 'replace')}")
 
 
 def _iou(a, b):
@@ -148,6 +162,8 @@ class _Tracker:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--video", required=True)
+    ap.add_argument("--media-url", help="stream used to decode the recording named by --video")
+    ap.add_argument("--source-identity", help="content identity of the stream. Retained separately from local-file MD5")
     ap.add_argument("--out", required=True)
     ap.add_argument("--checkpoint", default=DEFAULT_ONNX_CHECKPOINT)
     ap.add_argument("--ffmpeg", default="ffmpeg")          # on Fly: the mounted static binary's path
@@ -156,32 +172,57 @@ def main() -> int:
     ap.add_argument("--max-frames", type=int, default=0)
     ap.add_argument("--no-cache", action="store_true")
     a = ap.parse_args()
+    if bool(a.media_url) != bool(a.source_identity):
+        ap.error("--media-url and --source-identity must be supplied together")
+    if a.max_frames < 0:
+        ap.error("--max-frames cannot be negative")
 
     import onnxruntime as ort
     engine = {"name": "yolo11-pose-onnx", "checkpoint": a.checkpoint,
               "version": f"onnxruntime-{ort.__version__}"}
 
-    fp = fingerprint(a.video)
-    content_md5 = full_content_md5(a.video)
+    source = a.media_url or a.video
+    if a.media_url:
+        source_record = {"source_identity": a.source_identity, "source_fingerprint": a.source_identity,
+                         "frame_limit": a.max_frames}
+    else:
+        source_record = {"source_fingerprint": fingerprint(a.video), "content_md5": full_content_md5(a.video)}
 
     # cache: reuse ONLY a pose of the SAME video CONTENT by the SAME checkpoint (iter117 discipline)
     if not a.no_cache and os.path.exists(a.out):
         try:
             prev = json.loads(Path(a.out).read_text())
-            if _cache_valid(prev, content_md5, a.checkpoint):
+            if a.media_url:
+                previous_video = prev.get("video", {})
+                cached = (
+                    prev.get("engine") == engine
+                    and previous_video.get("path") == os.path.abspath(a.video)
+                    and previous_video.get("source_identity") == a.source_identity
+                    and previous_video.get("frame_limit") == a.max_frames
+                )
+            else:
+                cached = _cache_valid(prev, source_record["content_md5"], a.checkpoint)
+            if cached:
                 log(f"cache hit -> {a.out} ({sum(len(p['frames']) for p in prev.get('persons',[]))} person-frames)")
                 return 0
         except Exception:
             pass
 
-    w, h, fps = _probe_video(a.ffmpeg, a.video)
+    expected_frames = 0
+    if a.media_url:
+        w, h, fps, expected_frames = stream_video_info(source)
+        if expected_frames and a.max_frames:
+            expected_frames = min(expected_frames, a.max_frames)
+    else:
+        w, h, fps = _probe_video(a.ffmpeg, source)
     log(f"video {w}x{h} @ {fps:.3f}fps; engine=onnx checkpoint={os.path.basename(a.checkpoint)}")
 
     sess = ort.InferenceSession(a.checkpoint, providers=["CPUExecutionProvider"])
     tracker = _Tracker()
     persons: dict[int, dict] = {}
     t0 = time.time(); nframes = 0
-    for i, frame in _iter_frames(a.ffmpeg, a.video, w, h):
+    for i, frame in _iter_frames(a.ffmpeg, source, w, h, streamed=bool(a.media_url),
+                                 max_frames=a.max_frames, expected_frames=expected_frames):
         dets = pose_onnx.infer(frame, sess, conf_thr=a.conf, iou_thr=a.iou)  # conf-desc order
         ids = tracker.update([d["box"] for d in dets])
         t = i / fps
@@ -192,8 +233,6 @@ def main() -> int:
             persons.setdefault(int(tid), {"track_id": int(tid), "frames": []})
             persons[int(tid)]["frames"].append({"t": round(t, 4), "i": i, "kp": row})
         nframes = i + 1
-        if a.max_frames and nframes >= a.max_frames:
-            break
         if i and i % 60 == 0:
             log(f"  {i} frames, {len(persons)} persons, {nframes/(time.time()-t0):.1f} fps")
 
@@ -201,8 +240,7 @@ def main() -> int:
         "schema": "pose.keypoints.v1",
         "engine": engine,
         "video": {"path": os.path.abspath(a.video), "fps": round(fps, 4),
-                  "width": w, "height": h, "frames": nframes,
-                  "source_fingerprint": fp, "content_md5": content_md5},
+                  "width": w, "height": h, "frames": nframes, **source_record},
         "keypoint_names": COCO17,
         "persons": [persons[k] for k in sorted(persons)],
     }

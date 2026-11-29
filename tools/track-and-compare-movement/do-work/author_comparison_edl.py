@@ -208,7 +208,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         spec = read_json(args.spec)
-        durations = {side["clip"]: probe_duration(side["clip"]) for side in (spec["left"], spec["right"])}
+        durations = {side["clip"]: side.get("seconds") or probe_duration(side["clip"])
+                     for side in (spec["left"], spec["right"])}
         known = {clip: seconds for clip, seconds in durations.items() if seconds is not None}
         if args.variants:
             out = Path(args.out)

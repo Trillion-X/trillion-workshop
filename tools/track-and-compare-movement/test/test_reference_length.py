@@ -1,5 +1,6 @@
 """prepare leaves out a reference clip longer than reference_max_seconds and says which, with its length; a length it
 probes is kept as a row, and a kept length rules a long reference out without fetching it."""
+import json
 import os
 import subprocess
 import sys
@@ -16,6 +17,19 @@ def video(path, seconds):
 
 
 class ReferenceLength(unittest.TestCase):
+    def test_prepare_keeps_stream_sources_as_identities_without_copying(self):
+        identity = "1f:" + "a" * 64
+        with tempfile.TemporaryDirectory() as work:
+            spec = {"work": work, "call": ["not-a-shell"], "models": [],
+                    "targets": [{"identity": identity, "name": "/a.mp4"}], "references": []}
+            got = m.prepare(spec)
+            with open(got["job"]) as f:
+                job = json.load(f)
+            self.assertTrue(job["stream_media"])
+            self.assertEqual(job["targets"][0]["identity"], identity)
+            self.assertFalse(os.path.exists(job["targets"][0]["path"]))
+            self.assertEqual(os.listdir(os.path.join(work, "media")), [])
+
     def test_a_long_reference_is_left_out_and_named(self):
         d = tempfile.mkdtemp()
         short, long_ = os.path.join(d, "short.mp4"), os.path.join(d, "long.mp4")
@@ -30,7 +44,7 @@ class ReferenceLength(unittest.TestCase):
                     dst.write(src.read())
         sys.modules["files_road"] = Road
         try:
-            got = m.prepare({"work": d, "call": ["x"], "models": [], "reference_max_seconds": 8,
+            got = m.prepare({"stream_media": False, "work": d, "call": ["x"], "models": [], "reference_max_seconds": 8,
                              "targets": [{"name": "/t/one.mp4", "identity": "1f:" + "c" * 64}],
                              "references": [{"name": "/r/short.mp4", "identity": "1f:" + "a" * 64, "class": "forehand"},
                                             {"name": "/r/long practice.mp4", "identity": "1f:" + "b" * 64, "class": "backhand"}]})
@@ -60,7 +74,7 @@ class ReferenceLength(unittest.TestCase):
         measured_facts.write_rows = lambda facts, rows: written.extend(rows) or len(rows)
         sys.modules["files_road"] = Road
         try:
-            got = m.prepare({"work": d, "call": ["x"], "models": [], "reference_max_seconds": 8, "facts": {"table": "t"},
+            got = m.prepare({"stream_media": False, "work": d, "call": ["x"], "models": [], "reference_max_seconds": 8, "facts": {"table": "t"},
                              "targets": [], "references": [{"name": "/r/short.mp4", "identity": "1f:" + "a" * 64},
                                                            {"name": "/r/long.mov", "identity": "1f:" + "b" * 64}]})
         finally:
@@ -94,7 +108,7 @@ class ReferenceLength(unittest.TestCase):
         refs = [{"name": f"/r/{c}.mp4", "identity": "1f:" + c * 64, "class": "forehand"} for c in "abcdef"]
         sys.modules["files_road"] = Road
         try:
-            got = m.prepare({"work": d, "call": ["x"], "models": [], "fetch_parallel": 3, "targets": [], "references": refs})
+            got = m.prepare({"stream_media": False, "work": d, "call": ["x"], "models": [], "fetch_parallel": 3, "targets": [], "references": refs})
         finally:
             sys.modules.pop("files_road", None)
         self.assertEqual(most[0], 3)                                     # three transfers at once, never more

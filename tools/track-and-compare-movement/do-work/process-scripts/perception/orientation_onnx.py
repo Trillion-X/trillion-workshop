@@ -46,6 +46,7 @@ sys.path.insert(0, str(_HERE))                       # tools/match
 sys.path.insert(0, str(_HERE.parent / "motion"))     # tools/motion
 import pose_onnx                                      # person box (SSOT pose engine, already mounted)
 from pose_estimate_onnx import _probe_video, _iter_frames   # the Fly ffmpeg frame-decode (SSOT)
+from window_frames import stream_window_rgb
 
 from model_location import model_path               # where the models are found at run time (never a tracked link)
 
@@ -115,9 +116,12 @@ def _person_crop(frame_rgb: np.ndarray, pose_sess, pad: float = 0.35):
     return frame_rgb[y:y + s, x:x + s]
 
 
-def _crops(video, t0, t1, frames, bundle, ffmpeg, pad=0.35):
+def _crops(video, t0, t1, frames, bundle, ffmpeg, pad=0.35, clip_properties=None):
     """Decode the window once (mounted ffmpeg, rawvideo) and return `frames` largest-person square crops,
     temporally ordered — mirrors orientation._crops but cv2-free."""
+    if clip_properties is not None:
+        pictures = stream_window_rgb(video, t0, t1, frames, clip_properties, ffmpeg)
+        return [crop for picture in pictures if (crop := _person_crop(picture, bundle["pose"], pad)) is not None]
     w, h, fps = _probe_video(ffmpeg, str(video))
     all_frames = [fr for _i, fr in _iter_frames(ffmpeg, str(video), w, h)]
     tot = len(all_frames)
@@ -173,13 +177,14 @@ def facing_for_window(video, t0=0.0, t1=0.0, frames=12, bundle=None, bins=5, ffm
             "n": len(crops), "sd": round(sd, 4)}
 
 
-def elevation_for_window(video, t0=0.0, t1=0.0, frames=8, bundle=None, ffmpeg=DEFAULT_FFMPEG):
+def elevation_for_window(video, t0=0.0, t1=0.0, frames=8, bundle=None, ffmpeg=DEFAULT_FFMPEG, *,
+                         clip_properties=None):
     """Camera ELEVATION (pitch) over the window — the 2nd camera-on-sphere axis. CONTRACT-IDENTICAL to
     orientation.elevation_for_window (same dict; None when no person detected — FAIL-CLOSED)."""
-    if not Path(video).exists():
+    if clip_properties is None and not Path(video).exists():
         return None
     b = bundle or load_session()
-    crops = _crops(video, t0, t1, frames, b, ffmpeg)
+    crops = _crops(video, t0, t1, frames, b, ffmpeg, clip_properties=clip_properties)
     if not crops:
         return None
     em = _embed(crops, b)

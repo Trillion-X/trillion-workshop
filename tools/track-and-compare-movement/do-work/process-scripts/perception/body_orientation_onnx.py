@@ -55,6 +55,7 @@ sys.path.insert(0, str(_HERE.parent / "motion"))     # tools/motion
 from body_orientation import circ_dist, _circ_mean, _circ_median   # the gate's circular helpers (SSOT)
 from pose_onnx import _resize_linear                                # cv2 INTER_LINEAR-faithful bilinear (SSOT)
 from pose_estimate_onnx import _probe_video, _iter_frames           # the Fly ffmpeg frame-decode (SSOT)
+from window_frames import stream_window_rgb
 
 from model_location import model_path               # where the models are found at run time (never a tracked link)
 
@@ -155,32 +156,29 @@ def _heading_frame(frame_rgb: np.ndarray, session):
 
 
 def heading_for_window(video, t0=0.0, t1=0.0, frames=16, bundle=None, ffmpeg=DEFAULT_FFMPEG, smooth=True,
-                       session=None):
+                       session=None, *, clip_properties=None):
     """Per-frame body heading (deg) across [t0,t1], temporally ordered. CONTRACT-IDENTICAL to
     body_orientation.heading_for_window (same dict + `bundle` handle name; None when no person ever detected
     — FAIL-CLOSED). Decodes the window ONCE via the mounted ffmpeg (rawvideo, no cv2), samples `frames` even
     indices, applies the sliding circular-median (window 3) smoothing the torch version uses. `session` is a
     back-compat alias for `bundle`."""
-    if not Path(video).exists():
+    if clip_properties is None and not Path(video).exists():
         return None
     sess = bundle or session or load_session()
-    w, h, fps = _probe_video(ffmpeg, str(video))
-    # Collect the frames in the window (decode-once, index-sampled — mirrors the torch cv2 seek but stream-faithful)
-    f0 = int(max(0, t0 * fps)) if t1 > t0 else 0
-    all_frames = []
-    for i, fr in _iter_frames(ffmpeg, str(video), w, h):
-        all_frames.append(fr)
-    tot = len(all_frames)
-    if tot == 0:
-        return None
-    f1 = int(min(tot - 1, t1 * fps)) if t1 > t0 else tot - 1
-    if f1 <= f0:
-        f0, f1 = 0, tot - 1
-    raw = []
-    for k in range(frames):
-        fi = int(f0 + (f1 - f0) * (k + 0.5) / frames)
-        fi = max(0, min(tot - 1, fi))
-        raw.append(_heading_frame(all_frames[fi], sess))
+    if clip_properties is not None:
+        pictures = stream_window_rgb(video, t0, t1, frames, clip_properties, ffmpeg)
+    else:
+        w, h, fps = _probe_video(ffmpeg, str(video))
+        all_frames = [frame for _, frame in _iter_frames(ffmpeg, str(video), w, h)]
+        total = len(all_frames)
+        if not total:
+            return None
+        first = int(max(0, t0 * fps)) if t1 > t0 else 0
+        last = int(min(total - 1, t1 * fps)) if t1 > t0 else total - 1
+        if last <= first:
+            first, last = 0, total - 1
+        pictures = [all_frames[int(first + (last - first) * (k + 0.5) / frames)] for k in range(frames)]
+    raw = [_heading_frame(picture, sess) for picture in pictures]
     vals = [(i, r[0], r[1]) for i, r in enumerate(raw) if r is not None]
     if not vals:
         return None
