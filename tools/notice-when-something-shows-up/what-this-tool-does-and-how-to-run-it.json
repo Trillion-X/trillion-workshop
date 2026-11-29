@@ -247,9 +247,13 @@
               "required": ["capture", "side"],
               "properties": {
                 "capture": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$" },
-                "side": { "enum": ["old", "shadow"] }
+                "side": { "enum": ["old", "shadow"] },
+                "capture_only": {
+                  "type": "boolean",
+                  "description": "Record old-side digests and checkpoints without routing changes during a comparison on a source with no standing watcher."
+                }
               },
-              "description": "Log a digest of each projected change. The old side tells the engine. The shadow side keeps its own place and records the digest without telling the engine."
+              "description": "Log a digest of each projected change. The old side tells the engine unless capture_only is set. The shadow side keeps its own place and records the digest until its cutover."
             },
             "places_in": {
               "type": "string",

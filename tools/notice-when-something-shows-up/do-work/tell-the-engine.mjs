@@ -195,6 +195,9 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
       || !['old', 'shadow'].includes(parity.side))) {
     throw new Error('A watcher comparison needs a capture ID and an old or shadow side.');
   }
+  if (parity?.capture_only !== undefined && (typeof parity.capture_only !== 'boolean' || parity.side !== 'old')) {
+    throw new Error('Only the old side of a watcher comparison can set capture_only.');
+  }
   let calls = 0;
   const told = new Map();
   /** Each waiter's {payload, state}, by kept key, as this run last read or kept it. */
@@ -288,7 +291,8 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
       const eventId = record.eventKey == null ? `${record.addressLabel}#${startedAt}#${count}` : `${record.addressLabel}@${record.eventKey}`;
       const fact = factOf(record, eventId);
       const promoted = parity?.side === 'shadow' && record.comparisonDelivery === parity.capture;
-      if (parity?.side !== 'shadow' || promoted || fact.kind !== 'something-changed') await arrive(fact);
+      const comparisonOnly = parity?.capture_only === true || (parity?.side === 'shadow' && !promoted);
+      if (!comparisonOnly || fact.kind !== 'something-changed') await arrive(fact);
       if (parity && !promoted && fact.kind === 'something-changed') {
         const fields = CHANGE_FIELDS.map(name => fact.payload[name] ?? null);
         if (!fact.payload.where || !fact.payload.key || fact.payload.key !== record.eventKey) {

@@ -64,11 +64,11 @@ test('comparison captures the same fact digest on both sides and only the old si
       at: '2026-11-29T09:30:00.000Z', key: 'garden:20:3', before: null, after: '{"private":"fixture"}', by: 'maker',
     },
   };
-  async function capture(side) {
+  async function capture(side, options = {}) {
     const lines = [];
     const carrier = engineCarrier({
       door: { url: 'http://door.test/mcp', capability: 'run-capability' },
-      waiters: [], fetchImpl, parity: { capture: 'fixture', side }, say: line => lines.push(line),
+      waiters: [], fetchImpl, parity: { capture: 'fixture', side, ...options }, say: line => lines.push(line),
     });
     await carrier.writeRecord(record);
     assert.deepEqual((await carrier.readCurrent(record.addressLabel)).state, record.state);
@@ -81,12 +81,21 @@ test('comparison captures the same fact digest on both sides and only the old si
   }
   const old = await capture('old');
   const shadow = await capture('shadow');
+  const quietOld = await capture('old', { capture_only: true });
   assert.deepEqual(shadow, old);
+  assert.deepEqual(quietOld, old);
   assert.match(old.digest, /^[0-9a-f]{64}$/);
   assert.equal(old.event_id, 'where::something-changed@garden:20:3');
   assert.equal(old.source, 'garden-connection');
   assert.equal(old.outcome, 'accepted');
   assert.deepEqual(told, [factOf(record, old.event_id)]);
+});
+
+test('a shadow cannot suppress delivery after its cutover by setting capture_only', () => {
+  assert.throws(() => engineCarrier({
+    door: { url: 'http://door.test/mcp', capability: 'run-capability' },
+    waiters: [], parity: { capture: 'fixture', side: 'shadow', capture_only: true },
+  }), /Only the old side/);
 });
 
 test('a shadow tells only live changes promoted by its own capture', async () => {
