@@ -1,5 +1,5 @@
 {
-  "drafted_from": "tools/workflows/recipes/workflows.json (the workflow:run-a-course-from-list-rows row: steps write-the-lessons, check-the-lessons, record-the-stage); no test names it",
+  "drafted_from": "its workflow_recipes row (the workflow:run-a-course-from-list-rows row: steps write-the-lessons, check-the-lessons, record-the-stage); no test names it",
   "start_here": "Say to your AI: \"Run workflow:run-a-course-from-list-rows for my bakery: write the five-day-start lessons, check them against my word rules and test one sign-up with my own email.\"",
   "lists": [
     {
@@ -310,7 +310,7 @@
       },
       "workflow": "workflow:run-a-course-from-list-rows",
       "step": "write-the-lessons",
-      "given": "Read from the step in tools/workflows/recipes/workflows.json: it writes one record:lesson row per day in the person's own store ({\"day\":n,\"subject\":...,\"text\":...,\"article_url\":...}), each text ending with {{unsubscribeUrl}} and {{mailingAddress}}. Synthetic subjects: \"Day 1: Flour, water, salt\", through \"Day 5: Your first sell-out Saturday\".",
+      "given": "Read from the step in its workflow_recipes row: it writes one record:lesson row per day in the person's own store ({\"day\":n,\"subject\":...,\"text\":...,\"article_url\":...}), each text ending with {{unsubscribeUrl}} and {{mailingAddress}}. Synthetic subjects: \"Day 1: Flour, water, salt\", through \"Day 5: Your first sell-out Saturday\".",
       "hands_back": "{\"lessons\":[{\"id\":\"record:lesson:five-day-start-1\",\"day\":1},{\"id\":\"record:lesson:five-day-start-2\",\"day\":2},{\"id\":\"record:lesson:five-day-start-3\",\"day\":3},{\"id\":\"record:lesson:five-day-start-4\",\"day\":4},{\"id\":\"record:lesson:five-day-start-5\",\"day\":5}]}"
     }
   ],

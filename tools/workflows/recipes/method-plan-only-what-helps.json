@@ -1,0 +1,572 @@
+{
+  "about": "workflow:method-plan-only-what-helps: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:method-plan-only-what-helps",
+        "label": "Write only the plan that helps, then do it",
+        "job": "Write a short plan only when it helps: the change and the exact messages it answers, who owns it now, the smallest change, the features asked for, made possible and found by combining, and the proof, with every identified step done in the same pass.",
+        "produces": "A short plan only when it helps, and the smallest useful change chosen and checked.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "request"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 10,
+              "description": "What you are deciding, designing or building, in plain words"
+            }
+          }
+        },
+        "source": {
+          "from": "a decision method",
+          "names": [
+            "plan-file-template.md"
+          ]
+        },
+        "fires_when": [
+          {
+            "label": "someone asks for a change where a short plan may or may not help before doing it",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "plan-request",
+                        "feature-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "outcome",
+            "title": "Name the change",
+            "do": "For the request in this run's input: Name the change: who or what is in which state now, and which state should it be in? Fixing a problem, restoring something and adding something new are all this same shape. What facts show the current state?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- outcome-asked-in: Which of the person's own messages does this answer, and are their exact words (not your summary of them) in the evidence? A good answer: Names each message this serves by where and when it was sent (its kept message id when there is one) and cites the person's words verbatim, so anyone can read what was actually asked. A paraphrase alone fails.\n- outcome-observable-done: What will the person be able to do when this is done, and what is the first place reality currently differs from that? A good answer: One observable sentence of what the person can do, one test for done that is checked in the real situation, and the first observed gap from it with where it was seen.\n- outcome-in-their-own-words: Is the change, and what it optimizes for, written in the requester's own words rather than your paraphrase of them? A good answer: Quotes the person's words for the change and for what matters most, then states the before-and-after pair from those words. A paraphrase that drops or softens a word the person used fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Name the change: who or what is in which state now, and which state should it be in? Fixing a problem, restoring something and adding something new are all this same shape. What facts show the current state?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "outcome-asked-in",
+                    "outcome-observable-done",
+                    "outcome-in-their-own-words"
+                  ],
+                  "properties": {
+                    "outcome-asked-in": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Which of the person's own messages does this answer, and are their exact words (not your summary of them) in the evidence?"
+                    },
+                    "outcome-observable-done": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What will the person be able to do when this is done, and what is the first place reality currently differs from that?"
+                    },
+                    "outcome-in-their-own-words": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is the change, and what it optimizes for, written in the requester's own words rather than your paraphrase of them?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "baseline",
+            "title": "Question every requirement",
+            "do": "For the request in this run's input: What already exists, what is the best example from elsewhere, and what gap is still left?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- baseline-visible-design-grounded: Is what people will see based on a real example worth matching, built from shared parts, and designed for every state (empty, loading, error)? A good answer: Points to the real reference used, the shared parts reused, and how each state looks, with before and after views. Designing from a vague feeling or for the happy path only fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What already exists, what is the best example from elsewhere, and what gap is still left?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "baseline-visible-design-grounded"
+                  ],
+                  "properties": {
+                    "baseline-visible-design-grounded": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is what people will see based on a real example worth matching, built from shared parts, and designed for every state (empty, loading, error)?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "delete",
+            "title": "Delete",
+            "do": "For the request in this run's input: Which demands or steps can be dropped, and which must stay for the result?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- delete-only-when-needed: Does this decision actually need a written plan, or is the safe, reversible change and who does it already clear? A good answer: A plan is written only if several owners must act in a specific order, an irreversible step needs a recovery design, or the failure has several plausible causes. Otherwise the answer goes straight to doing it, and the plan is never treated as permission or proof of completion.\n- delete-drop-unhelpful-sections: Does every section of your plan help carry out this outcome, or is some there only because a template has it? A good answer: Each remaining section is tied to something it helps decide or do now; sections kept only for completeness are removed, and reference material is linked rather than pasted in.\n- delete-no-mirror-checks: Are you adding checks that merely restate a low-impact, easily reversed change rather than testing its behavior? A good answer: Each added check targets a failure that could actually happen; checks that just repeat what the change says, for something cheap to undo, are dropped.\n- delete-drop-ceremony-that-makes-work-wait: Which sign-offs, freezes, or bookkeeping steps make safe, reversible work wait without adding real evidence, and can they be dropped? A good answer: Names each such step and removes it, keeping only direct evidence: the real current state, focused tests, an independent look, and proof in real use.\n- delete-delete-before-improving: Which parts or steps did you remove before trying to improve any of them? A good answer: A list of removed parts and the real behavior that was then run or observed without them. Improving or speeding up a part that should not exist is named as wasted effort.\n- delete-restore-only-what-failed: What did you add back after deleting, and which observed failure forced each addition? A good answer: Every restored piece points to a failure that actually happened, and only the smallest piece that fixes it was restored. If nothing had to be added back, the answer asks whether the deletion was too timid, without inventing failures to justify additions.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Which demands or steps can be dropped, and which must stay for the result?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "delete-only-when-needed",
+                    "delete-drop-unhelpful-sections",
+                    "delete-no-mirror-checks",
+                    "delete-drop-ceremony-that-makes-work-wait",
+                    "delete-delete-before-improving",
+                    "delete-restore-only-what-failed"
+                  ],
+                  "properties": {
+                    "delete-only-when-needed": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does this decision actually need a written plan, or is the safe, reversible change and who does it already clear?"
+                    },
+                    "delete-drop-unhelpful-sections": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does every section of your plan help carry out this outcome, or is some there only because a template has it?"
+                    },
+                    "delete-no-mirror-checks": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Are you adding checks that merely restate a low-impact, easily reversed change rather than testing its behavior?"
+                    },
+                    "delete-drop-ceremony-that-makes-work-wait": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Which sign-offs, freezes, or bookkeeping steps make safe, reversible work wait without adding real evidence, and can they be dropped?"
+                    },
+                    "delete-delete-before-improving": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Which parts or steps did you remove before trying to improve any of them?"
+                    },
+                    "delete-restore-only-what-failed": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What did you add back after deleting, and which observed failure forced each addition?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "owner",
+            "title": "Simplify",
+            "do": "For the request in this run's input: Who or what already in place can do this, and what other options did you consider?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- owner-current-owner-and-evidence: Who or what currently owns this, what live evidence shows its state, and what correct behavior must survive the change? A good answer: Names the existing owner, points to something observable showing its current state, and lists what must be preserved (records, compatibility, recovery, privacy).\n- owner-extend-nearest-owner: If nothing owns this yet, can you add the smallest general ability to the nearest existing owner instead of creating a new coordinating body? A good answer: Names the nearest owner and the small general ability added to it. A new single-purpose unit, duplicate scheduler, or central coordinator is rejected unless no existing owner can carry it. It is used because it is the right long-term owner of this job, said in those terms; being already there, nearby or paid for is not a reason.\n- owner-send-whole-plan-and-their-words: When the work goes to someone else to build, do they get the whole plan and the requester's own words, not only the smallest-change table? A good answer: The handoff carries the plan with every free and one-row feature and the person's words quoted, and its proof includes the person's core outcome in their words. Sending only the smallest change lets the builder deliver the minimum and miss the point of the request.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Who or what already in place can do this, and what other options did you consider?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "owner-current-owner-and-evidence",
+                    "owner-extend-nearest-owner",
+                    "owner-send-whole-plan-and-their-words"
+                  ],
+                  "properties": {
+                    "owner-current-owner-and-evidence": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Who or what currently owns this, what live evidence shows its state, and what correct behavior must survive the change?"
+                    },
+                    "owner-extend-nearest-owner": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "If nothing owns this yet, can you add the smallest general ability to the nearest existing owner instead of creating a new coordinating body?"
+                    },
+                    "owner-send-whole-plan-and-their-words": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "When the work goes to someone else to build, do they get the whole plan and the requester's own words, not only the smallest-change table?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "combine",
+            "title": "Simplify",
+            "do": "For the request in this run's input: What else does this open up when combined with what is already in place? Name the combinations nobody asked for.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- combine-three-kinds-of-features: Beyond what was asked for, what else does this make possible that nobody named? A good answer: Three lists: what was asked for, what the general design makes possible on its own, and what appears when it is combined with things that already exist. An empty second or third list suggests the design is too narrow.\n- combine-cross-pollinate-combinations: What appears when the new thing is combined with one existing thing, several, everything at once, and with itself? A good answer: Works through each of the four combinations and names at least one concrete result or states why none exists. Checking only the obvious pairing is not enough.\n- combine-multiply-combinations: Paired with each existing tool, chained with several, used alongside everything at once, and applied to itself, does this work for free, need one setting, or need something missing? A good answer: Gives one of those three answers for each combination tried and names any missing piece; a pair that needs its own new work is flagged as a design gap.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What else does this open up when combined with what is already in place? Name the combinations nobody asked for."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "combine-three-kinds-of-features",
+                    "combine-cross-pollinate-combinations",
+                    "combine-multiply-combinations"
+                  ],
+                  "properties": {
+                    "combine-three-kinds-of-features": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Beyond what was asked for, what else does this make possible that nobody named?"
+                    },
+                    "combine-cross-pollinate-combinations": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What appears when the new thing is combined with one existing thing, several, everything at once, and with itself?"
+                    },
+                    "combine-multiply-combinations": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Paired with each existing tool, chained with several, used alongside everything at once, and applied to itself, does this work for free, need one setting, or need something missing?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "smallest-change",
+            "title": "Simplify",
+            "do": "For the request in this run's input: Which is the smallest move that gets the result, and why would anything smaller not work?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- smallest_change-each-change-justified: For each individual change, what exactly changes and which observed failure makes it necessary? A good answer: A list where every item pairs the exact change with the real failure it addresses. Items with no observed failure behind them are removed.\n- smallest_change-parallel-only-if-independent: Is work split among people or tracks only where the pieces are independent and splitting shortens the time to the outcome? A good answer: Each parallel piece is shown not to depend on the others and to bring the outcome closer sooner. Parallel work that creates waiting, merging or coordination cost is not split.\n- smallest_change-build-the-free-ones-now: Which added options cost nothing or need just one small setting, and does this same change include them? A good answer: Each extra possibility is marked free, one setting away, or missing a specific connection; the free and one-setting ones are delivered now, and the missing connection is named for the rest.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Which is the smallest move that gets the result, and why would anything smaller not work?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "smallest_change-each-change-justified",
+                    "smallest_change-parallel-only-if-independent",
+                    "smallest_change-build-the-free-ones-now"
+                  ],
+                  "properties": {
+                    "smallest_change-each-change-justified": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "For each individual change, what exactly changes and which observed failure makes it necessary?"
+                    },
+                    "smallest_change-parallel-only-if-independent": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is work split among people or tracks only where the pieces are independent and splitting shortens the time to the outcome?"
+                    },
+                    "smallest_change-build-the-free-ones-now": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Which added options cost nothing or need just one small setting, and does this same change include them?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "risk",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What could plausibly go wrong for trust, privacy, recovery, or doing it twice, and how will you test each?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- risk-test-interruption-when-state-at-risk: Could this change duplicate, lose, corrupt or misapply something, and if so, have you tried it with repetition, interruption and conflict? A good answer: States whether such damage is possible; if so, shows the result of repeating the action, interrupting it midway, and running it against a conflicting change. If not possible, says why and skips these trials.\n- risk-review-only-when-warranted: Does this change fall into a category that warrants an independent second look, and if not, does it proceed after its own proof? A good answer: Independent review is used for irreversible changes, safety, security or privacy boundaries, recovery logic, or effects on outside people and money. Ordinary reversible changes go ahead after focused proof and a real read-back, without waiting.\n- risk-migration-recovery: When moving from an old state to a new one, what is the point where it switches all at once, and how do you recover if it goes wrong? A good answer: Names the old state, the new state, the single boundary at which the switch happens completely or not at all, and the concrete way back if it fails.\n- risk-moved-things-still-found: If things are moved between places, can they still be found by a stable reference, and does the lookup reject a look-alike? A good answer: Names the stable reference that travels with the item, how it is resolved in the new place, and a test showing a similar but wrong item is not accepted.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What could plausibly go wrong for trust, privacy, recovery, or doing it twice, and how will you test each?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "risk-test-interruption-when-state-at-risk",
+                    "risk-review-only-when-warranted",
+                    "risk-migration-recovery",
+                    "risk-moved-things-still-found"
+                  ],
+                  "properties": {
+                    "risk-test-interruption-when-state-at-risk": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Could this change duplicate, lose, corrupt or misapply something, and if so, have you tried it with repetition, interruption and conflict?"
+                    },
+                    "risk-review-only-when-warranted": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does this change fall into a category that warrants an independent second look, and if not, does it proceed after its own proof?"
+                    },
+                    "risk-migration-recovery": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "When moving from an old state to a new one, what is the point where it switches all at once, and how do you recover if it goes wrong?"
+                    },
+                    "risk-moved-things-still-found": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "If things are moved between places, can they still be found by a stable reference, and does the lookup reject a look-alike?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "production",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What real thing must change, how will the change get there, and what fresh look will show it happened?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- production-configured-behavior-is-explicit: Where behavior is driven by settings, is it clear which operation runs, with what inputs and outputs, what starts it, and what happens if it runs again? A good answer: States the exact operation, its inputs and outputs, the trigger, and the effect of a repeat run, and confirms the stored result by reading it back from where it is kept.\n- production-one-outcome-until-real: Is one outcome kept active until it is real in the world or truly impossible, rather than starting new ones alongside it? A good answer: Names the single active outcome and either the real change observed or the exact impossibility met. Opening new outcomes while this one is unfinished is identified as drift.\n- production-no-finished-but-unused-pile: Is anything finished and approved but not yet in use, piling up instead of reaching people? A good answer: Lists any completed work that is not yet in real use and what is stopping it; the answer moves it into use before starting more. Finished-but-idle work is counted as not delivered.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What real thing must change, how will the change get there, and what fresh look will show it happened?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "production-configured-behavior-is-explicit",
+                    "production-one-outcome-until-real",
+                    "production-no-finished-but-unused-pile"
+                  ],
+                  "properties": {
+                    "production-configured-behavior-is-explicit": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Where behavior is driven by settings, is it clear which operation runs, with what inputs and outputs, what starts it, and what happens if it runs again?"
+                    },
+                    "production-one-outcome-until-real": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is one outcome kept active until it is real in the world or truly impossible, rather than starting new ones alongside it?"
+                    },
+                    "production-no-finished-but-unused-pile": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is anything finished and approved but not yet in use, piling up instead of reaching people?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "proof",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What will show success, what will show failure, and what will you do if it fails? Say how the result will be checked independently (by asking the person, or by reading a public page), and the date it will be checked.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- proof-falsifying-proof: What is the smallest check that could show the change did not work, and did you read the result back from where it really lives? A good answer: One focused check aimed at the observed failure, a run of the real path, and a read-back of the result from its actual owner. Drafts, plans or reviews are not accepted as substitutes.\n- proof-no-step-left-for-later: Is every step this decision identifies taken in this same pass, each either done or naming the exact wall, with nothing left as next, follow-up, open or to decide? A good answer: Each identified step is done with where it can be seen, or names the exact wall: the file, field, refused command, missing credential, or the running lane that confirmed it is doing it. A list of later steps, or a step handed to someone else or another time without that wall, fails.\n- proof-before-and-after-view: For anything people will see, do you have a real before view and a fresh, comparable after view? A good answer: Genuine captures of the real thing before and after, taken the same way so they can be compared, with the difference pointed out. Descriptions or mockups do not count.\n- proof-performance-measured: If this is about speed or efficiency, what is the measured starting point, the target, and the evidence of where time actually goes? A good answer: A measured baseline of the real operation people experience, a numeric target, and a measurement showing where the time or cost is spent. Guesses about the slow part are not accepted.\n- proof-no-partial-percentages: Is progress reported only as done or as a specific obstacle, rather than as a percentage of intermediate work? A good answer: Each item is either marked done because its stated test for done is actually true, or names the exact obstacle. Percentages or partial-progress figures for unfinished work are not used.\n- proof-outcome-not-intermediate-artifact: Are you counting the real outcome in use, or an intermediate sign such as something built, something prepared, or a screen that is still loading? A good answer: Success is observed where the person actually uses the result, doing the job they asked for. Existence of parts, a finished preparation step or a placeholder are named as not the outcome.\n- proof-prove-it-the-way-the-user-uses-it: Is success proven by using it exactly the way the real user would, through the same entrance, rather than by triggering its inner parts directly? A good answer: Shows the result reached through the real user path, where real failures happen. Calling an internal step directly may help diagnose but is not reported as proof it works.\n- proof-no-hand-written-status: Is the evidence that it is live read from the running thing itself, rather than from a hand-written entry or your own notes? A good answer: Reads the result back from where people actually get it; a manually written claim of availability or a local copy is not accepted as proof.\n- proof-verify-the-way-the-consumer-reads: Does the check read the result the same way the person or thing that uses it does, rather than the way the writer wrote it? A good answer: The verification uses the consumer's own path to the result. A check by the same tool that made the change, or through a different route than the consumer uses, fails.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What will show success, what will show failure, and what will you do if it fails? Say how the result will be checked independently (by asking the person, or by reading a public page), and the date it will be checked."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "proof-falsifying-proof",
+                    "proof-no-step-left-for-later",
+                    "proof-before-and-after-view",
+                    "proof-performance-measured",
+                    "proof-no-partial-percentages",
+                    "proof-outcome-not-intermediate-artifact",
+                    "proof-prove-it-the-way-the-user-uses-it",
+                    "proof-no-hand-written-status",
+                    "proof-verify-the-way-the-consumer-reads"
+                  ],
+                  "properties": {
+                    "proof-falsifying-proof": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "What is the smallest check that could show the change did not work, and did you read the result back from where it really lives?"
+                    },
+                    "proof-no-step-left-for-later": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is every step this decision identifies taken in this same pass, each either done or naming the exact wall, with nothing left as next, follow-up, open or to decide?"
+                    },
+                    "proof-before-and-after-view": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "For anything people will see, do you have a real before view and a fresh, comparable after view?"
+                    },
+                    "proof-performance-measured": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "If this is about speed or efficiency, what is the measured starting point, the target, and the evidence of where time actually goes?"
+                    },
+                    "proof-no-partial-percentages": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is progress reported only as done or as a specific obstacle, rather than as a percentage of intermediate work?"
+                    },
+                    "proof-outcome-not-intermediate-artifact": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Are you counting the real outcome in use, or an intermediate sign such as something built, something prepared, or a screen that is still loading?"
+                    },
+                    "proof-prove-it-the-way-the-user-uses-it": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is success proven by using it exactly the way the real user would, through the same entrance, rather than by triggering its inner parts directly?"
+                    },
+                    "proof-no-hand-written-status": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is the evidence that it is live read from the running thing itself, rather than from a hand-written entry or your own notes?"
+                    },
+                    "proof-verify-the-way-the-consumer-reads": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does the check read the result the same way the person or thing that uses it does, rather than the way the writer wrote it?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "focused-choice",
+            "title": "Choose and check the move",
+            "do": "For the request in this run's input: Which option makes the smallest useful change? When it adds or changes something used many times, take its generic shape and build what it makes possible for free in the same change. Name the evidence for it, the failure signal, and how the real result will be checked.\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- focused-real-result: Is there a concrete failure signal and a real place to read back whether the chosen move worked? A good answer: Names what would fail and the live result, user task, or external response that would prove the change worked.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "Which option makes the smallest useful change? When it adds or changes something used many times, take its generic shape and build what it makes possible for free in the same change. Name the evidence for it, the failure signal, and how the real result will be checked."
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "focused-real-result"
+                  ],
+                  "properties": {
+                    "focused-real-result": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is there a concrete failure signal and a real place to read back whether the chosen move worked?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-asks-for-a-change-where-a-short-plan-may-or-may-not-help-before-doing-it",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:method-plan-only-what-helps",
+                  "condition": "someone asks for a change where a short plan may or may not help before doing it"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "outcome"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

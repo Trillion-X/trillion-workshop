@@ -1,0 +1,301 @@
+{
+  "about": "workflow:find-what-your-pursuits-leave-out: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:find-what-your-pursuits-leave-out",
+        "label": "Find what your pursuits leave out",
+        "job": "Find the areas of a person's map of their life that none of their pursuits touches (for example, no pursuit that looks after their health or their money), look in their own words for what they already want there, and either put an existing pursuit on that area or record the pursuit they already described, quoting them; never invent one.",
+        "produces": "Each area of the person's map no pursuit touches, answered from their own words: an existing pursuit that lives it, or a new one.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "description": "One area to look at, when only one matters now"
+            }
+          }
+        },
+        "source": {
+          "from": "a method a person repeated across their work",
+          "note": "Runs on any person's own map."
+        },
+        "fires_when": [
+          {
+            "label": "someone asks which areas of life their pursuits ignore",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "life-map-question",
+                        "framework-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read",
+            "title": "Read what the map leaves out",
+            "do": "Read their map from their own map list: each area's id, label, what it means and what it is part of, and the missing areas, the ones none of their pursuits touch. Read every pursuit. When about names an area, keep only that one.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "missing",
+                "pursuits"
+              ],
+              "properties": {
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "pursuits": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^pursuit:"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "look",
+            "title": "Look for their own words about each area",
+            "do": "For every missing area, search everything the person keeps for what they said about it (search with their own words for the area in their messages, their recordings' transcripts, their notes and earlier chats). Keep each quote with where and when it was said. Say plainly when nothing is found.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "area",
+                      "said"
+                    ],
+                    "properties": {
+                      "area": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "said": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "where",
+                            "quote"
+                          ],
+                          "properties": {
+                            "where": {
+                              "type": "string",
+                              "minLength": 3
+                            },
+                            "quote": {
+                              "type": "string",
+                              "minLength": 3
+                            },
+                            "date": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "searched": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "covers",
+                "path": [
+                  "this",
+                  "found",
+                  "*",
+                  "area"
+                ],
+                "of": [
+                  "steps",
+                  "read",
+                  "missing"
+                ],
+                "says": "Every missing area is looked for"
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "found",
+                  "*",
+                  "area"
+                ],
+                "of": [
+                  "steps",
+                  "read",
+                  "missing"
+                ],
+                "says": "Only missing areas are looked for"
+              }
+            ]
+          },
+          {
+            "id": "keep",
+            "title": "Answer each area from their own words",
+            "do": "For each area: when an existing pursuit already lives it by their words, write that pursuit again whole, adding the area to its areas. When they described a pursuit there that is not recorded, record it (title, now and after in their words, areas, evidence with each quote) and set it under the pursuit it serves. When nothing they said answers it, leave it on the map as missing and say so; put it in front of the person only when no evidence can decide it and it truly needs them: one row on their Waiting on you list (list waiting-on-you, with what, why, only_you_because and where).",
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept",
+                "left"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "area",
+                      "pursuit_id",
+                      "from"
+                    ],
+                    "properties": {
+                      "area": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "pursuit_id": {
+                        "type": "string",
+                        "pattern": "^pursuit:"
+                      },
+                      "from": {
+                        "enum": [
+                          "existing-pursuit",
+                          "their-words"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "left": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "area",
+                      "why"
+                    ],
+                    "properties": {
+                      "area": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "why": {
+                        "type": "string",
+                        "minLength": 5
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "kept",
+                  "*",
+                  "area"
+                ],
+                "of": [
+                  "steps",
+                  "read",
+                  "missing"
+                ],
+                "says": "Only missing areas are answered"
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "left",
+                  "*",
+                  "area"
+                ],
+                "of": [
+                  "steps",
+                  "read",
+                  "missing"
+                ],
+                "says": "Only missing areas are left"
+              }
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-asks-which-areas-of-life-their-pursuits-ignore",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-what-your-pursuits-leave-out",
+                  "condition": "someone asks which areas of life their pursuits ignore"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

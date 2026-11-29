@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:judge-whether-a-pursuit-is-worth-the-persons-time: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:32.235Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:judge-whether-a-pursuit-is-worth-the-persons-time",
+        "label": "Judge whether a pursuit is worth the person's time",
+        "job": "Judge one pursuit for one person in the source's own order: see what is happening, list what they bring, find where attention belongs, list the possibilities, then judge whether it is good for people and worthwhile for them.",
+        "produces": "What was observed, what the person brings, where attention belongs, the possibilities with what is unknown about each, two judgements (good for people; worthwhile for this person) each yes, no or not clear yet with reasons, and what matters most now.",
+        "source": {
+          "from": "the person's old kept store, table awareness_framework, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "see-what-is-happening",
+              "kind": "always",
+              "to": "list-what-they-bring"
+            },
+            {
+              "from": "list-what-they-bring",
+              "kind": "always",
+              "to": "find-where-attention-belongs"
+            },
+            {
+              "from": "find-where-attention-belongs",
+              "kind": "always",
+              "to": "list-what-could-be-done"
+            },
+            {
+              "from": "list-what-could-be-done",
+              "kind": "always",
+              "to": "judge-the-good-for-people"
+            },
+            {
+              "from": "judge-the-good-for-people",
+              "kind": "always",
+              "to": "judge-whether-worthwhile-for-them"
+            },
+            {
+              "from": "judge-whether-worthwhile-for-them",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table awareness_framework rows record:awareness-framework:stages--*, traits--*, pursuit_judgements--*"
+                  ],
+                  "checks": [],
+                  "do": "Read what the person has said and done about the pursuit, in their own words and doings. Write what was observed, each fact beside the words or action it came from. Do not name a conclusion yet.",
+                  "done_when": "Every stated fact names the words or action it came from.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Said on three separate days that the weekly call drains them; kept the call on the calendar each time.' Fails: 'They seem unhappy with the call.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:judge-whether-a-pursuit-is-worth-the-persons-time"
+                  ],
+                  "step_id": "see-what-is-happening",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "See what is happening",
+                  "when": "When the run starts.",
+                  "why": "Judge one pursuit for one person in the source's own order: see what is happening, list what they bring, find where attention belongs, list the possibilities, then judge whether it is good for people and worthwhile for them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read what the person has said and done about the pursuit, in their own words and doings. Write what was observed, each fact beside the words or action it came from. Do not name a conclusion yet.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "see-what-is-happening",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table awareness_framework rows record:awareness-framework:stages--*, traits--*, pursuit_judgements--*"
+                  ],
+                  "checks": [],
+                  "do": "From the person's own words and choices, list what bears on this pursuit: what they can show they do well, the outcomes they work toward, what they hold right and important as shown by what they choose and refuse, what they return to with energy without being asked, and any frameworks or rules they have stated in their own words. Give each item a short quote and where it was said or written. Keep only what they actually stated or showed, never what they might like.",
+                  "done_when": "Every item has a quote and a source, and none is a guess about what the person might like.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Returns to teaching without being asked: 6 unprompted posts in March (links).' Fails: 'Probably enjoys teaching.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:judge-whether-a-pursuit-is-worth-the-persons-time"
+                  ],
+                  "step_id": "list-what-they-bring",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List what they bring to it",
+                  "when": "After 'See what is happening'.",
+                  "why": "Judge one pursuit for one person in the source's own order: see what is happening, list what they bring, find where attention belongs, list the possibilities, then judge whether it is good for people and worthwhile for them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "From the person's own words and choices, list what bears on this pursuit: what they can show they do well, the outcomes they work toward, what they hold right and important as shown by what they choose and refuse, what they return to with energy without being asked, and any frameworks or rules they have stated in their own words. Give each item a short quote and where it was said or written. Keep only what they actually stated or showed, never what they might like.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-what-they-bring",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table awareness_framework rows record:awareness-framework:stages--*, traits--*, pursuit_judgements--*"
+                  ],
+                  "checks": [],
+                  "do": "From what was observed and what the person brings, name the part of the pursuit that deserves their attention, and say why that part and not the rest.",
+                  "done_when": "One part is named, with a reason that points back to an observed fact or a thing they bring.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'The sign-up step: 40 of 52 visitors stopped there, and they like fixing small flows.' Fails: 'Everything matters.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:judge-whether-a-pursuit-is-worth-the-persons-time"
+                  ],
+                  "step_id": "find-where-attention-belongs",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find where curiosity and focus belong",
+                  "when": "After 'List what they bring to it'.",
+                  "why": "Judge one pursuit for one person in the source's own order: see what is happening, list what they bring, find where attention belongs, list the possibilities, then judge whether it is good for people and worthwhile for them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "From what was observed and what the person brings, name the part of the pursuit that deserves their attention, and say why that part and not the rest.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-where-attention-belongs",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table awareness_framework rows record:awareness-framework:stages--*, traits--*, pursuit_judgements--*"
+                  ],
+                  "checks": [],
+                  "do": "List what could be done about the pursuit, from the part that deserves attention. For each possibility say what it would change for the person and what is not yet known about it. Do not rank by taste.",
+                  "done_when": "Each possibility says what it would change and what is not yet known.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Cut the sign-up to one screen: would raise finished sign-ups; unknown whether visitors stop for the screen count or the wording.' Fails: 'Improve onboarding.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:judge-whether-a-pursuit-is-worth-the-persons-time"
+                  ],
+                  "step_id": "list-what-could-be-done",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List the possibilities it opens",
+                  "when": "After 'Find where curiosity and focus belong'.",
+                  "why": "Judge one pursuit for one person in the source's own order: see what is happening, list what they bring, find where attention belongs, list the possibilities, then judge whether it is good for people and worthwhile for them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List what could be done about the pursuit, from the part that deserves attention. For each possibility say what it would change for the person and what is not yet known about it. Do not rank by taste.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-what-could-be-done",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table awareness_framework rows record:awareness-framework:stages--*, traits--*, pursuit_judgements--*"
+                  ],
+                  "checks": [],
+                  "do": "Say whether the pursuit is aligned with the greater good of human society, and why: who is better off and who could be worse off. The answer is yes, no or not clear yet, with the reason beside it. Say not clear yet when the evidence does not settle it.",
+                  "done_when": "The answer is one of yes, no or not clear yet, and the reason names who is better or worse off.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Not clear yet: buyers save an hour a week, but the data it collects is not yet shown to stay private.' Fails: 'Yes, it is a good thing.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:judge-whether-a-pursuit-is-worth-the-persons-time"
+                  ],
+                  "step_id": "judge-the-good-for-people",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Judge whether it is good for people",
+                  "when": "After 'List the possibilities it opens'.",
+                  "why": "Judge one pursuit for one person in the source's own order: see what is happening, list what they bring, find where attention belongs, list the possibilities, then judge whether it is good for people and worthwhile for them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Say whether the pursuit is aligned with the greater good of human society, and why: who is better off and who could be worse off. The answer is yes, no or not clear yet, with the reason beside it. Say not clear yet when the evidence does not settle it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "judge-the-good-for-people",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table awareness_framework rows record:awareness-framework:stages--*, traits--*, pursuit_judgements--*"
+                  ],
+                  "checks": [],
+                  "do": "Given everything found so far, say whether this pursuit is worthwhile for this person, weighing their values, skills, passions and where they are heading. The answer is yes, no or not clear yet, with the reasons that carried the judgement, each pointing to a fact found above.",
+                  "done_when": "The answer is yes, no or not clear yet, and every reason points to a fact found in an earlier step.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Worth pursuing: it uses the skill they show, serves a goal they stated twice, and the possibility found is small enough to test this week.' Fails: 'Worth pursuing because it is a good market.'",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:judge-whether-a-pursuit-is-worth-the-persons-time"
+                  ],
+                  "step_id": "judge-whether-worthwhile-for-them",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Judge whether it is worthwhile for this person",
+                  "when": "After 'Judge whether it is good for people'.",
+                  "why": "Judge one pursuit for one person in the source's own order: see what is happening, list what they bring, find where attention belongs, list the possibilities, then judge whether it is good for people and worthwhile for them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Given everything found so far, say whether this pursuit is worthwhile for this person, weighing their values, skills, passions and where they are heading. The answer is yes, no or not clear yet, with the reasons that carried the judgement, each pointing to a fact found above.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "judge-whether-worthwhile-for-them",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table awareness_framework rows record:awareness-framework:stages--*, traits--*, pursuit_judgements--*"
+                  ],
+                  "checks": [],
+                  "do": "Keep everything found, each judgement beside its reasons, wherever the person keeps this pursuit's rows, in that place's own way. End with one line saying what now matters most for this person. Stop there: what is done next is chosen by whoever picks up the record.",
+                  "done_when": "The record holds every step's findings and one line on what matters most.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a record whose last line reads 'What matters most now: test the one-screen sign-up with 20 visitors.' Fails: a record that lists steps taken but no finding.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:judge-whether-a-pursuit-is-worth-the-persons-time"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "After 'Judge whether it is worthwhile for this person'.",
+                  "why": "Judge one pursuit for one person in the source's own order: see what is happening, list what they bring, find where attention belongs, list the possibilities, then judge whether it is good for people and worthwhile for them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep everything found, each judgement beside its reasons, wherever the person keeps this pursuit's rows, in that place's own way. End with one line saying what now matters most for this person. Stop there: what is done next is chosen by whoever picks up the record.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "pursuit-start",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to judge whether a pursuit is worth the person's time",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-judge-whether-a-pursuit-is-worth-the-person-s-time",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:judge-whether-a-pursuit-is-worth-the-persons-time",
+                  "condition": "a part asks to judge whether a pursuit is worth the person's time"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "see-what-is-happening"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

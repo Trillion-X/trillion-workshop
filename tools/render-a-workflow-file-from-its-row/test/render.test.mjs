@@ -40,9 +40,11 @@ test('a colon in the file name is refused', () => {
   assert.match(checkFile(file, stub, 'workflow:stub-keep-a-note.json').join('\n'), /holds a colon/);
 });
 
-test('an ask that waits on anyone or ai is a hand ask and is refused', () => {
-  const withHand = { ...stub, definition: { ...stub.definition, steps: [{ id: 'keep', kind: 'ask', config: { name: 'anyone' } }] } };
+test('an ask that waits on ai is a hand ask and is refused; one its author left to anyone is the run\'s own actor', () => {
+  const withHand = { ...stub, definition: { ...stub.definition, steps: [{ id: 'keep', kind: 'ask', config: { name: 'ai' } }] } };
   assert.match(checkFile(fileFromRow(withHand), withHand).join('\n'), /hand ask: keep/);
+  const withAnyone = { ...stub, definition: { ...stub.definition, steps: [{ id: 'keep', kind: 'ask', config: { name: 'anyone' } }] } };
+  assert.doesNotMatch(checkFile(fileFromRow(withAnyone), withAnyone).join('\n'), /hand ask/);
 });
 
 test('a vault name written into a wake input is refused', () => {

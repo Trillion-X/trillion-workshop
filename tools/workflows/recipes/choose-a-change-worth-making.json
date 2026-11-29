@@ -1,0 +1,1145 @@
+{
+  "about": "workflow:choose-a-change-worth-making: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:50.573Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:choose-a-change-worth-making",
+        "label": "Choose a change worth making",
+        "job": "Of all the things I could change, which changes actually deserve to happen? For a business: Which problems, desires, people, possibilities, products, or businesses are worth pursuing, and why those instead of the alternatives? Every step is a plain checklist answered with evidence.",
+        "produces": "Each checklist line answered with its evidence or left open with what would answer it, kept wherever the person keeps the pursuit's rows, and what matters most next.",
+        "source": {
+          "from": "the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'",
+          "note": "Every leaf is a line of the conversation's own checklists, kept in its words; nothing here names a field, product or person, so tennis lessons, a software tool and a bakery run the same steps."
+        },
+        "input_schema": {
+          "properties": {
+            "known": {
+              "description": "What is already known, decided or tested, so the run starts from it instead of asking again.",
+              "type": "string"
+            },
+            "pursuit": {
+              "description": "The pursuit or business this run is for, in the person's words (for example: teaching people to hit a Federer-style forehand).",
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find-possible-changes-worth-making",
+              "kind": "always",
+              "to": "understand-who-benefits"
+            },
+            {
+              "from": "understand-who-benefits",
+              "kind": "always",
+              "to": "determine-whether-the-change-is-genuinely-wanted"
+            },
+            {
+              "from": "determine-whether-the-change-is-genuinely-wanted",
+              "kind": "always",
+              "to": "compare-the-possibilities"
+            },
+            {
+              "from": "compare-the-possibilities",
+              "kind": "always",
+              "to": "compare-the-pursuit-with-what-you-would-give-up"
+            },
+            {
+              "from": "compare-the-pursuit-with-what-you-would-give-up",
+              "kind": "always",
+              "to": "choose-what-to-investigate-or-pursue"
+            },
+            {
+              "from": "choose-what-to-investigate-or-pursue",
+              "kind": "always",
+              "to": "check-it-is-done-and-keep-it"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 2 (Determine what change is worthy of pursuing), Find possible changes worth making, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- List problems that could be solved.\n- List existing things that could be improved.\n- List possibilities that could create something previously unavailable.\n- List abilities people could develop.\n- List knowledge that could be discovered.\n- List experiences people might want.\n- List resources or capabilities that could become more accessible.\n- List valuable things that could be preserved or maintained.\n- Include possibilities suggested by your existing abilities.\n- Include possibilities suggested by new technology.\n- Include possibilities you would not have considered without investigating other fields.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:choose-a-change-worth-making"
+                  ],
+                  "step_id": "find-possible-changes-worth-making",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find possible changes worth making",
+                  "when": "When the run starts.",
+                  "why": "Fundamental question: Of all the things I could change, which changes actually deserve to happen? Business question: Which problems, desires, people, possibilities, products, or businesses are worth pursuing, and why those instead of the alternatives?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- List problems that could be solved.\n- List existing things that could be improved.\n- List possibilities that could create something previously unavailable.\n- List abilities people could develop.\n- List knowledge that could be discovered.\n- List experiences people might want.\n- List resources or capabilities that could become more accessible.\n- List valuable things that could be preserved or maintained.\n- Include possibilities suggested by your existing abilities.\n- Include possibilities suggested by new technology.\n- Include possibilities you would not have considered without investigating other fields.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-possible-changes-worth-making",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 2 (Determine what change is worthy of pursuing), Understand who benefits, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nFor each candidate:\n- Who would benefit?\n- What would change for them?\n- What are they doing today?\n- Why might the change matter?\n- How substantial would the benefit be?\n- How frequently would they experience it?\n- How long might the benefit last?\n- Could it benefit additional people?\n- Could it create new possibilities beyond the immediate result?\n- Who might be negatively affected?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:choose-a-change-worth-making"
+                  ],
+                  "step_id": "understand-who-benefits",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Understand who benefits",
+                  "when": "After 'Find possible changes worth making', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: Of all the things I could change, which changes actually deserve to happen? Business question: Which problems, desires, people, possibilities, products, or businesses are worth pursuing, and why those instead of the alternatives?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nFor each candidate:\n- Who would benefit?\n- What would change for them?\n- What are they doing today?\n- Why might the change matter?\n- How substantial would the benefit be?\n- How frequently would they experience it?\n- How long might the benefit last?\n- Could it benefit additional people?\n- Could it create new possibilities beyond the immediate result?\n- Who might be negatively affected?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "understand-who-benefits",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 2 (Determine what change is worthy of pursuing), Determine whether the change is genuinely wanted, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Find people already pursuing the outcome.\n- Find people paying for related results.\n- Find people investing time and effort.\n- Identify dissatisfaction with existing alternatives.\n- Identify people who might value the possibility once they see it.\n- Show or explain the possibility where useful.\n- Observe whether people take action.\n- Determine whether the person benefiting would also pay.\n- If not, investigate whether another party would pay.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:choose-a-change-worth-making"
+                  ],
+                  "step_id": "determine-whether-the-change-is-genuinely-wanted",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Determine whether the change is genuinely wanted",
+                  "when": "After 'Understand who benefits', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: Of all the things I could change, which changes actually deserve to happen? Business question: Which problems, desires, people, possibilities, products, or businesses are worth pursuing, and why those instead of the alternatives?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Find people already pursuing the outcome.\n- Find people paying for related results.\n- Find people investing time and effort.\n- Identify dissatisfaction with existing alternatives.\n- Identify people who might value the possibility once they see it.\n- Show or explain the possibility where useful.\n- Observe whether people take action.\n- Determine whether the person benefiting would also pay.\n- If not, investigate whether another party would pay.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "determine-whether-the-change-is-genuinely-wanted",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 2 (Determine what change is worthy of pursuing), Compare the possibilities, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- What meaningful change could each possibility produce?\n- How many people could it affect?\n- How deeply could it affect them?\n- How likely is it to work?\n- How much would it cost to investigate?\n- How much would it cost to deliver?\n- What abilities or resources would it require?\n- How long before useful results become possible?\n- Would success make future contributions easier?\n- Does this possibility depend on another one?\n- Could several possibilities reinforce each other?\n- Is there an existing option that already does the job sufficiently well?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:choose-a-change-worth-making"
+                  ],
+                  "step_id": "compare-the-possibilities",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Compare the possibilities",
+                  "when": "After 'Determine whether the change is genuinely wanted', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: Of all the things I could change, which changes actually deserve to happen? Business question: Which problems, desires, people, possibilities, products, or businesses are worth pursuing, and why those instead of the alternatives?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- What meaningful change could each possibility produce?\n- How many people could it affect?\n- How deeply could it affect them?\n- How likely is it to work?\n- How much would it cost to investigate?\n- How much would it cost to deliver?\n- What abilities or resources would it require?\n- How long before useful results become possible?\n- Would success make future contributions easier?\n- Does this possibility depend on another one?\n- Could several possibilities reinforce each other?\n- Is there an existing option that already does the job sufficiently well?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "compare-the-possibilities",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 2 (Determine what change is worthy of pursuing), Compare the pursuit with what you would give up, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify what you would stop doing.\n- Identify other pursuits competing for the same time.\n- Identify other uses of the required money and resources.\n- Consider what happens if the pursuit fails.\n- Consider what happens if the pursuit succeeds.\n- Determine whether the result would still be worthwhile.\n- Determine whether a smaller version could test its promise.\n- Identify possibilities that are attractive but not worth pursuing now.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:choose-a-change-worth-making"
+                  ],
+                  "step_id": "compare-the-pursuit-with-what-you-would-give-up",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Compare the pursuit with what you would give up",
+                  "when": "After 'Compare the possibilities', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: Of all the things I could change, which changes actually deserve to happen? Business question: Which problems, desires, people, possibilities, products, or businesses are worth pursuing, and why those instead of the alternatives?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify what you would stop doing.\n- Identify other pursuits competing for the same time.\n- Identify other uses of the required money and resources.\n- Consider what happens if the pursuit fails.\n- Consider what happens if the pursuit succeeds.\n- Determine whether the result would still be worthwhile.\n- Determine whether a smaller version could test its promise.\n- Identify possibilities that are attractive but not worth pursuing now.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "compare-the-pursuit-with-what-you-would-give-up",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 2 (Determine what change is worthy of pursuing), Choose what to investigate or pursue, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- State the desired change.\n- State who or what benefits.\n- State why that change matters.\n- State what evidence supports the choice.\n- State what remains uncertain.\n- Identify what must be learned before committing further.\n- Decide whether to pursue, investigate, postpone, combine, or reject it.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:choose-a-change-worth-making"
+                  ],
+                  "step_id": "choose-what-to-investigate-or-pursue",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose what to investigate or pursue",
+                  "when": "After 'Compare the pursuit with what you would give up', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: Of all the things I could change, which changes actually deserve to happen? Business question: Which problems, desires, people, possibilities, products, or businesses are worth pursuing, and why those instead of the alternatives?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- State the desired change.\n- State who or what benefits.\n- State why that change matters.\n- State what evidence supports the choice.\n- State what remains uncertain.\n- Identify what must be learned before committing further.\n- Decide whether to pursue, investigate, postpone, combine, or reject it.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-what-to-investigate-or-pursue",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 2 completion check, and the Needle Mover rule, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "Important: A possibility can be worth creating even when people aren't already searching for it. But evidence of a worthwhile contribution and evidence of a commercially sustainable business are different things. You need to examine both when the pursuit is commercial. Completion check: You can explain why this pursuit deserves attention relative to other possibilities, without relying merely on having already invested time in it.\nKeep each answered line, its answer, its evidence and when it was asked wherever the person keeps this pursuit's rows, in that store's own way, so the next run starts from it.\nSay what the evidence now says matters most next, and why.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:choose-a-change-worth-making"
+                  ],
+                  "step_id": "check-it-is-done-and-keep-it",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check it is done, keep what was found, and choose what is next",
+                  "when": "After every other step, or when the person stops this run.",
+                  "why": "One rule governs every part: what is the most important thing worth accomplishing next, and what is the best way to accomplish it? Do it. Check what actually happened. Use what you learned to decide what matters next. This is an area to account for, not a waiting room in a line: run it whenever it deserves attention."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Important: A possibility can be worth creating even when people aren't already searching for it. But evidence of a worthwhile contribution and evidence of a commercially sustainable business are different things. You need to examine both when the pursuit is commercial. Completion check: You can explain why this pursuit deserves attention relative to other possibilities, without relying merely on having already invested time in it.\nKeep each answered line, its answer, its evidence and when it was asked wherever the person keeps this pursuit's rows, in that store's own way, so the next run starts from it.\nSay what the evidence now says matters most next, and why.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-it-is-done-and-keep-it",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "decision-to-make",
+                        "market-gap",
+                        "niche"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to choose a change worth making",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-choose-a-change-worth-making",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:choose-a-change-worth-making",
+                  "condition": "a part asks to choose a change worth making"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find-possible-changes-worth-making"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

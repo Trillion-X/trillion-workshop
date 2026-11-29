@@ -1,0 +1,947 @@
+{
+  "about": "workflow:grow-the-sign-up-list-with-a-tested-form: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:35.278Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:grow-the-sign-up-list-with-a-tested-form",
+        "label": "Grow the sign-up list with a tested form",
+        "job": "Helps a seller get more addresses from visitors. It picks one concrete incentive, builds a large simple form, sets when it appears, and tests variants one change at a time.",
+        "produces": "A live winning form with its sign-up rate, a table of variants and their rates, and one next test.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=Zw7qW6cp4Kk https://www.youtube.com/watch?v=arsVK4o5zAg https://www.youtube.com/watch?v=ikRu6fsPfA8, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow.",
+          "references": [
+            {
+              "basis": "Method-level evidence for using and testing a signup form. Not evidence for every instruction, speaker identity, or reuse rights.",
+              "url": "https://www.youtube.com/watch?v=V_iqXr27Ajo"
+            }
+          ]
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "choose-one-strong-incentive",
+              "kind": "always",
+              "to": "choose-the-form-shape-to-test-first"
+            },
+            {
+              "from": "choose-the-form-shape-to-test-first",
+              "kind": "always",
+              "to": "build-the-form-with-nothing-extra"
+            },
+            {
+              "from": "build-the-form-with-nothing-extra",
+              "kind": "always",
+              "to": "set-the-timing"
+            },
+            {
+              "from": "set-the-timing",
+              "kind": "always",
+              "to": "test-and-keep-improving"
+            },
+            {
+              "from": "test-and-keep-improving",
+              "kind": "always",
+              "to": "record-what-was-found-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=Zw7qW6cp4Kk https://www.youtube.com/watch?v=arsVK4o5zAg https://www.youtube.com/watch?v=ikRu6fsPfA8"
+                  ],
+                  "checks": [],
+                  "do": "Choose a single incentive from margins: a discount, a gift, a guide, a giveaway, early access or a mystery reward. Make it concrete. If average order value is above about one hundred, state a discount as an amount off rather than a percentage. Never offer only 'join us'.",
+                  "done_when": "The incentive is one concrete sentence the person can value in a second.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'$25 off your first order' on a $500 average order. Fails: 'sign up to be the first to know'.",
+                  "handoff": "work",
+                  "if_missing": "If margins forbid a discount, offer a gift or a guide.",
+                  "part_of": [
+                    "workflow:grow-the-sign-up-list-with-a-tested-form"
+                  ],
+                  "step_id": "choose-one-strong-incentive",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick one incentive worth giving an address for",
+                  "when": "Starting or improving a sign-up form on a site.",
+                  "why": "The incentive is the largest single driver of sign-ups. (Max Sturtevant's method, taught in 3 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose a single incentive from margins: a discount, a gift, a guide, a giveaway, early access or a mystery reward. Make it concrete. If average order value is above about one hundred, state a discount as an amount off rather than a percentage. Never offer only 'join us'.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-one-strong-incentive",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=Zw7qW6cp4Kk https://www.youtube.com/watch?v=arsVK4o5zAg https://www.youtube.com/watch?v=ikRu6fsPfA8"
+                  ],
+                  "checks": [],
+                  "do": "Start with the plainest shape (straight to the address) and a two-step shape that first asks 'do you want this?' with yes and no buttons, then the address. Later try a question that earns the reward, a spin that always pays, or a reveal. Test shapes against one another.",
+                  "done_when": "At least two shapes are named with the one that goes live first.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Plain form against yes/no first step.",
+                  "handoff": "work",
+                  "if_missing": "If the tool lacks a shape, test the two it has.",
+                  "part_of": [
+                    "workflow:grow-the-sign-up-list-with-a-tested-form"
+                  ],
+                  "step_id": "choose-the-form-shape-to-test-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose which form shape to test first",
+                  "when": "The incentive is chosen.",
+                  "why": "Starting a choice makes people finish it; shapes differ by audience. (Max Sturtevant's method, taught in 3 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Start with the plainest shape (straight to the address) and a two-step shape that first asks 'do you want this?' with yes and no buttons, then the address. Later try a question that earns the reward, a spin that always pays, or a reveal. Test shapes against one another.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-the-form-shape-to-test-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=Zw7qW6cp4Kk https://www.youtube.com/watch?v=arsVK4o5zAg https://www.youtube.com/watch?v=ikRu6fsPfA8"
+                  ],
+                  "checks": [],
+                  "do": "Make the form large (about three quarters of the screen on phone and desktop). Show the incentive large and clear. Ask only for the address at first and ask for a phone number after that. Remove all copy that says what a list is. Keep colours and pictures few. Hide the corner close mark and add a visible 'no thanks' button below the call to action. Use no image on phone and a compressed image elsewhere so it loads fast. Build phone and desktop forms separately. Skip the small reminder tab unless it tests well.",
+                  "done_when": "The form passes the checklist: large, offer clear in half a second, one ask, little copy, fast load, no corner close.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Offer in huge type, button, 'no thanks' below. Fails: four fields and a paragraph of copy.",
+                  "handoff": "work",
+                  "if_missing": "If a design tool adds extra blocks, delete them.",
+                  "part_of": [
+                    "workflow:grow-the-sign-up-list-with-a-tested-form"
+                  ],
+                  "step_id": "build-the-form-with-nothing-extra",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build the form with the offer large and nothing extra",
+                  "when": "The shape is chosen.",
+                  "why": "Visitors decide in half a second and run to the close mark. (Max Sturtevant's method, taught in 3 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make the form large (about three quarters of the screen on phone and desktop). Show the incentive large and clear. Ask only for the address at first and ask for a phone number after that. Remove all copy that says what a list is. Keep colours and pictures few. Hide the corner close mark and add a visible 'no thanks' button below the call to action. Use no image on phone and a compressed image elsewhere so it loads fast. Build phone and desktop forms separately. Skip the small reminder tab unless it tests well.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-the-form-with-nothing-extra",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=Zw7qW6cp4Kk https://www.youtube.com/watch?v=arsVK4o5zAg https://www.youtube.com/watch?v=ikRu6fsPfA8"
+                  ],
+                  "checks": [],
+                  "do": "Show the form after about four to twelve seconds, never at once and never after thirty. Read the number of views and sign-ups and move the time to where sign-ups are greatest.",
+                  "done_when": "A delay in that range is set and sign-up counts are read against it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "8 seconds, and sign-ups compared with 5 and 12.",
+                  "handoff": "work",
+                  "if_missing": "If views are few, shorten the delay.",
+                  "part_of": [
+                    "workflow:grow-the-sign-up-list-with-a-tested-form"
+                  ],
+                  "step_id": "set-the-timing",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set when it appears",
+                  "when": "The form is built.",
+                  "why": "Too early annoys; too late nobody sees it. (Max Sturtevant's method, taught in 3 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Show the form after about four to twelve seconds, never at once and never after thirty. Read the number of views and sign-ups and move the time to where sign-ups are greatest.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-the-timing",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=Zw7qW6cp4Kk https://www.youtube.com/watch?v=arsVK4o5zAg https://www.youtube.com/watch?v=ikRu6fsPfA8"
+                  ],
+                  "checks": [],
+                  "do": "Run the form against variants, one change each: incentive, shape, size, copy, delay, close design. Record the sign-up rate of each. Expect to need many rounds. Aim above the usual one to three percent.",
+                  "done_when": "A table of variants and sign-up rates exists, and the winner is live.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "2.5, 3.3, 4.1, 3.7, then 8.75 percent over several rounds.",
+                  "handoff": "work",
+                  "if_missing": "If traffic is low, test only the incentive.",
+                  "part_of": [
+                    "workflow:grow-the-sign-up-list-with-a-tested-form"
+                  ],
+                  "step_id": "test-and-keep-improving",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test it again and again",
+                  "when": "The form is live.",
+                  "why": "Rates climb only through repeated tests; each extra sign-up becomes a welcome-series recipient. (Max Sturtevant's method, taught in 3 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run the form against variants, one change each: incentive, shape, size, copy, delay, close design. Record the sign-up rate of each. Expect to need many rounds. Aim above the usual one to three percent.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-and-keep-improving",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Max Sturtevant' https://www.youtube.com/watch?v=Zw7qW6cp4Kk https://www.youtube.com/watch?v=arsVK4o5zAg https://www.youtube.com/watch?v=ikRu6fsPfA8"
+                  ],
+                  "checks": [],
+                  "do": "Record the winning form, its rate, and the variants beaten. Name the single change to try next.",
+                  "done_when": "The record states rates, the winner and one next test.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Winner: yes/no first step at 8%; next: incentive amount.'",
+                  "handoff": "work",
+                  "if_missing": "If no test finished, record what blocked it.",
+                  "part_of": [
+                    "workflow:grow-the-sign-up-list-with-a-tested-form"
+                  ],
+                  "step_id": "record-what-was-found-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "Tests have run.",
+                  "why": "A written record shows what gains came from which change. (Max Sturtevant's method, taught in 3 videos)"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the winning form, its rate, and the variants beaten. Name the single change to try next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "lead-generation",
+                        "message-test",
+                        "landing-page-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to grow the sign-up list with a tested form",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-grow-the-sign-up-list-with-a-tested-form",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:grow-the-sign-up-list-with-a-tested-form",
+                  "condition": "a part asks to grow the sign-up list with a tested form"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "choose-one-strong-incentive"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

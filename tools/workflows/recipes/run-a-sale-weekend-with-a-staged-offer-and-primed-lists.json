@@ -1,0 +1,655 @@
+{
+  "about": "workflow:run-a-sale-weekend-with-a-staged-offer-and-primed-lists: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:03.341Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:run-a-sale-weekend-with-a-staged-offer-and-primed-lists",
+        "label": "Run a sale weekend with a staged offer and primed lists",
+        "job": "Helps a seller design an offer with urgency, scarcity or exclusivity, warm the email and text lists for weeks before it, and keep every stated limit on the sale days.",
+        "produces": "An offer with numbers and limits, a weekly calendar of teaser sends with an early-access list, scheduled sale-day sends, and results by day and source with the one next change.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Sweat Equity, https://podcasts.captivate.fm/media/3f259aeb-f623-4a92-ac51-229e824b0aeb/Audio-ep49.mp3, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "design-an-offer-that-is-not-just-a-percent",
+              "kind": "always",
+              "to": "prime-the-lists-in-the-weeks-before"
+            },
+            {
+              "from": "prime-the-lists-in-the-weeks-before",
+              "kind": "always",
+              "to": "keep-your-word-and-send-enough-on-the-days"
+            },
+            {
+              "from": "keep-your-word-and-send-enough-on-the-days",
+              "kind": "always",
+              "to": "record-the-results-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://podcasts.captivate.fm/media/3f259aeb-f623-4a92-ac51-229e824b0aeb/Audio-ep49.mp3"
+                  ],
+                  "checks": [],
+                  "do": "Choose an offer that adds at least one of urgency, scarcity or exclusivity instead of a flat discount: a discount that falls each day, a limited number of codes that run out, or early access for the waiting list. If the offer falls each day, state the first-day amount, the step and the last day, and check it against what the business can afford and the cash it needs early.",
+                  "done_when": "The offer names which of the three it uses and gives its amounts, dates and limits in numbers.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: early access for the list at the deepest cut, then a cut that shrinks each day, then the standard offer, with a limit of 375 codes. Fails: 30 percent off for four days.",
+                  "if_missing": "If cash and margin are unknown, stop and get them before choosing the amounts.",
+                  "part_of": [
+                    "workflow:run-a-sale-weekend-with-a-staged-offer-and-primed-lists"
+                  ],
+                  "step_id": "design-an-offer-that-is-not-just-a-percent",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Design the offer to add urgency, scarcity or exclusivity",
+                  "when": "The person plans a sale period.",
+                  "why": "A flat discount looks like every other brand's; a real limit gets people to act."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose an offer that adds at least one of urgency, scarcity or exclusivity instead of a flat discount: a discount that falls each day, a limited number of codes that run out, or early access for the waiting list. If the offer falls each day, state the first-day amount, the step and the last day, and check it against what the business can afford and the cash it needs early.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "design-an-offer-that-is-not-just-a-percent",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://podcasts.captivate.fm/media/3f259aeb-f623-4a92-ac51-229e824b0aeb/Audio-ep49.mp3"
+                  ],
+                  "checks": [],
+                  "do": "Plan the weeks before the sale: from four weeks out, send one email and one text that tease; three weeks out, tease with more detail; two weeks out, two of each, now building excitement; one week out, two of each, adding people to an early-access list. Use a single button in the message to put someone on the list so they are segmented without filling a form. Plan the images with the people who already speak for the brand.",
+                  "done_when": "A calendar by week lists the number of emails and texts and what each says, and the early-access list is built from one click.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: four rows from four weeks out to one week out with counts. Fails: 'send emails before the sale'.",
+                  "if_missing": "If there is no list, plan how to build one first and say the sale will start with fewer people.",
+                  "part_of": [
+                    "workflow:run-a-sale-weekend-with-a-staged-offer-and-primed-lists"
+                  ],
+                  "step_id": "prime-the-lists-in-the-weeks-before",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Prime the email and text lists across the weeks before the sale",
+                  "when": "The offer is designed.",
+                  "why": "People who have been prepared know the sale is coming and trust that the offer means what it says."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Plan the weeks before the sale: from four weeks out, send one email and one text that tease; three weeks out, tease with more detail; two weeks out, two of each, now building excitement; one week out, two of each, adding people to an early-access list. Use a single button in the message to put someone on the list so they are segmented without filling a form. Plan the images with the people who already speak for the brand.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "prime-the-lists-in-the-weeks-before",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://podcasts.captivate.fm/media/3f259aeb-f623-4a92-ac51-229e824b0aeb/Audio-ep49.mp3"
+                  ],
+                  "checks": [],
+                  "do": "On the sale days, send several emails and texts, because people do not see one buried message. Keep every limit you stated: do not extend the sale or add a surprise offer for a few more sales, because buyers notice and learn not to believe the brand. Where influencers have their own lists, agree a paid plan for them to send the offer.",
+                  "done_when": "The sale-day sends are scheduled with times, every stated limit is kept, and any extension is refused or recorded as a broken promise.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: three to five sends on the main day, limit held at the stated end. Fails: 'last chance' repeated for a week.",
+                  "if_missing": "If the business wants to extend, record the cost to trust beside the money before deciding.",
+                  "part_of": [
+                    "workflow:run-a-sale-weekend-with-a-staged-offer-and-primed-lists"
+                  ],
+                  "step_id": "keep-your-word-and-send-enough-on-the-days",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep the stated limits and send enough on the sale days",
+                  "when": "The lists are primed.",
+                  "why": "Brand trust is worth more than a few extra days of sales."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "On the sale days, send several emails and texts, because people do not see one buried message. Keep every limit you stated: do not extend the sale or add a surprise offer for a few more sales, because buyers notice and learn not to believe the brand. Where influencers have their own lists, agree a paid plan for them to send the offer.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-your-word-and-send-enough-on-the-days",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://podcasts.captivate.fm/media/3f259aeb-f623-4a92-ac51-229e824b0aeb/Audio-ep49.mp3"
+                  ],
+                  "checks": [],
+                  "do": "After the sale, record revenue by day, how much came from the early-access list, what each message earned, which limits worked, and which promise was weakest. Name the one change that matters most for the next sale.",
+                  "done_when": "Results by day and by source are recorded, and one most important change is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'early access gave 31 percent of revenue; first-day message earned most; change the last-day offer'. Fails: 'sales were good'.",
+                  "if_missing": "If revenue by source is not tracked, record that and set up the tracking first.",
+                  "part_of": [
+                    "workflow:run-a-sale-weekend-with-a-staged-offer-and-primed-lists"
+                  ],
+                  "step_id": "record-the-results-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what the sale gave and what matters most next time",
+                  "when": "The sale has ended.",
+                  "why": "The record makes the next sale better than the last."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After the sale, record revenue by day, how much came from the early-access list, what each message earned, which limits worked, and which promise was weakest. Name the one change that matters most for the next sale.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-results-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "plan-request",
+                        "pricing-question",
+                        "week-ended"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to run a sale weekend with a staged offer and primed lists",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-run-a-sale-weekend-with-a-staged-offer-and-primed-lists",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:run-a-sale-weekend-with-a-staged-offer-and-primed-lists",
+                  "condition": "a part asks to run a sale weekend with a staged offer and primed lists"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "design-an-offer-that-is-not-just-a-percent"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

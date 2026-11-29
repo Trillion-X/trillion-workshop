@@ -1,0 +1,280 @@
+{
+  "about": "workflow:find-moments-in-a-recording: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:find-moments-in-a-recording",
+        "label": "Find useful moments in a recording",
+        "job": "Inspect a recording, keep what is seen and heard as timed rows linked to its file, then turn useful material into source-linked drafts without inventing speech or approving a post.",
+        "produces": "Timed rows of what is seen and heard in the recording, linked to its file, and source-linked drafts made from the useful moments.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "description": "The recording in this account by its content identity"
+            }
+          }
+        },
+        "source": {
+          "from": "a method a person repeated across their work",
+          "note": "Names tools that no tool in the Workshop offers yet: tool:find-action-moments, tool:find-scene-changes, tool:pick-cover-frame, tool:who-is-in-this."
+        },
+        "fires_when": [
+          {
+            "label": "someone has a recording and wants its useful moments found",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "long-recording",
+                        "content-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "inspect",
+            "title": "Read what the recording contains",
+            "do": "Find the exact file and read its earlier results first. Reuse a transcript only if heard_whole is true, otherwise run tool:transcribe-audio-and-repair-whisper-loops to completion. Empty heard_whole words mean no speech; the transcript placeholder is never something the person said. For a video, inspect actual pictures: find scene boundaries with tool:find-scene-changes, take pictures at explicit seconds using tool:pick-cover-frame, and show the person each saved picture. Inspect the beginning, middle, end and each candidate stretch; record only what those inspected seconds establish. Use tool:find-action-moments for measured candidate times, not activity labels. Use tool:who-is-in-this only for identities supported by that person's existing enrolments; an unknown speaker remains unknown. Record measured duration when supplied by the media tools. Tool failures and uninspected gaps are unresolved, not silence or an empty successful analysis. Submit the exact spoken words, tool/result references and inspected time ranges, and never infer identities or activities from a file name.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "words",
+                "evidence",
+                "coverage"
+              ],
+              "properties": {
+                "words": {
+                  "type": "string",
+                  "minLength": 0,
+                  "description": "Exact words actually heard; empty when hearing completed with no speech"
+                },
+                "evidence": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Actual tool result or stored file result reference"
+                  }
+                },
+                "coverage": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The actual seconds inspected and any gaps; full coverage only when observed"
+                },
+                "duration": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          },
+          {
+            "id": "moments",
+            "title": "Keep the moments as linked rows",
+            "do": "Discover and reuse the person's existing lists; preserve every existing field when adding one. If absent, make a Recording pieces list with row_type recording-piece, fields piece (text), recording (file: input.file), and captured_at (date only when known). Keep one piece row named by this content identity. Make or reuse Recording moments with row_type recording-moment, fields moment (text), recording (file), start and end (number, seconds), evidence (long-text) and picture (file when there is one). Each moment is its own row, named stably from the source identity and measured start/end; writing a row again merges corrections and removing a row drops a superseded one. Times must satisfy 0 <= start < end <= measured duration when known. Add separate typed fields for what the footage actually shows or says; names and values are open and come from the footage, never a fixed tag list. Only claim the kind of shot (talking or supporting footage, for example) if the images and context support it. Keep evidence with the exact seconds and the picture/transcript/tool result read. Reuse exact rows and do not make duplicates. The recording file field creates participation in that source file; start/end are typed facts. Reading each saved moment and its file back must show the actual facts and participation. For a known recording session or day, reuse a Recording sessions list: pieces and moments are link fields pointing to their respective lists; its row holds the actual row ids as ordered interaction sets. Do not guess which day an undated file belongs to. Read the lists back after writing and submit list-id/row-id references of the rows actually returned.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "source_row",
+                "moments"
+              ],
+              "properties": {
+                "source_row": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Existing piece row: list-id/row-id"
+                },
+                "moments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "row",
+                      "start",
+                      "end",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "row": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Saved moment row: list-id/row-id"
+                      },
+                      "start": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "end": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Observed facts and their actual source"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "path": [
+                  "this",
+                  "source_row"
+                ],
+                "catalog": "list-row",
+                "says": "The source piece is a saved row"
+              },
+              {
+                "kind": "exists",
+                "path": [
+                  "this",
+                  "moments",
+                  "*",
+                  "row"
+                ],
+                "catalog": "list-row",
+                "says": "Every described moment is a saved row"
+              }
+            ]
+          },
+          {
+            "id": "content",
+            "title": "Carry useful moments into drafts",
+            "do": "Read existing source-linked drafts and finished work first; reuse them and never post twice. Read the person's pursuits and formats and decide from the observed material whether anything should be content. Private details and unconsenting people are not content. For meaningful spoken words, start workflow:turn-what-you-said-into-content with words copied exactly from inspect.words, came_from the recording identity and selected moment rows, may_post false; carry it to its actual draft rows. For footage without spoken words, do not invent a quote or feed a visual description into words as something the person said. Keep useful visual moments available as source footage; make a visual draft only when an existing approved format fits, using its actual instructions, cut/reframe tools and a post draft. Keep every draft in the person's content list as status Draft, with a file field for its actual body and a link field for its source moments (links_to Recording moments); multiple moment row ids form the sources interaction set. Preserve the whole existing list fields when adding that link. Read the draft rows back to verify the links. If no content fits, return no drafts with a source-grounded reason; keeping context is a real result. Approve or publish nothing. Finish only after the actual files and rows read back; a handed-off job still running is not a finished draft.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "because",
+                "drafts"
+              ],
+              "properties": {
+                "because": {
+                  "type": "string",
+                  "minLength": 10,
+                  "description": "What the observed material is useful for, or why no content fits"
+                },
+                "drafts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "row",
+                      "moments"
+                    ],
+                    "properties": {
+                      "row": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Actual draft row: list-id/row-id"
+                      },
+                      "moments": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Source moment: list-id/row-id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "exists",
+                "path": [
+                  "this",
+                  "drafts",
+                  "*",
+                  "row"
+                ],
+                "catalog": "list-row",
+                "says": "Every draft exists as a row"
+              },
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "drafts",
+                  "*",
+                  "moments",
+                  "*"
+                ],
+                "of": [
+                  "steps",
+                  "moments",
+                  "moments",
+                  "*",
+                  "row"
+                ],
+                "says": "Each draft names only moments actually kept in this run"
+              }
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-has-a-recording-and-wants-its-useful-moments-found",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-moments-in-a-recording",
+                  "condition": "someone has a recording and wants its useful moments found"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "inspect"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

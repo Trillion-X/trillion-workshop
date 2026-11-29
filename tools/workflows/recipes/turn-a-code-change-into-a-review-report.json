@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:turn-a-code-change-into-a-review-report: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:25.826Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:turn-a-code-change-into-a-review-report",
+        "label": "Turn a large code change into a review report",
+        "job": "Decides whether a report is worth making, inventories what the diff changed, shows visible changes with pictures and publishes an interactive report. For reviewers of big changes.",
+        "produces": "An inventory tied to changed lines, pictures of the changed surfaces, each change in its clearest form, a secrets-free report at an absolute address, and the riskiest change named.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "decide-if-a-report-is-worth-making-and-what-it-covers",
+              "kind": "always",
+              "to": "inventory-what-the-diff-changed"
+            },
+            {
+              "from": "inventory-what-the-diff-changed",
+              "kind": "always",
+              "to": "show-the-visible-change-first"
+            },
+            {
+              "from": "show-the-visible-change-first",
+              "kind": "always",
+              "to": "map-each-kind-of-change-to-its-clearest-form"
+            },
+            {
+              "from": "map-each-kind-of-change-to-its-clearest-form",
+              "kind": "always",
+              "to": "keep-the-body-lean-but-substantial"
+            },
+            {
+              "from": "keep-the-body-lean-but-substantial",
+              "kind": "always",
+              "to": "protect-secrets-and-visibility"
+            },
+            {
+              "from": "protect-secrets-and-visibility",
+              "kind": "always",
+              "to": "publish-it-as-an-interactive-report-and-close-the-loop"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of diff-to-review-report (file path /.agents/skills/diff-to-review-report/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Make a report when the change is large, touches many files, or changes a data shape, an interface contract or the architecture, and a reviewer would gain from seeing the shape of the change before the lines. Skip it for a small or obvious change, which is reviewed faster as a plain diff. When asked after work has already happened in a conversation, the scope is the whole unit of work (first implementation, later fixes, interface follow-ups, tests, instruction changes), not only the last message. Use the current diff plus the conversation to separate this work's changes from unrelated edits that were already there, and leave the unrelated ones out. If the scope is truly unclear, state the assumption or ask one short question. When updating a report after feedback, keep it covering the whole unit plus the correction.",
+                  "done_when": "The scope (which changes, which excluded and why) is written, or a decision that a plain diff is better.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Scope: the sign-in change, its two later bug fixes and the tests; excluded: an unrelated stylesheet edit that was already uncommitted.",
+                  "if_missing": "If it cannot be told which changes belong, write the assumption before going on.",
+                  "part_of": [
+                    "workflow:turn-a-code-change-into-a-review-report"
+                  ],
+                  "step_id": "decide-if-a-report-is-worth-making-and-what-it-covers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide whether a report is worth making and what it covers",
+                  "when": "Someone asks to explain, recap or prepare for review a pull request, branch, commit or diff.",
+                  "why": "A report that includes someone else's edits, or leaves out a later fix, misleads the reviewer."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make a report when the change is large, touches many files, or changes a data shape, an interface contract or the architecture, and a reviewer would gain from seeing the shape of the change before the lines. Skip it for a small or obvious change, which is reviewed faster as a plain diff. When asked after work has already happened in a conversation, the scope is the whole unit of work (first implementation, later fixes, interface follow-ups, tests, instruction changes), not only the last message. Use the current diff plus the conversation to separate this work's changes from unrelated edits that were already there, and leave the unrelated ones out. If the scope is truly unclear, state the assumption or ask one short question. When updating a report after feedback, keep it covering the whole unit plus the correction.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-if-a-report-is-worth-making-and-what-it-covers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of diff-to-review-report (file path /.agents/skills/diff-to-review-report/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "From the real diff, list: changed screens and routes, components, dialogs and menus, access or role states, empty and error states, shared parts; data shape changes; interface contract changes; files added, removed or renamed; architecture or data-flow shifts; and anything sensitive to compatibility. Every item must be taken mechanically from the changed lines (real paths, real fields, real methods, real before and after text) and never inferred, rounded or invented. When the diff does not contain a fact, leave it out. Whatever is inferred is marked inferred.",
+                  "done_when": "An inventory exists in which every item points to changed lines.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Changed: route /settings/billing, a new refresh endpoint (POST /sessions/refresh), a sessions record with a new expiry field, 25 files.",
+                  "if_missing": "If the diff cannot be read in full, say which parts were not read.",
+                  "part_of": [
+                    "workflow:turn-a-code-change-into-a-review-report"
+                  ],
+                  "step_id": "inventory-what-the-diff-changed",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Inventory what the diff changed",
+                  "when": "After scope is set.",
+                  "why": "A summary that is confidently wrong is worse than none, because the reviewer may skip the very line it got wrong."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "From the real diff, list: changed screens and routes, components, dialogs and menus, access or role states, empty and error states, shared parts; data shape changes; interface contract changes; files added, removed or renamed; architecture or data-flow shifts; and anything sensitive to compatibility. Every item must be taken mechanically from the changed lines (real paths, real fields, real methods, real before and after text) and never inferred, rounded or invented. When the diff does not contain a fact, leave it out. Whatever is inferred is marked inferred.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "inventory-what-the-diff-changed",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of diff-to-review-report (file path /.agents/skills/diff-to-review-report/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "When the change alters what a person sees or does (layout, density, state, controls, navigation, menus, dialogs, design tokens), show it with pictures, not prose. Find the entry point where the change appears, the surface that opens or changes, and the result or lasting state (public page, read-only view, empty, error, loading, permission-denied, saved). Show role differences as a compact grid or paired pictures. Choose the smallest set that makes the review clear: a before and after pair for removed or changed controls; after-only for purely additive change; several in order for flow-dependent, responsive or stateful change. For tiny surfaces show only that surface. Use real product content, full-width chrome and the design's own tokens, and mark pictures drawn from the diff rather than captured as inferred. Inspect the finished report visually; if any label or annotation overlaps another element, fix and render again. If no browser is available, say so in the handoff.",
+                  "done_when": "The entry, the changed surface and the resulting state each have a picture, and the report was inspected visually or the lack of a browser is stated.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Three pictures: settings header with the new control; the opened dialog; the saved state. Role difference: an owner sees Manage, a viewer sees nothing.",
+                  "if_missing": "If the change has no visible part, mark this step not applicable.",
+                  "part_of": [
+                    "workflow:turn-a-code-change-into-a-review-report"
+                  ],
+                  "step_id": "show-the-visible-change-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show the visible change first",
+                  "when": "The diff changes something a person sees or does.",
+                  "why": "Prose and file diffs cannot show a layout; a reviewer finds the broken layout only by seeing it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the change alters what a person sees or does (layout, density, state, controls, navigation, menus, dialogs, design tokens), show it with pictures, not prose. Find the entry point where the change appears, the surface that opens or changes, and the result or lasting state (public page, read-only view, empty, error, loading, permission-denied, saved). Show role differences as a compact grid or paired pictures. Choose the smallest set that makes the review clear: a before and after pair for removed or changed controls; after-only for purely additive change; several in order for flow-dependent, responsive or stateful change. For tiny surfaces show only that surface. Use real product content, full-width chrome and the design's own tokens, and mark pictures drawn from the diff rather than captured as inferred. Inspect the finished report visually; if any label or annotation overlaps another element, fix and render again. If no browser is available, say so in the handoff.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "show-the-visible-change-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of diff-to-review-report (file path /.agents/skills/diff-to-review-report/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Use the form that makes each change clearest: data shape change shows the resulting entities and fields with before beside after; interface change shows method, path, inputs and outputs with before beside after; compatibility-sensitive changes get a short note beside them; each meaningful code hunk shows the literal removed and added lines side by side with a one-line summary and a few annotations on the load-bearing parts; brand-new files with no earlier version are shown as added code; files added, removed or renamed form a tree with a change flag on each entry; architecture or flow changes get a diagram; and an opening narrative of one to three paragraphs says what changed and why. Put before beside after for structured comparisons. Keep three to eight key-change tabs, one file each; keep each excerpt under about 150 lines and summarise the rest.",
+                  "done_when": "Each inventory item sits in the form chosen for it, within the size limits.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "25-file auth change: before and after pictures, two-paragraph narrative, sessions record before and after, the new refresh endpoint, a tree with change flags, five focused code tabs with summaries.",
+                  "if_missing": "If a change fits no form, show its literal lines and say why.",
+                  "part_of": [
+                    "workflow:turn-a-code-change-into-a-review-report"
+                  ],
+                  "step_id": "map-each-kind-of-change-to-its-clearest-form",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Map each kind of change to its clearest form",
+                  "when": "After the inventory and visible change.",
+                  "why": "A reviewer reads shape first and lines second; one dump of diff forces the raw read anyway."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Use the form that makes each change clearest: data shape change shows the resulting entities and fields with before beside after; interface change shows method, path, inputs and outputs with before beside after; compatibility-sensitive changes get a short note beside them; each meaningful code hunk shows the literal removed and added lines side by side with a one-line summary and a few annotations on the load-bearing parts; brand-new files with no earlier version are shown as added code; files added, removed or renamed form a tree with a change flag on each entry; architecture or flow changes get a diagram; and an opening narrative of one to three paragraphs says what changed and why. Put before beside after for structured comparisons. Keep three to eight key-change tabs, one file each; keep each excerpt under about 150 lines and summarise the rest.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "map-each-kind-of-change-to-its-clearest-form",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of diff-to-review-report (file path /.agents/skills/diff-to-review-report/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Add no boilerplate: no introduction saying this is an aid, no reminder to review the diff, no count of files, no statement of which ref produced it. Add prose only when it tells the reviewer something specific that the structured parts do not: the objective, a real compatibility risk, a decision visible in the diff, a grounded review note. Lean does not mean thin: a single picture and one sentence for a forty-file change fails. Title under about 70 characters; brief one to three sentences.",
+                  "done_when": "No boilerplate remains, and every meaningful item from the inventory is represented or deliberately left out as tiny, repeated or not visible.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Each omitted item has one reason in the working notes.",
+                  "if_missing": "If a prose block cannot say something specific, remove it.",
+                  "part_of": [
+                    "workflow:turn-a-code-change-into-a-review-report"
+                  ],
+                  "step_id": "keep-the-body-lean-but-substantial",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep the body lean but substantial",
+                  "when": "While assembling the report.",
+                  "why": "Boilerplate wastes the reviewer's attention; a thin report sends them back to the raw diff."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Add no boilerplate: no introduction saying this is an aid, no reminder to review the diff, no count of files, no statement of which ref produced it. Add prose only when it tells the reviewer something specific that the structured parts do not: the objective, a real compatibility risk, a decision visible in the diff, a grounded review note. Lean does not mean thin: a single picture and one sentence for a forty-file change fails. Title under about 70 characters; brief one to three sentences.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-the-body-lean-but-substantial",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of diff-to-review-report (file path /.agents/skills/diff-to-review-report/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Look through the diff for keys, tokens, webhook addresses, signing secrets, environment values and credential-looking literals. Never copy one into any part of the report; redact it (for example sk-•••). A report of a private repository is limited to the owning organisation or signed-in users with access, never public by default, because it can expose unreleased data shapes, internal interfaces and architecture; any comment or handoff that links to it says that access may be required. When the person asks for no hosted storage or a fully local result, keep the report in local files, check it locally, and do not send its content to any hosted service.",
+                  "done_when": "A search of the report for secrets finds none, and the visibility matches the repository's.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "One webhook secret found in the diff; shown as <redacted>; visibility set to the owning organisation.",
+                  "if_missing": "If visibility cannot be set, do not publish; keep the report local and say why.",
+                  "part_of": [
+                    "workflow:turn-a-code-change-into-a-review-report"
+                  ],
+                  "step_id": "protect-secrets-and-visibility",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Protect secrets and visibility",
+                  "when": "Before the report is shared.",
+                  "why": "A diff is source code and can hold live credentials; a report is a second copy of it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Look through the diff for keys, tokens, webhook addresses, signing secrets, environment values and credential-looking literals. Never copy one into any part of the report; redact it (for example sk-•••). A report of a private repository is limited to the owning organisation or signed-in users with access, never public by default, because it can expose unreleased data shapes, internal interfaces and architecture; any comment or handoff that links to it says that access may be required. When the person asks for no hosted storage or a fully local result, keep the report in local files, check it locally, and do not send its content to any hosted service.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "protect-secrets-and-visibility",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of diff-to-review-report (file path /.agents/skills/diff-to-review-report/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Deliver the report as a real report the reviewer can open and annotate, and return its absolute address; never hand the reviewer a chat summary or a sketch in its place. Open the address in the way the reviewer will and check it loads. If the publishing connection is missing after looking for it by its function, say how to restore it and stop; do not improvise an inline version. When a reviewer annotates a block, read the annotation, change the code or the report accordingly, and replace the earlier report in place. At the end record what the report found: the riskiest change, the part least certain, and what matters most for the reviewer to read first.",
+                  "done_when": "The report opens at its returned address, and the riskiest change and first-read part are recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Address returned and opened. Riskiest: token refresh retry. Read first: the sessions record change.",
+                  "if_missing": "If the report cannot be opened by the reviewer, state exactly what is blocking and keep the local copy.",
+                  "part_of": [
+                    "workflow:turn-a-code-change-into-a-review-report"
+                  ],
+                  "step_id": "publish-it-as-an-interactive-report-and-close-the-loop",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Publish it as an interactive report and close the loop",
+                  "when": "After the report is complete.",
+                  "why": "The value of a report is that it can be opened, questioned and fed back into the code."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Deliver the report as a real report the reviewer can open and annotate, and return its absolute address; never hand the reviewer a chat summary or a sketch in its place. Open the address in the way the reviewer will and check it loads. If the publishing connection is missing after looking for it by its function, say how to restore it and stop; do not improvise an inline version. When a reviewer annotates a block, read the annotation, change the code or the report accordingly, and replace the earlier report in place. At the end record what the report found: the riskiest change, the part least certain, and what matters most for the reviewer to read first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "publish-it-as-an-interactive-report-and-close-the-loop",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "code-change",
+                        "shared-material"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to turn a large code change into a review report",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-turn-a-large-code-change-into-a-review-report",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:turn-a-code-change-into-a-review-report",
+                  "condition": "a part asks to turn a large code change into a review report"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "decide-if-a-report-is-worth-making-and-what-it-covers"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:show-every-state-of-a-component: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:22.830Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:show-every-state-of-a-component",
+        "label": "Show every state of one component on a scratch page",
+        "job": "Finds every state a component already handles, renders the real component on a throwaway page and feeds each state at its data boundary. For a developer or designer checking states.",
+        "produces": "A scratch page showing the real component in each state with a switcher, a state list backed by code, every state seen loaded, and removal on the person's word.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "scope-one-component",
+              "kind": "always",
+              "to": "find-the-states-in-the-code"
+            },
+            {
+              "from": "find-the-states-in-the-code",
+              "kind": "always",
+              "to": "build-a-throwaway-page"
+            },
+            {
+              "from": "build-a-throwaway-page",
+              "kind": "always",
+              "to": "feed-each-state-at-the-data-boundary"
+            },
+            {
+              "from": "feed-each-state-at-the-data-boundary",
+              "kind": "always",
+              "to": "add-a-state-switcher"
+            },
+            {
+              "from": "add-a-state-switcher",
+              "kind": "always",
+              "to": "confirm-every-state-renders"
+            },
+            {
+              "from": "confirm-every-state-renders",
+              "kind": "always",
+              "to": "remove-it-and-record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:global-skills~/dev/codebases-to-take-from/jakubkrehel-skills/state-machine/SKILL.md parts 1-2"
+                  ],
+                  "checks": [],
+                  "do": "Pick one component for this run: for example one data table, one panel, one card. If the request names a whole page, list the components it holds and ask which one. Restate the choice in one sentence: what it shows, where it renders in production and where its data comes from.",
+                  "done_when": "One component is named, with what it shows, where it renders and where its data comes from.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the audit log table; shows account events; renders in the admin area; data comes from the events request'. Fails: 'the settings page'.",
+                  "if_missing": "If the person names several components, list them and ask which one first; do not build them all at once.",
+                  "part_of": [
+                    "workflow:show-every-state-of-a-component"
+                  ],
+                  "step_id": "scope-one-component",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Scope one component",
+                  "when": "Someone wants to work on how a component looks in each situation it can be in.",
+                  "why": "A page spans many components and many states; one component keeps each state reachable and checkable."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pick one component for this run: for example one data table, one panel, one card. If the request names a whole page, list the components it holds and ask which one. Restate the choice in one sentence: what it shows, where it renders in production and where its data comes from.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "scope-one-component",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:global-skills~/dev/codebases-to-take-from/jakubkrehel-skills/state-machine/SKILL.md parts 1-2"
+                  ],
+                  "checks": [],
+                  "do": "Read the component and the code that feeds it. List every branch it already has: what the data can be (loading, empty, failed, one item, a typical set, a set long enough to scroll or page, some requests done and others pending, refetching stale data), who is looking (plan, role, owner versus member), and what is switched on or limited (flags, trials, limits reached, locked features). These are examples of what to look for, not a closed list: the code decides. Write the set down before building, one line each, named the way the product talks about it, grouped under headings in the product's words by what changes. Combine two kinds only where the code branches on the combination. Say which kinds you dropped and why in one line.",
+                  "done_when": "A written state list exists, one line per state, grouped, each backed by a branch in the code, with dropped kinds and missing states named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Data: empty, one-item, long-set; Access: member-no-access'. Fails: a cross product of every kind with every other, or a state the code cannot reach.",
+                  "if_missing": "If the design shows a state the code lacks, list it as missing and leave it out; never add a branch to the component to show it.",
+                  "part_of": [
+                    "workflow:show-every-state-of-a-component"
+                  ],
+                  "step_id": "find-the-states-in-the-code",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the states the code already has",
+                  "when": "The component is chosen and its code can be read.",
+                  "why": "A state the code cannot reach is not a state; building it would show something production never shows."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the component and the code that feeds it. List every branch it already has: what the data can be (loading, empty, failed, one item, a typical set, a set long enough to scroll or page, some requests done and others pending, refetching stale data), who is looking (plan, role, owner versus member), and what is switched on or limited (flags, trials, limits reached, locked features). These are examples of what to look for, not a closed list: the code decides. Write the set down before building, one line each, named the way the product talks about it, grouped under headings in the product's words by what changes. Combine two kinds only where the code branches on the combination. Say which kinds you dropped and why in one line.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-the-states-in-the-code",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:global-skills~/dev/codebases-to-take-from/jakubkrehel-skills/state-machine/SKILL.md parts 1-2"
+                  ],
+                  "checks": [],
+                  "do": "Make a scratch page inside the app that imports the real component untouched, so it inherits the app's layout, fonts, global styles and providers. Where the framework splits server from client code, make the page client code, or fixture data can silently vanish at the boundary and the page renders empty. Render one instance in a container as wide as the component is in production. The container, the fixtures and the state switcher are everything the page adds: no fonts, styles or themes of its own. Keep the page, its fixtures and its switcher together in one place so removal is one delete.",
+                  "done_when": "The scratch page renders the real, unedited component at its production width with the app's own look.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: the project's own component is imported and unchanged. Fails: a rebuilt lookalike, or a page that restyles or re-themes the component.",
+                  "if_missing": "If the component cannot be imported without editing it, say so and ask before adding any change.",
+                  "part_of": [
+                    "workflow:show-every-state-of-a-component"
+                  ],
+                  "step_id": "build-a-throwaway-page",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build a throwaway page around the real component",
+                  "when": "The state list is written.",
+                  "why": "Only the real component under the real surroundings shows what a person would see."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make a scratch page inside the app that imports the real component untouched, so it inherits the app's layout, fonts, global styles and providers. Where the framework splits server from client code, make the page client code, or fixture data can silently vanish at the boundary and the page renders empty. Render one instance in a container as wide as the component is in production. The container, the fixtures and the state switcher are everything the page adds: no fonts, styles or themes of its own. Keep the page, its fixtures and its switcher together in one place so removal is one delete.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-a-throwaway-page",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:global-skills~/dev/codebases-to-take-from/jakubkrehel-skills/state-machine/SKILL.md parts 1-2"
+                  ],
+                  "checks": [],
+                  "do": "Supply each state's data where the component receives it, from the page, without editing the component. Prefer, in order: its inputs (props) where it takes data that way; the app's own data seam such as a seeded request cache, a mock provider or the project's request mocks. A fixture passed down through many levels tests a path production never takes. Where the only way in is editing the component, say so and ask before adding a seam. Make the data look like the product: real-shaped names, timestamps, amounts and the item counts people actually have; three rows of 'Test item' make every state look fine. Hold loading and pending states still until the switcher moves; never resolve them after a timeout.",
+                  "done_when": "Every state in the list has product-shaped data fed at the boundary and loading states hold until switched.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'long-set has 240 rows with real-shaped names and dates'. Fails: 'Item 1, Item 2, Item 3', or loading that resolves by itself.",
+                  "if_missing": "If no seam exists short of editing the component, ask before adding one and say what it changes.",
+                  "part_of": [
+                    "workflow:show-every-state-of-a-component"
+                  ],
+                  "step_id": "feed-each-state-at-the-data-boundary",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Feed each state at the data boundary",
+                  "when": "The throwaway page renders.",
+                  "why": "Data fed through a path production never uses proves nothing; unrealistic data hides layout failures."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Supply each state's data where the component receives it, from the page, without editing the component. Prefer, in order: its inputs (props) where it takes data that way; the app's own data seam such as a seeded request cache, a mock provider or the project's request mocks. A fixture passed down through many levels tests a path production never takes. Where the only way in is editing the component, say so and ask before adding a seam. Make the data look like the product: real-shaped names, timestamps, amounts and the item counts people actually have; three rows of 'Test item' make every state look fine. Hold loading and pending states still until the switcher moves; never resolve them after a timeout.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "feed-each-state-at-the-data-boundary",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:global-skills~/dev/codebases-to-take-from/jakubkrehel-skills/state-machine/SKILL.md parts 1-2"
+                  ],
+                  "checks": [],
+                  "do": "Put a grouped list of the states beside the component that flips one search parameter, so every state is a link. The parameter name starts with a double underscore so it cannot clash with any parameter the app's layout reads. Where there is no room beside the component, put the same groups in a select above it. Keep the switcher visibly outside the design system: do not style it with the project's tokens. Do not use one long row of tabs, one per state; use a list that scrolls on its own.",
+                  "done_when": "Each state opens from its own link and the switcher is visibly separate from the component.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a grouped list whose groups match the state list headings. Fails: a row of tabs, or a switcher styled like the product.",
+                  "if_missing": "If the list does not fit beside the component, use the select above it with the same groups.",
+                  "part_of": [
+                    "workflow:show-every-state-of-a-component"
+                  ],
+                  "step_id": "add-a-state-switcher",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add a state switcher",
+                  "when": "States are fed with data.",
+                  "why": "A link per state lets someone return to the exact state they were working on."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put a grouped list of the states beside the component that flips one search parameter, so every state is a link. The parameter name starts with a double underscore so it cannot clash with any parameter the app's layout reads. Where there is no room beside the component, put the same groups in a select above it. Keep the switcher visibly outside the design system: do not style it with the project's tokens. Do not use one long row of tabs, one per state; use a list that scrolls on its own.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "add-a-state-switcher",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:global-skills~/dev/codebases-to-take-from/jakubkrehel-skills/state-machine/SKILL.md parts 1-2"
+                  ],
+                  "checks": [],
+                  "do": "Open the page once in a browser at hand and flip through every state. The component must show the mock data, not the real data and not a blank region. Mock data that never appears is the common failure: live sync, a cache that refetches over the seed, or a server boundary dropping the fixture. Fix the plumbing before handing over. With no browser at hand, say so and give the address for the person to check. Hand over the address, the state list and the switcher keys, then stop: changing how a state looks is the person's next request. After each later visual change, flip through every state again, since a fix for one state often breaks another.",
+                  "done_when": "Every state was loaded and showed its mock data; the address, state list and keys are handed over.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'all 9 states loaded, each showing its fixture'. Fails: handed over without loading each state, or a blank or real-data state left in.",
+                  "if_missing": "If no browser is at hand, say so and hand the address over unverified.",
+                  "part_of": [
+                    "workflow:show-every-state-of-a-component"
+                  ],
+                  "step_id": "confirm-every-state-renders",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Confirm every state renders, then hand over",
+                  "when": "The switcher works.",
+                  "why": "A state that shows blank or real data is broken plumbing, not a design finding."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Open the page once in a browser at hand and flip through every state. The component must show the mock data, not the real data and not a blank region. Mock data that never appears is the common failure: live sync, a cache that refetches over the seed, or a server boundary dropping the fixture. Fix the plumbing before handing over. With no browser at hand, say so and give the address for the person to check. Hand over the address, the state list and the switcher keys, then stop: changing how a state looks is the person's next request. After each later visual change, flip through every state again, since a fix for one state often breaks another.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "confirm-every-state-renders",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:global-skills~/dev/codebases-to-take-from/jakubkrehel-skills/state-machine/SKILL.md parts 1-2"
+                  ],
+                  "checks": [],
+                  "do": "Only when the person says so, delete the page and any seam they approved. Then search the codebase for the route and fixture names and check that the change touches nothing else of the setup. Record what was found: which states exist, which were missing from the code, which look wrong, and which one matters most to work on next. Name no other piece of work.",
+                  "done_when": "The page, fixtures and approved seams are gone, a search for their names finds nothing, and the findings are recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'removed; no references remain; 2 states missing in code; empty state matters most'. Fails: the page deleted in the same turn it was built, or names left behind.",
+                  "if_missing": "If the person has not said they are done, leave the page up and say how to remove it.",
+                  "part_of": [
+                    "workflow:show-every-state-of-a-component"
+                  ],
+                  "step_id": "remove-it-and-record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Remove it on the person's word and record what was found",
+                  "when": "The person says they are done with the page.",
+                  "why": "A workbench left behind pollutes the product; removing it only on the person's word keeps it available while they work."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Only when the person says so, delete the page and any seam they approved. Then search the codebase for the route and fixture names and check that the change touches nothing else of the setup. Record what was found: which states exist, which were missing from the code, which look wrong, and which one matters most to work on next. Name no other piece of work.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "remove-it-and-record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "design-request",
+                        "qa-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to show every state of one component on a scratch page",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-show-every-state-of-one-component-on-a-scratch-page",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:show-every-state-of-a-component",
+                  "condition": "a part asks to show every state of one component on a scratch page"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "scope-one-component"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

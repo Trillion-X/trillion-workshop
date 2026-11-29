@@ -45,5 +45,5 @@
       "hands_back": "{\"status\":\"paused\",\"waiting\":[{\"step_id\":\"make-the-address-mail-can-come-from\",\"asks\":\"ai\"}]}: the run waits at 'Make sure sign-in mail can be sent from the seller's address' for what was found (found) and what is still open (open)."
     }
   ],
-  "drafted_from": "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open's own rows in published/workflows.json and published/workflow-steps.json, and its run on the workflow engine on 2026-11-18"
+  "drafted_from": "workflow:let-a-member-in-by-an-emailed-code-and-say-what-they-may-open's own workflow_recipes row, and its run on the workflow engine on 2026-11-18"
 }

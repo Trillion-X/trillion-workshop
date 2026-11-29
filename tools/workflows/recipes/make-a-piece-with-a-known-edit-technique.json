@@ -1,0 +1,654 @@
+{
+  "about": "workflow:make-a-piece-with-a-known-edit-technique: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.527Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-a-piece-with-a-known-edit-technique",
+        "label": "Make a piece with a known edit technique",
+        "job": "Pick, from the edit techniques the person keeps, the one a shot needs, apply it in the editing tool they use, compare the result with the technique's kept look and checks, and keep their verdict on it.",
+        "produces": "The technique chosen and why, the changed span, each kept check passed or not with what was seen, and the person's verdict on using it more, less or never.",
+        "source": {
+          "from": "the person's old kept store, table video_edit_techniques, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "pick-the-technique",
+              "kind": "always",
+              "to": "apply-it-in-the-editing-tool"
+            },
+            {
+              "from": "apply-it-in-the-editing-tool",
+              "kind": "always",
+              "to": "compare-it-with-what-it-looks-like"
+            },
+            {
+              "from": "compare-it-with-what-it-looks-like",
+              "kind": "always",
+              "to": "record-what-the-person-says-of-it"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_edit_techniques rows select id from video_edit_techniques where steps is not null and steps!=''"
+                  ],
+                  "checks": [],
+                  "do": "State what the shot or moment has to do for the viewer (open, hold attention, show a change, mark time, land the point). Search the person's kept edit techniques by that need, by what each looks like and by where it was already used, and take the one whose look matches. Hand back the technique's id, why it fits the need, and the technique's own steps and parameters as kept.",
+                  "done_when": "One technique is named with the need it answers and its kept steps and parameters.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Names a technique 'for flashy transitions' with no need stated, or a technique with no kept steps.",
+                  "if_missing": "If no kept technique fits, say so and describe the move the need calls for; do not stretch the nearest technique.",
+                  "part_of": [
+                    "workflow:make-a-piece-with-a-known-edit-technique"
+                  ],
+                  "step_id": "pick-the-technique",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the technique the shot needs",
+                  "when": "The piece has a shot or moment that needs an edit move.",
+                  "why": "A technique only helps when it answers a stated need; the kept steps and numbers are what made it work."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "State what the shot or moment has to do for the viewer (open, hold attention, show a change, mark time, land the point). Search the person's kept edit techniques by that need, by what each looks like and by where it was already used, and take the one whose look matches. Hand back the technique's id, why it fits the need, and the technique's own steps and parameters as kept.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-the-technique",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_edit_techniques rows select id from video_edit_techniques where steps is not null and steps!=''"
+                  ],
+                  "checks": [],
+                  "do": "Do the technique's steps in the editing tool the person works in. When the technique keeps a how-to for that tool, follow it; when it keeps one only for another tool, translate each step and say which steps were translated. Use the technique's parameters (durations, timings, sizes) as kept, and change one only with a reason.",
+                  "done_when": "The move exists in the piece at the kept timings, and each changed parameter has a reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "The move is described but not made, or the numbers differ with no reason.",
+                  "if_missing": "If the person's tool cannot do a step, hand back that step and the nearest thing the tool can do.",
+                  "part_of": [
+                    "workflow:make-a-piece-with-a-known-edit-technique"
+                  ],
+                  "step_id": "apply-it-in-the-editing-tool",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Apply it in the editing tool the person uses",
+                  "when": "A technique is picked.",
+                  "why": "The kept steps carry the know-how; applying them by hand from memory loses it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do the technique's steps in the editing tool the person works in. When the technique keeps a how-to for that tool, follow it; when it keeps one only for another tool, translate each step and say which steps were translated. Use the technique's parameters (durations, timings, sizes) as kept, and change one only with a reason.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "apply-it-in-the-editing-tool",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_edit_techniques rows select id from video_edit_techniques where steps is not null and steps!=''"
+                  ],
+                  "checks": [],
+                  "do": "Play the changed span and compare it with the technique's kept description of its look and its kept checks. Hand back, per kept check, whether the result holds and what you saw or measured.",
+                  "done_when": "Every kept check has a result with what was seen or measured.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Looks good' with no check named.",
+                  "if_missing": "If a check fails, change the move and compare again.",
+                  "part_of": [
+                    "workflow:make-a-piece-with-a-known-edit-technique"
+                  ],
+                  "step_id": "compare-it-with-what-it-looks-like",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Compare the result with what the technique looks like",
+                  "when": "The move is made in the piece.",
+                  "why": "The look is the reason the technique was kept; a result that misses it is another move."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Play the changed span and compare it with the technique's kept description of its look and its kept checks. Hand back, per kept check, whether the result holds and what you saw or measured.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "compare-it-with-what-it-looks-like",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_edit_techniques rows select id from video_edit_techniques where steps is not null and steps!=''"
+                  ],
+                  "checks": [],
+                  "do": "Show the person the changed span. Keep their verdict on the technique in their own words beside the technique, together with the piece and moment it was used in, and say whether to use it more, less or never. Finish by recording what was found and what matters most now.",
+                  "done_when": "The person's verdict is kept beside the technique with the piece and moment named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A verdict kept in a chat message only.",
+                  "if_missing": "If the person does not answer, keep the technique unjudged and say so.",
+                  "part_of": [
+                    "workflow:make-a-piece-with-a-known-edit-technique"
+                  ],
+                  "step_id": "record-what-the-person-says-of-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what the person says of the result",
+                  "when": "The compared result is ready to show.",
+                  "why": "The person's verdicts are how the kept techniques get better to pick next time."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Show the person the changed span. Keep their verdict on the technique in their own words beside the technique, together with the piece and moment it was used in, and say whether to use it more, less or never. Finish by recording what was found and what matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-the-person-says-of-it",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "piece-to-make",
+                        "video-edit-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make a piece with a known edit technique",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-a-piece-with-a-known-edit-technique",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-a-piece-with-a-known-edit-technique",
+                  "condition": "a part asks to make a piece with a known edit technique"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "pick-the-technique"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

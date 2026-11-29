@@ -1,0 +1,658 @@
+{
+  "about": "workflow:make-the-pre-call-message-personal: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:38.007Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-the-pre-call-message-personal",
+        "label": "Make the message before a call personal to the booker",
+        "job": "Researches the booker for five minutes, sends a message that shows the work done on their situation, and replaces a generic reminder with a person's voice or short selfie video. For someone who takes sales or application calls.",
+        "produces": "One written finding per booker, a message naming something specific, a personal voice or video message and a record comparing show rate with and without.",
+        "source": {
+          "from": "the person's old kept store, table library, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "research-the-booker-for-five-minutes",
+              "kind": "always",
+              "to": "show-the-preparation-in-a-message"
+            },
+            {
+              "from": "show-the-preparation-in-a-message",
+              "kind": "always",
+              "to": "send-a-person-voice-or-video-not-a-generic-reminder"
+            },
+            {
+              "from": "send-a-person-voice-or-video-not-a-generic-reminder",
+              "kind": "always",
+              "to": "record-what-was-sent-and-what-matters-now"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:StVqS0jD7Ls@2816#46; Alex Hormozi's method, from 4 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=StVqS0jD7Ls, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=B2QbLzHvKbg"
+                  ],
+                  "checks": [],
+                  "do": "Spend five minutes looking up the booker's business or background before the call, and write down one specific thing you saw.",
+                  "done_when": "Each call has one written, specific finding about the booker.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Their site lists only one service and no prices.' Fails: 'looked them up, seemed fine'.",
+                  "handoff": "work",
+                  "if_missing": "If nothing can be found, write that and ask the booker one question at the start.",
+                  "part_of": [
+                    "workflow:make-the-pre-call-message-personal"
+                  ],
+                  "step_id": "research-the-booker-for-five-minutes",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Research the booker for five minutes",
+                  "when": "before each call",
+                  "why": "Alex Hormozi's method, from 4 videos. Five minutes of preparation makes you appear competent and builds trust."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Spend five minutes looking up the booker's business or background before the call, and write down one specific thing you saw.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "research-the-booker-for-five-minutes",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:StVqS0jD7Ls@1066#18, record:library:cy2k1GdA-9o@940#19; Alex Hormozi's method, from 4 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=StVqS0jD7Ls, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=B2QbLzHvKbg"
+                  ],
+                  "checks": [],
+                  "do": "Send the booker a message that shows the work: that you looked at their site and talked to your team about it, or offer a specific, actionable idea from their layout. Where it fits, prepare a small gift for the call. Check that the message is about their situation and could not be sent to anyone else.",
+                  "done_when": "Each booker got a message that names a specific thing about them.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'I looked at your studio layout; moving the desk by the window could fit two more clients.' Fails: 'looking forward to speaking'.",
+                  "handoff": "work",
+                  "if_missing": "If no specific idea comes, state what you reviewed and that you have a question.",
+                  "part_of": [
+                    "workflow:make-the-pre-call-message-personal"
+                  ],
+                  "step_id": "show-the-preparation-in-a-message",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show the preparation in a message to the booker",
+                  "when": "after the research",
+                  "why": "The proof of effort raises perceived value and the chance they show up."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Send the booker a message that shows the work: that you looked at their site and talked to your team about it, or offer a specific, actionable idea from their layout. Where it fits, prepare a small gift for the call. Check that the message is about their situation and could not be sent to anyone else.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "show-the-preparation-in-a-message",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:JE2_7elAcxM@14298#278, record:library:B2QbLzHvKbg@19575#301; Alex Hormozi's method, from 4 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=StVqS0jD7Ls, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=B2QbLzHvKbg"
+                  ],
+                  "checks": [],
+                  "do": "Replace one generic automated reminder with a personal video or voice message from the person who will take the call. A setter may link the booker and the caller by a three-way connection so they meet before the call. Reconfirm the time with a 60-second selfie-style video text message.",
+                  "done_when": "Each booker got a personal voice or video message or a three-way connection from a named person.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A 60-second selfie video: 'Hi Sam, I'll see you Thursday at 3. I looked at your site.' Fails: an automated 'your appointment is tomorrow'.",
+                  "if_missing": "If a video cannot be recorded, send a voice note and say so.",
+                  "part_of": [
+                    "workflow:make-the-pre-call-message-personal"
+                  ],
+                  "step_id": "send-a-person-voice-or-video-not-a-generic-reminder",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send a person's voice or video, not a generic reminder",
+                  "when": "before the call",
+                  "why": "A real person's face and voice cost little to send and are far less easy to ignore."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Replace one generic automated reminder with a personal video or voice message from the person who will take the call. A setter may link the booker and the caller by a three-way connection so they meet before the call. Reconfirm the time with a 60-second selfie-style video text message.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-a-person-voice-or-video-not-a-generic-reminder",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:JE2_7elAcxM@14298#278; Alex Hormozi's method, from 4 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=StVqS0jD7Ls, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=B2QbLzHvKbg"
+                  ],
+                  "checks": [],
+                  "do": "Record how many calls had research, how many personal messages and videos were sent, and the show rate of those against the rest. Name the one change that matters most.",
+                  "done_when": "The record holds the three numbers and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'15 of 20 had a personal video; show 85% against 55%. Change: add research for the other 5.' Fails: 'personal touch helps'.",
+                  "handoff": "work",
+                  "if_missing": "If the split is unknown, say so.",
+                  "part_of": [
+                    "workflow:make-the-pre-call-message-personal"
+                  ],
+                  "step_id": "record-what-was-sent-and-what-matters-now",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was sent and what matters now",
+                  "when": "at the end of a run",
+                  "why": "The comparison shows whether the effort is worth its time."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record how many calls had research, how many personal messages and videos were sent, and the show rate of those against the rest. Name the one change that matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-sent-and-what-matters-now",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "call-booked",
+                        "message-arrived",
+                        "message-test"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make the message before a call personal to the booker",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-the-message-before-a-call-personal-to-the-booker",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-the-pre-call-message-personal",
+                  "condition": "a part asks to make the message before a call personal to the booker"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "research-the-booker-for-five-minutes"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

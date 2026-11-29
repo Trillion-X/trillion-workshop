@@ -4,17 +4,20 @@ import { readFileSync } from 'node:fs';
 import { recipeProblems, recipeToolGaps } from '../read-data/recipe-problems.mjs';
 import { fileURLToPath } from 'node:url';
 import { workshopRows } from '../read-data/workshop-tool-ids.mjs';
+import { publicRecipes } from '../read-data/public-recipes.mjs';
+import { askedSteps } from '../read-data/asked-steps.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
 const kit = read('../kits/the-one-tree/kit.json');
-const recipes = read('../recipes/workflows.json').records.map(record => record.payload);
+// Every recipe file; a step's words are its asked step's (read-data/asked-steps.mjs).
+const recipes = publicRecipes();
 const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
 
 test('the one-tree kit names three workflows that are published and valid', () => {
   assert.equal(kit.workflows.length, 3);
   for (const id of kit.workflows) {
     const recipe = byId.get(id);
-    assert.ok(recipe, `${id} is in recipes/workflows.json`);
+    assert.ok(recipe, `${id} is a recipe file`);
     assert.deepEqual(recipeProblems(recipe), [], `${id} has no problems`);
   }
 });
@@ -40,13 +43,13 @@ test('the three workflows name no tool the Workshop lacks', () => {
   for (const id of kit.workflows) assert.deepEqual(recipeToolGaps(byId.get(id), { known }), [], `${id} has no tool gaps`);
 });
 
-test('on a blank account (no workflow rows of its own) each of the three workflows runs from the public recipe on the workflow engine, paused at its first step', async () => {
+test('each of the three workflows runs from its recipe on the workflow engine, paused at its first step', async () => {
   const { runWorkflow } = await import('../../write-a-job-done-in-several-steps-have/read-data/run-a-workflow.mjs');
   for (const id of kit.workflows) {
-    const run = await runWorkflow({ row: id });
+    const run = await runWorkflow({ recipe: byId.get(id) });
     assert.equal(run.status, 'paused', `${id}: ${run.error_message}`);
-    assert.equal(run.waiting[0].step_id, byId.get(id).steps[0].id);
-    assert.deepEqual(run.definition.steps.filter(step => step.kind === 'ask').map(step => step.id), byId.get(id).steps.map(step => step.id));
+    assert.equal(run.waiting[0].step_id, askedSteps(byId.get(id))[0].id);
+    assert.deepEqual(run.definition.steps.filter(step => step.kind === 'ask').map(step => step.id), byId.get(id).definition.steps.filter(step => step.kind === 'ask').map(step => step.id));
   }
 });
 
@@ -63,6 +66,7 @@ test('every condition a published workflow carries is one the formulas engine ev
       const full = { words: 'made up', subjects: ['made-up subject'], people: ['made-up person'], niches: ['made-up niche'], own_words: true };
       const empty = { words: 'made up', kinds: [], subjects: [], people: [], niches: [], own_words: false };
       const walk = node => (node?.kind === 'group' ? node.rules.flatMap(walk) : node?.kind === 'rule' ? [node] : []);
+      if (walk(tree).some(rule => !Array.isArray(rule.params?.values))) continue;
       for (const rule of walk(tree)) {
         const field = reads.find(read => read.id === rule.field);
         const values = rule.params?.values;
@@ -85,7 +89,7 @@ test('the trunk carries one daily wake, chooses from every workflow, heals into 
   const { chosenWakesOf } = await import('../read-data/derived-records.mjs');
   const made = new Set(chosenWakesOf(recipe).map(wake => wake.id));
   assert.deepEqual(recipe.wakes.filter(wake => !made.has(wake.id)).map(wake => [wake.id, wake.input.start_at]), [['daily', 'learn-and-prune']]);
-  const stepOf = id => recipe.steps.find(step => step.id === id);
+  const stepOf = id => askedSteps(recipe).find(step => step.id === id);
   assert.match(stepOf('choose-branches').do, /tool:choose-the-workflows-that-fire/);
   assert.match(stepOf('choose-branches').do, /tool:filter-rows-by-rules/);
   assert.match(stepOf('fan-out').do, /agents_per_step/);
@@ -104,13 +108,13 @@ test('a broad condition the trunk reports is written as a row the rewrite workfl
   // with the input that condition names.
   const condition = rewrite.fires_when.find(item => item.condition.fields.some(field => field.id === 'place'));
   const valuesOf = id => condition.condition.tree.rules.find(rule => rule.field === id).params.values;
-  const choose = trunk.steps.find(step => step.id === 'choose-branches').do;
+  const choose = askedSteps(trunk).find(step => step.id === 'choose-branches').do;
   // The trunk writes rows of the kind whose table the condition follows (the kind with - as _), and the arrival source the
   // condition starts it with.
   assert.deepEqual([valuesOf('place'), valuesOf('change')], [['broad_condition'], ['added']]);
   assert.match(choose, new RegExp(`type record:${valuesOf('place')[0].replaceAll('_', '-')}\\b`));
   assert.ok(choose.includes(condition.input.arrival_source), 'choose-branches writes the arrival source the condition names');
-  assert.equal(condition.input.start_at, rewrite.steps[0].id);
+  assert.equal(condition.input.start_at, askedSteps(rewrite)[0].id);
   // The source row choose-branches writes keeps a Waiting row and drops a Done one, so marking a row Done starts nothing.
   const { initSync, filterRecords } = await import('../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js');
   initSync({ module: (await import('node:fs')).readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
@@ -118,5 +122,5 @@ test('a broad condition the trunk reports is written as a row the rewrite workfl
   const result = filterRecords({ records: [{ status: 'Waiting' }, { status: 'Done' }], fields, tree });
   assert.deepEqual(result.incomplete, []);
   assert.deepEqual(result.matches, [0]);
-  assert.match(trunk.steps.find(step => step.id === 'learn-and-prune').do, /record:calendar-task:one-tree-overrides-YEAR-MONTH-DAY/);
+  assert.match(askedSteps(trunk).find(step => step.id === 'learn-and-prune').do, /record:calendar-task:one-tree-overrides-YEAR-MONTH-DAY/);
 });

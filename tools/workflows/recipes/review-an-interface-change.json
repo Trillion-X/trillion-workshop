@@ -1,0 +1,934 @@
+{
+  "about": "workflow:review-an-interface-change: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.534Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:review-an-interface-change",
+        "label": "Review an interface change with its affected surfaces",
+        "job": "Resolves the change to review, expands each changed file to the screens it affects, reads removed lines for lost signals and checks the change against what it claims. For a reviewer of interface changes.",
+        "produces": "A report starting with a scope block, then statused findings with line citations, coverage and a verification note.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "resolve-the-scope-of-the-change",
+              "kind": "always",
+              "to": "read-the-whole-diff-and-expand-to-surfaces"
+            },
+            {
+              "from": "read-the-whole-diff-and-expand-to-surfaces",
+              "kind": "always",
+              "to": "read-the-removed-lines"
+            },
+            {
+              "from": "read-the-removed-lines",
+              "kind": "always",
+              "to": "classify-every-finding-by-cause"
+            },
+            {
+              "from": "classify-every-finding-by-cause",
+              "kind": "always",
+              "to": "hold-the-change-to-its-stated-intent"
+            },
+            {
+              "from": "hold-the-change-to-its-stated-intent",
+              "kind": "always",
+              "to": "hand-the-review-to-the-reviewer-and-report"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='interface-review'"
+                  ],
+                  "checks": [],
+                  "do": "The whole request is the target (a pull request, a branch, a range, staged or working changes). With no target, take the first match: the branch is ahead of its merge base with the default branch (review that range plus any uncommitted changes, stating both counts); else the working tree is dirty (review the uncommitted changes); else there is no change to review. Record the base commit and name it in a scope block. Exclude lockfiles, snapshots, generated output, vendored code and binaries and name what was excluded; if nothing is left, treat it as no change. When there is no change, never fall back to the last commit on your own: state the facts and offer the routes and wait (the open pull request on the branch first; the last commit named by short id and subject; a target they name; a whole-repository audit, which is not a change review). Never report a review of nothing as approved.",
+                  "done_when": "A scope block names target, base, head, commit and file counts, exclusions and surfaces expanded, or the routes were offered and the answer awaited.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Target pr 482; base origin/main at a1b2c3d; 7 commits, 2 uncommitted files; 12 files in scope after excluding a lockfile.",
+                  "if_missing": "If the target is ambiguous, ask which of the routes is meant.",
+                  "part_of": [
+                    "workflow:review-an-interface-change"
+                  ],
+                  "step_id": "resolve-the-scope-of-the-change",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Resolve the change to review, and ask rather than invent one",
+                  "when": "Someone asks for a review of a branch, pull request or uncommitted change for interface problems it introduced or regressed.",
+                  "why": "The author is asking \"did I make this worse\", which needs an exact change."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "The whole request is the target (a pull request, a branch, a range, staged or working changes). With no target, take the first match: the branch is ahead of its merge base with the default branch (review that range plus any uncommitted changes, stating both counts); else the working tree is dirty (review the uncommitted changes); else there is no change to review. Record the base commit and name it in a scope block. Exclude lockfiles, snapshots, generated output, vendored code and binaries and name what was excluded; if nothing is left, treat it as no change. When there is no change, never fall back to the last commit on your own: state the facts and offer the routes and wait (the open pull request on the branch first; the last commit named by short id and subject; a target they name; a whole-repository audit, which is not a change review). Never report a review of nothing as approved.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "resolve-the-scope-of-the-change",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='interface-review'"
+                  ],
+                  "checks": [],
+                  "do": "Read the whole diff before forming an opinion; a skimmed diff yields findings about code the next hunk already fixed. A changed file is evidence, not the subject: review the surfaces it renders in. Expand one hop to direct importers and callers, and a second hop only for design tokens, theme values and shared primitives, where one line reaches the whole product. Review at most five consumers across both hops, ordered by the rule for expanding, and state how many were not expanded, since an unstated cutoff reads as completeness. Keep the working tree untouched: fetching refs is fine; switching branches, checking out a pull request or stashing rewrites the author's open files and is not allowed. Read other refs in place.",
+                  "done_when": "The surfaces list names each consumer reviewed and how many were not expanded; the working tree is unchanged.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Surfaces: checkout page, settings panel; 3 further button consumers not expanded.",
+                  "if_missing": "If a changed shared component has no consumer listed, expand to its consumers.",
+                  "part_of": [
+                    "workflow:review-an-interface-change"
+                  ],
+                  "step_id": "read-the-whole-diff-and-expand-to-surfaces",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the whole diff, then expand each changed file to the surfaces it affects",
+                  "when": "The scope is fixed.",
+                  "why": "A diff alone hides who is affected."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the whole diff before forming an opinion; a skimmed diff yields findings about code the next hunk already fixed. A changed file is evidence, not the subject: review the surfaces it renders in. Expand one hop to direct importers and callers, and a second hop only for design tokens, theme values and shared primitives, where one line reaches the whole product. Review at most five consumers across both hops, ordered by the rule for expanding, and state how many were not expanded, since an unstated cutoff reads as completeness. Keep the working tree untouched: fetching refs is fine; switching branches, checking out a pull request or stashing rewrites the author's open files and is not allowed. Read other refs in place.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-whole-diff-and-expand-to-surfaces",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='interface-review'"
+                  ],
+                  "checks": [],
+                  "do": "Regressions are invisible in the new state, so read the removed side of every hunk for lost signals: accessible names, focus outlines, reduced-motion handling, and similar. A removal is a lead, not a finding: it is a regression only when nothing in the change replaces it, and the domain owner of that signal (accessibility, layout, writing, type, color) decides. Check equivalent replacements elsewhere in the diff first. Route each unmatched removal to its owner and report only what that owner confirms.",
+                  "done_when": "Every removed signal is either matched to a replacement, routed to its owner, or reported as a regression.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Removed aria-label on the close button; not replaced; confirmed regression by accessibility owner.",
+                  "if_missing": "If a removal cannot be judged, say it was not judged.",
+                  "part_of": [
+                    "workflow:review-an-interface-change"
+                  ],
+                  "step_id": "read-the-removed-lines",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the removed lines for lost signals",
+                  "when": "The diff is read.",
+                  "why": "Something that used to be right and is gone shows only in the minus lines."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Regressions are invisible in the new state, so read the removed side of every hunk for lost signals: accessible names, focus outlines, reduced-motion handling, and similar. A removal is a lead, not a finding: it is a regression only when nothing in the change replaces it, and the domain owner of that signal (accessibility, layout, writing, type, color) decides. Check equivalent replacements elsewhere in the diff first. Route each unmatched removal to its owner and report only what that owner confirms.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-removed-lines",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='interface-review'"
+                  ],
+                  "checks": [],
+                  "do": "Give each finding one status: introduced (the change created it), regression (the change weakened something previously correct), or pre-existing (there before, not made worse). Decide by cause, not location: a finding a changed line causes is introduced or regression wherever it shows, including an untouched consumer of a changed token; a finding the change neither created nor worsened is pre-existing even three lines from a hunk. To check whether a line predates the change, blame the reviewed range: a caret marks a line unchanged since the base; \"not committed yet\" or a commit inside the range belongs to the change. Report at most three pre-existing findings, highest severity first, stated as not this change's responsibility.",
+                  "done_when": "Each finding has one status, and every pre-existing finding was checked by blame.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Close control label removed in this diff: regression. Badge figures proportional before the change: pre-existing.",
+                  "if_missing": "If cause cannot be shown, blame the line before assigning a status.",
+                  "part_of": [
+                    "workflow:review-an-interface-change"
+                  ],
+                  "step_id": "classify-every-finding-by-cause",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give every finding a status by its cause",
+                  "when": "Findings exist.",
+                  "why": "Thirty old findings make a different review that nobody asked for."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Give each finding one status: introduced (the change created it), regression (the change weakened something previously correct), or pre-existing (there before, not made worse). Decide by cause, not location: a finding a changed line causes is introduced or regression wherever it shows, including an untouched consumer of a changed token; a finding the change neither created nor worsened is pre-existing even three lines from a hunk. To check whether a line predates the change, blame the reviewed range: a caret marks a line unchanged since the base; \"not committed yet\" or a commit inside the range belongs to the change. Report at most three pre-existing findings, highest severity first, stated as not this change's responsibility.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "classify-every-finding-by-cause",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='interface-review'"
+                  ],
+                  "checks": [],
+                  "do": "Read the pull request title and body, the linked issue and the commit messages, then check that the interface delivers what they claim. This finds the incomplete change a surface review misses, because it only inspects states that exist. Look for absent ones: a new variant, size or theme applied to some states but not all of hover, focus, active, disabled, loading and selected; a new user-facing string with no entry in the project's translation catalogue; a new component with no empty, loading, error, disabled or narrow-width state; a control added to one surface but not the siblings that carry its peers. Do not report scope creep: whether a change does too much is a process question. Name correctness, tests, security and performance concerns once, point at the general code review, and drop them.",
+                  "done_when": "Each missing state, string and sibling is checked, and non-interface concerns are named once and dropped.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "New \"danger\" variant has hover and focus but no disabled state: introduced.",
+                  "if_missing": "If no stated intent exists, review against the code alone and say so.",
+                  "part_of": [
+                    "workflow:review-an-interface-change"
+                  ],
+                  "step_id": "hold-the-change-to-its-stated-intent",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Hold the change to what it says it delivers",
+                  "when": "The scope and findings are in hand.",
+                  "why": "The states that are missing are the ones nobody drew."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the pull request title and body, the linked issue and the commit messages, then check that the interface delivers what they claim. This finds the incomplete change a surface review misses, because it only inspects states that exist. Look for absent ones: a new variant, size or theme applied to some states but not all of hover, focus, active, disabled, loading and selected; a new user-facing string with no entry in the project's translation catalogue; a new component with no empty, loading, error, disabled or narrow-width state; a control added to one surface but not the siblings that carry its peers. Do not report scope creep: whether a change does too much is a process question. Name correctness, tests, security and performance concerns once, point at the general code review, and drop them.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "hold-the-change-to-its-stated-intent",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='interface-review'"
+                  ],
+                  "checks": [],
+                  "do": "Hand the reviewer the scope block, the affected surfaces and a status on every finding; severity, merging of duplicates, coverage, any cap and the verdict belong to that reviewer. If it is unavailable, report the scope and the file list, name the missing reviewer and stop; never invent a severity scale, a cap or a verdict. Open the report with the scope block, then the coverage table (a domain with no evidence in the scope is \"not reviewed: no evidence in the change scope\"), then findings with columns for severity, domain, status, location, before, after and why, citing lines against the head ref named in the scope block. With no introduced or regression findings state \"No actionable interface findings in this change.\" Mark visual and runtime claims not verified unless a cheap preview exists or a rendered review was asked for; for another target render in an isolated copy, never in the author's checkout. Keep the report wherever the person keeps their work, in that store's own way, and say which finding matters most.",
+                  "done_when": "The report has the scope block, coverage, statused findings with line citations and a verification note.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "HIGH, accessibility, regression, Dialog line 42: close label removed; restore it.",
+                  "if_missing": "If a cited line does not match the head ref, recite against the head ref.",
+                  "part_of": [
+                    "workflow:review-an-interface-change"
+                  ],
+                  "step_id": "hand-the-review-to-the-reviewer-and-report",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Hand the review to the interface reviewer and report with the scope block first",
+                  "when": "The findings are classified.",
+                  "why": "A review without scope looks complete when it is not."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Hand the reviewer the scope block, the affected surfaces and a status on every finding; severity, merging of duplicates, coverage, any cap and the verdict belong to that reviewer. If it is unavailable, report the scope and the file list, name the missing reviewer and stop; never invent a severity scale, a cap or a verdict. Open the report with the scope block, then the coverage table (a domain with no evidence in the scope is \"not reviewed: no evidence in the change scope\"), then findings with columns for severity, domain, status, location, before, after and why, citing lines against the head ref named in the scope block. With no introduced or regression findings state \"No actionable interface findings in this change.\" Mark visual and runtime claims not verified unless a cheap preview exists or a rendered review was asked for; for another target render in an isolated copy, never in the author's checkout. Keep the report wherever the person keeps their work, in that store's own way, and say which finding matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "hand-the-review-to-the-reviewer-and-report",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "code-change",
+                        "qa-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to review an interface change with its affected surfaces",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-review-an-interface-change-with-its-affected-surfaces",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:review-an-interface-change",
+                  "condition": "a part asks to review an interface change with its affected surfaces"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "resolve-the-scope-of-the-change"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

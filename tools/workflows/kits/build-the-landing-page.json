@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow:build-the-landing-page's row in tools/workflows/recipes/workflows.json (its input schema, steps and submit shapes)",
+  "drafted_from": "workflow:build-the-landing-page's row in its workflow_recipes row (its input schema, steps and submit shapes)",
   "start_here": "Say to your AI: \"Run workflow:build-the-landing-page for Sunrise Bakery; the business facts are already in record:business-setup:facts and my domain is example.com.\"",
   "lists": [
     {

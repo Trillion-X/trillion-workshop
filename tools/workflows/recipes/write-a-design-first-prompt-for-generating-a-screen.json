@@ -1,0 +1,355 @@
+{
+  "about": "workflow:write-a-design-first-prompt-for-generating-a-screen: the published definition is kept while the workflow engine cannot run the row-rendered version.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:write-a-design-first-prompt-for-generating-a-screen",
+        "label": "Write a design-first prompt for generating a screen",
+        "job": "Finds the message, hierarchy and style, writes the prompt as a specification with values, then varies one thing at a time. For anyone asking a model to generate a screen.",
+        "produces": "A prompt whose every outline part has values not adjectives, variants each changing exactly one named variable, and iterations noting what was tweaked and what resulted.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to write a design-first prompt for generating a screen",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "prompt-request",
+                        "design-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "ask-what-is-missing-before-writing",
+            "title": "Ask what is missing before writing",
+            "do": "When the request is vague, find out the single message of the screen, the hierarchy (main line, support line, action), the style direction (for example minimal and editorial, playful 3D or glass) and any constraints that must stay (type feel, colour, spacing, grid). Ask only for what is missing.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Someone wants a prompt for generating an interface, page, slide or image from an idea.",
+            "done_when": "The four answers are known or the gaps are named.",
+            "if_missing": "If an answer is missing, state your assumption as an assumption.",
+            "why": "Prompt like a design system, not a wish.",
+            "good_answer": "\"Message: start a trial. Hierarchy: headline, one line, button. Style: minimal. Must keep: dark mode.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of design-first-ui-prompting (the SKILL.md file, all parts); path .agents/skills/meng-to-design/ui/design-first-ui-prompting/SKILL.md"
+            ],
+            "part_of": [
+              "workflow:write-a-design-first-prompt-for-generating-a-screen"
+            ]
+          },
+          {
+            "id": "write-the-prompt-as-a-specification",
+            "title": "Write the prompt as a specification",
+            "do": "Fill a fixed outline: the goal (what, for whom, what success is); the format (size and shape, safe margins); the layout in words (grid, placement, hierarchy); the type system (feel, weights, line spacing, tracking); colour and material (background, text, one accent only, texture); the image or interface style (and for photos, lighting, crop and texture rules; for 3D, materials, lighting, softness); the copy to render exactly, line by line; the constraints (change only one or two things); and a negative list (no logos, no watermarks, no extra text beyond what is given, no gibberish type).",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The answers are known.",
+            "done_when": "Every part of the outline is filled with values, not adjectives.",
+            "if_missing": "If a part is unknown, say \"open\" and choose the least surprising default.",
+            "why": "Exact values anchor the output; a mood does not.",
+            "good_answer": "A prompt a person could hand to any generator and get a consistent result.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of design-first-ui-prompting (the SKILL.md file, all parts); path .agents/skills/meng-to-design/ui/design-first-ui-prompting/SKILL.md"
+            ],
+            "part_of": [
+              "workflow:write-a-design-first-prompt-for-generating-a-screen"
+            ]
+          },
+          {
+            "id": "lock-one-system-then-vary-one-thing-at-a-time",
+            "title": "Lock one system, then vary one thing at a time",
+            "do": "Make the first output settle layout, hierarchy and copy. Then change one variable per variant: angle or crop, accent colour, card arrangement or background tone. Put a small constraints block in the prompt with explicit values (for example a type name, a style and a mode) to hold the output to a style. Keep a reference pack of examples in a private local folder and point prompts at it instead of asking the model to remember a taste.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The first prompt exists.",
+            "done_when": "Each variant differs from the first in exactly one named variable.",
+            "if_missing": "If two things must change, make two variants.",
+            "why": "One change at a time shows what caused the difference.",
+            "good_answer": "A list of variants, each with its one change.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of design-first-ui-prompting (the SKILL.md file, all parts); path .agents/skills/meng-to-design/ui/design-first-ui-prompting/SKILL.md"
+            ],
+            "part_of": [
+              "workflow:write-a-design-first-prompt-for-generating-a-screen"
+            ]
+          },
+          {
+            "id": "handle-fragile-type-and-iterate-with-a-checklist",
+            "title": "Handle fragile type and iterate with a checklist",
+            "do": "When the generator keeps misspelling text, work in two passes: generate without text and keep a clean area for it, then set the type in a design tool. Iterate by checking spacing (margins, line spacing, rhythm), contrast of background against text, hierarchy (one main line, one support line), one accent only, and texture (add grain, remove smoothing). Record what was found and what matters most next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Outputs exist.",
+            "done_when": "Each iteration names what was tweaked and what the result showed.",
+            "if_missing": "If the same tweak fails twice, change the approach, not the wording.",
+            "why": "Text is where generators fail first.",
+            "good_answer": "A short log: change, result.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of design-first-ui-prompting (the SKILL.md file, all parts); path .agents/skills/meng-to-design/ui/design-first-ui-prompting/SKILL.md"
+            ],
+            "part_of": [
+              "workflow:write-a-design-first-prompt-for-generating-a-screen"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-write-a-design-first-prompt-for-generating-a-screen",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:write-a-design-first-prompt-for-generating-a-screen",
+                  "condition": "a part asks to write a design-first prompt for generating a screen"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "ask-what-is-missing-before-writing"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

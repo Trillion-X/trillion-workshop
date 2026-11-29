@@ -1,0 +1,940 @@
+{
+  "about": "workflow:move-a-match-from-messages-to-a-first-meeting: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:33.383Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:move-a-match-from-messages-to-a-first-meeting",
+        "label": "Move a match from messages to a first meeting",
+        "job": "Takes someone you matched with on a dating app from the first message to an agreed time, place and swapped numbers in a few messages. For anyone whose conversations fade before plans are made.",
+        "produces": "The planned last message, the first message sent, a quoted line for each of the three things checked before closing, and the agreed day, place and swapped numbers.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Todd V Dating', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=XGt9R-OCfHQ https://www.youtube.com/watch?v=GyROefuUje4 https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=9dc_0jBJU7o https://www.youtube.com/watch?v=ANM2V4B_BW8\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "write-the-last-message-first",
+              "kind": "always",
+              "to": "send-a-short-first-message-about-one-detail"
+            },
+            {
+              "from": "send-a-short-first-message-about-one-detail",
+              "kind": "always",
+              "to": "make-every-message-do-one-job"
+            },
+            {
+              "from": "make-every-message-do-one-job",
+              "kind": "always",
+              "to": "check-attraction-comfort-and-commitment"
+            },
+            {
+              "from": "check-attraction-comfort-and-commitment",
+              "kind": "always",
+              "to": "close-with-two-concrete-options"
+            },
+            {
+              "from": "close-with-two-concrete-options",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=XGt9R-OCfHQ https://www.youtube.com/watch?v=GyROefuUje4 https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=9dc_0jBJU7o https://www.youtube.com/watch?v=ANM2V4B_BW8"
+                  ],
+                  "checks": [],
+                  "do": "Before you send anything, write the message you want to end on: it agrees a time and a place and swaps numbers. Plan to reach it in four to seven messages. Every message you send must move toward it.",
+                  "done_when": "The last message is written, and it names a day, a place and a number swap.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Sounds good. My number is 555-0100. What is yours?' with Thursday evening and a named cafe agreed above it. Fails: 'we should hang out sometime'.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot name a place near you, choose one before you write the first message.",
+                  "part_of": [
+                    "workflow:move-a-match-from-messages-to-a-first-meeting"
+                  ],
+                  "step_id": "write-the-last-message-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the last message first",
+                  "when": "Someone has matched with you, or liked your profile, and you want to meet them in person.",
+                  "why": "Messages that have no end point drift for days until the other person's account goes quiet. This is the method of the creator Todd V Dating, taught in 32 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before you send anything, write the message you want to end on: it agrees a time and a place and swaps numbers. Plan to reach it in four to seven messages. Every message you send must move toward it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-last-message-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=XGt9R-OCfHQ https://www.youtube.com/watch?v=GyROefuUje4 https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=9dc_0jBJU7o https://www.youtube.com/watch?v=ANM2V4B_BW8"
+                  ],
+                  "checks": [],
+                  "do": "Read the profile for one unusual or specific detail, and comment on it with a light tease or a question. Prefer a written prompt over a photo, because it reads as more genuine. Keep it short. If they liked you first, thank them and answer in a playful way. Never send a bare greeting or 'how is your weekend'.",
+                  "done_when": "The message names one specific detail from their profile and ends in a way that is easy to answer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a message that teases the answer she gave to a written prompt and asks one thing back. Fails: 'hey, how are you'.",
+                  "handoff": "work",
+                  "if_missing": "If the profile has nothing to comment on, use a short message you have used before that fits the kind of person they seem to be.",
+                  "part_of": [
+                    "workflow:move-a-match-from-messages-to-a-first-meeting"
+                  ],
+                  "step_id": "send-a-short-first-message-about-one-detail",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send a short first message about one detail",
+                  "when": "Someone has matched with you, or liked your profile, and you want to meet them in person.",
+                  "why": "A first message that stands out and is easy to answer gets a reply; a dull one is ignored."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the profile for one unusual or specific detail, and comment on it with a light tease or a question. Prefer a written prompt over a photo, because it reads as more genuine. Keep it short. If they liked you first, thank them and answer in a playful way. Never send a bare greeting or 'how is your weekend'.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "send-a-short-first-message-about-one-detail",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=XGt9R-OCfHQ https://www.youtube.com/watch?v=GyROefuUje4 https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=9dc_0jBJU7o https://www.youtube.com/watch?v=ANM2V4B_BW8"
+                  ],
+                  "checks": [],
+                  "do": "Keep each message moving the chat. Before you send one, name its job: show you are fun and direct, let them learn something real about you, or draw them toward a plan. Do not interview them and do not wait for days between messages.",
+                  "done_when": "Each message you sent has one named job, and none is only a question that asks for facts.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a message that answers her joke, shares one real detail about your week and suggests a place. Fails: three questions in a row about her job.",
+                  "handoff": "work",
+                  "if_missing": "If the chat has stalled, send one playful message that restates the plan instead of a new question.",
+                  "part_of": [
+                    "workflow:move-a-match-from-messages-to-a-first-meeting"
+                  ],
+                  "step_id": "make-every-message-do-one-job",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give every message one job",
+                  "when": "Someone has matched with you, or liked your profile, and you want to meet them in person.",
+                  "why": "A short chat in which every message has a purpose reaches a meeting before attention fades."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep each message moving the chat. Before you send one, name its job: show you are fun and direct, let them learn something real about you, or draw them toward a plan. Do not interview them and do not wait for days between messages.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-every-message-do-one-job",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=XGt9R-OCfHQ https://www.youtube.com/watch?v=GyROefuUje4 https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=9dc_0jBJU7o https://www.youtube.com/watch?v=ANM2V4B_BW8"
+                  ],
+                  "checks": [],
+                  "do": "Before you send the last message, check that all three are present. Attraction: they have shown they find you fun and see you as direct. Comfort: they know a little about who you are, so you are not a stranger. Commitment: they have agreed to meet or suggested it. Quote one of their messages for each.",
+                  "done_when": "One quoted message from them backs each of the three things.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: attraction - she answered the tease with her own; comfort - she asked what you do; commitment - she wrote 'I am free Friday'. Fails: closing when she has only said 'haha'.",
+                  "handoff": "work",
+                  "if_missing": "If one is missing, send one more message aimed at that thing, then check again.",
+                  "part_of": [
+                    "workflow:move-a-match-from-messages-to-a-first-meeting"
+                  ],
+                  "step_id": "check-attraction-comfort-and-commitment",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check three things before you ask",
+                  "when": "Someone has matched with you, or liked your profile, and you want to meet them in person.",
+                  "why": "Closing too early gets a refusal, and closing too late loses the match to someone who asked sooner."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before you send the last message, check that all three are present. Attraction: they have shown they find you fun and see you as direct. Comfort: they know a little about who you are, so you are not a stranger. Commitment: they have agreed to meet or suggested it. Quote one of their messages for each.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-attraction-comfort-and-commitment",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=XGt9R-OCfHQ https://www.youtube.com/watch?v=GyROefuUje4 https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=9dc_0jBJU7o https://www.youtube.com/watch?v=ANM2V4B_BW8"
+                  ],
+                  "checks": [],
+                  "do": "Offer a specific day and place, or two choices, and swap numbers in the same message. Do not ask 'would you like to meet' without a day.",
+                  "done_when": "A day, a place and swapped numbers are agreed in writing.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Thursday 7 at the corner wine bar, or Friday 6. Sounds good - my number is 555-0100, what is yours?' Fails: 'let me know when you are free'.",
+                  "handoff": "work",
+                  "if_missing": "If they decline the day, offer one other day once; if they decline again, stop and record it.",
+                  "part_of": [
+                    "workflow:move-a-match-from-messages-to-a-first-meeting"
+                  ],
+                  "step_id": "close-with-two-concrete-options",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Close with a concrete plan",
+                  "when": "Someone has matched with you, or liked your profile, and you want to meet them in person.",
+                  "why": "Specific plans are easy to say yes to; open questions invite objections."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Offer a specific day and place, or two choices, and swap numbers in the same message. Do not ask 'would you like to meet' without a day.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "close-with-two-concrete-options",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 32 matching videos, 5 most viewed: https://www.youtube.com/watch?v=XGt9R-OCfHQ https://www.youtube.com/watch?v=GyROefuUje4 https://www.youtube.com/watch?v=FDONS8ERUfk https://www.youtube.com/watch?v=9dc_0jBJU7o https://www.youtube.com/watch?v=ANM2V4B_BW8"
+                  ],
+                  "checks": [],
+                  "do": "Write down how many messages it took, which message made them agree, and which of the three things came last. Say which one thing would most improve the next chat.",
+                  "done_when": "A record exists with the message count, the message that turned it, and one thing to change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'six messages; she agreed after the tease about her prompt; comfort came last; next time share one real detail by message three'. Fails: 'it went well'.",
+                  "handoff": "work",
+                  "if_missing": "If no plan was made, record the last message they sent and where the chat stopped.",
+                  "part_of": [
+                    "workflow:move-a-match-from-messages-to-a-first-meeting"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "Someone has matched with you, or liked your profile, and you want to meet them in person.",
+                  "why": "A record of what worked is the only way the next chat gets faster."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down how many messages it took, which message made them agree, and which of the three things came last. Say which one thing would most improve the next chat.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "message-arrived",
+                        "person-task"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to move a match from messages to a first meeting",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-move-a-match-from-messages-to-a-first-meeting",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:move-a-match-from-messages-to-a-first-meeting",
+                  "condition": "a part asks to move a match from messages to a first meeting"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "write-the-last-message-first"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

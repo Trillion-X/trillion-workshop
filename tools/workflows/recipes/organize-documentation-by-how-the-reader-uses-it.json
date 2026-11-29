@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:organize-documentation-by-how-the-reader-uses-it: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:55.534Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:organize-documentation-by-how-the-reader-uses-it",
+        "label": "Organize documentation by how the reader uses it",
+        "job": "Lists every document with what the reader does with it, checks classification mistakes, designs folders by reader want, writes an index at every level, scores rot risk, and tests that readers find things fast. For a team with messy docs.",
+        "produces": "A finished run hands back a classified list, a folder tree, an index per folder, no document scoring rot risk 3 or more, sample goals reached in 2 to 3 steps, and the single most valuable next change.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "list-and-classify-what-exists",
+              "kind": "always",
+              "to": "catch-the-common-misclassifications"
+            },
+            {
+              "from": "catch-the-common-misclassifications",
+              "kind": "always",
+              "to": "design-the-folders-by-what-the-reader-wants"
+            },
+            {
+              "from": "design-the-folders-by-what-the-reader-wants",
+              "kind": "always",
+              "to": "write-an-index-at-every-level"
+            },
+            {
+              "from": "write-an-index-at-every-level",
+              "kind": "always",
+              "to": "score-rot-risk"
+            },
+            {
+              "from": "score-rot-risk",
+              "kind": "always",
+              "to": "make-the-structure-and-test-it"
+            },
+            {
+              "from": "make-the-structure-and-test-it",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of documentation-architect (/.agents/skills/documentation-architect/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Find every document, guide, example and cookbook the project already has. For each, ask in this order: does the reader have a goal they are trying to reach? If not, is the document factual (lookups, signatures, tables) or explanatory (why, tradeoffs)? If yes, does the reader need to learn as they go (a lesson that explains inline), is it one problem (a how-to), or a complete thing built from zero to done (an end-to-end example)? Write one row per document: where it is now, what the reader does with it, and its type.",
+                  "done_when": "Every document has exactly one row and exactly one type.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Row: \"setup-guide.md | reader fixing one problem | how-to\". Fails: a document marked \"guide and reference\".",
+                  "if_missing": "If a document answers two kinds of question, split it into two documents (steps in one, explanation in the other) and cross-link them. Do not give it two types.",
+                  "part_of": [
+                    "workflow:organize-documentation-by-how-the-reader-uses-it"
+                  ],
+                  "step_id": "list-and-classify-what-exists",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List every document and say what the reader does with it",
+                  "when": "When docs are scattered, a new docs folder is being made, or someone asks where a document should go.",
+                  "why": "Documents rot when they mix purposes: they get updated for one purpose and break for the other."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Find every document, guide, example and cookbook the project already has. For each, ask in this order: does the reader have a goal they are trying to reach? If not, is the document factual (lookups, signatures, tables) or explanatory (why, tradeoffs)? If yes, does the reader need to learn as they go (a lesson that explains inline), is it one problem (a how-to), or a complete thing built from zero to done (an end-to-end example)? Write one row per document: where it is now, what the reader does with it, and its type.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-and-classify-what-exists",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of documentation-architect (/.agents/skills/documentation-architect/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Re-read each row against these mistakes: a lesson that assumes prior knowledge is really a how-to; a reference with long explanations needs facts split from prose; a how-to that builds a whole application is an end-to-end example; an explanation with numbered steps needs the steps split out; a \"guide\" that is really a list of endpoints is reference; an index file that carries content needs the content moved out.",
+                  "done_when": "Every row was checked against each mistake and corrected or confirmed.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A note per corrected row: \"was how-to, builds a whole app, now end-to-end\".",
+                  "if_missing": "If you cannot tell, read the document to the end and ask what the reader would be doing when they open it.",
+                  "part_of": [
+                    "workflow:organize-documentation-by-how-the-reader-uses-it"
+                  ],
+                  "step_id": "catch-the-common-misclassifications",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check the classification for the usual mistakes",
+                  "when": "After step one, before any folder is made.",
+                  "why": "The first pass classifies by title; the mistakes show up only on reading."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Re-read each row against these mistakes: a lesson that assumes prior knowledge is really a how-to; a reference with long explanations needs facts split from prose; a how-to that builds a whole application is an end-to-end example; an explanation with numbered steps needs the steps split out; a \"guide\" that is really a list of endpoints is reference; an index file that carries content needs the content moved out.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "catch-the-common-misclassifications",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of documentation-architect (/.agents/skills/documentation-architect/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Make one top-level section per type that has documents. Group inside a section by the problem or thing the reader wants to build, not by code module or alphabet. For each section count its documents: over 15 means subgroups by problem; 5 to 15 stays flat; under 5 means consider merging with a related section. Keep each level to about 5 to 9 folders so it fits in a reader's head. For end-to-end examples, keep each example self-contained with its docs and its runnable data together in one folder.",
+                  "done_when": "A folder tree exists on paper where every document has one place, no level has more than about nine folders, and every example carries its own data.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "docs/guides/databases/ rather than docs/guides/crates-data/.",
+                  "if_missing": "If a level has more than nine folders, merge related ones until it fits.",
+                  "part_of": [
+                    "workflow:organize-documentation-by-how-the-reader-uses-it"
+                  ],
+                  "step_id": "design-the-folders-by-what-the-reader-wants",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Design folders by what the reader wants, not by how the code is organised",
+                  "when": "After classification is settled.",
+                  "why": "Readers think in problems, not in modules; examples split from their data drift apart."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make one top-level section per type that has documents. Group inside a section by the problem or thing the reader wants to build, not by code module or alphabet. For each section count its documents: over 15 means subgroups by problem; 5 to 15 stays flat; under 5 means consider merging with a related section. Keep each level to about 5 to 9 folders so it fits in a reader's head. For end-to-end examples, keep each example self-contained with its docs and its runnable data together in one folder.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "design-the-folders-by-what-the-reader-wants",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of documentation-architect (/.agents/skills/documentation-architect/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Give every folder one index file that lists its contents as a list with a one-line description of what each entry builds or solves, ordered by most common need first. The top index states what the project is in one sentence and, per section, who it is for. Each section index says what belongs here and what does not and where it goes instead. Do not put content in an index, do not list documents that are not written, do not give time estimates, and do not use emoji as hierarchy.",
+                  "done_when": "Every folder has an index, every document appears in its parent index, and no index is mostly prose.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Row: \"payments-example | builds a checkout page from zero | 6 docs\".",
+                  "if_missing": "If an index passes about 50 lines of prose, move the prose to its own explanation document.",
+                  "part_of": [
+                    "workflow:organize-documentation-by-how-the-reader-uses-it"
+                  ],
+                  "step_id": "write-an-index-at-every-level",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write an index at every level",
+                  "when": "When the folder tree is settled.",
+                  "why": "An index is for finding; a file list without purpose is just a directory listing."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Give every folder one index file that lists its contents as a list with a one-line description of what each entry builds or solves, ordered by most common need first. The top index states what the project is in one sentence and, per section, who it is for. Each section index says what belongs here and what does not and where it goes instead. Do not put content in an index, do not list documents that are not written, do not give time estimates, and do not use emoji as hierarchy.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-an-index-at-every-level",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of documentation-architect (/.agents/skills/documentation-architect/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "For each document add 3 if it mixes types, 2 if it is not in its parent index, 2 if its folder has no index, 1 if it depends on data kept elsewhere. A score of 3 or more means restructure before publishing; 5 or more means redesign the structure itself.",
+                  "done_when": "No document scores 3 or more.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "List of rows: document, score, issue, fix; empty when all are clear.",
+                  "if_missing": "If a score cannot be computed because the data lives elsewhere, mark it unknown and treat it as 1.",
+                  "part_of": [
+                    "workflow:organize-documentation-by-how-the-reader-uses-it"
+                  ],
+                  "step_id": "score-rot-risk",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Score each document for rot risk",
+                  "when": "Before publishing or moving files.",
+                  "why": "Rot comes from structure, not from bad writing, so it can be counted ahead of time."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each document add 3 if it mixes types, 2 if it is not in its parent index, 2 if its folder has no index, 1 if it depends on data kept elsewhere. A score of 3 or more means restructure before publishing; 5 or more means redesign the structure itself.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "score-rot-risk",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of documentation-architect (/.agents/skills/documentation-architect/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Create the folders and indexes, move or copy each document to its place, and confirm each appears in its parent index. Then run the findability test: a reader who knows what they want to build gets from the top index to the right document in 2 to 3 clicks, in about ten seconds. List files that are in no index and fix each.",
+                  "done_when": "Three sample goals each reach their document in 2 to 3 steps, and no document is orphaned.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"I want to build a chat app\" reaches the right example from the top index in two clicks.",
+                  "if_missing": "If a goal takes more than three steps, rename or regroup the sections that hide it.",
+                  "part_of": [
+                    "workflow:organize-documentation-by-how-the-reader-uses-it"
+                  ],
+                  "step_id": "make-the-structure-and-test-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Create the structure and test that a reader finds things fast",
+                  "when": "After the structure is made.",
+                  "why": "The structure only works if a reader can find things quickly; the test is the proof."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Create the folders and indexes, move or copy each document to its place, and confirm each appears in its parent index. Then run the findability test: a reader who knows what they want to build gets from the top index to the right document in 2 to 3 clicks, in about ten seconds. List files that are in no index and fix each.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-structure-and-test-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of documentation-architect (/.agents/skills/documentation-architect/SKILL.md, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Write a short report: count of documents per type, the new folder tree, documents that moved from where to where, documents split or flagged, any rot risk of 3 or more that remains and what is untested. End with the one change that would most improve findability next.",
+                  "done_when": "The report is written and names the single most valuable next change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Report: 42 documents, 6 split, 0 above risk 3; next: group the 18 how-to guides by problem.",
+                  "if_missing": "If a count could not be taken, say which and why.",
+                  "part_of": [
+                    "workflow:organize-documentation-by-how-the-reader-uses-it"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "At the end of the run.",
+                  "why": "Reorganising without a record leaves the next person unable to tell what changed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write a short report: count of documents per type, the new folder tree, documents that moved from where to where, documents split or flagged, any rot risk of 3 or more that remains and what is untested. End with the one change that would most improve findability next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "process-to-document",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to organize documentation by how the reader uses it",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-organize-documentation-by-how-the-reader-uses-it",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:organize-documentation-by-how-the-reader-uses-it",
+                  "condition": "a part asks to organize documentation by how the reader uses it"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "list-and-classify-what-exists"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

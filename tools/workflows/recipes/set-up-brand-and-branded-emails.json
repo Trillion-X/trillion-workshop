@@ -1,0 +1,343 @@
+{
+  "about": "workflow:set-up-brand-and-branded-emails: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:set-up-brand-and-branded-emails",
+        "label": "Set up brand and branded emails",
+        "job": "Run the brand book job, resolve the brand (source-only tool, gap if absent), send one test email to the owner from the verified domain, and have the owner confirm it reached the inbox.",
+        "produces": "A brand book job, a test email the owner confirmed in an inbox, and a gap for each source-only dependency.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "business": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of the credential that opens the business's own management database. The parent workflow passes it."
+                }
+              }
+            }
+          },
+          "required": [
+            "business"
+          ]
+        },
+        "source": {
+          "from": "business-on-the-account meta-workflow, generic and public",
+          "note": "Middle of funnel. Live tools: send-an-email, run-workflow-definition. resolve-a-brand is source-only (not in the live catalog). make-a-brand-book-and-decks is an existing live workflow, run by reference."
+        },
+        "fires_when": [
+          {
+            "label": "a business needs its brand resolved and branded email tested from a verified domain",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "business-setup",
+                        "brand-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-facts",
+            "title": "Read the business facts",
+            "do": "Call tool:run-sql-in-my-database with { credential_name: input.business.credential_name, sql: \"SELECT coalesce(jsonb_object_agg(name, value), '{}'::jsonb) AS facts FROM business_facts\", params: [] }. Keep the returned facts object. If facts is {} (no fact rows yet), stop this stage: submit blocked with reason \"business facts missing\" and tell the person to run the parent workflow workflow:set-up-a-business-on-the-account step write-the-business-facts first.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "facts"
+              ],
+              "properties": {
+                "facts": {
+                  "type": "object"
+                },
+                "blocked": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "The brand and branded emails stage starts.",
+            "done_when": "The facts value is read back and every field this stage uses is present in it, or the blocker names the missing field.",
+            "if_missing": "Ask the person for that field only (never invent it), then rerun this step.",
+            "why": "Every later step reads its names and values from this one row, so no stage asks the person for the same fact twice.",
+            "good_answer": "Passes: facts holds business_name, owner_name and channels exactly as business_facts keeps them. Fails: facts is an invented or guessed value, or a field this stage uses is absent without a blocker.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:write-the-business-facts",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:set-up-brand-and-branded-emails"
+            ]
+          },
+          {
+            "id": "run-the-brand-book",
+            "title": "Run the brand book workflow",
+            "do": "Call tool:run-workflow-definition with input {\"row\": \"workflow:make-a-brand-book-and-decks\"}. The answer is a task id (record:calendar-task:...) and status written or already-there. Your AI then does that task; submit its task id here.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "run",
+                "status"
+              ],
+              "properties": {
+                "run": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:run-workflow-definition",
+              "input": {
+                "row": "workflow:make-a-brand-book-and-decks"
+              }
+            },
+            "when": "read-facts returned facts.",
+            "done_when": "job names the brand job and status is written or already-there.",
+            "if_missing": "If the tool answers an error naming the recipe, the recipe is not yet in the account's workflow list: submit a gap, and the step is run again after publication.",
+            "why": "The brand is one set of words and colours that every page and email reads; the brand book makes it.",
+            "good_answer": "Passes: job id returned with status written or already-there. Fails: a brand made here without the brand book job.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "workflow:make-a-brand-book-and-decks"
+            ],
+            "part_of": [
+              "workflow:set-up-brand-and-branded-emails"
+            ]
+          },
+          {
+            "id": "resolve-the-brand",
+            "title": "Resolve the brand's words and colours",
+            "do": "Call tool:resolve-a-brand with input {\"request\": {\"business_name\": {\"from\": [\"steps\", \"read-facts\", \"facts\", \"business_name\"]}}}. This tool is source-only: it is in the Workshop source but not in the live catalog today. If the tool is not found at run time, submit a gap naming tool:resolve-a-brand and continue with the brand book's result.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "live"
+              ],
+              "properties": {
+                "brand": {
+                  "type": "object"
+                },
+                "live": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:resolve-a-brand",
+              "input": {
+                "request": {
+                  "business_name": {
+                    "from": [
+                      "steps",
+                      "read-facts",
+                      "facts",
+                      "business_name"
+                    ]
+                  }
+                }
+              }
+            },
+            "when": "run-the-brand-book returned a job id.",
+            "done_when": "live is true with the brand returned, or false with the gap written.",
+            "if_missing": "If not found, submit live false and the gap.",
+            "why": "A tool that is not live cannot be a dependency that a run relies on silently.",
+            "good_answer": "Passes: live false reported with the gap. Fails: a brand returned from a tool that did not answer.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "tool:resolve-a-brand (source-only)"
+            ],
+            "part_of": [
+              "workflow:set-up-brand-and-branded-emails"
+            ]
+          },
+          {
+            "id": "send-test-branded-email",
+            "title": "Send one test branded email to the owner",
+            "do": "Call tool:send-an-email with input {\"provider\": \"<the id of the person's email provider>\", \"recipients\": [{\"from\": [\"steps\", \"read-facts\", \"facts\", \"owner_email\"]}], \"subject\": \"Test: <facts.business_name> email is set up\", \"markdown\": \"This is a test of the branded email. If it reached you, the sending is set up.\", \"kind\": \"test\", \"idempotencyKey\": \"brand-test-<today YYYY-MM-DD>\"}. The email is drawn in the look the person chose (the shipped look until they choose one). Only the owner's own address receives it. The sender is the verified domain from the accounts stage.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "sent"
+              ],
+              "properties": {
+                "sent": {
+                  "type": "boolean"
+                },
+                "message_id": {
+                  "type": "string"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:send-an-email",
+              "input": {
+                "provider": "<the id of the person's email provider>",
+                "recipients": [
+                  {
+                    "from": [
+                      "steps",
+                      "read-facts",
+                      "facts",
+                      "owner_email"
+                    ]
+                  }
+                ],
+                "subject": "Test: <facts.business_name> email is set up",
+                "markdown": "This is a test of the branded email. If it reached you, the sending is set up.",
+                "kind": "test",
+                "idempotencyKey": "brand-test-<today YYYY-MM-DD>"
+              }
+            },
+            "when": "resolve-the-brand returned live (true or false) and the sending key is kept (accounts stage).",
+            "done_when": "sent is true with a message id, or the tool's error text.",
+            "if_missing": "If the sending domain is not verified, submit a blocker: the accounts stage check-email-sending-domain must be Done first.",
+            "why": "A branded email is only trusted when it is seen once in a real inbox.",
+            "good_answer": "Passes: sent true to the owner only. Fails: a test sent to any other address.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "tool:send-an-email input_schema"
+            ],
+            "part_of": [
+              "workflow:set-up-brand-and-branded-emails"
+            ]
+          },
+          {
+            "id": "ask-the-owner-to-confirm-the-inbox",
+            "title": "The owner confirms the test reached the inbox",
+            "do": "Ask the owner: did the test email arrive in your inbox (not spam), and does it show the business name? Record the answer in this step. If the owner says no, submit confirmed false and a gap naming the inbox the owner used.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "confirmed"
+              ],
+              "properties": {
+                "confirmed": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "send-test-branded-email returned sent true.",
+            "done_when": "confirmed is true with the owner's words in the answer.",
+            "if_missing": "If the owner has not answered, submit confirmed false and leave the stage Not done.",
+            "why": "The inbox is the only place a sending fault shows; a sent message is not a received one.",
+            "good_answer": "Passes: confirmed true with the owner's words. Fails: confirmed true with no reply from the owner.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:set-up-brand-and-branded-emails"
+            ]
+          },
+          {
+            "id": "record-the-stage",
+            "title": "Tick this stage on the checklist and write its gaps",
+            "do": "Run these statements in order with tool:run-sql-in-my-database on credential input.business.credential_name. (1) ALTER TABLE setup_stages ADD COLUMN IF NOT EXISTS steps_status jsonb, ADD COLUMN IF NOT EXISTS gaps text[], params []. (2) INSERT INTO setup_stages (stage, label, status, steps_status, gaps, kept_at) VALUES ($1, $2, $3, $4::jsonb, $5::text[], now()) ON CONFLICT (stage) DO UPDATE SET label = EXCLUDED.label, status = EXCLUDED.status, steps_status = EXCLUDED.steps_status, gaps = EXCLUDED.gaps, kept_at = now(), with params [\"brand-and-emails\", \"Brand and branded emails\", \"<Done | Not done | Gap | Blocked | Not applicable>\", \"<JSON text: one entry per step id of this workflow, in this order: read-facts, run-the-brand-book, resolve-the-brand, send-test-branded-email, ask-the-owner-to-confirm-the-inbox; each value is Done, Not done, Gap or Not applicable>\", \"<each gap id written in (3)>\"]. (3) For every gap found in this run (a step that used its if_missing branch, a tool that is not live, or a choice the step did not decide), run ALTER TABLE setup_gaps ADD COLUMN IF NOT EXISTS evidence text, params [], then INSERT INTO setup_gaps (id, stage, step, undecided, chosen, evidence, status, kept_at) VALUES ($1, $2, $3, $4, $5, $6, 'open', now()) ON CONFLICT (id) DO UPDATE SET undecided = EXCLUDED.undecided, chosen = EXCLUDED.chosen, evidence = EXCLUDED.evidence, kept_at = now(), with params [\"brand-and-emails:<step id>-<n>\", \"brand-and-emails\", \"<step id>\", \"<what the step did not decide>\", \"<what this run did>\", \"<the tool answer or the missing field>\"]. The gap status is never changed here, so a closed gap stays closed. (4) Read back: SELECT stage, status, steps_status, gaps FROM setup_stages WHERE stage = $1 with params [\"brand-and-emails\"], and SELECT id, status FROM setup_gaps WHERE id = ANY($1::text[]) with the gap ids. Status is Done only when every step is Done or Not applicable and no gap is open. Status is Blocked when a step lacks an input it cannot get. Status is Gap when a step lacks a live tool or a decided choice. Confirm the status and every gap id read back.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "status",
+                "gaps_written",
+                "row_read_back"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string"
+                },
+                "gaps_written": {
+                  "type": "integer"
+                },
+                "row_read_back": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "Every other step of this stage has finished or has been recorded as not done.",
+            "done_when": "setup_stages holds the stage row with the status and steps_status written here, and every gap row reads back with status open.",
+            "if_missing": "If setup_stages does not exist, the parent step make-the-checklist has not run: run it first, then rerun this step. If a write fails, submit the failure text and do not claim the stage Done.",
+            "why": "The checklist is the only place a person sees what is done, not done or open. A stage that is ticked Done with an open step or an unwritten gap makes the checklist false.",
+            "good_answer": "Passes: the row reads back with status Done only when every step is Done or Not applicable, and each gap found in the run has a gap row with status open. Fails: status Done while a step is Not done, or a gap found in the run is missing from setup_gaps.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:make-the-checklist",
+              "record:check:every-step-is-banana-explicit",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:set-up-brand-and-branded-emails"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-business-needs-its-brand-resolved-and-branded-email-tested-from-a-verified-domain",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:set-up-brand-and-branded-emails",
+                  "condition": "a business needs its brand resolved and branded email tested from a verified domain"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-facts"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:resolve-a-brand",
+            "tool:run-workflow-definition",
+            "tool:send-an-email"
+          ]
+        }
+      }
+    }
+  ]
+}

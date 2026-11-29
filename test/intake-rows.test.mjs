@@ -1,14 +1,15 @@
 // docs/intake-2026-11-01.json: every intake item is either tied to a tool row that is here (the tool id is offered by
 // some folder's rows, and the file it names holds each row id it names), or recorded as unreachable with why and what
-// closes it. A recipe an item may concern must be a shipped recipe.
+// closes it. A recipe an item may concern must be a shipped recipe file.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
 import { json, root, rows } from '../test-helpers/tool-rows.mjs';
+import { publicRecipes } from '../tools/workflows/read-data/public-recipes.mjs';
 
 const ledger = json(join(root, 'docs/intake-2026-11-01.json'));
 const toolIds = new Set(rows().map(({ payload }) => payload.id));
-const recipeIds = new Set(json(join(root, 'tools/workflows/recipes/workflows.json')).records.map(({ payload }) => payload.id));
+const recipeIds = new Set(publicRecipes().map(({ id }) => id));
 
 // Every object in a JSON value, so a row id is found wherever its file keeps its rows.
 const objects = value => (value && typeof value === 'object' ? [value, ...Object.values(value).flatMap(objects)] : []);

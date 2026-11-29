@@ -1,0 +1,798 @@
+{
+  "about": "workflow:launch-a-product-with-seeded-creators-and-one-exclusive-offer: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:37.487Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:launch-a-product-with-seeded-creators-and-one-exclusive-offer",
+        "label": "Launch a product with seeded creators and one offer",
+        "job": "Sends the product early to the best creators with one brief and a deadline before launch, pairs the launch with an offer only that place has, and puts paid spend behind the pieces that work.",
+        "produces": "A record of sales by day and by creator, post-sell-out content, and the one change for the next launch.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=vsCqq8zTWVo, https://www.youtube.com/watch?v=ovhaXUaDnm4, https://www.youtube.com/watch?v=-5Xlus_zJuc, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "seed-top-creators-early-with-a-deadline",
+              "kind": "always",
+              "to": "brief-the-same-talking-points"
+            },
+            {
+              "from": "brief-the-same-talking-points",
+              "kind": "always",
+              "to": "pair-the-drop-with-an-exclusive-offer"
+            },
+            {
+              "from": "pair-the-drop-with-an-exclusive-offer",
+              "kind": "always",
+              "to": "put-money-behind-the-best-pieces"
+            },
+            {
+              "from": "put-money-behind-the-best-pieces",
+              "kind": "always",
+              "to": "keep-the-wave-going-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=vsCqq8zTWVo, https://www.youtube.com/watch?v=ovhaXUaDnm4, https://www.youtube.com/watch?v=-5Xlus_zJuc"
+                  ],
+                  "checks": [],
+                  "do": "Choose the top creators for the launch. Send them the product well ahead and set a deadline for finished content a few days before the launch date, so there is time for a last check and every post lands together.",
+                  "done_when": "A list of creators with the dates the product was sent, the content due and the launch date, with the due date earlier than launch.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: launch June 10, content reviewed by June 7. Fails: creators receiving the product on launch day.",
+                  "handoff": "work",
+                  "if_missing": "If time is short, cut the number of creators and keep the margin before launch.",
+                  "part_of": [
+                    "workflow:launch-a-product-with-seeded-creators-and-one-exclusive-offer"
+                  ],
+                  "step_id": "seed-top-creators-early-with-a-deadline",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Send the product to the best creators early and set a review deadline before the launch",
+                  "when": "The person plans a launch with creators.",
+                  "why": "A few pieces carry most of the result, and late posts miss the moment."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose the top creators for the launch. Send them the product well ahead and set a deadline for finished content a few days before the launch date, so there is time for a last check and every post lands together.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "seed-top-creators-early-with-a-deadline",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=vsCqq8zTWVo, https://www.youtube.com/watch?v=ovhaXUaDnm4, https://www.youtube.com/watch?v=-5Xlus_zJuc"
+                  ],
+                  "checks": [],
+                  "do": "Write the talking points every creator uses: what the product is, what is new about it, how it tastes or works, what it costs next to its usual price and the offer. Ask for it to be shown in a setting that the target customer already knows, so the video feels familiar.",
+                  "done_when": "A one-page brief lists the talking points and the setting, and every creator has the same page.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: raves about the flavour, shows the low price, shows it in a cup the audience already carries. Fails: 'say what you like'.",
+                  "handoff": "work",
+                  "if_missing": "If the offer is not final, hold the brief until it is.",
+                  "part_of": [
+                    "workflow:launch-a-product-with-seeded-creators-and-one-exclusive-offer"
+                  ],
+                  "step_id": "brief-the-same-talking-points",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give every creator the same talking points in a familiar setting",
+                  "when": "The creators are chosen.",
+                  "why": "Coordinated points make many videos sound like one conversation."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the talking points every creator uses: what the product is, what is new about it, how it tastes or works, what it costs next to its usual price and the offer. Ask for it to be shown in a setting that the target customer already knows, so the video feels familiar.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "brief-the-same-talking-points",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=vsCqq8zTWVo, https://www.youtube.com/watch?v=ovhaXUaDnm4, https://www.youtube.com/watch?v=-5Xlus_zJuc"
+                  ],
+                  "checks": [],
+                  "do": "Pair the new product with an offer that cannot be had elsewhere, such as a discount and free delivery only where the launch runs. Say the limit in the posts, and keep the new product out of the usual places so the exclusivity is real.",
+                  "done_when": "The offer is written with its amounts, where it runs and when it ends, and it is the same wording in every post.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: a fixed percentage off plus free delivery only on the launch page. Fails: the offer also on the main site.",
+                  "handoff": "work",
+                  "if_missing": "If the offer cannot be exclusive, say what makes the launch scarce instead.",
+                  "part_of": [
+                    "workflow:launch-a-product-with-seeded-creators-and-one-exclusive-offer"
+                  ],
+                  "step_id": "pair-the-drop-with-an-exclusive-offer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pair the launch with an offer only that place has",
+                  "when": "The brief is written.",
+                  "why": "An exclusive offer makes people act at once because they cannot get it later."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pair the new product with an offer that cannot be had elsewhere, such as a discount and free delivery only where the launch runs. Say the limit in the posts, and keep the new product out of the usual places so the exclusivity is real.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pair-the-drop-with-an-exclusive-offer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=vsCqq8zTWVo, https://www.youtube.com/watch?v=ovhaXUaDnm4, https://www.youtube.com/watch?v=-5Xlus_zJuc"
+                  ],
+                  "checks": [],
+                  "do": "Read how each creator piece performs. Take the best, get the right to run them as ads, and put budget behind them with targeting. Stop spending on ideas that were not proven in the wild.",
+                  "done_when": "A table of each piece with its result and which pieces got spend, with the usage right agreed for each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: three pieces with results, two chosen, rights in writing. Fails: spend on a new idea nobody has tested.",
+                  "if_missing": "If the rights were not agreed up front, agree them before running the ad.",
+                  "part_of": [
+                    "workflow:launch-a-product-with-seeded-creators-and-one-exclusive-offer"
+                  ],
+                  "step_id": "put-money-behind-the-best-pieces",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Put paid spend behind the pieces that perform",
+                  "when": "The posts are live.",
+                  "why": "Posts tested in the wild save the cost of testing ads."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read how each creator piece performs. Take the best, get the right to run them as ads, and put budget behind them with targeting. Stop spending on ideas that were not proven in the wild.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "put-money-behind-the-best-pieces",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator Sweat Equity, https://www.youtube.com/watch?v=vsCqq8zTWVo, https://www.youtube.com/watch?v=ovhaXUaDnm4, https://www.youtube.com/watch?v=-5Xlus_zJuc"
+                  ],
+                  "checks": [],
+                  "do": "Keep the conversation going after the stock is gone: let buyers show the product and point to the next one, and let scarcity make the product feel rare. Record the sales by day, which posts led, which step worked and the one thing to change in the next launch.",
+                  "done_when": "Sales by day and by creator are recorded, post-sell-out content is counted, and one change for the next launch is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'sold out in 7 days; the best pieces were two; change: seed earlier'. Fails: 'launch went well'.",
+                  "handoff": "work",
+                  "if_missing": "If sales cannot be tied to posts, record that and set up the tracking.",
+                  "part_of": [
+                    "workflow:launch-a-product-with-seeded-creators-and-one-exclusive-offer"
+                  ],
+                  "step_id": "keep-the-wave-going-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep people posting after it sells out and record what matters most",
+                  "when": "The launch has ended.",
+                  "why": "What the launch taught is worth more than one launch's sales."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the conversation going after the stock is gone: let buyers show the product and point to the next one, and let scarcity make the product feel rare. Record the sales by day, which posts led, which step worked and the one thing to change in the next launch.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-the-wave-going-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "video-request",
+                        "content-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to launch a product with seeded creators and one offer",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-launch-a-product-with-seeded-creators-and-one-offer",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:launch-a-product-with-seeded-creators-and-one-exclusive-offer",
+                  "condition": "a part asks to launch a product with seeded creators and one offer"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "seed-top-creators-early-with-a-deadline"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

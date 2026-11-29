@@ -1,0 +1,800 @@
+{
+  "about": "workflow:track-show-rate-and-find-the-weak-stage: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:28.398Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:track-show-rate-and-find-the-weak-stage",
+        "label": "Track show rate and find the weakest stage of a sales path",
+        "job": "Counts the stages from lead to sale, with show rate as one of them, compares each with a benchmark, picks the weakest and sizes the gain against its low starting number. For anyone who sells by appointment.",
+        "produces": "Baseline rates with counts for a stated period, the weakest stage with its benchmark, a target with its relative gain, the cost of the low rate and a record with one stage named.",
+        "source": {
+          "from": "the person's old kept store, table library, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "get-the-baseline-numbers",
+              "kind": "always",
+              "to": "multiply-the-stages-and-find-the-weakest"
+            },
+            {
+              "from": "multiply-the-stages-and-find-the-weakest",
+              "kind": "always",
+              "to": "size-the-gain-against-the-low-starting-number"
+            },
+            {
+              "from": "size-the-gain-against-the-low-starting-number",
+              "kind": "always",
+              "to": "check-the-money-lost-to-the-low-rate"
+            },
+            {
+              "from": "check-the-money-lost-to-the-low-rate",
+              "kind": "always",
+              "to": "record-the-numbers-and-what-matters-now"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:c_6BrF7jOGk@206#4, record:library:JE2_7elAcxM@7724#155, record:library:JE2_7elAcxM@7863#156, record:library:QTZsh3BgOwY@2330#43; Alex Hormozi's method, from 6 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=c_6BrF7jOGk, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=h6y0nYVZgwE, https://www.youtube.com/watch?v=QTZsh3BgOwY"
+                  ],
+                  "checks": [],
+                  "do": "Count, for a recent period: the share of leads who booked, the share of booked who showed, the share of shown who got an offer, the share offered who bought, the cash collected up front and the units sold. Show rate is the share of people with an appointment who show up for it. Collect the baseline first so the cause can be found.",
+                  "done_when": "Each rate is written with its counts, for one stated period.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'100 booked, 49 showed (49%), 40 offered, 14 bought.' Fails: 'close rate is okay'.",
+                  "handoff": "work",
+                  "if_missing": "If a count is missing, name where it should have been recorded and use the nearest count.",
+                  "part_of": [
+                    "workflow:track-show-rate-and-find-the-weak-stage"
+                  ],
+                  "step_id": "get-the-baseline-numbers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Get the baseline numbers",
+                  "when": "before changing anything",
+                  "why": "Alex Hormozi's method, from 6 videos. Without a baseline you cannot tell where a loss starts."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Count, for a recent period: the share of leads who booked, the share of booked who showed, the share of shown who got an offer, the share offered who bought, the cash collected up front and the units sold. Show rate is the share of people with an appointment who show up for it. Collect the baseline first so the cause can be found.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "get-the-baseline-numbers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:c_6BrF7jOGk@156#3, record:library:c_6BrF7jOGk@225#5, record:library:h6y0nYVZgwE@1267#23, record:library:JE2_7elAcxM@7724#155; Alex Hormozi's method, from 6 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=c_6BrF7jOGk, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=h6y0nYVZgwE, https://www.youtube.com/watch?v=QTZsh3BgOwY"
+                  ],
+                  "checks": [],
+                  "do": "Multiply the stage rates to see how many units result, then compare each stage with its benchmark. For show rate, set at least 70% as the lowest acceptable. Find the stage furthest below its benchmark and say whether it is leads or the people on calls.",
+                  "done_when": "The units result is written and one stage is named as weakest with its benchmark.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Show 49% against 70%: weakest.' Fails: working on a stage already at benchmark.",
+                  "handoff": "work",
+                  "if_missing": "If no benchmark exists for a stage, use your own earlier period.",
+                  "part_of": [
+                    "workflow:track-show-rate-and-find-the-weak-stage"
+                  ],
+                  "step_id": "multiply-the-stages-and-find-the-weakest",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Multiply the stages and find the weakest",
+                  "when": "after the baseline",
+                  "why": "Because stages multiply, the weakest low-rate stage gives the most for the work."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Multiply the stage rates to see how many units result, then compare each stage with its benchmark. For show rate, set at least 70% as the lowest acceptable. Find the stage furthest below its benchmark and say whether it is leads or the people on calls.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "multiply-the-stages-and-find-the-weakest",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:HKbFUWJwEG0@2768#47, record:library:6_CCutkM11g@4742#54; Alex Hormozi's method, from 6 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=c_6BrF7jOGk, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=h6y0nYVZgwE, https://www.youtube.com/watch?v=QTZsh3BgOwY"
+                  ],
+                  "checks": [],
+                  "do": "Express a planned gain as a share of the starting number: raising show from 50 to 70 is a 40% improvement, bigger than the same step on a high rate. Pick the target for the weak stage and name how it will be reached.",
+                  "done_when": "A target is set as a number with its gain against the starting number.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Show from 50% to 70%: 40% more calls held.' Fails: 'improve show rate'.",
+                  "handoff": "work",
+                  "if_missing": "If the target cannot be reached by one change, name the several changes that together reach it.",
+                  "part_of": [
+                    "workflow:track-show-rate-and-find-the-weak-stage"
+                  ],
+                  "step_id": "size-the-gain-against-the-low-starting-number",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Size the gain against the low starting number",
+                  "when": "before picking a target",
+                  "why": "Small improvements on a low rate matter more than the same percentage points on a high one."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Express a planned gain as a share of the starting number: raising show from 50 to 70 is a 40% improvement, bigger than the same step on a high rate. Pick the target for the weak stage and name how it will be reached.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "size-the-gain-against-the-low-starting-number",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:JE2_7elAcxM@8047#158; Alex Hormozi's method, from 6 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=c_6BrF7jOGk, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=h6y0nYVZgwE, https://www.youtube.com/watch?v=QTZsh3BgOwY"
+                  ],
+                  "checks": [],
+                  "do": "Write what the no-shows cost: the booked calls that the team had to cancel or that held an empty slot. A low show rate that cancels most appointments is money burned and must be fixed first.",
+                  "done_when": "A cost of the low rate is written in calls and money.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'51 of 100 no-show; 51 slots empty; about 51 times the value of a call.' Fails: no cost.",
+                  "handoff": "work",
+                  "if_missing": "If the value of a call is unknown, count only the calls and slots.",
+                  "part_of": [
+                    "workflow:track-show-rate-and-find-the-weak-stage"
+                  ],
+                  "step_id": "check-the-money-lost-to-the-low-rate",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check what the low rate costs",
+                  "when": "when show rate is far below target",
+                  "why": "A cost gives the fix priority over other work."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write what the no-shows cost: the booked calls that the team had to cancel or that held an empty slot. A low show rate that cancels most appointments is money burned and must be fixed first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-the-money-lost-to-the-low-rate",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:c_6BrF7jOGk@206#4, record:library:cy2k1GdA-9o@2737#55; Alex Hormozi's method, from 6 videos; quotes at https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=c_6BrF7jOGk, https://www.youtube.com/watch?v=cy2k1GdA-9o, https://www.youtube.com/watch?v=h6y0nYVZgwE, https://www.youtube.com/watch?v=QTZsh3BgOwY"
+                  ],
+                  "checks": [],
+                  "do": "Record the baseline, the weakest stage, the target and the change planned. Name the one stage that matters most now.",
+                  "done_when": "The record holds the baseline, weakest stage, target and change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Baseline 49% show; weakest: show; target 70%; change: reminders and speed.' Fails: 'tracking is set'.",
+                  "handoff": "work",
+                  "if_missing": "If a figure is unknown, write which and why.",
+                  "part_of": [
+                    "workflow:track-show-rate-and-find-the-weak-stage"
+                  ],
+                  "step_id": "record-the-numbers-and-what-matters-now",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the numbers and what matters now",
+                  "when": "at the end of a run",
+                  "why": "A recorded baseline lets the next run show whether anything changed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the baseline, the weakest stage, the target and the change planned. Name the one stage that matters most now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-numbers-and-what-matters-now",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "conversion-question",
+                        "growth-question",
+                        "call-booked"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to track show rate and find the weakest stage of a sales path",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-track-show-rate-and-find-the-weakest-stage-of-a-sales-path",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:track-show-rate-and-find-the-weak-stage",
+                  "condition": "a part asks to track show rate and find the weakest stage of a sales path"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "get-the-baseline-numbers"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

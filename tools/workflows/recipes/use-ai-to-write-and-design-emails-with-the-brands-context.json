@@ -1,0 +1,421 @@
+{
+  "about": "workflow:use-ai-to-write-and-design-emails-with-the-brands-context: the published definition is kept while the workflow engine cannot run the row-rendered version.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:use-ai-to-write-and-design-emails-with-the-brands-context",
+        "label": "Use AI to write and design emails with the brand context",
+        "job": "Helps a sender get useful email drafts from an AI assistant. It lets the assistant read results, gives it brand context and proven rules, asks for short varied copy, and designs from a brand kit.",
+        "produces": "Three copy variations per field, a finished email design from the brand kit and references, and a person's review with the fixes and the one input that mattered most.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=eHry7TM5mqM, https://www.youtube.com/watch?v=fPKlzpZ5W9k, https://www.youtube.com/watch?v=lTNRRcSztu8, https://www.youtube.com/watch?v=TMoLeK4BBUA, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to use AI to write and design emails with the brand context",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "content-request",
+                        "piece-to-make",
+                        "design-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=eHry7TM5mqM, https://www.youtube.com/watch?v=fPKlzpZ5W9k, https://www.youtube.com/watch?v=lTNRRcSztu8, https://www.youtube.com/watch?v=TMoLeK4BBUA; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "connect-the-numbers",
+            "title": "Let the AI see the account's results",
+            "do": "Connect the AI assistant to the account that holds the email results so it can read reports when asked, one account at a time.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Work with an AI on email is starting.",
+            "done_when": "The AI can answer a question about a stated figure from the account.",
+            "if_missing": "If it cannot connect, paste exported figures.",
+            "why": "Max Sturtevant's method, taught in 4 videos: The AI should work from the results, not guesses.",
+            "good_answer": "Passes: 'asked last month's revenue by flow; the AI gave 6 figures matching the dashboard'. Fails: 'connected'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=eHry7TM5mqM, https://www.youtube.com/watch?v=fPKlzpZ5W9k, https://www.youtube.com/watch?v=lTNRRcSztu8, https://www.youtube.com/watch?v=TMoLeK4BBUA"
+            ],
+            "part_of": [
+              "workflow:use-ai-to-write-and-design-emails-with-the-brands-context"
+            ]
+          },
+          {
+            "id": "give-the-brief",
+            "title": "Give the AI the brand's context and a set of proven rules",
+            "do": "Supply the brand site, an overview, customer insights and the email's angle, plus a prepared instruction set built from many past results. A weak input yields a weak output.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The AI can see the results.",
+            "done_when": "The AI has the brand context and the instruction set before any request.",
+            "if_missing": "If context is missing, have the AI ask for it first.",
+            "why": "Max Sturtevant's method, taught in 4 videos: The quality comes from the briefing.",
+            "good_answer": "Passes: 'brand overview, 3 customer insights and rules supplied'. Fails: 'write an email'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=eHry7TM5mqM, https://www.youtube.com/watch?v=fPKlzpZ5W9k, https://www.youtube.com/watch?v=lTNRRcSztu8, https://www.youtube.com/watch?v=TMoLeK4BBUA"
+            ],
+            "part_of": [
+              "workflow:use-ai-to-write-and-design-emails-with-the-brands-context"
+            ]
+          },
+          {
+            "id": "write-the-copy",
+            "title": "Ask for short, varied copy in a fixed layout",
+            "do": "Ask for three short variations in a table, field by field, written to be skimmed on a phone.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The brief is given.",
+            "done_when": "Three variations per field exist.",
+            "if_missing": "If the output is long, ask again for shorter.",
+            "why": "Max Sturtevant's method, taught in 4 videos: Variations let a person pick the sharpest line.",
+            "good_answer": "Passes: 'table with 3 headlines and 3 bodies'. Fails: 'one paragraph'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=eHry7TM5mqM, https://www.youtube.com/watch?v=fPKlzpZ5W9k, https://www.youtube.com/watch?v=lTNRRcSztu8, https://www.youtube.com/watch?v=TMoLeK4BBUA"
+            ],
+            "part_of": [
+              "workflow:use-ai-to-write-and-design-emails-with-the-brands-context"
+            ]
+          },
+          {
+            "id": "design-with-a-brand-kit",
+            "title": "Design the email from a brand design kit and references",
+            "do": "Create a design kit for the brand (name, blurb, fonts, logos, assets, notes), choose a finished high-fidelity design, give reference emails and feedback, and refine until it can be adjusted by a person.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The copy is chosen.",
+            "done_when": "A finished email design exists from the kit and references.",
+            "if_missing": "If no kit exists, build the kit first.",
+            "why": "Max Sturtevant's method, taught in 4 videos: A kit makes every design match the brand.",
+            "good_answer": "Passes: 'design in the brand's fonts and colours, 2 rounds of feedback'. Fails: 'generic template'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=eHry7TM5mqM, https://www.youtube.com/watch?v=fPKlzpZ5W9k, https://www.youtube.com/watch?v=lTNRRcSztu8, https://www.youtube.com/watch?v=TMoLeK4BBUA"
+            ],
+            "part_of": [
+              "workflow:use-ai-to-write-and-design-emails-with-the-brands-context"
+            ]
+          },
+          {
+            "id": "review-and-record",
+            "title": "Review with a person, then record what was found and what matters most",
+            "do": "A person reviews every email since the AI cannot run the channel alone. Record what the AI did well, what had to be fixed, and the one input that improved output most.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A design exists.",
+            "done_when": "A person's review is recorded with fixes and the one input that mattered most.",
+            "if_missing": "If nobody reviews, do not send.",
+            "why": "Max Sturtevant's method, taught in 4 videos: Checking keeps output safe to send.",
+            "good_answer": "Passes: 'fixed 3 claims; the customer insights improved copy most'. Fails: 'AI did it'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=eHry7TM5mqM, https://www.youtube.com/watch?v=fPKlzpZ5W9k, https://www.youtube.com/watch?v=lTNRRcSztu8, https://www.youtube.com/watch?v=TMoLeK4BBUA"
+            ],
+            "part_of": [
+              "workflow:use-ai-to-write-and-design-emails-with-the-brands-context"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-use-ai-to-write-and-design-emails-with-the-brand-context",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:use-ai-to-write-and-design-emails-with-the-brands-context",
+                  "condition": "a part asks to use AI to write and design emails with the brand context"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "connect-the-numbers"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

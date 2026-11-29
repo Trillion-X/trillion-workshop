@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:ask-for-ten-and-keep-the-winner: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:47.315Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:ask-for-ten-and-keep-the-winner",
+        "label": "Ask for ten versions, run them and keep the winner",
+        "job": "Picks the number that decides, makes ten versions that each differ in one thing, runs them side by side and names a winner only if the numbers earn it. For anyone testing messages or pages.",
+        "produces": "The deciding measure, every version with its number or no data, a winner or the reason there is none, the lesson, and the next change held for approval.",
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:ask-for-ten-and-keep-the-winner, workflow_step recipe like '%\"ask-for-ten-and-keep-the-winner\"%' (6, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "pick-the-number-that-decides",
+              "kind": "always",
+              "to": "ask-for-ten-versions-at-once"
+            },
+            {
+              "from": "ask-for-ten-versions-at-once",
+              "kind": "always",
+              "to": "run-the-versions-side-by-side"
+            },
+            {
+              "from": "run-the-versions-side-by-side",
+              "kind": "always",
+              "to": "read-the-numbers-and-name-a-winner-only-if-one-earned-it"
+            },
+            {
+              "from": "read-the-numbers-and-name-a-winner-only-if-one-earned-it",
+              "kind": "always",
+              "to": "keep-the-winner-cut-the-rest-and-write-the-lesson"
+            },
+            {
+              "from": "keep-the-winner-cut-the-rest-and-write-the-lesson",
+              "kind": "always",
+              "to": "edit-the-winner-or-change-the-next-round"
+            },
+            {
+              "from": "edit-the-winner-or-change-the-next-round",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:ask-for-ten-and-keep-the-winner, workflow_step recipe like '%\"ask-for-ten-and-keep-the-winner\"%' (6 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Before any version exists, write the one number that will decide the winner, where it is read (a tool, the person's own analytics, or the answer engine and the exact question put to it), the least audience or number of runs each version needs before a winner may be named (below it the result is inconclusive), and the date it will be read. Choose the measure from what the work is for, never after seeing the versions. If the work has no number that can be read, say so and stop: a measure that cannot be read decides nothing. When the measure is taste, write the taste down first as a scored rubric: choose on purpose what to measure, write each item with its scale, then score every version against that rubric.",
+                  "done_when": "The measure, where it is read, the least audience and the read date are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Replies per 100 emails sent, read from the sending inbox on Friday 8 May; at least 200 sent per version, below that the result is inconclusive'. Fails: 'whichever feels best'.",
+                  "if_missing": "If nothing can be read for this work, hand back saying so and make no versions.",
+                  "part_of": [
+                    "workflow:ask-for-ten-and-keep-the-winner"
+                  ],
+                  "step_id": "pick-the-number-that-decides",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the number that decides",
+                  "when": "The work to be made in many versions is named.",
+                  "why": "A winner is only the winner of a number named before the versions were made."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before any version exists, write the one number that will decide the winner, where it is read (a tool, the person's own analytics, or the answer engine and the exact question put to it), the least audience or number of runs each version needs before a winner may be named (below it the result is inconclusive), and the date it will be read. Choose the measure from what the work is for, never after seeing the versions. If the work has no number that can be read, say so and stop: a measure that cannot be read decides nothing. When the measure is taste, write the taste down first as a scored rubric: choose on purpose what to measure, write each item with its scale, then score every version against that rubric.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-the-number-that-decides",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:ask-for-ten-and-keep-the-winner, workflow_step recipe like '%\"ask-for-ten-and-keep-the-winner\"%' (6 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Write the stated number of versions of the one piece at once (ten when none is stated; fewer only when you write why). Each version differs from the others in one named thing that could make it win (the idea, the offer, the opening, the structure, the picture, the length); a version that only rewords another is not a version. Keep the person's own material and voice, and let no version claim what the person has not shown. Make every version before running any.",
+                  "done_when": "Every version exists and names the one thing that differs.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: ten openings for one email, each with its own named difference (offers a finished fix, names a missing role, asks a question about their reviews). Fails: ten rewordings of the same sentence.",
+                  "if_missing": "If fewer than the stated number can differ in a real way, make only those and say how many and why.",
+                  "part_of": [
+                    "workflow:ask-for-ten-and-keep-the-winner"
+                  ],
+                  "step_id": "ask-for-ten-versions-at-once",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask for ten versions at once",
+                  "when": "The measure is written.",
+                  "why": "Ten real differences are ten chances; ten rewordings are one chance counted ten times."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the stated number of versions of the one piece at once (ten when none is stated; fewer only when you write why). Each version differs from the others in one named thing that could make it win (the idea, the offer, the opening, the structure, the picture, the length); a version that only rewords another is not a version. Keep the person's own material and voice, and let no version claim what the person has not shown. Make every version before running any.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-for-ten-versions-at-once",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:ask-for-ten-and-keep-the-winner, workflow_step recipe like '%\"ask-for-ten-and-keep-the-winner\"%' (6 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Run the versions side by side under the same conditions: shown to comparable audiences at comparable times, or, for a test, run the stated number of times in parallel (once when none is stated). Post nothing the person has not approved word for word, and keep every spend inside the person's limit; a paid action beyond it waits for their yes. Record for each version where and when it ran.",
+                  "done_when": "Every version that was run has its place and start time.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'version 3: sent from one inbox to the first 200 of one list on Tuesday at 9 am'. Fails: 'run it somewhere'.",
+                  "if_missing": "If a version cannot run under the same conditions as the others, mark it not run and say why.",
+                  "part_of": [
+                    "workflow:ask-for-ten-and-keep-the-winner"
+                  ],
+                  "step_id": "run-the-versions-side-by-side",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run the versions side by side",
+                  "when": "Every version exists.",
+                  "why": "Versions run under different conditions cannot be compared."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run the versions side by side under the same conditions: shown to comparable audiences at comparable times, or, for a test, run the stated number of times in parallel (once when none is stated). Post nothing the person has not approved word for word, and keep every spend inside the person's limit; a paid action beyond it waits for their yes. Record for each version where and when it ran.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "run-the-versions-side-by-side",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:ask-for-ten-and-keep-the-winner, workflow_step recipe like '%\"ask-for-ten-and-keep-the-winner\"%' (6 rows)"
+                  ],
+                  "checks": [],
+                  "do": "At the read date read the measure for each version from the place the first step named. A number comes from a tool or the person's own analytics; where there is none write 'no data'. Name a winner only when its version met the least audience and led the others; otherwise the answer is inconclusive and says what more is needed (more audience, more days, another round).",
+                  "done_when": "Every run version has its number (or 'no data'), and a winner or the reason there is none.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'v4: 3.1 replies per 100 (audience 240, enough); v7: 1.2 (audience 238); winner v4'. Fails: 'v4 seemed best'.",
+                  "if_missing": "If the read place cannot be read, say so and do not name a winner.",
+                  "part_of": [
+                    "workflow:ask-for-ten-and-keep-the-winner"
+                  ],
+                  "step_id": "read-the-numbers-and-name-a-winner-only-if-one-earned-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the numbers and name a winner only if one earned it",
+                  "when": "The read date has come.",
+                  "why": "A winner from too little audience is luck."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "At the read date read the measure for each version from the place the first step named. A number comes from a tool or the person's own analytics; where there is none write 'no data'. Name a winner only when its version met the least audience and led the others; otherwise the answer is inconclusive and says what more is needed (more audience, more days, another round).",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-numbers-and-name-a-winner-only-if-one-earned-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:ask-for-ten-and-keep-the-winner, workflow_step recipe like '%\"ask-for-ten-and-keep-the-winner\"%' (6 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Keep the winner and say in one sentence why it won, from the numbers and the version's named difference, not from taste. Mark every other version cut, with its number. Write what the round taught as a lesson the next round starts from (what the differing thing was worth). When the work is the person's own content, keep the winner and the lesson wherever the person keeps their library.",
+                  "done_when": "The winner (or none), the cut versions and the lesson are written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'winner v4 because it offers the finished fix in the first line (3.1 vs 1.2); cut v1-3 and v5-10'. Fails: 'v4 is good'.",
+                  "if_missing": "If there is no winner, keep every version as undecided and write what the next round must change.",
+                  "part_of": [
+                    "workflow:ask-for-ten-and-keep-the-winner"
+                  ],
+                  "step_id": "keep-the-winner-cut-the-rest-and-write-the-lesson",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep the winner cut the rest and write the lesson",
+                  "when": "The numbers are read.",
+                  "why": "The lesson is what the round was for; the winner alone is worth one use."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the winner and say in one sentence why it won, from the numbers and the version's named difference, not from taste. Mark every other version cut, with its number. Write what the round taught as a lesson the next round starts from (what the differing thing was worth). When the work is the person's own content, keep the winner and the lesson wherever the person keeps their library.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-the-winner-cut-the-rest-and-write-the-lesson",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:ask-for-ten-and-keep-the-winner, workflow_step recipe like '%\"ask-for-ten-and-keep-the-winner\"%' (6 rows)"
+                  ],
+                  "checks": [],
+                  "do": "When a winner took off, make one new edit of it (a new opening, a different cut, a new angle on the same idea) and hold it for the person's approval to post, so the winner is built on instead of left. When no version took off, say what the next ten should change. Post nothing and spend nothing without the person's yes.",
+                  "done_when": "The next edit or the next round's change is written and held for approval.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'new edit: same reel with the result shown in the first second; held for approval'. Fails: 'post more'.",
+                  "if_missing": "If the person does not answer, keep it held; never post.",
+                  "part_of": [
+                    "workflow:ask-for-ten-and-keep-the-winner"
+                  ],
+                  "step_id": "edit-the-winner-or-change-the-next-round",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Edit the winner or change the next round",
+                  "when": "The winner is kept.",
+                  "why": "A winner built on beats a winner left."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When a winner took off, make one new edit of it (a new opening, a different cut, a new angle on the same idea) and hold it for the person's approval to post, so the winner is built on instead of left. When no version took off, say what the next ten should change. Post nothing and spend nothing without the person's yes.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "edit-the-winner-or-change-the-next-round",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:ask-for-ten-and-keep-the-winner, workflow_step recipe like '%\"ask-for-ten-and-keep-the-winner\"%' (6 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Record the measure, the versions with their differences and numbers, the winner or why none, the lesson, and what now matters most for the next round, wherever the person keeps what they have found. Do not choose what runs next.",
+                  "done_when": "One record holds the measure, every version's number, the outcome and the most important next question.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'measure replies per 100; 10 versions; winner v4; lesson: finished fix in line one; next question: does it hold with a colder list'. Fails: 'tested ten, one won'.",
+                  "if_missing": "If the place for the record is not known, ask the person once.",
+                  "part_of": [
+                    "workflow:ask-for-ten-and-keep-the-winner"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found",
+                  "when": "The next edit or round change is written.",
+                  "why": "A round whose lesson is not kept has to be run again."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the measure, the versions with their differences and numbers, the winner or why none, the lesson, and what now matters most for the next round, wherever the person keeps what they have found. Do not choose what runs next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "content-idea",
+                        "test-to-run"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to ask for ten versions, run them and keep the winner",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-ask-for-ten-versions-run-them-and-keep-the-winner",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:ask-for-ten-and-keep-the-winner",
+                  "condition": "a part asks to ask for ten versions, run them and keep the winner"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "pick-the-number-that-decides"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

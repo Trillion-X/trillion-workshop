@@ -1,0 +1,1115 @@
+{
+  "about": "workflow:document-the-journey-in-public-before-launch: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:29.663Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:document-the-journey-in-public-before-launch",
+        "label": "Document the journey in public before a launch",
+        "job": "Share the building of a brand in public each day so followers become buyers on launch day.",
+        "produces": "A topic list, a daily post log, followers gained, a first-in-line group and a list of who got in touch.",
+        "source": {
+          "from": "Ryan Daniel Moran's method, from 23 videos\", \"https://www.youtube.com/watch?v=oDZvUUtRM0g\", \"https://www.youtube.com/watch?v=7uLTPQ-T8TM\", \"https://www.youtube.com/watch?v=SHKli1AUCqg\", \"https://www.youtube.com/watch?v=7NXz-2GfWoI\", \"https://www.youtube.com/watch?v=8W2LsGQtAOw\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "decide-what-to-share",
+              "kind": "always",
+              "to": "post-every-day"
+            },
+            {
+              "from": "post-every-day",
+              "kind": "always",
+              "to": "spend-a-little-on-ads"
+            },
+            {
+              "from": "spend-a-little-on-ads",
+              "kind": "always",
+              "to": "thank-every-follower"
+            },
+            {
+              "from": "thank-every-follower",
+              "kind": "always",
+              "to": "move-them-to-first-in-line"
+            },
+            {
+              "from": "move-them-to-first-in-line",
+              "kind": "always",
+              "to": "post-proof-back-in"
+            },
+            {
+              "from": "post-proof-back-in",
+              "kind": "always",
+              "to": "record-relationships"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 23 videos",
+                    "https://www.youtube.com/watch?v=oDZvUUtRM0g",
+                    "https://www.youtube.com/watch?v=7uLTPQ-T8TM",
+                    "https://www.youtube.com/watch?v=SHKli1AUCqg",
+                    "https://www.youtube.com/watch?v=7NXz-2GfWoI",
+                    "https://www.youtube.com/watch?v=8W2LsGQtAOw"
+                  ],
+                  "checks": [],
+                  "do": "Write what will be shown: what is being made, why, wins and losses, the prototype, people met. The seller speaks as someone on the journey, not an expert at the top.",
+                  "done_when": "A list of topics and a voice line.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Show the prototype, why a grip, my first mistake.'",
+                  "handoff": "work",
+                  "if_missing": "If unsure, share what happened today.",
+                  "part_of": [
+                    "workflow:document-the-journey-in-public-before-launch"
+                  ],
+                  "step_id": "decide-what-to-share",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide what to share",
+                  "when": "Before the first post.",
+                  "why": "Ryan Daniel Moran's method, from 23 videos: share the building of a brand in public so people follow, trust and buy on launch day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write what will be shown: what is being made, why, wins and losses, the prototype, people met. The seller speaks as someone on the journey, not an expert at the top.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-what-to-share",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 23 videos",
+                    "https://www.youtube.com/watch?v=oDZvUUtRM0g",
+                    "https://www.youtube.com/watch?v=7uLTPQ-T8TM",
+                    "https://www.youtube.com/watch?v=SHKli1AUCqg",
+                    "https://www.youtube.com/watch?v=7NXz-2GfWoI",
+                    "https://www.youtube.com/watch?v=8W2LsGQtAOw"
+                  ],
+                  "checks": [],
+                  "do": "Post one piece each day: a brand on a shelf and what people like about it, a gap seen, a find in a store.",
+                  "done_when": "A post per day is logged.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Day 12: a gap in grip sizes.'",
+                  "handoff": "work",
+                  "if_missing": "If a day is missed, post twice next day.",
+                  "part_of": [
+                    "workflow:document-the-journey-in-public-before-launch"
+                  ],
+                  "step_id": "post-every-day",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Post every day for 7 to 30 days",
+                  "when": "From the start of the run.",
+                  "why": "Ryan Daniel Moran's method, from 23 videos: share the building of a brand in public so people follow, trust and buy on launch day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Post one piece each day: a brand on a shelf and what people like about it, a gap seen, a find in a store.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "post-every-day",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 23 videos",
+                    "https://www.youtube.com/watch?v=oDZvUUtRM0g",
+                    "https://www.youtube.com/watch?v=7uLTPQ-T8TM",
+                    "https://www.youtube.com/watch?v=SHKli1AUCqg",
+                    "https://www.youtube.com/watch?v=7NXz-2GfWoI",
+                    "https://www.youtube.com/watch?v=8W2LsGQtAOw"
+                  ],
+                  "checks": [],
+                  "do": "Put about 10 a day behind the content to bring followers.",
+                  "done_when": "Daily spend and follower gain are recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'10 a day, 140 followers.'",
+                  "if_missing": "If no followers, change the topic.",
+                  "part_of": [
+                    "workflow:document-the-journey-in-public-before-launch"
+                  ],
+                  "step_id": "spend-a-little-on-ads",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Spend a small amount each day to reach followers",
+                  "when": "After a week of posts.",
+                  "why": "Ryan Daniel Moran's method, from 23 videos: share the building of a brand in public so people follow, trust and buy on launch day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put about 10 a day behind the content to bring followers.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "spend-a-little-on-ads",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 23 videos",
+                    "https://www.youtube.com/watch?v=oDZvUUtRM0g",
+                    "https://www.youtube.com/watch?v=7uLTPQ-T8TM",
+                    "https://www.youtube.com/watch?v=SHKli1AUCqg",
+                    "https://www.youtube.com/watch?v=7NXz-2GfWoI",
+                    "https://www.youtube.com/watch?v=8W2LsGQtAOw"
+                  ],
+                  "checks": [],
+                  "do": "Write to each by name, thank them and ask what they need on their own journey.",
+                  "done_when": "Each new follower has a message.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'60 of 60 thanked.'",
+                  "handoff": "work",
+                  "if_missing": "If many, thank commenters first.",
+                  "part_of": [
+                    "workflow:document-the-journey-in-public-before-launch"
+                  ],
+                  "step_id": "thank-every-follower",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Thank every follower and commenter",
+                  "when": "Daily.",
+                  "why": "Ryan Daniel Moran's method, from 23 videos: share the building of a brand in public so people follow, trust and buy on launch day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write to each by name, thank them and ask what they need on their own journey.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "thank-every-follower",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 23 videos",
+                    "https://www.youtube.com/watch?v=oDZvUUtRM0g",
+                    "https://www.youtube.com/watch?v=7uLTPQ-T8TM",
+                    "https://www.youtube.com/watch?v=SHKli1AUCqg",
+                    "https://www.youtube.com/watch?v=7NXz-2GfWoI",
+                    "https://www.youtube.com/watch?v=8W2LsGQtAOw"
+                  ],
+                  "checks": [],
+                  "do": "Invite followers to a first-in-line group or list before the launch date.",
+                  "done_when": "The group holds named members.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'200 members.'",
+                  "handoff": "work",
+                  "if_missing": "If few join, offer a reason.",
+                  "part_of": [
+                    "workflow:document-the-journey-in-public-before-launch"
+                  ],
+                  "step_id": "move-them-to-first-in-line",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Move followers to a first-in-line group before launch",
+                  "when": "Before the launch.",
+                  "why": "Ryan Daniel Moran's method, from 23 videos: share the building of a brand in public so people follow, trust and buy on launch day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Invite followers to a first-in-line group or list before the launch date.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "move-them-to-first-in-line",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 23 videos",
+                    "https://www.youtube.com/watch?v=oDZvUUtRM0g",
+                    "https://www.youtube.com/watch?v=7uLTPQ-T8TM",
+                    "https://www.youtube.com/watch?v=SHKli1AUCqg",
+                    "https://www.youtube.com/watch?v=7NXz-2GfWoI",
+                    "https://www.youtube.com/watch?v=8W2LsGQtAOw"
+                  ],
+                  "checks": [],
+                  "do": "After sales, put each review and picture back into the journey.",
+                  "done_when": "Each review is posted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'18 posted.'",
+                  "handoff": "work",
+                  "if_missing": "If few, ask buyers.",
+                  "part_of": [
+                    "workflow:document-the-journey-in-public-before-launch"
+                  ],
+                  "step_id": "post-proof-back-in",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Post every review and customer picture back into the story",
+                  "when": "After sales start.",
+                  "why": "Ryan Daniel Moran's method, from 23 videos: share the building of a brand in public so people follow, trust and buy on launch day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After sales, put each review and picture back into the journey.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "post-proof-back-in",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Ryan Daniel Moran's method, from 23 videos",
+                    "https://www.youtube.com/watch?v=oDZvUUtRM0g",
+                    "https://www.youtube.com/watch?v=7uLTPQ-T8TM",
+                    "https://www.youtube.com/watch?v=SHKli1AUCqg",
+                    "https://www.youtube.com/watch?v=7NXz-2GfWoI",
+                    "https://www.youtube.com/watch?v=8W2LsGQtAOw"
+                  ],
+                  "checks": [],
+                  "do": "List who got in touch: retailers, partners, investors. Name the one to answer first.",
+                  "done_when": "A list of inbound contacts and the first reply.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Two shops asked for stock.'",
+                  "handoff": "work",
+                  "if_missing": "If none, widen where the posts go.",
+                  "part_of": [
+                    "workflow:document-the-journey-in-public-before-launch"
+                  ],
+                  "step_id": "record-relationships",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what the sharing opened",
+                  "when": "At the end.",
+                  "why": "Ryan Daniel Moran's method, from 23 videos: share the building of a brand in public so people follow, trust and buy on launch day."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List who got in touch: retailers, partners, investors. Name the one to answer first.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-relationships",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "story-to-tell",
+                        "launch-coming"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to document the journey in public before a launch",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-document-the-journey-in-public-before-a-launch",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:document-the-journey-in-public-before-launch",
+                  "condition": "a part asks to document the journey in public before a launch"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "decide-what-to-share"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

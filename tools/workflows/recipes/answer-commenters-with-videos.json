@@ -1,0 +1,470 @@
+{
+  "about": "workflow:answer-commenters-with-videos: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:answer-commenters-with-videos",
+        "label": "Answer commenters with videos",
+        "job": "Watch the accounts the person names on any platform so each new post is pulled in, read the comments under those posts (questions, disagreements, the newest), pick the commenters whose words are worth a video, make a video that answers each one in the person's voice, reply on the comment with the video once the person says yes, and read how it did.",
+        "produces": "Rows of list comment-leads (one per commenter worth answering, with the video made and where it was posted) and, per lead, a drafted reply.",
+        "made_from": [
+          "workflow:make-one-piece-of-content-from-audience-to-publish",
+          "workflow:read-the-week-and-make-more-of-what-won"
+        ],
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "accounts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "platform": {
+                    "type": "string"
+                  },
+                  "handle_or_link": {
+                    "type": "string"
+                  },
+                  "why": {
+                    "type": "string",
+                    "description": "Optional. When left out it is read from the person's own lists (their pursuits, pillars and audience records) and written in the answer."
+                  }
+                },
+                "required": [
+                  "platform",
+                  "handle_or_link"
+                ]
+              }
+            },
+            "pursuit": {
+              "type": "string"
+            },
+            "owner_list": {
+              "type": "string"
+            },
+            "most_per_run": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Optional. Left out, the tools' own per-run limits and the person's cost ceiling decide; no number is set here."
+            },
+            "store": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of the credential that opens the person's own database where this workflow keeps its tables."
+                }
+              }
+            }
+          },
+          "required": [
+            "accounts",
+            "pursuit",
+            "owner_list",
+            "store"
+          ]
+        },
+        "source": {
+          "from": "the person, 2026-11-12 10:40 PM CST: comments under another account's posts are an endless source of video ideas, and replying on the comment with the video puts the answer in front of an audience already known to want it.",
+          "note": "Built on tool:watch-my-sources, tool:keep-channels-latest-videos-and-captions (comment_mix), tool:keep-public-posts-by-link, tool:keep-forum-posts-from-a-public-archive and tool:pull-my-instagram-comments. The accounts, the pursuit and the owner list are input, never named here. No reply tool exists for YouTube, X, TikTok, Threads or Reddit: those replies stay drafts, recorded as rows of list:workflow-gaps."
+        },
+        "fires_when": [
+          {
+            "label": "a watched account has new posts with comments",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "new-comments"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Moved onto this workflow's own row from list tree-branches row record:tree-branches:answer-commenters and list tree-branch-conditions row record:tree-branch-conditions:answer-commenters--from-fires-when (lane one-tree-any-input), 2026-11-13, when every workflow became a candidate branch (lane every-workflow-is-a-branch)."
+          }
+        ],
+        "steps": [
+          {
+            "id": "set-watched-accounts",
+            "title": "Put each account into the sources I watch",
+            "do": "Run CREATE TABLE IF NOT EXISTS signal_sources (source_id text PRIMARY KEY, name text NOT NULL, address text NOT NULL, kind text NOT NULL, watching text NOT NULL, why text, kept_at timestamptz NOT NULL DEFAULT now()) with tool:run-sql-in-my-database on credential input.store.credential_name and params []. For each item of input.accounts run INSERT INTO signal_sources (source_id, name, address, kind, watching, why, kept_at) VALUES ($1, $2, $3, $4, 'Yes', $5, now()) ON CONFLICT (source_id) DO UPDATE SET name = EXCLUDED.name, address = EXCLUDED.address, kind = EXCLUDED.kind, watching = EXCLUDED.watching, why = COALESCE(signal_sources.why, EXCLUDED.why), kept_at = now(), with params [source_id \"<platform>-<handle or slug of the link>\", the handle or link, the link, kind (youtube-channel for YouTube, x-account for X, feed or page for any other), the why or null]. A row already held keeps the columns this step does not write. Read each row back: SELECT source_id, name, address, kind, why FROM signal_sources WHERE source_id = ANY($1::text[]). If an account has no why, derive it: read the person's pursuits, content pillars and audience rows and write one line saying which of them this account's audience serves, with the row ids; write that line in the answer, never ask the person for it.",
+            "submit": {
+              "type": "object",
+              "properties": {
+                "watched": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "row_id": {
+                        "type": "string"
+                      },
+                      "platform": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "row_id",
+                      "platform"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "watched"
+              ]
+            },
+            "checks": [
+              {
+                "kind": "distinct-at-least",
+                "path": [
+                  "this",
+                  "watched"
+                ],
+                "count": 1,
+                "says": "At least one account is now watched."
+              }
+            ],
+            "when": "At the start, and whenever input.accounts changes.",
+            "done_when": "Every account of the input has a signal-sources row that reads back with watching Yes.",
+            "if_missing": "If a platform has no kind here, write kind page with the account's address and say so in the answer; never drop the account.",
+            "why": "A source not in signal-sources is never read, so nothing downstream starts.",
+            "good_answer": "One row per account, kind matching the platform, watching Yes.",
+            "part_of": [
+              "record:workflow-recipe:answer-commenters-with-videos"
+            ]
+          },
+          {
+            "id": "watch",
+            "title": "Read what is new",
+            "do": "Call tool:watch-my-sources with input {most_per_source: 10}. When it answers weigh_wanted, answer that question yourself as the person's AI (reply with the JSON it asks for and nothing else) and call it again with weighed {identity, reply}. Hand each of arrivals to the person's arrival door as the tool says. Keep the links of the new posts it kept.",
+            "submit": {
+              "type": "object",
+              "properties": {
+                "new_posts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "link": {
+                        "type": "string"
+                      },
+                      "platform": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "link",
+                      "platform"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "new_posts"
+              ]
+            },
+            "checks": [],
+            "when": "Every hour (the wake), and after set-watched-accounts.",
+            "done_when": "Every weigh_wanted question was answered and every arrival was handed in; new_posts lists the new post links (an empty list is a valid quiet hour).",
+            "if_missing": "If the tool answers an error for one source, keep going with the rest and list the source in the answer; never read a source it refused.",
+            "why": "New posts are the trigger of the whole branch; a quiet first read of a source is a baseline, not a failure.",
+            "good_answer": "A list of new post links, or an empty list.",
+            "part_of": [
+              "record:workflow-recipe:answer-commenters-with-videos"
+            ]
+          },
+          {
+            "id": "keep-posts-and-comments",
+            "title": "Keep the words and the comments",
+            "do": "Group the new post links by platform. YouTube comments, first route: for each new video id call tool:read-youtube-comments with account_id (a row of the person's service-connections for YouTube, service_connection:youtube or service_connection:youtube:<account>) and the video_id, following page_token until none comes back; it reads only and changes nothing; judge each comment's kind (question, disagreement or other) yourself from its words. YouTube captions and a video that has no connected account, or when the first route is refused: call tool:keep-channels-latest-videos-and-captions with the seeds, caption_languages [\"en.*\"], comment_mix {question: 10, disagreement: 10, newest: 10, read: 200} and rows that write each video into video_sources (see the INSERT statements below), repeating with its again input until again is null. X: call tool:keep-public-posts-by-link with the post links and skip_ids of the post ids already kept. A subreddit: call tool:keep-forum-posts-from-a-public-archive with the forum names. The person's own Instagram account only: call tool:pull-my-instagram-comments with the person's account name. Never log in as the person on another service and never keep media files. When tool:keep-channels-latest-videos-and-captions answers a refusal (stopped: refusal, a robot check or too many requests), do not wait the minutes and do not stop: take the treg route for the same videos in the same run. Captions: tool:call-a-treg-endpoint with account service_connection:treg, endpoint scrapecreators.x.v1-youtube-video-transcript, method GET, query {\"url\": the video's full link, for example https://www.youtube.com/watch?v=<id>}; comments (only if tool:read-youtube-comments is also unavailable): endpoint treg.youtube.video.comments, method POST, body {\"video_id\": the video id}. Read each endpoint first with tool:read-a-treg-endpoint-and-its-price, set max_cost_usd at or above the quoted price for one call (the comments endpoint pays each provider it tries, up to its route maximum), and check tool:read-my-treg-balance covers the run. On a timeout, retry the same call with the SAME request key; on a refusal that names a field, correct that field and call with a new key; wait and try once more after the minutes a provider gives. Write the same rows the harvest tool would, with tool:run-sql-in-my-database on credential input.store.credential_name: CREATE TABLE IF NOT EXISTS video_sources (video_id text PRIMARY KEY, platform text NOT NULL, link text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now()) and INSERT INTO video_sources (video_id, platform, link, kept_at) VALUES ($1, $2, $3, now()) ON CONFLICT (video_id) DO NOTHING for the video; and CREATE TABLE IF NOT EXISTS video_comments (comment_id text PRIMARY KEY, video_id text NOT NULL, words text NOT NULL, kind text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now()) and INSERT INTO video_comments (comment_id, video_id, words, kind, kept_at) VALUES ($1, $2, $3, $4, now()) ON CONFLICT (comment_id) DO NOTHING for each comment with its kind. Record in the run that the treg route was taken and why. A refusal is a missing branch, not a stop.",
+            "submit": {
+              "type": "object",
+              "properties": {
+                "comments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "source_link": {
+                        "type": "string"
+                      },
+                      "author_note": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "kind",
+                      "source_link"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "comments"
+              ]
+            },
+            "checks": [],
+            "when": "After watch, when new_posts is not empty.",
+            "done_when": "Every new post has its text or captions kept and its comments listed, each with its kind (question, disagreement or other) and the link of the post it is under.",
+            "if_missing": "If the treg route also fails or the balance cannot cover it, keep what came, name both refusals, and leave the posts for the next hourly run; never drop a post.",
+            "why": "The comments are the raw audience words; they must be word for word and tied to the post they were under.",
+            "good_answer": "Comments as written, each with kind and link.",
+            "part_of": [
+              "record:workflow-recipe:answer-commenters-with-videos"
+            ]
+          },
+          {
+            "id": "pick-commenters",
+            "title": "Pick the comments worth a video",
+            "do": "Read every comment of the previous step. Pick every comment that clears the bar below, most liked first and then newest; only when the person gave input.most_per_run stop at that number (no default number is set here): a real question, a clear disagreement or a stuck point that a video from the person's own pursuit (input.pursuit) could answer. Skip abuse, spam, anything private about another person, and anything the person has no standing to answer. For each pick run CREATE TABLE IF NOT EXISTS comment_leads (lead_id text PRIMARY KEY, comment text NOT NULL, kind text NOT NULL, source_link text, platform text NOT NULL, why text, state text NOT NULL, pursuit text, task_list text, reply_text text, reply_link text, views integer, replies_back integer, kept_at timestamptz NOT NULL DEFAULT now()) and then INSERT INTO comment_leads (lead_id, comment, kind, source_link, platform, why, state, pursuit, task_list, kept_at) VALUES ($1, $2, $3, $4, $5, $6, 'Picked', $7, $8, now()) ON CONFLICT (lead_id) DO NOTHING, with tool:run-sql-in-my-database on credential input.store.credential_name and params [\"<post id>-<n>\", the words exactly as written, kind, source link, platform, one sentence on the video it could be, input.pursuit, input.owner_list]. Read each row back: SELECT lead_id, state FROM comment_leads WHERE lead_id = $1.",
+            "submit": {
+              "type": "object",
+              "properties": {
+                "lead_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "skipped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source_link": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "required": [
+                "lead_ids"
+              ]
+            },
+            "checks": [
+              {
+                "kind": "distinct-at-least",
+                "path": [
+                  "this",
+                  "lead_ids"
+                ],
+                "count": 1,
+                "says": "At least one lead is picked, or the run says why none."
+              }
+            ],
+            "when": "After keep-posts-and-comments.",
+            "done_when": "Every pick is a comment-leads row that reads back with the comment word for word.",
+            "if_missing": "If no comment is worth a video, write no row, answer an empty lead_ids and give the reason in skipped.",
+            "why": "A video that answers a real person's words is the arbitrage; a paraphrased or invented comment would be a lie to that person.",
+            "good_answer": "Row ids of the leads, each with the commenter's own words.",
+            "part_of": [
+              "record:workflow-recipe:answer-commenters-with-videos"
+            ]
+          },
+          {
+            "id": "make-the-answer-video",
+            "title": "Make a video that answers it",
+            "do": "For each lead call tool:run-workflow-definition with row workflow:make-one-piece-of-content-from-audience-to-publish and input that gives the comment (words, kind and source_link) as the audience step's evidence, input.pursuit as the purpose and the destinations the person has. Read how the person writes with workflow:keep-how-someone-does-their-thing before any words are written. Keep the content-pieces row id the run makes on the lead row (field piece) and set its state to \"Being made\".",
+            "submit": {
+              "type": "object",
+              "properties": {
+                "made": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lead_id": {
+                        "type": "string"
+                      },
+                      "piece_row": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lead_id",
+                      "piece_row"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "made"
+              ]
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "made",
+                  "*",
+                  "lead_id"
+                ],
+                "of": [
+                  "steps",
+                  "pick-commenters",
+                  "lead_ids"
+                ],
+                "says": "Every video answers a picked lead."
+              }
+            ],
+            "when": "After pick-commenters, for each lead.",
+            "done_when": "Each lead has a content-pieces row and a finished run of the content workflow.",
+            "if_missing": "If the run waits on the person (filming), do not stop the lead: start workflow:make-the-piece-without-waiting-for-the-person for it and say so.",
+            "why": "The video is the answer the commenter will be shown; it must be in the person's voice and from their own material.",
+            "good_answer": "Lead ids with the piece row each became.",
+            "part_of": [
+              "record:workflow-recipe:answer-commenters-with-videos"
+            ]
+          },
+          {
+            "id": "reply-with-the-video",
+            "title": "Reply on the comment with the video",
+            "do": "For each lead whose video is posted, write the reply: one or two sentences in the person's voice that name what the commenter asked and give the video link; never a pitch. Decide whether it may go with tool:decide-an-agent-action (the person's policy and standing rule); a public reply goes out only when it answers allowed, or after the person's own yes. For a place that the reply rules name (Instagram and YouTube today), decide with tool:decide-the-replies (input {place, rules, pulled, self_id, kept}: the reply rules from the reply_rules table, the items by channel id, your own id at the place, and the reply_kept table rows; for YouTube pass the answers of tool:read-youtube-comments as pulled.comment) and send each decision whose action is send with tool:send-a-reply-on-instagram or tool:send-a-reply-on-youtube, by the place of the decision (given the reply_kept rows as kept it sends once; record the reply in reply_kept with INSERT ... ON CONFLICT (reply_id) DO NOTHING, run through tool:run-sql-in-my-database on credential input.store.credential_name). Every other platform: run UPDATE comment_leads SET state = 'reply-ready', reply_text = $2, reply_link = $3 WHERE lead_id = $1 (the reply text and link, no reply tool exists there), and write one row to workflow_gaps: CREATE TABLE IF NOT EXISTS workflow_gaps (gap_id text PRIMARY KEY, tool_wanted text NOT NULL, needed_by text NOT NULL, status text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now()), then INSERT INTO workflow_gaps (gap_id, tool_wanted, needed_by, status, kept_at) VALUES ('reply-to-a-comment-<platform>', 'reply to a comment on <platform>', 'workflow:answer-commenters-with-videos', 'open', now()) ON CONFLICT (gap_id) DO NOTHING, when it is not already open. Other platforms: before writing reply-ready, look for a reply endpoint with tool:search-the-treg-catalog (the catalog lists reply-write endpoints for YouTube, X, Facebook and Instagram comments; none counts as usable until the person has connected that account and one reply has been verified live), and read the person's standing allow, ask or refuse rule for public replies with tool:decide-an-agent-action; a row of the reply_rules table, when the person has set one, replaces asking per reply.",
+            "submit": {
+              "type": "object",
+              "properties": {
+                "replies": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lead_id": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lead_id",
+                      "state",
+                      "text"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "replies"
+              ]
+            },
+            "checks": [],
+            "when": "After make-the-answer-video, once the video is posted.",
+            "done_when": "Every posted lead has a reply that is sent, waiting for the person's yes, or reply-ready, and the lead row says which.",
+            "if_missing": "If the decision says ask, show the person the reply and the comment and wait; never send it.",
+            "why": "A reply on the comment is where the commenter sees the answer; it speaks in public in the person's name.",
+            "good_answer": "Each reply with its state; none sent without an allowed decision or a yes.",
+            "part_of": [
+              "record:workflow-recipe:answer-commenters-with-videos"
+            ]
+          },
+          {
+            "id": "measure-and-feed-back",
+            "title": "Read the numbers and feed them back",
+            "do": "Call tool:see-how-each-post-did with the post ids of the answer videos. Write each result onto its comment_leads row with tool:run-sql-in-my-database on credential input.store.credential_name: UPDATE comment_leads SET views = $2, replies_back = $3, state = $4 WHERE lead_id = $1, with params [lead id, views, replies back, \"Answered\" or \"No response\"]. Add the leads to the next run of workflow:read-the-week-and-make-more-of-what-won as pieces, so an angle that wins is repeated and one that fails three times is retired.",
+            "submit": {
+              "type": "object",
+              "properties": {
+                "results": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lead_id": {
+                        "type": "string"
+                      },
+                      "measure": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lead_id",
+                      "measure"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "results"
+              ]
+            },
+            "checks": [],
+            "when": "Seven days after a reply, and again at 28.",
+            "done_when": "Every posted lead has its numbers on its row.",
+            "if_missing": "If a post has no numbers yet, leave the lead as it is and say when to read again.",
+            "why": "What worked tells which accounts and which kinds of comments are worth watching.",
+            "good_answer": "Numbers as the places give them, one per lead.",
+            "part_of": [
+              "record:workflow-recipe:answer-commenters-with-videos"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-watched-account-has-new-posts-with-comments",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:answer-commenters-with-videos",
+                  "condition": "a watched account has new posts with comments"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "set-watched-accounts"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow:post-a-weekly-build-in-public-update's row in tools/workflows/recipes/workflows.json (its job, input schema and the step named in the worked example)",
+  "drafted_from": "workflow:post-a-weekly-build-in-public-update's row in its workflow_recipes row (its job, input schema and the step named in the worked example)",
   "start_here": "Say to your AI: \"Run workflow:post-a-weekly-build-in-public-update from my tasks and sales records, for X and LinkedIn, never naming customers.\"",
   "lists": [],
   "no_lists_because": "It reads the person's own records named in its input and keeps one post-a-weekly-build-in-public record of its own, so it ships no list.",
@@ -53,7 +53,7 @@
       },
       "workflow": "workflow:post-a-weekly-build-in-public-update",
       "step": "pick",
-      "given": "Read from tools/workflows/recipes/workflows.json, step pick: from the read-week changes it picks up to 3 numbers each with what, before, now and record_id, exactly one real setback, and promise_kept. Say read-week found sales going from 12 to 19 (record sales:week-46), sign-ups from 40 to 52 (record signups:week-46) and a task \"ship the reminder email\" that slipped (record task:reminder-email), with last week's promise \"ship the reminder email\" not done.",
+      "given": "Read from its workflow_recipes row, step pick: from the read-week changes it picks up to 3 numbers each with what, before, now and record_id, exactly one real setback, and promise_kept. Say read-week found sales going from 12 to 19 (record sales:week-46), sign-ups from 40 to 52 (record signups:week-46) and a task \"ship the reminder email\" that slipped (record task:reminder-email), with last week's promise \"ship the reminder email\" not done.",
       "hands_back": "{\"numbers\":[{\"what\":\"Sales this week\",\"before\":12,\"now\":19,\"record_id\":\"sales:week-46\"},{\"what\":\"New sign-ups\",\"before\":40,\"now\":52,\"record_id\":\"signups:week-46\"}],\"setback\":{\"what\":\"The reminder email slipped a week because the sending address was not verified.\",\"record_id\":\"task:reminder-email\"},\"promise_kept\":\"not-kept\",\"next_promise\":\"Ship the reminder email by Friday.\"}"
     }
   ]

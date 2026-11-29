@@ -1,0 +1,934 @@
+{
+  "about": "workflow:report-how-stable-a-system-is-from-evidence: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:01.264Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:report-how-stable-a-system-is-from-evidence",
+        "label": "Grade how stable a system is from evidence",
+        "job": "Grades each issue of a system from its sources, separating closed, prevented, repaired, rolled out and observed. For a team that must say honestly how stable something is.",
+        "produces": "A source ledger, a score per issue broken into five parts with critical issues capping the stage, a written report and a phone-friendly page, and a record of attempts to disprove it.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-persons-working-style-and-the-standing-method",
+              "kind": "always",
+              "to": "build-a-ledger-of-sources-never-chat-memory"
+            },
+            {
+              "from": "build-a-ledger-of-sources-never-chat-memory",
+              "kind": "always",
+              "to": "separate-closing-a-task-from-being-stable"
+            },
+            {
+              "from": "separate-closing-a-task-from-being-stable",
+              "kind": "always",
+              "to": "score-each-issue-and-let-critical-issues-gate-the-stage"
+            },
+            {
+              "from": "score-each-issue-and-let-critical-issues-gate-the-stage",
+              "kind": "always",
+              "to": "generate-the-report-from-data-and-check-it"
+            },
+            {
+              "from": "generate-the-report-from-data-and-check-it",
+              "kind": "always",
+              "to": "falsify-then-record-and-hand-over"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of evidence-backed-stability-report (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Before starting, read the person's communication rules for clear, short, outcome-first writing for a reader with attention difficulties, their copywriting laws, their research-to-plan method and the plan template, plus the written method for stability reports. Navigate the knowledge tree of the system before investigating.",
+                  "done_when": "The rules and method have been read and the system's knowledge has been opened.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Method read; knowledge for the system opened.\"",
+                  "if_missing": "If a named document is missing, say which and continue with the rest.",
+                  "part_of": [
+                    "workflow:report-how-stable-a-system-is-from-evidence"
+                  ],
+                  "step_id": "read-the-persons-working-style-and-the-standing-method",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read how the person wants it written, and the method",
+                  "when": "Someone asks whether a system is stable, wants a 0 to 100 report, needs a plain or financial explanation of technical reliability, or asks for a maturity stage (private alpha, private beta, public beta, public launch).",
+                  "why": "The report must be readable by the person who decides on it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before starting, read the person's communication rules for clear, short, outcome-first writing for a reader with attention difficulties, their copywriting laws, their research-to-plan method and the plan template, plus the written method for stability reports. Navigate the knowledge tree of the system before investigating.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-persons-working-style-and-the-standing-method",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of evidence-backed-stability-report (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "List every source the grade depends on: code, tests, live receipts, deploy records, incident records and so on, each with where it is and when it was checked. Never grade from what you remember of earlier chat.",
+                  "done_when": "Every claim in the report has a source line.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A source ledger.",
+                  "if_missing": "If a source cannot be reached, record it as missing.",
+                  "part_of": [
+                    "workflow:report-how-stable-a-system-is-from-evidence"
+                  ],
+                  "step_id": "build-a-ledger-of-sources-never-chat-memory",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Build a ledger of sources, never chat memory",
+                  "when": "The method is read.",
+                  "why": "A grade is only as good as its evidence."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List every source the grade depends on: code, tests, live receipts, deploy records, incident records and so on, each with where it is and when it was checked. Never grade from what you remember of earlier chat.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "build-a-ledger-of-sources-never-chat-memory",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of evidence-backed-stability-report (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "For each issue, separate five things: the task was closed; the cause was structurally prevented; the instance was repaired; the fix reached every machine or customer; and time has passed under observation. A green task list is never \"100% stable\".",
+                  "done_when": "Each issue shows all five states separately.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A per-issue row with five states.",
+                  "if_missing": "If a state is unknown, say unknown.",
+                  "part_of": [
+                    "workflow:report-how-stable-a-system-is-from-evidence"
+                  ],
+                  "step_id": "separate-closing-a-task-from-being-stable",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Separate closing a task from being stable",
+                  "when": "The ledger is done.",
+                  "why": "Closing work is not the same as having it hold."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each issue, separate five things: the task was closed; the cause was structurally prevented; the instance was repaired; the fix reached every machine or customer; and time has passed under observation. A green task list is never \"100% stable\".",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "separate-closing-a-task-from-being-stable",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of evidence-backed-stability-report (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Score each issue out of 100 with fixed weights: structure 35, test 20, live proof 15, fleet 15, time under observation 15. Let any critical open issue gate the release stage; never average away a blocker. Invent no uptime, soak, fleet or recurrence figure.",
+                  "done_when": "Each issue has a score broken into its five parts and the stage is capped by any critical issue.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A scored list and the maximum stage allowed.",
+                  "if_missing": "If a part is not measured, score it zero and say so.",
+                  "part_of": [
+                    "workflow:report-how-stable-a-system-is-from-evidence"
+                  ],
+                  "step_id": "score-each-issue-and-let-critical-issues-gate-the-stage",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Score each issue and let critical issues gate the stage",
+                  "when": "Issue states are known.",
+                  "why": "A critical blocker should stop a launch whatever the average says."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Score each issue out of 100 with fixed weights: structure 35, test 20, live proof 15, fleet 15, time under observation 15. Let any critical open issue gate the release stage; never average away a blocker. Invent no uptime, soak, fleet or recurrence figure.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "score-each-issue-and-let-critical-issues-gate-the-stage",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of evidence-backed-stability-report (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Fill the generic data shape for the report, run the template to produce a written report and a self-contained phone-friendly page, run its test, and look at the result at phone width and desktop width when a browser is available. Do not write a one-off page, and do not change anything live without separate authority.",
+                  "done_when": "Both outputs exist, the test passes and both widths were looked at.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Two files at named paths and a test result.",
+                  "if_missing": "If no browser is available, say the widths were not looked at.",
+                  "part_of": [
+                    "workflow:report-how-stable-a-system-is-from-evidence"
+                  ],
+                  "step_id": "generate-the-report-from-data-and-check-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Generate the report from data and check it",
+                  "when": "Scores are done.",
+                  "why": "One data-driven template keeps every report comparable."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Fill the generic data shape for the report, run the template to produce a written report and a self-contained phone-friendly page, run its test, and look at the result at phone width and desktop width when a browser is available. Do not write a one-off page, and do not change anything live without separate authority.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "generate-the-report-from-data-and-check-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of evidence-backed-stability-report (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Try to disprove your own claims: for each score, look for evidence that would lower it. Update the knowledge record and the board the person keeps, and hand over the full file paths. Record what was found and what matters most next.",
+                  "done_when": "Every claim was challenged once and paths are absolute.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Challenged 12 claims; 2 scores lowered; paths listed.\"",
+                  "if_missing": "If a claim cannot be challenged, flag it.",
+                  "part_of": [
+                    "workflow:report-how-stable-a-system-is-from-evidence"
+                  ],
+                  "step_id": "falsify-then-record-and-hand-over",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Try to disprove it, then record and hand over",
+                  "when": "The report exists.",
+                  "why": "A report no one tried to break is a hope."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Try to disprove your own claims: for each score, look for evidence that would lower it. Update the knowledge record and the board the person keeps, and hand over the full file paths. Record what was found and what matters most next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "falsify-then-record-and-hand-over",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "claim",
+                        "architecture-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to grade how stable a system is from evidence",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-grade-how-stable-a-system-is-from-evidence",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:report-how-stable-a-system-is-from-evidence",
+                  "condition": "a part asks to grade how stable a system is from evidence"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-persons-working-style-and-the-standing-method"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

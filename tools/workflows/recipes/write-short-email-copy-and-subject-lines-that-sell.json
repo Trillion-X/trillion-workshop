@@ -1,0 +1,486 @@
+{
+  "about": "workflow:write-short-email-copy-and-subject-lines-that-sell: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:write-short-email-copy-and-subject-lines-that-sell",
+        "label": "Write short email copy and subject lines that sell",
+        "job": "Helps a sender write an email that lands one point in seconds, in three variations per field, with subject lines that set the buyer's mood, and pick the winner by sales.",
+        "produces": "A chosen version for every field with the others kept, at least two subject and preview pairs, a winner named by orders, and the one habit to repeat or drop.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=BnFQ1FlqJ8E, https://www.youtube.com/watch?v=ANLvE0oUNyk, https://www.youtube.com/watch?v=eHry7TM5mqM, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to write short email copy and subject lines that sell",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "content-request",
+                        "ad-to-write",
+                        "message-test"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=BnFQ1FlqJ8E, https://www.youtube.com/watch?v=ANLvE0oUNyk, https://www.youtube.com/watch?v=eHry7TM5mqM; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "cut-to-one-point",
+            "title": "Choose the one point the email must land",
+            "do": "Decide the single thing the reader must take away, whether one benefit, one feature or one offer. Cut every line that tells the reader things they already know from having signed up, and every extra benefit. Ask of every sentence: does this move the reader closer to buying?",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "An email needs copy.",
+            "done_when": "The email states one point, and no line fails the 'closer to buying' question.",
+            "if_missing": "If two points are both needed, make two emails.",
+            "why": "Max Sturtevant's method, taught in 3 videos: Readers give an email a few seconds; five takeaways each get a fifth of attention, one gets all of it.",
+            "good_answer": "Passes: 'one point: the cook estimator; 5 other benefits saved for later emails'. Fails: 'covers all the benefits'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=BnFQ1FlqJ8E, https://www.youtube.com/watch?v=ANLvE0oUNyk, https://www.youtube.com/watch?v=eHry7TM5mqM"
+            ],
+            "part_of": [
+              "workflow:write-short-email-copy-and-subject-lines-that-sell"
+            ]
+          },
+          {
+            "id": "make-it-skimmable",
+            "title": "Write it so it can be read in seconds",
+            "do": "Use a short headline, a few short lines and a graphic where a block of text would sit. Put power words, a pun or humour where the copy would be flat, and state the value to the reader (what they save, avoid or get), not the brand's own pride.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The point is chosen.",
+            "done_when": "No section is a block of text, and each section says what the reader gets.",
+            "if_missing": "If a section cannot say what the reader gets, cut it.",
+            "why": "Max Sturtevant's method, taught in 3 videos: Nobody is bored into a purchase, and vague lines give no reason to click.",
+            "good_answer": "Passes: 'Travel light: carry half the bottles' . Fails: 'Elevate your journey'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=BnFQ1FlqJ8E, https://www.youtube.com/watch?v=ANLvE0oUNyk, https://www.youtube.com/watch?v=eHry7TM5mqM"
+            ],
+            "part_of": [
+              "workflow:write-short-email-copy-and-subject-lines-that-sell"
+            ]
+          },
+          {
+            "id": "lay-out-the-fields",
+            "title": "Write each field of the email, in variations",
+            "do": "Write headline, sub-headline, first call to action, body copy, bridge section and product section, three variations at once. Give the writer the brand's site, a two or three sentence overview, customer insights and the email's angle, ask for punchy, short, mobile-first copy, and pick the best of each field.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The copy rules are set.",
+            "done_when": "Every field has a chosen version and the other versions are kept.",
+            "if_missing": "If the brand facts are missing, ask for them before writing.",
+            "why": "Max Sturtevant's method, taught in 3 videos: A table of variations makes the best line easy to see.",
+            "good_answer": "Passes: '3 variations per field; chose B headline, A body'. Fails: 'one draft only'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=BnFQ1FlqJ8E, https://www.youtube.com/watch?v=ANLvE0oUNyk, https://www.youtube.com/watch?v=eHry7TM5mqM"
+            ],
+            "part_of": [
+              "workflow:write-short-email-copy-and-subject-lines-that-sell"
+            ]
+          },
+          {
+            "id": "write-subject-and-preview",
+            "title": "Set the subject line and preview text to prime the buyer's mood",
+            "do": "Treat the subject and preview as the frame the reader brings to the email (gentle, curious, ready to buy), not as the thing that wins opens. Write at least two with different frames for the same email.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The email copy is chosen.",
+            "done_when": "At least two subject and preview pairs with different frames are written for the email.",
+            "if_missing": "If only one fits, write a second in a different mood anyway.",
+            "why": "Max Sturtevant's method, taught in 3 videos: He saw the same email make three times the sales from a different frame.",
+            "good_answer": "Passes: 'A: did you mean to leave this? B: it is ready for you'. Fails: 'one subject'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=BnFQ1FlqJ8E, https://www.youtube.com/watch?v=ANLvE0oUNyk, https://www.youtube.com/watch?v=eHry7TM5mqM"
+            ],
+            "part_of": [
+              "workflow:write-short-email-copy-and-subject-lines-that-sell"
+            ]
+          },
+          {
+            "id": "test-by-revenue",
+            "title": "Choose the winner by sales, not opens",
+            "do": "Send the variations so that the winner is chosen by revenue per recipient. Compare opens, clicks and orders and name the winner by orders.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Two or more variations exist.",
+            "done_when": "A winner is named from orders with the figures for each variation.",
+            "if_missing": "If volume is too low to tell, keep both and compare again after the next send.",
+            "why": "Max Sturtevant's method, taught in 3 videos: Opens were near equal while orders differed by three times.",
+            "good_answer": "Passes: 'opens 68% vs 69%, order rate 11.6% vs 3.8%: A wins'. Fails: 'B had more opens'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=BnFQ1FlqJ8E, https://www.youtube.com/watch?v=ANLvE0oUNyk, https://www.youtube.com/watch?v=eHry7TM5mqM"
+            ],
+            "part_of": [
+              "workflow:write-short-email-copy-and-subject-lines-that-sell"
+            ]
+          },
+          {
+            "id": "record-the-copy-result",
+            "title": "Record what was found and what matters most",
+            "do": "Record the winning point, frame and wording, the figures, and the one habit most worth repeating or dropping next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A winner is named.",
+            "done_when": "A saved record holds the winner, its figures and the one habit that matters most.",
+            "if_missing": "If there was no winner, record that and the next test.",
+            "why": "Max Sturtevant's method, taught in 3 videos: Written results compound across emails.",
+            "good_answer": "Passes: 'gentle frame won; keep one point per email'. Fails: 'good learning'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=BnFQ1FlqJ8E, https://www.youtube.com/watch?v=ANLvE0oUNyk, https://www.youtube.com/watch?v=eHry7TM5mqM"
+            ],
+            "part_of": [
+              "workflow:write-short-email-copy-and-subject-lines-that-sell"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-write-short-email-copy-and-subject-lines-that-sell",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:write-short-email-copy-and-subject-lines-that-sell",
+                  "condition": "a part asks to write short email copy and subject lines that sell"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "cut-to-one-point"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

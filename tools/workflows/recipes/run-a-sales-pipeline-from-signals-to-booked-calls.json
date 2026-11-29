@@ -1,0 +1,875 @@
+{
+  "about": "workflow:run-a-sales-pipeline-from-signals-to-booked-calls: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:run-a-sales-pipeline-from-signals-to-booked-calls",
+        "label": "Turn public buying signals into booked calls",
+        "job": "Finds people showing signs of being in the market, ranks them, researches each, makes a small proof for each and sends honest approved messages. For a seller without a warm list.",
+        "produces": "Ranked leads with quoted signals, a contact and angle for each, a proof per lead, approved messages, sorted replies, qualified or booked outcomes and a record of what converted.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to turn public buying signals into booked calls",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "lead-generation",
+                        "sales-outreach"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "keep-the-pipeline-simple",
+            "title": "Check the pipeline does only three things",
+            "do": "Before adding any enrichment column, data provider or tool to this pipeline, check that it does only three things: it finds the right people with real emails, it sends one good message, and it gathers the replies in one place. For each part the person wants to add beyond these three, name the measured result that needs it (a number from the learning step or the person's own records). Add the part only when that result exists; otherwise leave it out and say so. Parts that already exist and have no measured result behind them are listed for the person to remove.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Before the first run, and again before any part is added.",
+            "done_when": "The three things each have an answer, and every extra part has a measured result or is left out.",
+            "if_missing": "If there is no measured result yet, the answer is that no extra part is added.",
+            "why": "A pipeline with more parts than its results need costs more and breaks more; a part earns its place by a measured result.",
+            "good_answer": "Passes: right people yes (emails found and checked), one message yes, replies in one place yes, extra parts none. Fails: adds a second enrichment provider with no result that needs it.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step keep-the-pipeline-simple"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "replies",
+            "title": "Read the replies and follow up within the cadence",
+            "do": "Read the replies to the sent messages in the channel the person used (for email, read the connected mailbox; otherwise ask the person to paste the replies); keep every reply in one place. Sort each into interested, question, not now, wrong person, out of office, no or stop, and record it. A 'no' or a 'stop' ends contact for good: write the lead into the person's do-not-contact records and draft nothing further. For interested and question, draft an answer that responds to their exact words and offers the next step. For a lead that has not replied after the number of days the person sets (5 when none is set), draft one follow-up that adds something new (a result, a sharper proof, an answer to the likely doubt); after about a week more, one short closing note; then stop. A follow-up is never 'just checking in'. Tell the person about each interested reply the moment it is read, with the draft beside it, because the time to answer decides whether it becomes a call (the author reports about 20 to 30 percent become meetings when answered inside 5 minutes and about 5 percent after an hour; measure it on the person's own replies). Answers by type: interested, thank them, share what was promised and offer two specific times; question, a short breakdown then two times; asking the price, explain what it depends on and ask for a short call, with no exact price by email; wrong person, ask who handles it and make the same offer to them; not now, record the date they gave and draft nothing until then; out of office, put the lead back into the cadence 7 to 14 days later. A positive reply with a phone number is offered a call first, from the person's own phone connection, only with the person's yes. The person approves and sends every draft as before.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Messages have been sent.",
+            "done_when": "Every reply is in one place with a sort and a drafted answer or a stop, and every silent lead has a dated follow-up or an end.",
+            "if_missing": "If a reply arrives somewhere else, move it to the one place.",
+            "why": "A rough reply fast beats a perfect reply late, and respecting a no keeps the sender trusted.",
+            "good_answer": "Passes: 'Lee: interested, draft with two times shown to the person within minutes; Max: no, written into do-not-contact'. Fails: a follow-up that says 'just checking in', or anyone who said no contacted again.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step replies; keep-every-reply-and-book-the-call (lane 7 draft)"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "qualify-and-book",
+            "title": "Ask one gap-filling question before anything reaches the calendar",
+            "do": "Interested is not qualified. For each lead whose reply was interested or a strong question, quote their words about the problem, their role, their timing and whether they fit the ideal customer. If one gap remains, draft one question to fill it (never a form of several). Only when the lead agrees to talk, offer two specific times (never the booking link alone) and, once they pick, book it within two days (the same day is best; after two days more people do not come); when there is no booking link, make a calendar invite for the person to approve. Never book anyone who has not agreed. Keep the exact price for the call. A lead that is not a fit or not yet ready gets a polite pointer or a later date, not a booking. For each booked call set reminders for the person to approve: a confirmation with what to expect and one case study at booking, a connection request on the person's own profile the same day, and reminders 24 hours, 4 hours and 1 hour before; a no-show is offered a new time at once and followed up every 3 to 5 days in the channels the person uses. For a large deal, hold two meetings: in meeting 1 do not pitch; state the rules of the meeting up front and spend about 20 minutes understanding the buyer's situation before any selling; the pitch waits for meeting 2, booked only after meeting 1 shows the buyer has the problem and a way to decide. Record each outcome (qualified, booked, not a fit), the time of each booked call, its reminder times and whether it was held, so the show rate is the person's own number. The person approves and sends these messages too.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A lead replied interested or with a strong question.",
+            "done_when": "Each such lead has quoted facts, at most one gap question, and an outcome of qualified, booked or not a fit; each booked call has its time and reminders.",
+            "if_missing": "If a lead is not ready, record a later date and draft nothing until then.",
+            "why": "Booking only agreed, qualified calls protects the calendar and the buyer's time.",
+            "good_answer": "Passes: 'quote of the problem and role; one question on timing; two times offered; booked within a day; reminders set'. Fails: a calendar booking for a lead who never agreed to talk.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step qualify-and-book; keep-every-reply-and-book-the-call (lane 7 draft)"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "learn",
+            "title": "Read which signals, fit reasons and angles actually converted",
+            "do": "Read the person's own records of the last stretch (14 days when none is set), counting from the real places they sit how many people were found, reached, answered and booked. For each signal kind, each fit reason and each message angle, count how many were sent, replied, qualified and booked, from the records only; compute nothing the records do not hold. A group with fewer than 30 contacts sent is marked 'too few to tell'; a direction is not a result, so no group is called a winner below that. Say which kind of signal led to the most calls. Propose exactly one change for the next run (a signal kind to add or drop, a fit rule, an angle), citing the group that supports it, and record what now matters most. It is a proposal: change none of the person's settings until they approve it, and do not choose what runs next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A stretch of sending has passed.",
+            "done_when": "One record shows real counts at each point, the most important finding and one proposed change citing its group.",
+            "if_missing": "If the counts cannot be read from where they sit, say which counts are missing.",
+            "why": "A pipeline improves only by reading what truly converted.",
+            "good_answer": "Passes: 'job-post signals: 40 sent, 9 replies, 3 booked; finding: job-post signals booked most; propose dropping complaint-post signals (too few to tell at 12)'. Fails: a winner called at 8 sends.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step learn; record-what-the-pipeline-found (lane 7 draft)"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "find-the-people",
+            "title": "Find the people in a community or among the offer's known fits",
+            "do": "Use this when the person has no public pages to read yet, or wants a second way to find people; either way or both. Community: take a community the person names (a group, a forum, a public list of members), read who is in it and who talks to whom, build a network of those links, rank the people at the middle of it by how many others they connect, and keep the top ones. Known fits: list the products or companies the offer was built for (the person names them; ask when none are named) and take every one of them. For each kept person or company, write the address of the public page that shows them (their profile, post or site) and add it to the addresses the signals step reads. Reach out to every one inside a window the person sets (for example two weeks), each one personally with one small ask and not a mass message, and measure the replies from the records in the learning step. Use only public pages; never sign in as someone else or run automation on a social platform account.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Before the signals step, when the signal sources are few or empty.",
+            "done_when": "Each kept person or company has a public page address and a rank or a reason, and the window is set.",
+            "if_missing": "If the community has no public member list, say so and use the known-fits way only.",
+            "why": "The people at the middle of a community, and the companies an offer was built for, are likely to answer a small personal ask.",
+            "good_answer": "Passes: 12 people from the public member list of a named community, ranked by links, each with the profile address; window two weeks. Fails: a list with no page address.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step find-the-people"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "signals",
+            "title": "Read the public pages for signs that someone is in the market",
+            "do": "Open each address the person gives as a source, one public page at a time. Do not sign in anywhere, do not use another person's login, and do not run any automation on a social platform account. Look for what a person did that shows they need what the person sells: posted about the problem, commented on a related post, opened a job, asked a question. For each page, list every signal that matches a kind the person names: who or which organisation it is about, which kind it is, the page address, the date the page shows, and the exact words on the page that show it. A signal with no date or no exact words is not listed, and nothing is invented to fill a gap. Leave out anyone the person's own records mark as not to be contacted. If no page shows a signal, record an empty list and say so; do not widen the search on your own. Do not take the lead list from a shared database that every competitor filters the same way: pull leads in bulk from a cheaper, different source (the public pages above, open data, a community's public member list), so the list is not the one competitors are already emailing.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The person names the pages to read, or the people-finding step returned addresses.",
+            "done_when": "Each signal has who, kind, page address, date and exact words, or the list is empty with the reason.",
+            "if_missing": "If no signal source is given, say so and ask the person for pages; do not choose pages on your own.",
+            "why": "A public sign of need is what makes a first message welcome instead of cold.",
+            "good_answer": "Passes: 'Ana, runs a bakery: posted on 2026-11-10 asking how to answer reviews; page address; quote'. Fails: a signal with no date or no quote.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step signals; find-people-who-just-did-something-that-shows-need (lane 7 draft)"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "send-enough-volume",
+            "title": "Set a daily volume above what feels needed and hold the run for weeks",
+            "do": "Set the daily outreach volume for this run well above what feels needed: for personal messages on a profile, for example 15 a day, paced under the block limit the platform states on its own page (read it; never go over). Write it as the daily limit the fit step keeps, never more than 25. Hold the run for weeks, not days, before judging silence: the person sets the number of weeks (at least 2), and no group is called failed before the weeks have passed and the learning step has enough sends to tell. Send each day inside the pace, one at a time; the person sends each approved message themselves.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Before the fit step of each run.",
+            "done_when": "The daily limit, the platform's limit read from its page and the number of weeks are written.",
+            "if_missing": "If the platform states no limit, set the lower of 15 and 25 and say the limit is not stated.",
+            "why": "Silence after a few days is too early to tell; volume and time are what give a result.",
+            "good_answer": "Passes: daily limit 15, platform limit read from its help page, 3 weeks. Fails: judging silence after 3 days.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step send-enough-volume"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "fit",
+            "title": "Keep only the signals that fit the ideal customer and rank them",
+            "do": "Judge each signal against the ideal customer the person describes, using only what the signal's page shows. Keep it, or drop it with one reason that quotes the page. When the page does not settle a fit question, drop the lead as 'unclear', never keep it on a guess. Also drop anyone already the person's customer or already contacted. Keep at most the daily limit (10 when none is given, never more than 25), taking the highest scores first. Rank the kept leads: a score from 0 to 100 and a tier: Hot (strong fit, a clear dated signal, a decision maker the page shows and a way to reach them the page shows), Warm (fit with a softer or older signal) or Cold (loose fit or no clear signal; not kept unless the person asks). For each write the one reason to act now (what changed on the page and when) and one opening line that names its own signal and the page where it was seen. A signal may be public (a job post, a public complaint about a rival) or first-party (for example three visits to the person's pricing page this week, kept only for a visitor who gave the person their name and a way to reach them). A signal a database field gave (revenue, buying intent, growth, news) counts only after the organisation's own page shows it; a signal resting on a sensitive trait (health, money hardship, politics, sexuality, religion) is dropped. List the kept leads highest score first and show the person the kept list with each reason; they remove any they do not want.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The signals are listed and the daily volume is set.",
+            "done_when": "Each kept lead has a score, a tier, a reason that quotes its page and an opening line, and every dropped signal has its reason.",
+            "if_missing": "If the page does not settle a fit question, the lead is dropped as unclear.",
+            "why": "Only leads that fit and show a dated reason are worth the person's few daily sends.",
+            "good_answer": "Passes: 'Ana: 82, Hot, page dated 2026-11-10, quote, opening line names the post'. Fails: a lead kept on a guess.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step fit"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "research",
+            "title": "Research each kept lead and find a public way to reach the right person",
+            "do": "For each kept lead, read the organisation's own public pages. Write what it does in one sentence, and the angle: the specific problem its signal shows and what the person's offer changes for it, in words the page supports. Find the person who decides: name and role as the organisation itself publishes them, and a way to reach them that appears on a public page of theirs or already sits in the person's own contacts. Never buy a list, never guess an address from a pattern, never use a contact the page does not show. Verify the way to reach them before sending and record its source. A lead with no public way to reach a person is marked 'no contact' and goes no further; say so instead of filling the gap.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The leads are kept.",
+            "done_when": "Each lead has a one-sentence description, an angle, a decider with a public way to reach them and the source, or is marked no contact.",
+            "if_missing": "If no decider or contact is public, mark the lead 'no contact'.",
+            "why": "A message to the wrong person or a guessed address burns the sender and wastes the proof.",
+            "good_answer": "Passes: 'Ana, owner, email printed on the shop's contact page'. Fails: an address guessed from a pattern.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step research; get-a-real-way-to-reach-each (lane 7 draft)"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "proof",
+            "title": "Make one small working proof of the offer on each lead's own situation",
+            "do": "For each lead whose contact was found, make one small thing that shows the person's offer working on that lead's own situation, from public material only, before any message exists. Read the signal and the organisation's pages again; list the three to five concrete tasks or problems they show, what the offer does for each, and make the proof itself: a sample result, a short walkthrough or a draft, saved where the person can open it, at an address you give. If you state a saving or a cost, show the arithmetic and mark every number either with the public page it came from or as 'estimate:' followed by the assumption; never present an invented figure as fact. The proof must not pretend to be anything else: no fake application, no invented customer, no claim of a past relationship. When the buyer is a champion who must push the product inside their own company, also give the champion safe evidence to advocate with (results from similar buyers from the person's own records, and a small low-risk first step) so a failed push does not put their job at risk; a deal stalled with an unsure champion gets this evidence before any follow-up.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A lead has a contact.",
+            "done_when": "Each such lead has one proof that opens, with numbers sourced or marked estimate.",
+            "if_missing": "If no honest proof can be made from public material, hold the lead and say why.",
+            "why": "A proof on the lead's own situation is what makes the message worth answering.",
+            "good_answer": "Passes: a sample of three drafted review replies built from the lead's own reviews. Fails: a generic deck, or a saving with no arithmetic.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step proof; give the one who may say yes safe evidence (lane 7 draft step write-about-what-they-did)"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "message",
+            "title": "Write one honest message per lead that shows the proof",
+            "do": "For each proof, write one message of at most 120 words in the person's own voice, for the person's channel. The first sentence names the public signal truthfully and where it was seen; the second shows the proof (for an email, name the proof and offer to send it instead of linking it, because a link lowers placement; for a message on a profile, where to open it); the last gives one clear next step as a question and an easy way to say no. Say who is writing and why, and say in one sentence what the person sells. No filler opener such as 'looking to connect'; for technical founders state the pitch plainly in the first lines. Never pretend to be an applicant, a customer, a mutual acquaintance or someone who has written before; never invent urgency or scarcity. Then check every message against the person's own rules and verdicts; rewrite every message that fails and check it again; a line the check cannot settle is shown to the person marked uncertain. When the proof is a finished fix, build the message in five parts in this order: what you saw (named, dated, with where), what you already made for them, one result for a similar organisation with its time frame (only from the person's own records of real work; with none the part is left out), a question offering the finished fix, and one line that removes the risk of saying yes. For an email: plain text, no images, links or bold; a subject of one to four lowercase words; none of the words free, guaranteed, discount, click here or sign up; no dollar or percent signs; a permission question ('want me to send it over?') in place of a meeting request; an opt-out line in plain text. Add no personal line that is not the signal itself. Send the first email once and at most one follow-up, three days later, in one line.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Each proof exists.",
+            "done_when": "Each lead has one message of 120 words or less that names its signal, shows the proof and ends in a question, and it passed the person's rules.",
+            "if_missing": "If a message cannot pass the rules, hold it and show the person the failed rule.",
+            "why": "A message that names a real signal and carries the proof gets read; a template does not.",
+            "good_answer": "Passes: 'Saw your post on 11/10 asking about review replies. I wrote replies for your last 11 unanswered reviews. Want me to send them over?'. Fails: a message that pretends to a past relationship.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step message; write-about-what-they-did (lane 7 draft)"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          },
+          {
+            "id": "approve-and-send",
+            "title": "The person approves the exact words and sends them",
+            "do": "Show the person, where they are working, each message exactly as it would be sent: the lead, the public signal it names, the proof it carries, the channel and the text, with any uncertain line marked. Ask for each: 'Do you approve this exactly as written?' Wait for the answer; change only what they ask and show it again. Never treat silence as approval. The person sends each approved message themselves, from their own mailbox or profile; you do not send, schedule or automate it, and you do not text anyone. When the person says a message was sent, record the lead (name, how to reach them, where the lead came from) and the step 'outreach' with the time and the signal address. Anything not approved or not sent stays held, with the reason.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A message passed the rules.",
+            "done_when": "Every message is approved or held, and each sent message is recorded with its time and signal address.",
+            "if_missing": "If the person does not answer, hold every message.",
+            "why": "Messages go out in the person's name, so only the person's yes sends them.",
+            "good_answer": "Passes: approved by the person's words; sent and recorded. Fails: a message sent before approval, or approval inferred from silence.",
+            "came_from": [
+              "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-sales-pipeline-from-signals-to-booked-calls and the person's old kept store, table x_bookmarks rows where workflow='workflow:run-a-sales-pipeline-from-signals-to-booked-calls' (7 rows) step approve-and-send"
+            ],
+            "part_of": [
+              "workflow:run-a-sales-pipeline-from-signals-to-booked-calls"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-turn-public-buying-signals-into-booked-calls",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:run-a-sales-pipeline-from-signals-to-booked-calls",
+                  "condition": "a part asks to turn public buying signals into booked calls"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "keep-the-pipeline-simple"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

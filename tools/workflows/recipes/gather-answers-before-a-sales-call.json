@@ -1,0 +1,798 @@
+{
+  "about": "workflow:gather-answers-before-a-sales-call: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:39.729Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:gather-answers-before-a-sales-call",
+        "label": "Collect answers from a booker before the sales call",
+        "job": "Has the booker fill in a short form and give four short answers (money, who decides, need, timing) before the call, and has the caller read them first. For someone who sells by call and wants prepared, qualified callers.",
+        "produces": "A form sent to every booker, effort required before the call, four answers or noted gaps per booker, a one-line problem statement for each call and a record of counts.",
+        "source": {
+          "from": "the person's old kept store, table library, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "write-the-pre-call-questionnaire",
+              "kind": "always",
+              "to": "ask-for-effort-before-the-conversation"
+            },
+            {
+              "from": "ask-for-effort-before-the-conversation",
+              "kind": "always",
+              "to": "ask-budget-authority-need-and-timing"
+            },
+            {
+              "from": "ask-budget-authority-need-and-timing",
+              "kind": "always",
+              "to": "read-the-answers-before-the-call"
+            },
+            {
+              "from": "read-the-answers-before-the-call",
+              "kind": "always",
+              "to": "record-what-the-answers-showed"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:1UhvBSQFy6A@43#1, record:library:1UhvBSQFy6A@445#9, record:library:JE2_7elAcxM@11232#220, record:library:JE2_7elAcxM@11634#228; Alex Hormozi's method, from 5 videos; quotes at https://www.youtube.com/watch?v=1UhvBSQFy6A, https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=QgmRlzh0Y7M, https://www.youtube.com/watch?v=HGZOxBfnF-E, https://www.youtube.com/watch?v=Ds_Qp2U5I8U"
+                  ],
+                  "checks": [],
+                  "do": "Write a short digital form the booker fills in before the sales call, in the manner of an application. It collects the booker's pain, their background and what they want, so the person taking the call knows more than a name. It also makes the booker say out loud what the problem is, which raises how important it feels to them before any pitch.",
+                  "done_when": "The form exists, asks about the booker's problem and background, and is sent to every booker before the call.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Form asks: what is the problem, how long, what you tried, what you want. Fails: a form with only name and phone.",
+                  "handoff": "work",
+                  "if_missing": "If the form cannot be built in the booking service, ask the same questions in a first message and note it.",
+                  "part_of": [
+                    "workflow:gather-answers-before-a-sales-call"
+                  ],
+                  "step_id": "write-the-pre-call-questionnaire",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the pre-call questionnaire",
+                  "when": "before any call is offered",
+                  "why": "Alex Hormozi's method, from 5 videos. The answers let the caller tailor the call, and writing them down makes the booker aware of their own problem."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write a short digital form the booker fills in before the sales call, in the manner of an application. It collects the booker's pain, their background and what they want, so the person taking the call knows more than a name. It also makes the booker say out loud what the problem is, which raises how important it feels to them before any pitch.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-pre-call-questionnaire",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:QgmRlzh0Y7M@979#15; Alex Hormozi's method, from 5 videos; quotes at https://www.youtube.com/watch?v=1UhvBSQFy6A, https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=QgmRlzh0Y7M, https://www.youtube.com/watch?v=HGZOxBfnF-E, https://www.youtube.com/watch?v=Ds_Qp2U5I8U"
+                  ],
+                  "checks": [],
+                  "do": "Put some friction before the conversation, such as the questionnaire or a short challenge, so that the booker has already invested effort. Check that the friction is real work for the booker and not a long wait.",
+                  "done_when": "A step needing the booker's effort sits between booking and the call, and the number who finish it is counted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Questionnaire required before the call link is shown; 31 of 40 finished it. Fails: a form that is optional and unseen.",
+                  "handoff": "work",
+                  "if_missing": "If bookers drop at the friction, shorten it by one question and count again; do not remove it without a measured reason.",
+                  "part_of": [
+                    "workflow:gather-answers-before-a-sales-call"
+                  ],
+                  "step_id": "ask-for-effort-before-the-conversation",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask for effort before the conversation",
+                  "when": "when bookers are not yet committed",
+                  "why": "A person who has done work to reach a conversation is more likely to value and buy from it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put some friction before the conversation, such as the questionnaire or a short challenge, so that the booker has already invested effort. Check that the friction is real work for the booker and not a long wait.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-for-effort-before-the-conversation",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:HGZOxBfnF-E@506#11, record:library:HGZOxBfnF-E@961#19, record:library:Ds_Qp2U5I8U@1482#30; Alex Hormozi's method, from 5 videos; quotes at https://www.youtube.com/watch?v=1UhvBSQFy6A, https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=QgmRlzh0Y7M, https://www.youtube.com/watch?v=HGZOxBfnF-E, https://www.youtube.com/watch?v=Ds_Qp2U5I8U"
+                  ],
+                  "checks": [],
+                  "do": "Ask four things in easy, short messages by text, or in a follow-up message after the video: do they have the money to spend, who decides (is a partner involved), what is the need, and when do they want it. Keep the tone light and not pushy. Only bookers with money, decision power, need and timing move forward to a full call.",
+                  "done_when": "Each booker has an answer or a noted gap for each of the four.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Quick check: what budget are you working with, and will your partner be on the call?' Answers: 'about 500; yes'. Fails: no answers, call goes ahead anyway.",
+                  "handoff": "work",
+                  "if_missing": "If a booker will not answer, note which of the four is missing and hand it to the caller to ask at the start.",
+                  "part_of": [
+                    "workflow:gather-answers-before-a-sales-call"
+                  ],
+                  "step_id": "ask-budget-authority-need-and-timing",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask for budget, authority, need and timing in small messages",
+                  "when": "after the booker gives contact details",
+                  "why": "Four answers decide whether the call is worth anyone's time and what to say on it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask four things in easy, short messages by text, or in a follow-up message after the video: do they have the money to spend, who decides (is a partner involved), what is the need, and when do they want it. Keep the tone light and not pushy. Only bookers with money, decision power, need and timing move forward to a full call.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-budget-authority-need-and-timing",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:1UhvBSQFy6A@43#1, record:library:JE2_7elAcxM@11232#220; Alex Hormozi's method, from 5 videos; quotes at https://www.youtube.com/watch?v=1UhvBSQFy6A, https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=QgmRlzh0Y7M, https://www.youtube.com/watch?v=HGZOxBfnF-E, https://www.youtube.com/watch?v=Ds_Qp2U5I8U"
+                  ],
+                  "checks": [],
+                  "do": "Before each call, the person taking it reads the questionnaire and the four answers and writes the booker's core problem in one line to open with. Where answers are missing, write the first question to ask.",
+                  "done_when": "Each call has a one-line problem statement from the booker's own words, or the first question to ask.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'Their words: the club courts are always full, and they keep losing the booking.' Fails: opening with 'tell me about yourself' when the form was filled.",
+                  "handoff": "work",
+                  "if_missing": "If the form was not filled, say so in the record and use the first question.",
+                  "part_of": [
+                    "workflow:gather-answers-before-a-sales-call"
+                  ],
+                  "step_id": "read-the-answers-before-the-call",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the answers before the call",
+                  "when": "just before each call",
+                  "why": "A caller who knows the problem can spend the call on it instead of finding it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before each call, the person taking it reads the questionnaire and the four answers and writes the booker's core problem in one line to open with. Where answers are missing, write the first question to ask.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-answers-before-the-call",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table library rows record:library:1UhvBSQFy6A@445#9; Alex Hormozi's method, from 5 videos; quotes at https://www.youtube.com/watch?v=1UhvBSQFy6A, https://www.youtube.com/watch?v=JE2_7elAcxM, https://www.youtube.com/watch?v=QgmRlzh0Y7M, https://www.youtube.com/watch?v=HGZOxBfnF-E, https://www.youtube.com/watch?v=Ds_Qp2U5I8U"
+                  ],
+                  "checks": [],
+                  "do": "Record how many bookers filled the form, how many gave the four answers, how many were passed forward, and the most common problem in their words. Name the one change to the form that matters most.",
+                  "done_when": "The record holds the counts, the common problem and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'31 of 40 filled the form; 22 gave all four; most common: no time to look for a coach. Change: ask the budget earlier.' Fails: 'form works'.",
+                  "handoff": "work",
+                  "if_missing": "If counts cannot be read, say which and why.",
+                  "part_of": [
+                    "workflow:gather-answers-before-a-sales-call"
+                  ],
+                  "step_id": "record-what-the-answers-showed",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what the answers showed and what matters now",
+                  "when": "at the end of a run",
+                  "why": "The common words feed the next messages and the counts show where bookers drop."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record how many bookers filled the form, how many gave the four answers, how many were passed forward, and the most common problem in their words. Name the one change to the form that matters most.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-the-answers-showed",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "call-booked"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a booker has just booked a call (call-booked fact)",
+            "made_by": "pursuits-path lane, Nov 21 2026",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-booker-has-just-booked-a-call-call-booked-fact",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:gather-answers-before-a-sales-call",
+                  "condition": "a booker has just booked a call (call-booked fact)"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "write-the-pre-call-questionnaire"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

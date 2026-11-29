@@ -1,5 +1,5 @@
 {
-  "drafted_from": "tools/workflows/recipes/workflows.json (the workflow:retention-and-referral row: steps apply-the-reward-rule, record-the-stage and their submit shapes); no test names it",
+  "drafted_from": "its workflow_recipes row (the workflow:retention-and-referral row: steps apply-the-reward-rule, record-the-stage and their submit shapes); no test names it",
   "start_here": "Say to your AI: \"Run workflow:retention-and-referral for my bakery: Sam asked for a referral code, and my reward is a free loaf for every 3 friends who buy.\"",
   "lists": [
     {
@@ -210,7 +210,7 @@
       },
       "workflow": "workflow:retention-and-referral",
       "step": "apply-the-reward-rule",
-      "given": "Read from the workflow:retention-and-referral row (tools/workflows/recipes/workflows.json), step apply-the-reward-rule: facts.referral_reward is \"A free loaf for every 3 friends who buy\", count-referrals answered referrals 4 and rewards_due 1 for the buyer account acct-sam, and today is 2026-11-13.",
+      "given": "Read from the workflow:retention-and-referral row (its workflow_recipes row), step apply-the-reward-rule: facts.referral_reward is \"A free loaf for every 3 friends who buy\", count-referrals answered referrals 4 and rewards_due 1 for the buyer account acct-sam, and today is 2026-11-13.",
       "hands_back": "{\"reward_row\":\"record:reward:acct-sam-2026-11-13\"}: the step kept that row in the person's own store with {\"account\":\"acct-sam\",\"reward\":\"A free loaf for every 3 friends who buy\",\"due\":1,\"status\":\"due\"} and read it back from the person's own store."
     },
     {

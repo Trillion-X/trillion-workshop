@@ -1,0 +1,794 @@
+{
+  "about": "workflow:improve-an-offer-that-is-not-selling: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:30.247Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:improve-an-offer-that-is-not-selling",
+        "label": "Improve an offer that is not selling",
+        "job": "Writes the current offer in plain words, scores four levers of value, audits the six parts of a complete offer, drafts one honest change per iteration, and projects the lift as a range with a test. For a seller whose offer gets no yes.",
+        "produces": "A finished run hands back four lever scores with the weakest named, a six-part audit, one drafted change, a projected lift range with its arithmetic, and a planned test.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "know-the-business-type-and-the-current-offer",
+              "kind": "always",
+              "to": "score-the-four-value-levers"
+            },
+            {
+              "from": "score-the-four-value-levers",
+              "kind": "always",
+              "to": "audit-the-six-parts-of-a-complete-offer"
+            },
+            {
+              "from": "audit-the-six-parts-of-a-complete-offer",
+              "kind": "always",
+              "to": "change-one-part-at-a-time"
+            },
+            {
+              "from": "change-one-part-at-a-time",
+              "kind": "always",
+              "to": "project-the-lift-honestly-and-record"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='offers'"
+                  ],
+                  "checks": [],
+                  "do": "Read any product-marketing notes first. The offer is the thing, not the page: better copy on a weak offer compounds slowly, and a stronger offer with average copy converts at once, so most \"we need better copy\" requests are really \"we need a better offer\". Identify what is sold, since the right playbook depends on it: this method suits services, courses, coaching, information products, high-ticket business sales that include a sales conversation, and direct-response offers; for self-serve software with tiers the levers are mostly tier structure, value metric and packaging, so work on pricing first and use only the value framing here, and for marketplaces the offer is structural. Then write the current offer down even if it lives in scattered places: name, price, what is included, guarantee, deadline.",
+                  "done_when": "The business type and the current offer are written in plain words.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Cohort course; 497; six lessons; no guarantee; no deadline.",
+                  "if_missing": "If the sale is self-serve software with tiers, say that pricing leads and use only the value framing.",
+                  "part_of": [
+                    "workflow:improve-an-offer-that-is-not-selling"
+                  ],
+                  "step_id": "know-the-business-type-and-the-current-offer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Know what is sold and write the current offer in plain words",
+                  "when": "Someone wants to design or improve the offer itself, or asks why it is not selling or how to add urgency honestly.",
+                  "why": "Improving the page cannot fix a weak offer."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read any product-marketing notes first. The offer is the thing, not the page: better copy on a weak offer compounds slowly, and a stronger offer with average copy converts at once, so most \"we need better copy\" requests are really \"we need a better offer\". Identify what is sold, since the right playbook depends on it: this method suits services, courses, coaching, information products, high-ticket business sales that include a sales conversation, and direct-response offers; for self-serve software with tiers the levers are mostly tier structure, value metric and packaging, so work on pricing first and use only the value framing here, and for marketplaces the offer is structural. Then write the current offer down even if it lives in scattered places: name, price, what is included, guarantee, deadline.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "know-the-business-type-and-the-current-offer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='offers'"
+                  ],
+                  "checks": [],
+                  "do": "Value is the dream outcome times the perceived likelihood of achieving it, divided by the time delay times the effort and sacrifice. Score each of the four levers from 1 to 10. Dream outcome: what the customer really wants; raise it by connecting to the bigger goal behind the surface ask, and by specifying and naming it. Perceived likelihood: whether they believe they will get it; raise it with proof (case studies, named customers, data), guarantees and a specific method. Time delay: how long until a result; lower it with faster onboarding, a faster first win, a faster end-to-end timeline. Effort and sacrifice: what it costs in time, work and risk beyond money; lower it with done-for-you help, a simpler process, fewer decisions and a lower learning curve. The lowest score is the binding constraint. Most \"lower the price\" requests are really \"raise the top or lower the bottom\": price is the comparison, not the value.",
+                  "done_when": "Four scores with the reason for each, and the weakest named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Outcome 7, likelihood 3 (no proof), delay 5, effort 6; weakest: likelihood.",
+                  "if_missing": "If a score cannot be judged, say what evidence is missing.",
+                  "part_of": [
+                    "workflow:improve-an-offer-that-is-not-selling"
+                  ],
+                  "step_id": "score-the-four-value-levers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Score the four levers of value and find the weakest",
+                  "when": "The current offer is written.",
+                  "why": "Fixing the weakest lever lifts the whole offer."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Value is the dream outcome times the perceived likelihood of achieving it, divided by the time delay times the effort and sacrifice. Score each of the four levers from 1 to 10. Dream outcome: what the customer really wants; raise it by connecting to the bigger goal behind the surface ask, and by specifying and naming it. Perceived likelihood: whether they believe they will get it; raise it with proof (case studies, named customers, data), guarantees and a specific method. Time delay: how long until a result; lower it with faster onboarding, a faster first win, a faster end-to-end timeline. Effort and sacrifice: what it costs in time, work and risk beyond money; lower it with done-for-you help, a simpler process, fewer decisions and a lower learning curve. The lowest score is the binding constraint. Most \"lower the price\" requests are really \"raise the top or lower the bottom\": price is the comparison, not the value.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "score-the-four-value-levers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='offers'"
+                  ],
+                  "checks": [],
+                  "do": "A complete offer has six parts and skipping any one hurts conversion: the core deliverable (what they get); a bonus stack (what else, so the core is not undervalued); a guarantee (what happens if it does not work); scarcity or urgency (why now, not later); a name (what the thing is called); and price with its payment structure (what they pay and how). Weak offers usually lack bonuses, a guarantee or the right type of guarantee, or real scarcity; offers that are aggressive to the point of embarrassment fail on over-promising guarantees or fake scarcity. Mark each part present, weak or missing.",
+                  "done_when": "Each of the six parts is marked with a reason.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Missing: guarantee, deadline. Weak: bonuses.",
+                  "if_missing": "If a part is irrelevant to this business, say why.",
+                  "part_of": [
+                    "workflow:improve-an-offer-that-is-not-selling"
+                  ],
+                  "step_id": "audit-the-six-parts-of-a-complete-offer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Audit the six parts of a complete offer",
+                  "when": "The levers are scored.",
+                  "why": "Gaps in the parts are where offers leak."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "A complete offer has six parts and skipping any one hurts conversion: the core deliverable (what they get); a bonus stack (what else, so the core is not undervalued); a guarantee (what happens if it does not work); scarcity or urgency (why now, not later); a name (what the thing is called); and price with its payment structure (what they pay and how). Weak offers usually lack bonuses, a guarantee or the right type of guarantee, or real scarcity; offers that are aggressive to the point of embarrassment fail on over-promising guarantees or fake scarcity. Mark each part present, weak or missing.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "audit-the-six-parts-of-a-complete-offer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='offers'"
+                  ],
+                  "checks": [],
+                  "do": "Do not rebuild everything. Pick the lowest-scoring lever or the most damaging missing part and draft the change: a new bonus, a new guarantee, real scarcity, a new name or a new payment plan. Be honest about what to avoid: manipulative scarcity (fake countdown timers, \"only 3 spots left\" when untrue) gives short-term lift and long-term trust collapse; over-promising guarantees (\"double your revenue or refund plus a bonus\") put margin and reputation at risk; bonus inflation (stacking absurd values on a modest product) is seen through by sophisticated buyers, so treat bonuses as additive and not exaggerated; styles that pattern-match to a scam on a serious product are the wrong room; discounting to acquire new customers brings discount-askers who churn at about twice the rate and a coupon anchors the product as cheap, so discount only upgrades, cross-sells and real seasonal windows. Real scarcity is limited seats, a real cohort start or a real capacity limit. Language to avoid: superlatives like \"game-changing\" or \"next-level\", secrecy claims, \"limited time\" with no actual limit, \"worth X\" with no comparable, and \"100 percent guaranteed\" without conditions; use specific numbers, named customers, concrete outcomes and real timelines.",
+                  "done_when": "One drafted change that is honest, specific and real.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Guarantee: \"If you finish all six lessons and do not get your first client, we refund in full\".",
+                  "if_missing": "If the only available fix is dishonest, say so and pick another.",
+                  "part_of": [
+                    "workflow:improve-an-offer-that-is-not-selling"
+                  ],
+                  "step_id": "change-one-part-at-a-time",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Fix one lever or part per iteration and draft the change",
+                  "when": "The weakest item is chosen.",
+                  "why": "Honest offers keep the trust that later sales depend on."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do not rebuild everything. Pick the lowest-scoring lever or the most damaging missing part and draft the change: a new bonus, a new guarantee, real scarcity, a new name or a new payment plan. Be honest about what to avoid: manipulative scarcity (fake countdown timers, \"only 3 spots left\" when untrue) gives short-term lift and long-term trust collapse; over-promising guarantees (\"double your revenue or refund plus a bonus\") put margin and reputation at risk; bonus inflation (stacking absurd values on a modest product) is seen through by sophisticated buyers, so treat bonuses as additive and not exaggerated; styles that pattern-match to a scam on a serious product are the wrong room; discounting to acquire new customers brings discount-askers who churn at about twice the rate and a coupon anchors the product as cheap, so discount only upgrades, cross-sells and real seasonal windows. Real scarcity is limited seats, a real cohort start or a real capacity limit. Language to avoid: superlatives like \"game-changing\" or \"next-level\", secrecy claims, \"limited time\" with no actual limit, \"worth X\" with no comparable, and \"100 percent guaranteed\" without conditions; use specific numbers, named customers, concrete outcomes and real timelines.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "change-one-part-at-a-time",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='offers'"
+                  ],
+                  "checks": [],
+                  "do": "Plan on about a 10 to 40 percent relative lift from one component change. Multiply lifts, never add them: +20 percent then +30 percent is 1.20 times 1.30, which is 1.56 (a 2 percent rate becomes 3.12 percent). Two iterations rarely reach two or three times; anyone promising five times is selling something. Test the change against the old offer, keep what was found and what matters most wherever the person keeps this pursuit's rows, in that store's own way, and say which lever to work on next.",
+                  "done_when": "The projected lift is stated as a range with the arithmetic, and a test is planned.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Guarantee added: projected 10 to 20 percent lift; test for 4 weeks.",
+                  "if_missing": "If the sample is too small to read, say how many sales are needed before judging.",
+                  "part_of": [
+                    "workflow:improve-an-offer-that-is-not-selling"
+                  ],
+                  "step_id": "project-the-lift-honestly-and-record",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Project the lift honestly, then record and test",
+                  "when": "The change is drafted.",
+                  "why": "Honest projections stop the next change from being judged unfairly."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Plan on about a 10 to 40 percent relative lift from one component change. Multiply lifts, never add them: +20 percent then +30 percent is 1.20 times 1.30, which is 1.56 (a 2 percent rate becomes 3.12 percent). Two iterations rarely reach two or three times; anyone promising five times is selling something. Test the change against the old offer, keep what was found and what matters most wherever the person keeps this pursuit's rows, in that store's own way, and say which lever to work on next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "project-the-lift-honestly-and-record",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "pricing-question",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to improve an offer that is not selling",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-improve-an-offer-that-is-not-selling",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:improve-an-offer-that-is-not-selling",
+                  "condition": "a part asks to improve an offer that is not selling"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "know-the-business-type-and-the-current-offer"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

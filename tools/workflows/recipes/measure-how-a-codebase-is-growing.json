@@ -1,0 +1,794 @@
+{
+  "about": "workflow:measure-how-a-codebase-is-growing: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:38.724Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:measure-how-a-codebase-is-growing",
+        "label": "Measure how a codebase is growing",
+        "job": "Shows the latest recorded snapshot, recounts when current numbers are wanted, measures the daily set of sizes and commits, and flags anomalies against the previous snapshot. For a builder tracking size and test health.",
+        "produces": "A finished run hands back the snapshot with date and biggest parts, every measure with its unit, listed flags with numbers or none, and the main item to watch.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill row record:agent-skill:documents~/.agents/skills/stats/SKILL.md part 1\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "see-the-latest-numbers",
+              "kind": "always",
+              "to": "take-a-fresh-snapshot"
+            },
+            {
+              "from": "take-a-fresh-snapshot",
+              "kind": "always",
+              "to": "measure-what-matters"
+            },
+            {
+              "from": "measure-what-matters",
+              "kind": "always",
+              "to": "flag-anomalies"
+            },
+            {
+              "from": "flag-anomalies",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill row record:agent-skill:documents~/.agents/skills/stats/SKILL.md part 1"
+                  ],
+                  "checks": [],
+                  "do": "When someone asks how big the codebase is, for its metrics, lines of code or a dashboard, show the last recorded snapshot in the quickest view available: top parts by production size first, with the full per-part breakdown on request.",
+                  "done_when": "The latest snapshot is shown with its date and the biggest parts.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'snapshot from this morning: 412,000 production lines; top 10 parts listed'. Fails: numbers from memory with no date.",
+                  "if_missing": "If no snapshot exists, take a fresh one.",
+                  "part_of": [
+                    "workflow:measure-how-a-codebase-is-growing"
+                  ],
+                  "step_id": "see-the-latest-numbers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show the latest recorded numbers",
+                  "when": "Someone asks about the size, metrics or growth of the project.",
+                  "why": "A dated snapshot is the shared fact people compare against."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When someone asks how big the codebase is, for its metrics, lines of code or a dashboard, show the last recorded snapshot in the quickest view available: top parts by production size first, with the full per-part breakdown on request.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "see-the-latest-numbers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill row record:agent-skill:documents~/.agents/skills/stats/SKILL.md part 1"
+                  ],
+                  "checks": [],
+                  "do": "Recount without waiting for the next scheduled run. Default to an incremental recount of only the parts git shows changed (under about 10 seconds); a full recount starts from scratch (under about a minute); an extended recount adds linter warnings and build times and is slower. Then show the numbers again.",
+                  "done_when": "A new snapshot exists with the mode used recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'incremental recount, 6 parts changed'. Fails: showing old numbers as current.",
+                  "if_missing": "If the quick recount looks wrong, run the full one.",
+                  "part_of": [
+                    "workflow:measure-how-a-codebase-is-growing"
+                  ],
+                  "step_id": "take-a-fresh-snapshot",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Take a fresh snapshot when current numbers are wanted",
+                  "when": "The person wants current data, not the last recorded snapshot.",
+                  "why": "Old numbers answer an old question."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Recount without waiting for the next scheduled run. Default to an incremental recount of only the parts git shows changed (under about 10 seconds); a full recount starts from scratch (under about a minute); an extended recount adds linter warnings and build times and is slower. Then show the numbers again.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "take-a-fresh-snapshot",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill row record:agent-skill:documents~/.agents/skills/stats/SKILL.md part 1"
+                  ],
+                  "checks": [],
+                  "do": "Track each day: production size per part with inline test blocks excluded (true lines: non-blank, non-comment); test size, from inline test blocks and test files; query-script size; commit totals, today's count and net velocity (lines added and removed); test function counts; number of parts; dependency counts per part (normal and development); TODO and FIXME counts across source; sizes of shipped web-assembly binaries; and, in extended mode, linter warning counts.",
+                  "done_when": "Every measure above is recorded with its unit for the day.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'test ratio 0.8:1; 3 TODOs added; wasm +2%'. Fails: totals with no split between production and test.",
+                  "if_missing": "If a measure cannot be collected, record it as not collected with the reason.",
+                  "part_of": [
+                    "workflow:measure-how-a-codebase-is-growing"
+                  ],
+                  "step_id": "measure-what-matters",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Measure the daily set",
+                  "when": "A snapshot is being taken.",
+                  "why": "Consistent daily measures make change visible."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Track each day: production size per part with inline test blocks excluded (true lines: non-blank, non-comment); test size, from inline test blocks and test files; query-script size; commit totals, today's count and net velocity (lines added and removed); test function counts; number of parts; dependency counts per part (normal and development); TODO and FIXME counts across source; sizes of shipped web-assembly binaries; and, in extended mode, linter warning counts.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "measure-what-matters",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill row record:agent-skill:documents~/.agents/skills/stats/SKILL.md part 1"
+                  ],
+                  "checks": [],
+                  "do": "Flag: production size dropping more than 5%; test ratio under 0.5:1; a web-assembly binary growing more than 15%; a part with zero tests; a part added or removed. Say what the flag means in plain words.",
+                  "done_when": "Every threshold is checked and each flag is listed with its numbers, or none is stated.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'production size down 7% (2 parts removed)'. Fails: silent when a threshold is crossed.",
+                  "if_missing": "If there is no previous snapshot, say so; no comparison is possible.",
+                  "part_of": [
+                    "workflow:measure-how-a-codebase-is-growing"
+                  ],
+                  "step_id": "flag-anomalies",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Flag anomalies against the previous snapshot",
+                  "when": "A fresh snapshot has a previous one to compare with.",
+                  "why": "A drop in size or tests is often the first sign of a mistake."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Flag: production size dropping more than 5%; test ratio under 0.5:1; a web-assembly binary growing more than 15%; a part with zero tests; a part added or removed. Say what the flag means in plain words.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "flag-anomalies",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill row record:agent-skill:documents~/.agents/skills/stats/SKILL.md part 1"
+                  ],
+                  "checks": [],
+                  "do": "Record the numbers, the flags, and the one measure that matters most to look at next. Mention the metrics view to the person at most once per session, and only after meaningful code changes such as a new part, a major feature or a large refactor. Name no other piece of work.",
+                  "done_when": "Numbers, flags and the main item to watch are recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'test ratio 0.4:1 is the main concern'. Fails: numbers with no reading.",
+                  "if_missing": "If nothing stands out, say growth is steady.",
+                  "part_of": [
+                    "workflow:measure-how-a-codebase-is-growing"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "Flags are checked.",
+                  "why": "A reading beside the numbers makes them useful."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the numbers, the flags, and the one measure that matters most to look at next. Mention the metrics view to the person at most once per session, and only after meaningful code changes such as a new part, a major feature or a large refactor. Name no other piece of work.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "week-ended",
+                        "what-next-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to measure how a codebase is growing",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-measure-how-a-codebase-is-growing",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:measure-how-a-codebase-is-growing",
+                  "condition": "a part asks to measure how a codebase is growing"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "see-the-latest-numbers"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

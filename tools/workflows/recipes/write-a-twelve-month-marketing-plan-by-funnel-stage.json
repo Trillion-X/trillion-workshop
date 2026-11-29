@@ -1,0 +1,550 @@
+{
+  "about": "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage: the published definition is kept while the workflow engine cannot run the row-rendered version.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage",
+        "label": "Write a twelve-month marketing plan by funnel stage",
+        "job": "Reads the materials, scores the current state, plans acquisition through retention with owners and tools, sets budget and builds a ninety-day roadmap. For a company needing a full plan.",
+        "produces": "Intake answers, a strategic frame, a scored current state, stage plans with executors, budget and team model, a ninety-day roadmap, a twelve-month outlook, an idea bank and a verified approved plan.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to write a twelve-month marketing plan by funnel stage",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "plan-request",
+                        "business-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-everything-and-ask-the-intake-questions",
+            "title": "Read all materials, pull the data, and ask the intake questions",
+            "do": "Read the positioning, customer and voice notes the person keeps, all available materials about the company, and pull data from any connected sources (search, analytics, payments). Resume from saved progress when there is some; never silently overwrite a finished plan: ask whether to revise it as the next version, start fresh, or read it. Keep each company's plan separate so one client's data never reaches another's context. Ask: funding state (round, raised, burn, runway, next round and timing); team (everyone who touches marketing, what each owns, the gaps); budget (monthly spend by paid, tools, retainers and headcount, and what unlocks when the next round closes); current channels (what works, what does not, what is untried); what has already been done that the plan should acknowledge (launches, press, content, partnerships); what is in flight and what blocks it; the tools in place; whether the product is in beta or general release and the gates; the most important thing to fix this quarter; and the most important thing to ignore. Settle what the plan must be customized to: exact monthly budget by line and blended acquisition cost including salaries, content costs, tools and retainers; unit economics (revenue per customer, annual retention, lifetime value); the team and the strategic owner's strengths; what is done today by channel with status; the growth phase (under 10 thousand yearly revenue, 10 to 100 thousand, 100 thousand to a million, more); and the funding milestones. Anything unconfirmed goes into open decisions and is never glossed over; an unknown acquisition cost is the highest-impact open decision.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Someone wants a full marketing or go-to-market plan for a client, an advised company or their own product, or asks how to sequence initiatives with a fixed team and budget.",
+            "done_when": "The intake answers are written, each marked confirmed or open, and the plan's folder or record exists.",
+            "if_missing": "If a topic is missing, list it as an open decision in the plan.",
+            "why": "A generic plan is a failed plan.",
+            "good_answer": "Funding: seed, 14 months runway; team: 2; acquisition cost unknown, listed as the top open decision.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-plan'"
+            ],
+            "part_of": [
+              "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage"
+            ]
+          },
+          {
+            "id": "frame-the-strategy-and-the-market-gate",
+            "title": "Frame the strategy and check the market before planning how to market it",
+            "do": "Write the category claim, the ideal customer distilled, the business-model logic and the voice rules that must not be broken. Treat the plan as a compounding portfolio, not a campaign calendar: prefer assets that keep paying (search content, a newsletter, a community, a referral loop) over one-off spikes; diversify so no one channel carries the plan; there is no silver bullet; one asset should pay across the portfolio (a cornerstone piece ranks, earns links, feeds the newsletter, seeds social and becomes a talk); attention is earned by being worth it and not bought; results are not deterministic, so run a portfolio of bets and double down on what works; and every move names its mechanism and its leading indicator, or is called an experiment with a kill criterion. Before planning how, score the core problem on size (how valuable or painful when it occurs) and frequency (how often it is felt): big and frequent is the best place to build and rewards compounding; big and rare is winnable but costly to keep in mind (long cycles, retargeting); small and frequent is habit-forming but easy to lose on price and needs strong retention; small and rare is weakest. Name the quadrant plainly because it constrains realistic acquisition cost, channels and the budget. When the question is whether the market is big enough, size it with several triangulated methods (bottom-up, search-led, competitor-led, channel-led), a scorecard of attractiveness and ranges with a stated confidence, never single precise numbers.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The intake is complete.",
+            "done_when": "The strategic frame names the quadrant, the portfolio logic and the voice rules.",
+            "if_missing": "If the product sits in a weak quadrant, say so and carry the limit into the budget.",
+            "why": "The market limits what any marketing can do.",
+            "good_answer": "Quadrant: big and frequent. Voice: plain, no hype.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-plan'"
+            ],
+            "part_of": [
+              "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage"
+            ]
+          },
+          {
+            "id": "score-the-current-state",
+            "title": "Score the current state against the rubric, from materials or from an existing audit",
+            "do": "Score each part of the current-state rubric (the source uses 17 parts) from 0 to 5 against available materials, or ingest an existing scored audit directly. Write what is done, in flight and stuck, and the team and budget. When scored from materials, mark it so the team can push back where they have better data. Name the current growth phase.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The frame is written.",
+            "done_when": "Each rubric part has a score with its evidence, and the source of the scores is marked.",
+            "if_missing": "If a part has no material, mark it unscored and ask for data.",
+            "why": "Scores show which part of the funnel is the binding constraint.",
+            "good_answer": "Onboarding 2 of 5: first session loses 60 percent; scored from materials.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-plan'"
+            ],
+            "part_of": [
+              "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage"
+            ]
+          },
+          {
+            "id": "plan-each-funnel-stage",
+            "title": "Plan each funnel stage with specific moves, skills and tools",
+            "do": "Plan acquisition (how strangers become aware: channels current, planned and skipped, ninety-day and twelve-month moves), activation (a new user's first valued experience: onboarding, first session, signup or store page, paywall, lifecycle setup), retention (how converted users stay: lifecycle flows, churn prevention, win-back, support as marketing), referral (how retained users bring more: ambassador, affiliate, word-of-mouth mechanics) and revenue (pricing, packaging, upsells, bundles, contract value). Brand and content serve every stage and are not a stage of their own. Tag every recommendation with its stage, anchor it in the company's real data, budget, team and channels, and name the skill or method and the tool that executes it. When defining stage rates, divide only by closed windows: a cohort still inside its window is pending, not failed, and stays out of the denominator, labelled pending. Adapt by company type: business software leans on search, content, outbound and professional networks with expansion revenue; consumer apps on store pages, paid social, creators and press with subscriptions; hardware on press, retail and online stores with a companion product; marketplaces have two-sided activation and revenue as take rate times volume; developer tools lean on technical content, documentation search and first integration.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The current state is scored.",
+            "done_when": "Each stage has specific, stage-tagged moves tied to real data, each naming its executor and tool, with pending cohorts labelled.",
+            "if_missing": "If a move cannot be executed at the current team size, move it to a later phase and say why.",
+            "why": "Stage tags make the plan executable in priority order.",
+            "good_answer": "Activation: shorten signup from 5 to 2 fields; executor: the onboarding method; tool: the analytics funnel.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-plan'"
+            ],
+            "part_of": [
+              "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage"
+            ]
+          },
+          {
+            "id": "set-budget-growth-shape-and-team",
+            "title": "Set the budget, the growth shape and the team model with their reasoning",
+            "do": "Set the budget two ways and reconcile them: revenue-based (5 to 40 percent of yearly revenue; start from comfortable spend and forecast the result; best with history of acquisition cost) and goal-based (reverse from the revenue target: new yearly revenue divided by yearly revenue per customer, times acquisition cost, divided by yearly retention); add 10 to 20 percent experimental budget on top. For the plan's funding stages state what changes when the round closes or budget unlocks (from organic only at the start, through a first paid test budget and first hire, to large paid, brand and a full team later), using the source's anchors adjusted for category, and never pretend budget exists before it does. Describe growth honestly as a series of S-curves with plateaus, linear growth punctuated by step changes (new tier, segment or channel breakthrough), not exponential promises; start the next curve while the current one still grows (channel, product, market); split effort about 70 percent current, 20 percent next and 10 percent experimental; review leading indicators weekly, and treat a flattening curve as the signal to shift weight to the next one. For a venture-backed later stage, anchor the twelve-month outlook against the usual tripling then doubling pattern. Team: the first hire is a strategist, not a tactician, ideally strong in two skill sets; title conservatively; use contractors and small niche agencies for execution before the growth stage; strategy stays in-house.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The stages are planned.",
+            "done_when": "Budget has both methods with the figures, funding stages state what unlocks, growth shape is stated and the team model is written.",
+            "if_missing": "If acquisition cost is unknown, give the budget as a range and list acquisition cost as the open decision.",
+            "why": "A budget with its reasoning can be defended and revised.",
+            "good_answer": "Revenue-based 8 percent gives 4,000 a month; goal-based gives 4,600; plan uses 4,300 plus 15 percent experiments.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-plan'"
+            ],
+            "part_of": [
+              "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage"
+            ]
+          },
+          {
+            "id": "build-the-roadmaps-and-the-idea-bank",
+            "title": "Build the ninety-day roadmap, the twelve-month outlook and the idea bank",
+            "do": "Write the first ninety days in phases of weeks (unblock first, then foundation, then velocity, then compounding), stage-tagged and with an owner for each action. Write quarterly milestones for twelve months tied to what each funding stage unlocks. Write an operations stack that maps the skills and connected tools to each stage. Write an idea bank that cross-references every idea in the person's library to a stage and a status (now, later quarters, or skipped with the reason). Show what is not being done and why.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The stage plans and budget are done.",
+            "done_when": "The roadmap has owners, the outlook has milestones, the stack names tools per stage and the idea bank shows skipped ideas with reasons.",
+            "if_missing": "If an action has no owner, assign one or mark it an open decision.",
+            "why": "A roadmap without owners is a wish list.",
+            "good_answer": "Weeks 1-2: fix tracking, owner: lead; skipped: paid podcasts (no budget).",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-plan'"
+            ],
+            "part_of": [
+              "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage"
+            ]
+          },
+          {
+            "id": "review-section-by-section-and-finalize",
+            "title": "Review each section with the person, then compile and verify the final plan",
+            "do": "Present each section's draft in chat. The person can approve it, adjust it, add observations or ask to go deeper. Save each confirmed section as it is approved, so the work can resume where it stopped. Then compile the final plan and verify: cross-references and numbering are accurate, no machine-specific paths remain, and the voice matches the strategic frame. Include a measurement section (north-star metric, leading indicators by stage), an owner table, the blocking decisions and links to deeper documents. The executive summary names three big bets, the ninety-day priorities and the twelve-month outcome, short enough to read in 60 seconds and able to stand alone as an investor update. Quality bar: every move names its stage; every recommendation uses real data; owners are named; the funding-stage effects are explained; skipped ideas have reasons; uncomfortable metrics such as churn are named as open decisions; nothing recommended exceeds what the team can execute; the plan acknowledges work the team is proud of; and no sentence is generic (\"build a community\", \"improve search\") without a specific move. Write like a thoughtful colleague for busy, skeptical founders: direct claims, named trade-offs, explicit assumptions. Aim for comprehensive but dense (roughly 8,000 to 12,000 words for a company with history; shorter for an early company); a section with nothing to say says so. Keep the plan, its version and what matters most wherever the person keeps this pursuit's rows, in that store's own way. Share it with the team only if the person wants.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "All sections are drafted.",
+            "done_when": "Every section is approved or marked pending, the compiled plan passes the verification and the quality bar, and the plan is kept with its version and date.",
+            "if_missing": "If a section is not approved, leave the plan unfinalized and keep the saved sections.",
+            "why": "A finished plan that was never checked misleads the team that follows it.",
+            "good_answer": "Plan v1 compiled; 13 sections approved; 2 open decisions listed; one cross-reference fixed.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows where note.name='marketing-plan'"
+            ],
+            "part_of": [
+              "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-write-a-twelve-month-marketing-plan-by-funnel-stage",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:write-a-twelve-month-marketing-plan-by-funnel-stage",
+                  "condition": "a part asks to write a twelve-month marketing plan by funnel stage"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-everything-and-ask-the-intake-questions"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

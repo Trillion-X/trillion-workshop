@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow:file-what-needs-the-person's row in tools/workflows/recipes/workflows.json (its input schema, steps and submit shapes)",
+  "drafted_from": "workflow:file-what-needs-the-person's row in its workflow_recipes row (its input schema, steps and submit shapes)",
   "start_here": "Say to your AI: \"Run workflow:file-what-needs-the-person on this plan: bring 50 paper boxes to the market stall on Saturday and sign the stall form.\"",
   "lists": [
     {

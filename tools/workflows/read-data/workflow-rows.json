@@ -1,0 +1,12 @@
+{
+  "_what": "Shared settings for reading workflow recipes. The caller supplies its database and tool runner.",
+  "_why": {
+    "database": "The caller supplies WORKFLOW_ROWS_DATABASE for the database that owns its workflow rows.",
+    "batch": "15 rows per statement: a statement of 25 whole rows (definitions and kits) has gone past the door's answer time (Nov 28 2026).",
+    "command": "The caller supplies WORKFLOW_ROWS_COMMAND for the command that runs the database tool.",
+    "tries": "A call whose outcome the door could not tell is asked again under the request key it names, at most this many times in all (Nov 28 2026: a kit gate run got one such answer)."
+  },
+  "table": "workflow_recipes",
+  "batch": 15,
+  "tries": 4
+}

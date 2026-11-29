@@ -1,0 +1,654 @@
+{
+  "about": "workflow:get-a-rented-room-ready-after-a-stay: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:15.543Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:get-a-rented-room-ready-after-a-stay",
+        "label": "Get a rented room ready after a stay",
+        "job": "For each rented room, find the window between one guest leaving and the next arriving, confirm the room is empty before anyone enters, do the changeover inside the window, and record what is ready.",
+        "produces": "Each room's changeover window, the confirmation that it was empty with when it came, the changeover done with a photo, and which room's window closes first or which same-day changeover is still open.",
+        "source": {
+          "from": "the person's old kept store, table property_turnover, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find-each-changeover-window",
+              "kind": "always",
+              "to": "confirm-the-room-is-empty"
+            },
+            {
+              "from": "confirm-the-room-is-empty",
+              "kind": "always",
+              "to": "do-the-changeover"
+            },
+            {
+              "from": "do-the-changeover",
+              "kind": "always",
+              "to": "record-what-is-ready-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table property_turnover rows record:property-turnover:turn-* and commons-next-visit (select * from property_turnover)"
+                  ],
+                  "checks": [],
+                  "do": "Read the bookings the person keeps for each rented room. For every stay that ended or ends soon, find when the guest leaves and when the next guest arrives, or say that no next guest is known. The window is the time between the two. Mark the day a leaving and an arriving guest share a room: that room is done first. Keep the windows wherever the person keeps this pursuit's rows, in that store's own way.",
+                  "done_when": "Each room with a finished or ending stay has a window with a start, an end or the words 'no next guest known', and any same-day changeover is marked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Room A: guest leaves 11:00 AM Monday, next guest arrives 11:00 AM Monday: same-day, do first. Room B: free any time from Tuesday 11:00 AM to Friday 11:00 AM.' Not good: 'rooms need cleaning soon'.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:get-a-rented-room-ready-after-a-stay"
+                  ],
+                  "step_id": "find-each-changeover-window",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find each room's changeover window",
+                  "when": "When the run starts.",
+                  "why": "For each rented room, find the window between one guest leaving and the next arriving, confirm the room is empty before anyone enters, do the changeover inside the window, and record what is ready."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the bookings the person keeps for each rented room. For every stay that ended or ends soon, find when the guest leaves and when the next guest arrives, or say that no next guest is known. The window is the time between the two. Mark the day a leaving and an arriving guest share a room: that room is done first. Keep the windows wherever the person keeps this pursuit's rows, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-each-changeover-window",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table property_turnover rows record:property-turnover:turn-* and commons-next-visit (select * from property_turnover)"
+                  ],
+                  "checks": [],
+                  "do": "Ask the person who will enter the room to confirm that the guest has left and that nobody is staying before they go in. Say what is known and what is not: a booking that says the stay ended does not show the guest left. Record the answer and the time it came. For shared areas, say the care needed around anyone staying.",
+                  "done_when": "For each room, the record says empty confirmed, or not yet confirmed, with who said it and when.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Confirmed empty by the cleaner at 12:03 PM; guest checkout was 11:00 AM.' Not good: marking a room ready because the booking ended.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:get-a-rented-room-ready-after-a-stay"
+                  ],
+                  "step_id": "confirm-the-room-is-empty",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Confirm the room is empty before anyone enters",
+                  "when": "After 'Find each room's changeover window'.",
+                  "why": "For each rented room, find the window between one guest leaving and the next arriving, confirm the room is empty before anyone enters, do the changeover inside the window, and record what is ready."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask the person who will enter the room to confirm that the guest has left and that nobody is staying before they go in. Say what is known and what is not: a booking that says the stay ended does not show the guest left. Record the answer and the time it came. For shared areas, say the care needed around anyone staying.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "confirm-the-room-is-empty",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table property_turnover rows record:property-turnover:turn-* and commons-next-visit (select * from property_turnover)"
+                  ],
+                  "checks": [],
+                  "do": "Do the changeover inside the window: change the sheets and pillowcases, wash and dry the used bedding, make the bed with a clean set, and clean the bedroom and its bathroom, plus the kitchen where the room has one. Check shared areas (kitchen, dishes, dining table, living spaces) at the same visit and tidy what needs it. Ask the person who does the work to send a photo of the finished room when the person wants one.",
+                  "done_when": "Each room in the window is clean with a made bed and the used bedding washed, and shared areas have been checked.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Room A cleaned 11:40 AM, bed made with a clean set, used bedding in the dryer, photo sent.' Not good: 'cleaned' with no time and nothing to look at.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:get-a-rented-room-ready-after-a-stay"
+                  ],
+                  "step_id": "do-the-changeover",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Change the bedding and clean the room",
+                  "when": "After 'Confirm the room is empty before anyone enters'.",
+                  "why": "For each rented room, find the window between one guest leaving and the next arriving, confirm the room is empty before anyone enters, do the changeover inside the window, and record what is ready."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do the changeover inside the window: change the sheets and pillowcases, wash and dry the used bedding, make the bed with a clean set, and clean the bedroom and its bathroom, plus the kitchen where the room has one. Check shared areas (kitchen, dishes, dining table, living spaces) at the same visit and tidy what needs it. Ask the person who does the work to send a photo of the finished room when the person wants one.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "do-the-changeover",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table property_turnover rows record:property-turnover:turn-* and commons-next-visit (select * from property_turnover)"
+                  ],
+                  "checks": [],
+                  "do": "Record, for each room, whether it is ready, waiting on a confirmation or not yet arranged, and what could not be observed. Say which room's window closes first or which same-day changeover is still open. Stop there; choosing what to do next is someone else's job.",
+                  "done_when": "Each room has a status with the evidence for it, and the one window that closes first is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Good: 'Room A ready (photo). Room B waiting on confirmation of empty; its window closes Friday 11:00 AM.' Not good: 'all done' for rooms nobody confirmed.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:get-a-rented-room-ready-after-a-stay"
+                  ],
+                  "step_id": "record-what-is-ready-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what is ready and what matters most now",
+                  "when": "After 'Change the bedding and clean the room'.",
+                  "why": "For each rented room, find the window between one guest leaving and the next arriving, confirm the room is empty before anyone enters, do the changeover inside the window, and record what is ready."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record, for each room, whether it is ready, waiting on a confirmation or not yet arranged, and what could not be observed. Say which room's window closes first or which same-day changeover is still open. Stop there; choosing what to do next is someone else's job.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-is-ready-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "stay-ended",
+                        "booking-changed"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to get a rented room ready after a stay",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-get-a-rented-room-ready-after-a-stay",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:get-a-rented-room-ready-after-a-stay",
+                  "condition": "a part asks to get a rented room ready after a stay"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find-each-changeover-window"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

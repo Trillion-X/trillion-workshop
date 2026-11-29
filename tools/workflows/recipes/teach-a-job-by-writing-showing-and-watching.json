@@ -1,0 +1,797 @@
+{
+  "about": "workflow:teach-a-job-by-writing-showing-and-watching: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:39.422Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:teach-a-job-by-writing-showing-and-watching",
+        "label": "Teach a job by writing it, showing it and watching it done",
+        "job": "Hands a job to a person in three passes: the steps are written, the job is shown in real time, and the person does it while watched until it is right without correction. For anyone passing work to someone else.",
+        "produces": "A written set of steps or a script, a recorded demonstration, and a watched run by the new person that passed without correction.",
+        "source": {
+          "from": "Alex Hormozi's method, from 11 videos (12, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find-why-they-cannot-yet",
+              "kind": "always",
+              "to": "write-it-down"
+            },
+            {
+              "from": "write-it-down",
+              "kind": "always",
+              "to": "show-it-in-real-time"
+            },
+            {
+              "from": "show-it-in-real-time",
+              "kind": "always",
+              "to": "watch-them-do-it"
+            },
+            {
+              "from": "watch-them-do-it",
+              "kind": "always",
+              "to": "record-and-name-what-matters"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 11 videos (12 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%document%demonstrat%' or lower(statement) like '%direction, documentation%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=oZ-H_TjSzok https://www.youtube.com/watch?v=aUnorufFIq8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=AN2KpRBsmRY https://www.youtube.com/watch?v=t8zJD8VBXO0"
+                  ],
+                  "checks": [],
+                  "do": "Before blaming the person, check three causes: no direction (they do not know what good is), no written steps, and no demonstration. Say which of the three is missing.",
+                  "done_when": "The missing cause or causes are named in a sentence.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Missing: written steps and a demonstration; direction is clear.",
+                  "handoff": "work",
+                  "if_missing": "If none is missing, the cause is not training; say what it is instead.",
+                  "part_of": [
+                    "workflow:teach-a-job-by-writing-showing-and-watching"
+                  ],
+                  "step_id": "find-why-they-cannot-yet",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find why the person cannot yet do it",
+                  "when": "A person is given a job they cannot yet do, or did it badly.",
+                  "why": "Alex Hormozi's method, from 11 videos: Most failures to perform are a missing piece of teaching."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before blaming the person, check three causes: no direction (they do not know what good is), no written steps, and no demonstration. Say which of the three is missing.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-why-they-cannot-yet",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 11 videos (12 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%document%demonstrat%' or lower(statement) like '%direction, documentation%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=oZ-H_TjSzok https://www.youtube.com/watch?v=aUnorufFIq8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=AN2KpRBsmRY https://www.youtube.com/watch?v=t8zJD8VBXO0"
+                  ],
+                  "checks": [],
+                  "do": "Write the job as steps the person can follow, or as a script to memorize when the job is talking. Include what good looks like at the end of each step.",
+                  "done_when": "A written list exists; a person who has never done the job could follow every line.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Seven steps for confirming a lesson, each with the message to send.",
+                  "handoff": "work",
+                  "if_missing": "If the person doing the job cannot say the steps, record them doing it once and write from that.",
+                  "part_of": [
+                    "workflow:teach-a-job-by-writing-showing-and-watching"
+                  ],
+                  "step_id": "write-it-down",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the steps or script",
+                  "when": "The missing cause includes written steps.",
+                  "why": "Alex Hormozi's method, from 11 videos: What is not written cannot be copied or checked."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the job as steps the person can follow, or as a script to memorize when the job is talking. Include what good looks like at the end of each step.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-it-down",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 11 videos (12 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%document%demonstrat%' or lower(statement) like '%direction, documentation%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=oZ-H_TjSzok https://www.youtube.com/watch?v=aUnorufFIq8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=AN2KpRBsmRY https://www.youtube.com/watch?v=t8zJD8VBXO0"
+                  ],
+                  "checks": [],
+                  "do": "Do the job in front of the person at real speed, following the written steps, so they see how each step leads to the result. Let them ask questions at the end of each step.",
+                  "done_when": "The person watched one full run and can say what each step is for.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Watched one confirmation; said why the reminder goes before the weather check.",
+                  "if_missing": "If the job cannot be shown live, show a recording of a real run.",
+                  "part_of": [
+                    "workflow:teach-a-job-by-writing-showing-and-watching"
+                  ],
+                  "step_id": "show-it-in-real-time",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Show it live with the written steps in hand",
+                  "when": "The steps are written.",
+                  "why": "Alex Hormozi's method, from 11 videos: Seeing steps tied to results builds trust in the method."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Do the job in front of the person at real speed, following the written steps, so they see how each step leads to the result. Let them ask questions at the end of each step.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "show-it-in-real-time",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 11 videos (12 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%document%demonstrat%' or lower(statement) like '%direction, documentation%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=oZ-H_TjSzok https://www.youtube.com/watch?v=aUnorufFIq8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=AN2KpRBsmRY https://www.youtube.com/watch?v=t8zJD8VBXO0"
+                  ],
+                  "checks": [],
+                  "do": "The person does the job in real time while you watch, ride alongside or listen, and you give feedback as it happens. Repeat until a full run is correct with no correction.",
+                  "done_when": "One full run by the person with zero corrections, with the number of runs it took.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Run 3 was clean; runs 1 and 2 had two corrections each.",
+                  "if_missing": "If runs keep failing at one step, return to the written steps and fix that step.",
+                  "part_of": [
+                    "workflow:teach-a-job-by-writing-showing-and-watching"
+                  ],
+                  "step_id": "watch-them-do-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Watch them do it until no correction is needed",
+                  "when": "The person has watched a full run.",
+                  "why": "Alex Hormozi's method, from 11 videos: Doing it under watch is the only proof they can."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "The person does the job in real time while you watch, ride alongside or listen, and you give feedback as it happens. Repeat until a full run is correct with no correction.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "watch-them-do-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Alex Hormozi's method, from 11 videos (12 rows); the person's old kept store, table library rows where source starts 'Alex Hormozi' and lower(statement) like '%document%demonstrat%' or lower(statement) like '%direction, documentation%' or lower(statement) like '%ride shotgun%'; quotes: https://www.youtube.com/watch?v=oZ-H_TjSzok https://www.youtube.com/watch?v=aUnorufFIq8 https://www.youtube.com/watch?v=Wr6n_zNKvMk https://www.youtube.com/watch?v=AN2KpRBsmRY https://www.youtube.com/watch?v=t8zJD8VBXO0"
+                  ],
+                  "checks": [],
+                  "do": "Keep the steps, the demonstration and the result of the watched run wherever the person keeps this pursuit, in that place's own way. Say what the next job to hand off is or what still needs the owner.",
+                  "done_when": "The steps, the run result and the next hand-off or remaining owner-only work are recorded.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Steps saved; 3 runs to clean; next to hand off: invoice reminders.",
+                  "handoff": "work",
+                  "if_missing": "If it is not clean, record how many runs were done and the step that fails.",
+                  "part_of": [
+                    "workflow:teach-a-job-by-writing-showing-and-watching"
+                  ],
+                  "step_id": "record-and-name-what-matters",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the result and what matters most next",
+                  "when": "A clean run is done.",
+                  "why": "Alex Hormozi's method, from 11 videos: The next person taught starts from the saved steps."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the steps, the demonstration and the result of the watched run wherever the person keeps this pursuit, in that place's own way. Say what the next job to hand off is or what still needs the owner.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-and-name-what-matters",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "handing-off-work",
+                        "person-cannot-do-it"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to teach a job by writing it, showing it and watching it done",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-teach-a-job-by-writing-it-showing-it-and-watching-it-done",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:teach-a-job-by-writing-showing-and-watching",
+                  "condition": "a part asks to teach a job by writing it, showing it and watching it done"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find-why-they-cannot-yet"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

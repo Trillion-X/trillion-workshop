@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow:out-launch-a-new-launch's row in tools/workflows/recipes/workflows.json (its job, input schema and the step named in the worked example)",
+  "drafted_from": "workflow:out-launch-a-new-launch's row in its workflow_recipes row (its job, input schema and the step named in the worked example)",
   "start_here": "Say to your AI: \"Run workflow:out-launch-a-new-launch for a bakery ordering app, watching Show HN and Product Hunt, posting on a newsletter and a video channel.\"",
   "lists": [],
   "no_lists_because": "It reads the person's own Sources I watch list and keeps each teardown as a row of their own Library list, so it ships no list of its own.",
@@ -50,7 +50,7 @@
       },
       "workflow": "workflow:out-launch-a-new-launch",
       "step": "match",
-      "given": "Read from tools/workflows/recipes/workflows.json, step match: for each launch read-launches found, it reads the launch's own page with tool:read-public-web-page and keeps it only when its own words overlap the market and hold one match word. Say read-launches found two launches: \"Crumb\" on Show HN and \"Tidal Notes\", a note app.",
+      "given": "Read from its workflow_recipes row, step match: for each launch read-launches found, it reads the launch's own page with tool:read-public-web-page and keeps it only when its own words overlap the market and hold one match word. Say read-launches found two launches: \"Crumb\" on Show HN and \"Tidal Notes\", a note app.",
       "hands_back": "{\"matches\":[{\"key\":\"show-hn:crumb\",\"source\":\"show-hn\",\"name\":\"Crumb\",\"url\":\"https://example.com/crumb\",\"launched_at\":\"2026-11-13T09:10:00-06:00\",\"hours_since_launch\":2.5,\"overlap_quote\":\"Crumb lets a neighbourhood bakery take pre-orders for tomorrow's loaves.\",\"why\":\"It sells pre-orders to small bakeries, the same buyer as the market.\"}],\"passed\":[{\"key\":\"show-hn:tidal-notes\",\"reason\":\"A note-taking app for students, a different buyer and a different job.\"}]}"
     }
   ]

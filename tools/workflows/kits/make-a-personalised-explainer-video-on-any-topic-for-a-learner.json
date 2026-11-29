@@ -1,5 +1,5 @@
 {
-  "drafted_from": "Read from tools/workflows/recipes/workflows.json (workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner, steps plan-the-lesson to tell); the hands_back follows the step's submit shape.",
+  "drafted_from": "Read from its workflow_recipes row (workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner, steps plan-the-lesson to tell); the hands_back follows the step's submit shape.",
   "start_here": "Say to your AI: \"Run workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner for the topic how a sourdough starter works, for a learner who has baked yeast bread once and wants to keep a starter alive for a week, 90 seconds, stock voice.\"",
   "lists": [],
   "no_lists_because": "The item names no list in its own words, input or steps, so it has no example rows to ship.",
@@ -42,7 +42,7 @@
       },
       "workflow": "workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner",
       "step": "plan-the-lesson",
-      "given": "Read from the plan-the-lesson step text in tools/workflows/recipes/workflows.json: the input above (90 s at about 2.5 spoken words per second is about 225 words, so 4 points) and no source page named, so no number is stated.",
+      "given": "Read from the plan-the-lesson step text in its workflow_recipes row: the input above (90 s at about 2.5 spoken words per second is about 225 words, so 4 points) and no source page named, so no number is stated.",
       "hands_back": "{\"hook\": \"Your starter keeps dying?\", \"payoff\": \"In 90 seconds you will know what to feed it and when.\", \"points\": [{\"question\": \"What is a starter, if I know yeast?\", \"answer\": \"It is flour and water where wild yeast and friendly bacteria live together, instead of one packet of yeast.\", \"source\": \"\"}, {\"question\": \"Why does it need feeding?\", \"answer\": \"The yeast eats the flour; when the flour runs out it goes sour and weak, so you add fresh flour and water.\", \"source\": \"\"}, {\"question\": \"How do I know it is ready?\", \"answer\": \"It doubles in size and is full of bubbles a few hours after a feed.\", \"source\": \"\"}, {\"question\": \"What do I do for a week?\", \"answer\": \"Feed it once a day at the same time, and keep it in a warm spot.\", \"source\": \"\"}], \"closer\": \"Feed it daily and your starter stays alive.\"}"
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "drafted_from": "tools/workflows/recipes/workflows.json (the workflow:run-a-community row: steps check-the-community-exists, advance-the-matchmaker, record-the-stage); no test names it",
+  "drafted_from": "its workflow_recipes row (the workflow:run-a-community row: steps check-the-community-exists, advance-the-matchmaker, record-the-stage); no test names it",
   "start_here": "Say to your AI: \"Run workflow:run-a-community for my bakery club: check the community exists, advance its matchmaker and answer one member, using my business facts row.\"",
   "lists": [
     {
@@ -207,7 +207,7 @@
       },
       "workflow": "workflow:run-a-community",
       "step": "check-the-community-exists",
-      "given": "Read from the step in tools/workflows/recipes/workflows.json: record:business-setup:facts has no community_id, so the step makes no tool call and takes its gap branch.",
+      "given": "Read from the step in its workflow_recipes row: record:business-setup:facts has no community_id, so the step makes no tool call and takes its gap branch.",
       "hands_back": "{\"exists\":false,\"gap\":\"no community id; no community tool creates one in the live catalog (run-a-community is not a live tool)\"}"
     },
     {

@@ -1,0 +1,1676 @@
+{
+  "about": "workflow:put-it-where-it-belongs: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:58.024Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:put-it-where-it-belongs",
+        "label": "Put it where it belongs, not where it is",
+        "job": "Check where a part of a system lives (a file, a folder, a setting, a feature, a tool) against the job it does, move it to the owner that should hold that job, and remove it from the old place, because where something already is never shows it belongs there.",
+        "produces": "The part moved to the owner of its job, everything that used it updated, and the old place deleted.",
+        "source": {
+          "from": "a person's request"
+        },
+        "input_schema": {
+          "properties": {
+            "part": {
+              "description": "The part to check: a file, folder, feature, setting or tool",
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          "required": [
+            "part"
+          ],
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "job",
+              "kind": "always",
+              "to": "job#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "job#checks",
+              "kind": "on_result",
+              "to": "job#wrong"
+            },
+            {
+              "from": "job#wrong",
+              "kind": "always",
+              "to": "job#refused"
+            },
+            {
+              "from": "owner",
+              "kind": "always",
+              "to": "move"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "job#checks",
+              "kind": "on_result",
+              "to": "job#answer"
+            },
+            {
+              "from": "job#answer",
+              "kind": "always",
+              "to": "owner"
+            },
+            {
+              "from": "job#refused",
+              "kind": "on_failure",
+              "to": "job#again"
+            },
+            {
+              "from": "job#again",
+              "kind": "always",
+              "to": "job#again#checks"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  }
+                ]
+              },
+              "from": "job#again#checks",
+              "kind": "on_result",
+              "to": "job#again#wrong"
+            },
+            {
+              "from": "job#again#wrong",
+              "kind": "always",
+              "to": "job#again#refused"
+            },
+            {
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "value": false
+                    },
+                    "op": "op:core.array_contains"
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              },
+              "from": "job#again#checks",
+              "kind": "on_result",
+              "to": "job#answer"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "excludes-words",
+                      "path": [
+                        "this",
+                        "job"
+                      ],
+                      "says": "The job is said without where it sits now",
+                      "words": [
+                        "currently",
+                        "already there",
+                        "is in"
+                      ]
+                    }
+                  ],
+                  "do": "Say in plain words what job the part does and who or what needs it to work. Do not mention where it lives now.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "job",
+                  "submit": {
+                    "properties": {
+                      "job": {
+                        "minLength": 15,
+                        "type": "string"
+                      },
+                      "needed_by": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "job",
+                      "needed_by"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say its job"
+                },
+                "input": {
+                  "checks": [
+                    "The job is said without where it sits now"
+                  ],
+                  "do": "Say in plain words what job the part does and who or what needs it to work. Do not mention where it lives now.",
+                  "submit": {
+                    "properties": {
+                      "job": {
+                        "minLength": 15,
+                        "type": "string"
+                      },
+                      "needed_by": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "job",
+                      "needed_by"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "job",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": [
+                                          "currently",
+                                          "already there",
+                                          "is in"
+                                        ]
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$word",
+                                            "where": [
+                                              {
+                                                "args": {
+                                                  "values": [
+                                                    {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "op": "op:core.coalesce"
+                                              },
+                                              {
+                                                "args": {
+                                                  "value": {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$word"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.lower"
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                "op": "op:core.contains"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item"
+                              },
+                              "transform": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item"
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      },
+                                      " says ",
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "currently",
+                                            "already there",
+                                            "is in"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "predicate": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.filter_where"
+                                          },
+                                          {
+                                            "op": "op:core.first"
+                                          },
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.concat"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "job",
+                        "job"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "job#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "job#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "The job is said without where it sits now",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "currently",
+                                            "already there",
+                                            "is in"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "where": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "values": [
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item"
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        },
+                                        " says ",
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "literal",
+                                            "value": [
+                                              "currently",
+                                              "already there",
+                                              "is in"
+                                            ]
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "item_var": "$word",
+                                                "predicate": [
+                                                  {
+                                                    "args": {
+                                                      "values": [
+                                                        {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$item"
+                                                          },
+                                                          "transform": [
+                                                            {
+                                                              "op": "op:core.to_string"
+                                                            },
+                                                            {
+                                                              "op": "op:core.lower"
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    "op": "op:core.coalesce"
+                                                  },
+                                                  {
+                                                    "args": {
+                                                      "value": {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$word"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    "op": "op:core.contains"
+                                                  }
+                                                ]
+                                              },
+                                              "op": "op:core.filter_where"
+                                            },
+                                            {
+                                              "op": "op:core.first"
+                                            },
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "op": "op:core.concat"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "job",
+                          "job"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "job#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "job#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "job#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [
+                    {
+                      "kind": "excludes-words",
+                      "path": [
+                        "this",
+                        "job"
+                      ],
+                      "says": "The job is said without where it sits now",
+                      "words": [
+                        "currently",
+                        "already there",
+                        "is in"
+                      ]
+                    }
+                  ],
+                  "corrects": "job",
+                  "do": "Say in plain words what job the part does and who or what needs it to work. Do not mention where it lives now.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "job#again",
+                  "submit": {
+                    "properties": {
+                      "job": {
+                        "minLength": 15,
+                        "type": "string"
+                      },
+                      "needed_by": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "job",
+                      "needed_by"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say its job: correct the answer the checks refused"
+                },
+                "input": {
+                  "checks": [
+                    "The job is said without where it sits now"
+                  ],
+                  "do": "Say in plain words what job the part does and who or what needs it to work. Do not mention where it lives now.",
+                  "refused": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "job#wrong",
+                      "path": "output.problems"
+                    }
+                  },
+                  "submit": {
+                    "properties": {
+                      "job": {
+                        "minLength": 15,
+                        "type": "string"
+                      },
+                      "needed_by": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "job",
+                      "needed_by"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "job#again",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "value": {
+                  "held": [
+                    {
+                      "$kind": "binding",
+                      "take": "all",
+                      "transform": [
+                        {
+                          "args": {
+                            "predicate": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "literal",
+                                        "value": [
+                                          "currently",
+                                          "already there",
+                                          "is in"
+                                        ]
+                                      },
+                                      "transform": [
+                                        {
+                                          "args": {
+                                            "item_var": "$word",
+                                            "where": [
+                                              {
+                                                "args": {
+                                                  "values": [
+                                                    {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.to_string"
+                                                        },
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "op": "op:core.coalesce"
+                                              },
+                                              {
+                                                "args": {
+                                                  "value": {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$word"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.lower"
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                "op": "op:core.contains"
+                                              }
+                                            ]
+                                          },
+                                          "op": "op:core.array_count_if"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "value": 1
+                                },
+                                "op": "op:core.ge"
+                              }
+                            ]
+                          },
+                          "op": "op:core.filter_where"
+                        },
+                        {
+                          "args": {
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item"
+                              },
+                              "transform": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item"
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      },
+                                      " says ",
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "currently",
+                                            "already there",
+                                            "is in"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "predicate": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.filter_where"
+                                          },
+                                          {
+                                            "op": "op:core.first"
+                                          },
+                                          {
+                                            "args": {
+                                              "format": "json"
+                                            },
+                                            "op": "op:core.stringify"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.concat"
+                                }
+                              ]
+                            }
+                          },
+                          "op": "op:core.map_to_nodes"
+                        },
+                        {
+                          "args": {
+                            "count": 8
+                          },
+                          "op": "op:core.take"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        },
+                        {
+                          "args": {
+                            "value": 0
+                          },
+                          "op": "op:core.eq"
+                        }
+                      ],
+                      "values": [
+                        "steps",
+                        "job#again",
+                        "job"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "id": "job#again#checks",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "value": {
+                  "problems": [
+                    {
+                      "held": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "job#again#checks",
+                          "path": "output.held.0"
+                        }
+                      },
+                      "says": "The job is said without where it sits now",
+                      "wrong": {
+                        "$kind": "binding",
+                        "take": "all",
+                        "transform": [
+                          {
+                            "args": {
+                              "predicate": [
+                                {
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "literal",
+                                          "value": [
+                                            "currently",
+                                            "already there",
+                                            "is in"
+                                          ]
+                                        },
+                                        "transform": [
+                                          {
+                                            "args": {
+                                              "item_var": "$word",
+                                              "where": [
+                                                {
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$item"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.to_string"
+                                                          },
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "op": "op:core.coalesce"
+                                                },
+                                                {
+                                                  "args": {
+                                                    "value": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$word"
+                                                      },
+                                                      "transform": [
+                                                        {
+                                                          "op": "op:core.lower"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "op": "op:core.contains"
+                                                }
+                                              ]
+                                            },
+                                            "op": "op:core.array_count_if"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "op": "op:core.coalesce"
+                                },
+                                {
+                                  "args": {
+                                    "value": 1
+                                  },
+                                  "op": "op:core.ge"
+                                }
+                              ]
+                            },
+                            "op": "op:core.filter_where"
+                          },
+                          {
+                            "args": {
+                              "template": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item"
+                                },
+                                "transform": [
+                                  {
+                                    "args": {
+                                      "values": [
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "vars",
+                                            "key": "$item"
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        },
+                                        " says ",
+                                        {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "from": "literal",
+                                            "value": [
+                                              "currently",
+                                              "already there",
+                                              "is in"
+                                            ]
+                                          },
+                                          "transform": [
+                                            {
+                                              "args": {
+                                                "item_var": "$word",
+                                                "predicate": [
+                                                  {
+                                                    "args": {
+                                                      "values": [
+                                                        {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$item"
+                                                          },
+                                                          "transform": [
+                                                            {
+                                                              "op": "op:core.to_string"
+                                                            },
+                                                            {
+                                                              "op": "op:core.lower"
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    "op": "op:core.coalesce"
+                                                  },
+                                                  {
+                                                    "args": {
+                                                      "value": {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "from": "vars",
+                                                          "key": "$word"
+                                                        },
+                                                        "transform": [
+                                                          {
+                                                            "op": "op:core.lower"
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    "op": "op:core.contains"
+                                                  }
+                                                ]
+                                              },
+                                              "op": "op:core.filter_where"
+                                            },
+                                            {
+                                              "op": "op:core.first"
+                                            },
+                                            {
+                                              "args": {
+                                                "format": "json"
+                                              },
+                                              "op": "op:core.stringify"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "op": "op:core.concat"
+                                  }
+                                ]
+                              }
+                            },
+                            "op": "op:core.map_to_nodes"
+                          },
+                          {
+                            "args": {
+                              "count": 8
+                            },
+                            "op": "op:core.take"
+                          }
+                        ],
+                        "values": [
+                          "steps",
+                          "job#again",
+                          "job"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "job#again#wrong",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "error": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "job#again#wrong",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "predicate": [
+                          {
+                            "args": {
+                              "path": "held"
+                            },
+                            "op": "op:core.get_path"
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      "op": "op:core.filter_where"
+                    },
+                    {
+                      "args": {
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$item"
+                          },
+                          "transform": [
+                            {
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "says"
+                                    }
+                                  },
+                                  " (",
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "vars",
+                                      "key": "$item",
+                                      "path": "wrong"
+                                    },
+                                    "transform": [
+                                      {
+                                        "args": {
+                                          "delimiter": "; "
+                                        },
+                                        "op": "op:core.join"
+                                      }
+                                    ]
+                                  },
+                                  ")"
+                                ]
+                              },
+                              "op": "op:core.concat"
+                            }
+                          ]
+                        }
+                      },
+                      "op": "op:core.map_to_nodes"
+                    },
+                    {
+                      "args": {
+                        "delimiter": "; "
+                      },
+                      "op": "op:core.join"
+                    }
+                  ]
+                }
+              },
+              "id": "job#again#refused",
+              "kind": "fail"
+            },
+            {
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": true,
+                  "select": {
+                    "from": "literal",
+                    "value": 0
+                  },
+                  "transform": [
+                    {
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "job#again",
+                              "path": "output"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "job",
+                              "path": "output"
+                            }
+                          }
+                        ]
+                      },
+                      "op": "op:core.coalesce"
+                    }
+                  ]
+                }
+              },
+              "id": "job#answer",
+              "kind": "return"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Name the place that should hold this job: the owner every user of it draws from, at the most basic level that must have it. List the places you looked and why each other one is wrong.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "owner",
+                  "submit": {
+                    "properties": {
+                      "looked_at": {
+                        "items": {
+                          "properties": {
+                            "place": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "why_not": {
+                              "minLength": 10,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "place",
+                            "why_not"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "owner": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "owner",
+                      "looked_at"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the owner of that job"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Name the place that should hold this job: the owner every user of it draws from, at the most basic level that must have it. List the places you looked and why each other one is wrong.",
+                  "submit": {
+                    "properties": {
+                      "looked_at": {
+                        "items": {
+                          "properties": {
+                            "place": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "why_not": {
+                              "minLength": 10,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "place",
+                            "why_not"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "owner": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "owner",
+                      "looked_at"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "owner",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "checks": [],
+                  "do": "Move the part to its owner, update everything that used the old place, and delete the old copy entirely (no copy, no pointer left behind). Prove it still works from the new place.",
+                  "flags": [
+                    "public"
+                  ],
+                  "step_id": "move",
+                  "submit": {
+                    "properties": {
+                      "moved_to": {
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "old_removed": {
+                        "const": true
+                      },
+                      "proof": {
+                        "minLength": 10,
+                        "type": "string"
+                      },
+                      "updated": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 0,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "moved_to",
+                      "updated",
+                      "old_removed",
+                      "proof"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Move it and remove the old place"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Move the part to its owner, update everything that used the old place, and delete the old copy entirely (no copy, no pointer left behind). Prove it still works from the new place.",
+                  "submit": {
+                    "properties": {
+                      "moved_to": {
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "old_removed": {
+                        "const": true
+                      },
+                      "proof": {
+                        "minLength": 10,
+                        "type": "string"
+                      },
+                      "updated": {
+                        "items": {
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "minItems": 0,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "moved_to",
+                      "updated",
+                      "old_removed",
+                      "proof"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "move",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "misplaced-part",
+                        "architecture-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a file, folder, setting, feature or tool seems to live in the wrong place",
+            "made_by": "derived",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-file-folder-setting-feature-or-tool-seems-to-live-in-the-wrong-place",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:put-it-where-it-belongs",
+                  "condition": "a file, folder, setting, feature or tool seems to live in the wrong place"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "job"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,934 @@
+{
+  "about": "workflow:judge-sound-by-measurement: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:31.423Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:judge-sound-by-measurement",
+        "label": "Judge sound by measurement, not by guess",
+        "job": "Shortlists sound candidates, finds the clean moment, checks real-or-synthesised with evidence, compares two paired, and reviews a mix as a listening transcript, each claim with a number. For anyone choosing or checking audio they cannot hear.",
+        "produces": "A finished run hands back a report with a number beside every claim about sound, its limits, a trimmed shortlist or verdict, and a single next action.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "never-say-how-it-sounds-without-a-reading",
+              "kind": "always",
+              "to": "shortlist-and-trim-candidates"
+            },
+            {
+              "from": "shortlist-and-trim-candidates",
+              "kind": "always",
+              "to": "check-what-it-is-and-whether-it-is-real"
+            },
+            {
+              "from": "check-what-it-is-and-whether-it-is-real",
+              "kind": "always",
+              "to": "choose-between-two-with-a-paired-comparison"
+            },
+            {
+              "from": "choose-between-two-with-a-paired-comparison",
+              "kind": "always",
+              "to": "review-a-mix-or-film-against-the-picture"
+            },
+            {
+              "from": "review-a-mix-or-film-against-the-picture",
+              "kind": "always",
+              "to": "record-what-was-found-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of earshot (/dev/codebases-to-take-from/earshot-v0.3/skills/earshot/SKILL.md, all parts; Loops 1 to 3 and the numbers table)"
+                  ],
+                  "checks": [],
+                  "do": "An AI cannot hear. Before saying any sound fits, is clean or is real, get a measurement (loudness, true peak, loudness range, noise floor, attack and decay, brightness, bands) or a similarity reading, and quote the number in the report. Prefer measurements, then verdicts, then probabilities. Never present a raw similarity value as confidence. Taste is not measured: give the person the evidence and a shortlist and let them decide.",
+                  "done_when": "Every claim about sound in the report has a number beside it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Strong match (z +3.9), p_real 0.96, minus 14.2 LUFS\".",
+                  "if_missing": "If no reading is available, say the sound was not checked.",
+                  "part_of": [
+                    "workflow:judge-sound-by-measurement"
+                  ],
+                  "step_id": "never-say-how-it-sounds-without-a-reading",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Never say how a sound sounds without a measurement behind it",
+                  "when": "Whenever a sound must be chosen, trimmed, verified or compared.",
+                  "why": "Unmeasured claims about sound are guesses."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "An AI cannot hear. Before saying any sound fits, is clean or is real, get a measurement (loudness, true peak, loudness range, noise floor, attack and decay, brightness, bands) or a similarity reading, and quote the number in the report. Prefer measurements, then verdicts, then probabilities. Never present a raw similarity value as confidence. Taste is not measured: give the person the evidence and a shortlist and let them decide.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "never-say-how-it-sounds-without-a-reading",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of earshot (/dev/codebases-to-take-from/earshot-v0.3/skills/earshot/SKILL.md, all parts; Loops 1 to 3 and the numbers table)"
+                  ],
+                  "checks": [],
+                  "do": "Describe the sound you want by source, material, action and character (\"a heavy wooden door slamming in a small room\"), not by its use, and give realistic confusions as alternatives. Rank a folder against that description to get a shortlist. For each winner, find its best moments as trims with start and end; a trim marked as starting or ending inside a sound is not usable as is. Judge the trim you will use, not the whole file: a multi-take file averages every take and the silence between them. When a score is borderline, try two or three phrasings and trust only a reading that holds under all of them.",
+                  "done_when": "A shortlist of up to five exists, each with a trim and its scores.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Candidate 2, trim 1.12 to 1.48 s, head and tail clean\".",
+                  "if_missing": "If the described sound does not appear in any candidate, widen the folder rather than lower the bar.",
+                  "part_of": [
+                    "workflow:judge-sound-by-measurement"
+                  ],
+                  "step_id": "shortlist-and-trim-candidates",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Shortlist candidates and find the clean moment",
+                  "when": "When choosing an effect, music or ambience.",
+                  "why": "Description by use gives poor matches; description by sound gives usable ones."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Describe the sound you want by source, material, action and character (\"a heavy wooden door slamming in a small room\"), not by its use, and give realistic confusions as alternatives. Rank a folder against that description to get a shortlist. For each winner, find its best moments as trims with start and end; a trim marked as starting or ending inside a sound is not usable as is. Judge the trim you will use, not the whole file: a multi-take file averages every take and the silence between them. When a score is borderline, try two or three phrasings and trust only a reading that holds under all of them.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "shortlist-and-trim-candidates",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of earshot (/dev/codebases-to-take-from/earshot-v0.3/skills/earshot/SKILL.md, all parts; Loops 1 to 3 and the numbers table)"
+                  ],
+                  "checks": [],
+                  "do": "Read the top descriptive tags of the trim and check they fit what you need and that the attack and decay fit the picture. Very short sounds label weakly, so a near class is neutral and only an outright different class is a red flag. Check whether it reads as a real recording or as code-synthesised: when the person wants real or professionally produced sound, do not use a trim judged synthesised and write why you kept an uncertain one. When synthesised sound is the point, the reading is information, not a gate. Clean professionally synthesised tones also read as synthesised, because the reading hears how a sound sounds, not where it came from. If the model for this is missing, say real-versus-synthetic was not checked.",
+                  "done_when": "Each trim has tags, shape and a real-or-synthesised verdict with the evidence.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Tags: mallet, wood; attack 8 ms; verdict real, p 0.91\".",
+                  "if_missing": "If the verdict is uncertain, read its evidence list before using the trim.",
+                  "part_of": [
+                    "workflow:judge-sound-by-measurement"
+                  ],
+                  "step_id": "check-what-it-is-and-whether-it-is-real",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check what it actually sounds like and whether it is real",
+                  "when": "For each shortlisted trim.",
+                  "why": "A sound that reads as synthesised in a film that promised recorded sound will be noticed."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the top descriptive tags of the trim and check they fit what you need and that the attack and decay fit the picture. Very short sounds label weakly, so a near class is neutral and only an outright different class is a red flag. Check whether it reads as a real recording or as code-synthesised: when the person wants real or professionally produced sound, do not use a trim judged synthesised and write why you kept an uncertain one. When synthesised sound is the point, the reading is information, not a gate. Clean professionally synthesised tones also read as synthesised, because the reading hears how a sound sounds, not where it came from. If the model for this is missing, say real-versus-synthetic was not checked.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-what-it-is-and-whether-it-is-real",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of earshot (/dev/codebases-to-take-from/earshot-v0.3/skills/earshot/SKILL.md, all parts; Loops 1 to 3 and the numbers table)"
+                  ],
+                  "checks": [],
+                  "do": "To choose between two sounds, or before and after a change, compare them against the same description or reference set and read which is closer and how the second differs from the first in measured words (louder, brighter, longer decay). For sounds inside longer files, pass the trims. Change one thing at a time.",
+                  "done_when": "A comparison names the closer one with the measured differences.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"B is closer (z +3.1 vs +2.2); B is 2.4 dB louder, 1.1 kHz brighter\".",
+                  "if_missing": "If the candidates are different lengths of multi-take files, trim first.",
+                  "part_of": [
+                    "workflow:judge-sound-by-measurement"
+                  ],
+                  "step_id": "choose-between-two-with-a-paired-comparison",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Choose between two candidates with a paired comparison",
+                  "when": "When two candidates or two versions compete.",
+                  "why": "Two unrelated readings do not compare; a paired one does."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "To choose between two sounds, or before and after a change, compare them against the same description or reference set and read which is closer and how the second differs from the first in measured words (louder, brighter, longer decay). For sounds inside longer files, pass the trims. Change one thing at a time.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "choose-between-two-with-a-paired-comparison",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of earshot (/dev/codebases-to-take-from/earshot-v0.3/skills/earshot/SKILL.md, all parts; Loops 1 to 3 and the numbers table)"
+                  ],
+                  "checks": [],
+                  "do": "Produce a transcript of events with time, level and tags, sections, a loudness curve, picture cuts and the sync of sound to each cut or cue. Read the sync as sound minus picture (negative means early) next to the chance level that random edit points would score; only better-than-chance sync means anything. Render an annotated picture of frames, events, spectrogram, loudness and cue markers and look at it: gaps, pile-ups, masking and late hits are visible at a glance. Score the file against the measured range of professional work for loudness, peak and balance and fix the critical rows first with their timestamps. A cut with no detected hit can still carry a soft sound, so look at the picture before adding one.",
+                  "done_when": "A transcript, an annotated picture and a scored list of fixes exist for the file.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"3 cuts with no sound; integrated loudness minus 19, target minus 16\".",
+                  "if_missing": "If cues are not given for animation, ask for cue times because cuts in motion are missed by the detector.",
+                  "part_of": [
+                    "workflow:judge-sound-by-measurement"
+                  ],
+                  "step_id": "review-a-mix-or-film-against-the-picture",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Review a mix or a film as a listening transcript",
+                  "when": "When reviewing a soundtrack or a video's audio.",
+                  "why": "Sound that is correct but late or masked reads as cheap."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Produce a transcript of events with time, level and tags, sections, a loudness curve, picture cuts and the sync of sound to each cut or cue. Read the sync as sound minus picture (negative means early) next to the chance level that random edit points would score; only better-than-chance sync means anything. Render an annotated picture of frames, events, spectrogram, loudness and cue markers and look at it: gaps, pile-ups, masking and late hits are visible at a glance. Score the file against the measured range of professional work for loudness, peak and balance and fix the critical rows first with their timestamps. A cut with no detected hit can still carry a soft sound, so look at the picture before adding one.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "review-a-mix-or-film-against-the-picture",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of earshot (/dev/codebases-to-take-from/earshot-v0.3/skills/earshot/SKILL.md, all parts; Loops 1 to 3 and the numbers table)"
+                  ],
+                  "checks": [],
+                  "do": "Report the numbers per decision, say what the readings cannot tell (taste; what is said in speech; frequencies above the reading range; mixed dense material needs a stem or segment; licence and provenance are not audio questions), and name the one fix or test that would most change the result. An outside-audio opinion from an online service is used only with the person's explicit agreement that the audio is uploaded and only as one model's opinion to confirm by measurement.",
+                  "done_when": "The report has numbers, limits and a single next action.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Fix the riser at 0:12 (masks speech by 6 dB); re-run the sync reading.\"",
+                  "if_missing": "If a limit applies and was not stated, add it before delivering.",
+                  "part_of": [
+                    "workflow:judge-sound-by-measurement"
+                  ],
+                  "step_id": "record-what-was-found-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found, the limits, and what matters most next",
+                  "when": "At the end of the run.",
+                  "why": "The reader decides on taste; they need the evidence and the edges of it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Report the numbers per decision, say what the readings cannot tell (taste; what is said in speech; frequencies above the reading range; mixed dense material needs a stem or segment; licence and provenance are not audio questions), and name the one fix or test that would most change the result. An outside-audio opinion from an online service is used only with the person's explicit agreement that the audio is uploaded and only as one model's opinion to confirm by measurement.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "piece-to-make",
+                        "video-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to judge sound by measurement, not by guess",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-judge-sound-by-measurement-not-by-guess",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:judge-sound-by-measurement",
+                  "condition": "a part asks to judge sound by measurement, not by guess"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "never-say-how-it-sounds-without-a-reading"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

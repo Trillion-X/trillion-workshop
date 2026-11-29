@@ -1,0 +1,1082 @@
+{
+  "about": "workflow:sign-a-first-paying-client-for-an-automation-build: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:35.604Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:sign-a-first-paying-client-for-an-automation-build",
+        "label": "Sign a first paying client for an automation build",
+        "job": "Helps a freelance builder win a first paying client. It names one buyer and one painful job, writes a low-risk offer, writes to known people, holds the call, and prices from value.",
+        "produces": "A one-sentence niche, an offer with a numeric result and risk reversal, a list of known people, call notes, a priced scope with the arithmetic, and stored proof with the real cost.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=9dA1VB8V8oo, https://www.youtube.com/watch?v=HNKlFTd1maM, https://www.youtube.com/watch?v=QIsJe-nZ5XE, https://www.youtube.com/watch?v=NSwl_E0WWKk, https://www.youtube.com/watch?v=wIcw0T9NhZM\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-one-who-and-one-painful-job",
+              "kind": "always",
+              "to": "write-the-offer-as-an-outcome-with-a-low-risk-start"
+            },
+            {
+              "from": "write-the-offer-as-an-outcome-with-a-low-risk-start",
+              "kind": "always",
+              "to": "list-the-people-who-already-know-you-and-write-to-them-one-by-one"
+            },
+            {
+              "from": "list-the-people-who-already-know-you-and-write-to-them-one-by-one",
+              "kind": "always",
+              "to": "answer-each-interested-reply-by-acknowledging-complimenting-and-asking"
+            },
+            {
+              "from": "answer-each-interested-reply-by-acknowledging-complimenting-and-asking",
+              "kind": "always",
+              "to": "hold-the-discovery-call-by-listening-repeating-and-poking"
+            },
+            {
+              "from": "hold-the-discovery-call-by-listening-repeating-and-poking",
+              "kind": "always",
+              "to": "price-from-the-value-and-show-the-arithmetic"
+            },
+            {
+              "from": "price-from-the-value-and-show-the-arithmetic",
+              "kind": "always",
+              "to": "deliver-ask-for-proof-and-record-what-you-learned"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=9dA1VB8V8oo, https://www.youtube.com/watch?v=HNKlFTd1maM, https://www.youtube.com/watch?v=QIsJe-nZ5XE, https://www.youtube.com/watch?v=NSwl_E0WWKk, https://www.youtube.com/watch?v=wIcw0T9NhZM"
+                  ],
+                  "checks": [],
+                  "do": "Pick a kind of work you already understand or can easily talk to people about. Look for time-wasting patterns there: hours spent on messages, scheduling, reporting or repeated admin. Check it with real people in that line of work by using listen, repeat, poke: let them describe their day, say it back in your words, then ask one more question about what drains their time. Stop when you hear the same pain from several people. Write it as one sentence: who you help and what job costs them time.",
+                  "done_when": "One sentence names the kind of person, the job that costs them time, and at least 3 separate people who described that pain.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I help personal trainers who spend hours each week on manual lead follow-ups and record updates', heard from 4 trainers. Fails: 'I help businesses with AI'.",
+                  "handoff": "work",
+                  "if_missing": "If fewer than 3 people described the pain, talk to more people in that line of work before writing the sentence; do not write an offer yet.",
+                  "part_of": [
+                    "workflow:sign-a-first-paying-client-for-an-automation-build"
+                  ],
+                  "step_id": "name-one-who-and-one-painful-job",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name one who and one painful job",
+                  "when": "A person wants paid work building automations and has no client yet.",
+                  "why": "Nate Herk's method for landing a first automation client, taught in 9 videos. The steps after this one rest on it, so it is checked before moving on: one sentence names the kind of person, the job that costs them time, and at least 3 separate people who described that pain."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pick a kind of work you already understand or can easily talk to people about. Look for time-wasting patterns there: hours spent on messages, scheduling, reporting or repeated admin. Check it with real people in that line of work by using listen, repeat, poke: let them describe their day, say it back in your words, then ask one more question about what drains their time. Stop when you hear the same pain from several people. Write it as one sentence: who you help and what job costs them time.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-one-who-and-one-painful-job",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=9dA1VB8V8oo, https://www.youtube.com/watch?v=HNKlFTd1maM, https://www.youtube.com/watch?v=QIsJe-nZ5XE, https://www.youtube.com/watch?v=NSwl_E0WWKk, https://www.youtube.com/watch?v=wIcw0T9NhZM"
+                  ],
+                  "checks": [],
+                  "do": "Write the offer in four parts. Result: one workflow you can confidently deliver, stated as a time or cost saved ('your 5-hour onboarding takes 30 minutes'), never as the technology. Roadmap: how you will get them from where they are to that result, in plain words; the tool does not matter, the clarity does. Risk reversal: make the first yes cheap, such as a free first build in exchange for a testimonial, a money-back promise, or pay only if satisfied. Review: keep a note of every objection you hear, because each objection is a hidden cost your offer must answer next time.",
+                  "done_when": "The offer states one result as a number, a roadmap a stranger can follow, a risk reversal, and a place where objections are written down.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Cuts your onboarding from 5 hours to 30 minutes; I map your process with you for an hour, build it, you pay only if it works; objections go in a list'. Fails: 'AI-powered transformation of your business'.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot state the result as a number, ask one person in the niche what the job costs them in hours a week and use their number.",
+                  "part_of": [
+                    "workflow:sign-a-first-paying-client-for-an-automation-build"
+                  ],
+                  "step_id": "write-the-offer-as-an-outcome-with-a-low-risk-start",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the offer as an outcome with a low-risk start",
+                  "when": "The one sentence exists.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: the offer states one result as a number, a roadmap a stranger can follow, a risk reversal, and a place where objections are written down."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the offer in four parts. Result: one workflow you can confidently deliver, stated as a time or cost saved ('your 5-hour onboarding takes 30 minutes'), never as the technology. Roadmap: how you will get them from where they are to that result, in plain words; the tool does not matter, the clarity does. Risk reversal: make the first yes cheap, such as a free first build in exchange for a testimonial, a money-back promise, or pay only if satisfied. Review: keep a note of every objection you hear, because each objection is a hidden cost your offer must answer next time.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-offer-as-an-outcome-with-a-low-risk-start",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=9dA1VB8V8oo, https://www.youtube.com/watch?v=HNKlFTd1maM, https://www.youtube.com/watch?v=QIsJe-nZ5XE, https://www.youtube.com/watch?v=NSwl_E0WWKk, https://www.youtube.com/watch?v=wIcw0T9NhZM"
+                  ],
+                  "checks": [],
+                  "do": "Gather the people who already know you from every place you have contacts: people you have emailed, people you follow or who follow you, people in your phone. Put them in one list you keep. Choose one place and a daily number to write, such as 50 messages a day for two weeks, then review. Write each message by hand and mention something real and specific about that person. Be honest about where you are: say you are building these systems, want experience, and ask whether they know anyone who might benefit. Do not paste a template and do not pretend to be further along than you are.",
+                  "done_when": "A list of known people exists, a daily number and a review date are set, and each message sent names something specific to its reader.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Congrats on the move. I have been building systems that save coaches time on lead follow-up, and I am looking for a first project; do you know anyone?' Fails: the same paragraph pasted to 200 people.",
+                  "handoff": "work",
+                  "if_missing": "If the list holds fewer than 30 people, add every place contacts live before writing; do not switch to buying a list.",
+                  "part_of": [
+                    "workflow:sign-a-first-paying-client-for-an-automation-build"
+                  ],
+                  "step_id": "list-the-people-who-already-know-you-and-write-to-them-one-by-one",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List the people who already know you and write to them one by one",
+                  "when": "The offer exists and no prospect has been written to.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: a list of known people exists, a daily number and a review date are set, and each message sent names something specific to its reader."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Gather the people who already know you from every place you have contacts: people you have emailed, people you follow or who follow you, people in your phone. Put them in one list you keep. Choose one place and a daily number to write, such as 50 messages a day for two weeks, then review. Write each message by hand and mention something real and specific about that person. Be honest about where you are: say you are building these systems, want experience, and ask whether they know anyone who might benefit. Do not paste a template and do not pretend to be further along than you are.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "list-the-people-who-already-know-you-and-write-to-them-one-by-one",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=9dA1VB8V8oo, https://www.youtube.com/watch?v=HNKlFTd1maM, https://www.youtube.com/watch?v=QIsJe-nZ5XE, https://www.youtube.com/watch?v=NSwl_E0WWKk, https://www.youtube.com/watch?v=wIcw0T9NhZM"
+                  ],
+                  "checks": [],
+                  "do": "Reply in three connected moves: acknowledge something real they said, compliment it sincerely, and ask a question that leads naturally to what you can do for them. Offer one or two free or discounted builds at most, to gain proof, and no more at once. When someone introduces you, thank the introducer and ask the new person the same listening questions as in the first step.",
+                  "done_when": "Each reply holds an acknowledgement, a sincere compliment and one question, and no more than 2 free builds are open at once.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Sounds like things are picking up fast; I help coaches save time on lead follow-up. What takes most of your week right now?' Fails: a link to a price list.",
+                  "handoff": "work",
+                  "if_missing": "If more than 2 free builds are open, finish or close one before agreeing to another.",
+                  "part_of": [
+                    "workflow:sign-a-first-paying-client-for-an-automation-build"
+                  ],
+                  "step_id": "answer-each-interested-reply-by-acknowledging-complimenting-and-asking",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Answer each interested reply by acknowledging, complimenting and asking",
+                  "when": "Someone replied with interest or an introduction.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: each reply holds an acknowledgement, a sincere compliment and one question, and no more than 2 free builds are open at once."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Reply in three connected moves: acknowledge something real they said, compliment it sincerely, and ask a question that leads naturally to what you can do for them. Offer one or two free or discounted builds at most, to gain proof, and no more at once. When someone introduces you, thank the introducer and ask the new person the same listening questions as in the first step.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "answer-each-interested-reply-by-acknowledging-complimenting-and-asking",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=9dA1VB8V8oo, https://www.youtube.com/watch?v=HNKlFTd1maM, https://www.youtube.com/watch?v=QIsJe-nZ5XE, https://www.youtube.com/watch?v=NSwl_E0WWKk, https://www.youtube.com/watch?v=wIcw0T9NhZM"
+                  ],
+                  "checks": [],
+                  "do": "Open by letting them say why they booked and what they want. During the call, listen, repeat back what you heard so you are aligned, and poke with a question for more detail. Ask how they feel about AI and where it is going, and note whether they are excited, sceptical or hoping it will rescue a failing business; prefer forward-looking clients who see it as an investment. Ask how often the task happens and how long it takes each time, so the value is in their own numbers. Collect baseline numbers now, before building, so you can show the saving later.",
+                  "done_when": "Notes hold their goal, their attitude to the technology, how often and how long the task takes, and baseline numbers.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Replies to leads: 12 a day, 10 minutes each, he is excited about AI, baseline logged'. Fails: 'wants an assistant, sounded interested'.",
+                  "handoff": "work",
+                  "if_missing": "If the call produced no hours-per-week figure, ask for it in a short follow-up before quoting.",
+                  "part_of": [
+                    "workflow:sign-a-first-paying-client-for-an-automation-build"
+                  ],
+                  "step_id": "hold-the-discovery-call-by-listening-repeating-and-poking",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Hold the discovery call by listening, repeating and poking",
+                  "when": "A prospect agreed to talk.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: notes hold their goal, their attitude to the technology, how often and how long the task takes, and baseline numbers."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Open by letting them say why they booked and what they want. During the call, listen, repeat back what you heard so you are aligned, and poke with a question for more detail. Ask how they feel about AI and where it is going, and note whether they are excited, sceptical or hoping it will rescue a failing business; prefer forward-looking clients who see it as an investment. Ask how often the task happens and how long it takes each time, so the value is in their own numbers. Collect baseline numbers now, before building, so you can show the saving later.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "hold-the-discovery-call-by-listening-repeating-and-poking",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=9dA1VB8V8oo, https://www.youtube.com/watch?v=HNKlFTd1maM, https://www.youtube.com/watch?v=QIsJe-nZ5XE, https://www.youtube.com/watch?v=NSwl_E0WWKk, https://www.youtube.com/watch?v=wIcw0T9NhZM"
+                  ],
+                  "checks": [],
+                  "do": "Price on what the result is worth to this business, such as time saved, money saved or errors avoided, and not on your hours. Work out the saving per week, turn it into a payback period, and choose a price that pays for itself clearly. Be ready to walk them through exactly how you reached the number. Scope the build in writing before agreeing the price, so extra work cannot quietly eat your margin. Once one or two builds have worked, you may propose ongoing work with a defined scope.",
+                  "done_when": "A written scope and a price exist, with the saving, the payback period and the method of reaching the number written down.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Saves about 2.5 hours a week at 50 an hour, roughly 500 a month; price pays back in four months; scope lists 3 deliverables'. Fails: a number with no working.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot work out a saving, do not quote; ask them what the task costs them and quote only after you have a figure.",
+                  "part_of": [
+                    "workflow:sign-a-first-paying-client-for-an-automation-build"
+                  ],
+                  "step_id": "price-from-the-value-and-show-the-arithmetic",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Price from the value and show the arithmetic",
+                  "when": "The call produced baseline numbers.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: a written scope and a price exist, with the saving, the payback period and the method of reaching the number written down."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Price on what the result is worth to this business, such as time saved, money saved or errors avoided, and not on your hours. Work out the saving per week, turn it into a payback period, and choose a price that pays for itself clearly. Be ready to walk them through exactly how you reached the number. Scope the build in writing before agreeing the price, so extra work cannot quietly eat your margin. Once one or two builds have worked, you may propose ongoing work with a defined scope.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "price-from-the-value-and-show-the-arithmetic",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Nate Herk | AI Automation' videos: https://www.youtube.com/watch?v=9dA1VB8V8oo, https://www.youtube.com/watch?v=HNKlFTd1maM, https://www.youtube.com/watch?v=QIsJe-nZ5XE, https://www.youtube.com/watch?v=NSwl_E0WWKk, https://www.youtube.com/watch?v=wIcw0T9NhZM"
+                  ],
+                  "checks": [],
+                  "do": "Treat the first client as your top priority and overdeliver. After delivery ask for a testimonial and for introductions. Record each result as proof people can check: a quote, a before-and-after number, a screenshot, kept somewhere visible. Then end by writing down what you found: what worked in the pitch, which objections came up, what the build really cost you, and which single thing matters most to change next.",
+                  "done_when": "Proof from the first client is stored, objections are listed, the real cost of the build is written, and one thing to change next is named.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Testimonial received; objection: worried about data privacy; build took 11 hours against 6 quoted; change next: scope the data step first'. Fails: 'went well'.",
+                  "handoff": "work",
+                  "if_missing": "If no proof can be shown because baseline numbers were missing, say so in the record and collect baseline numbers first on the next job.",
+                  "part_of": [
+                    "workflow:sign-a-first-paying-client-for-an-automation-build"
+                  ],
+                  "step_id": "deliver-ask-for-proof-and-record-what-you-learned",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Deliver, ask for proof and record what you learned",
+                  "when": "The price and scope are agreed.",
+                  "why": "The steps after this one rest on it, so it is checked before moving on: proof from the first client is stored, objections are listed, the real cost of the build is written, and one thing to change next is named."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Treat the first client as your top priority and overdeliver. After delivery ask for a testimonial and for introductions. Record each result as proof people can check: a quote, a before-and-after number, a screenshot, kept somewhere visible. Then end by writing down what you found: what worked in the pitch, which objections came up, what the build really cost you, and which single thing matters most to change next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "deliver-ask-for-proof-and-record-what-you-learned",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "sales-outreach",
+                        "pricing-question",
+                        "business-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to sign a first paying client for an automation build",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-sign-a-first-paying-client-for-an-automation-build",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:sign-a-first-paying-client-for-an-automation-build",
+                  "condition": "a part asks to sign a first paying client for an automation build"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-one-who-and-one-painful-job"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

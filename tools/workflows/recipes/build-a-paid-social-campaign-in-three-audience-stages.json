@@ -1,0 +1,799 @@
+{
+  "about": "workflow:build-a-paid-social-campaign-in-three-audience-stages: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:32.074Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:build-a-paid-social-campaign-in-three-audience-stages",
+        "label": "Build a paid social campaign in three audience stages",
+        "job": "Sets up one paid campaign with a cold stage, a stage for people who engaged with you, and a stage for people who acted on your site, with one shared budget and names that explain themselves. For a seller about to run a first campaign with ads and copy already made.",
+        "produces": "A campaign with three audience stages, a budget set from order value, clean names, six or more live ads, and a note of what to change after the first days of data.",
+        "source": {
+          "from": "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (build a campaign in 30 minutes; newest strategies; ad walkthrough), https://www.youtube.com/watch?v=UNqBIE9G2GE, https://www.youtube.com/watch?v=lxVDnXVB40U, https://www.youtube.com/watch?v=W2NWXIoRKkw, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "gather-copy-and-creative-first",
+              "kind": "always",
+              "to": "set-campaign-goal-budget-and-name"
+            },
+            {
+              "from": "set-campaign-goal-budget-and-name",
+              "kind": "always",
+              "to": "make-three-stages-and-name-each-audience"
+            },
+            {
+              "from": "make-three-stages-and-name-each-audience",
+              "kind": "always",
+              "to": "load-ads-per-stage-and-publish"
+            },
+            {
+              "from": "load-ads-per-stage-and-publish",
+              "kind": "always",
+              "to": "read-first-days-and-record-next-change"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (build a campaign in 30 minutes; newest strategies; ad walkthrough), https://www.youtube.com/watch?v=UNqBIE9G2GE, https://www.youtube.com/watch?v=lxVDnXVB40U, https://www.youtube.com/watch?v=W2NWXIoRKkw"
+                  ],
+                  "checks": [],
+                  "do": "Before you build, put in one sheet: for each stage, the headline, the body text, the destination address and the image or video file. Each stage gets its own copy. Check the sheet for pasted quote marks and typos with a second reader.",
+                  "done_when": "One sheet with a headline, body text, destination and file for every ad, read by a second person.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 6 ads listed, each with headline, text, address and file, and a second reader marked it clean. Fails: building while still writing the text.",
+                  "handoff": "work",
+                  "if_missing": "If creative is not ready, stop and finish it first; building half-ready campaigns costs more time than it saves.",
+                  "part_of": [
+                    "workflow:build-a-paid-social-campaign-in-three-audience-stages"
+                  ],
+                  "step_id": "gather-copy-and-creative-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Have every piece of copy and creative ready before opening the ad platform",
+                  "when": "A person is about to build a first or new ad campaign.",
+                  "why": "Building from a ready sheet is fast and avoids copy-paste mistakes that go live."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before you build, put in one sheet: for each stage, the headline, the body text, the destination address and the image or video file. Each stage gets its own copy. Check the sheet for pasted quote marks and typos with a second reader.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "gather-copy-and-creative-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (build a campaign in 30 minutes; newest strategies; ad walkthrough), https://www.youtube.com/watch?v=UNqBIE9G2GE, https://www.youtube.com/watch?v=lxVDnXVB40U, https://www.youtube.com/watch?v=W2NWXIoRKkw"
+                  ],
+                  "checks": [],
+                  "do": "Choose purchases (revenue) as the optimisation goal even for the cold stage. Turn on one shared budget across the stages. Set the daily budget as the average order value times the total number of ads across all stages (for example 35 per order and 9 ads gives about 315 per day) and treat it as a rule of thumb, not a law. Leave cost limits off at first so the budget gets spent and you learn whether the product and creative work. Name the campaign with the product, the word full-funnel, the budget type and the date.",
+                  "done_when": "A campaign with the purchase goal, a shared budget, a daily figure with the sum shown, no cost limit, and a name holding product, stage plan, budget type and date.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"crop top full funnel - shared budget - 02-23\" with 315 a day from 35 x 9 ads. Fails: a name like \"campaign 1\" or a budget picked without the order value.",
+                  "handoff": "work",
+                  "if_missing": "If you do not know the average order value, take it from the last 30 days of orders and write the figure next to the budget.",
+                  "part_of": [
+                    "workflow:build-a-paid-social-campaign-in-three-audience-stages"
+                  ],
+                  "step_id": "set-campaign-goal-budget-and-name",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set the goal to purchases, split one budget across the stages and name the campaign",
+                  "when": "The ad sheet is ready.",
+                  "why": "The money buys data; a budget tied to order value gives each ad enough room to show whether it works."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose purchases (revenue) as the optimisation goal even for the cold stage. Turn on one shared budget across the stages. Set the daily budget as the average order value times the total number of ads across all stages (for example 35 per order and 9 ads gives about 315 per day) and treat it as a rule of thumb, not a law. Leave cost limits off at first so the budget gets spent and you learn whether the product and creative work. Name the campaign with the product, the word full-funnel, the budget type and the date.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-campaign-goal-budget-and-name",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (build a campaign in 30 minutes; newest strategies; ad walkthrough), https://www.youtube.com/watch?v=UNqBIE9G2GE, https://www.youtube.com/watch?v=lxVDnXVB40U, https://www.youtube.com/watch?v=W2NWXIoRKkw"
+                  ],
+                  "checks": [],
+                  "do": "Build the first stage for people who do not know you: keep it broad, exclude buyers from the last 30 days, leave audience expansion and automatic placement on so the creative does the work. Duplicate that stage twice, then rename and change the audience. Stage two is people who engaged with your own social pages (for example 365 days). Stage three is people who acted on your site (for example add to cart or visited a collection page in the last 14 days), with buyers excluded. Name each audience with its action and number of days. Set a small minimum spend per stage (for example 5 a day) so no stage gets starved; add a maximum only after a day or two shows one stage taking most of the money.",
+                  "done_when": "Three named stages with their audiences, buyer exclusion on the cold and site stages, and a minimum spend set on each.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"prospecting\", \"re-engagement\", \"remarketing atc and collection 14 days\" each with its audience and a 5 minimum. Fails: one stage holding all the spend or audiences with no day counts in their names.",
+                  "handoff": "work",
+                  "if_missing": "If the site tracking event for purchases is not verified, fix that before publishing.",
+                  "part_of": [
+                    "workflow:build-a-paid-social-campaign-in-three-audience-stages"
+                  ],
+                  "step_id": "make-three-stages-and-name-each-audience",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make three stages: cold, engaged and site-acted, and name every audience by what it holds",
+                  "when": "The campaign is named and the budget is shared.",
+                  "why": "Cold stage proves the creative is convincing to strangers; later stages catch the people who showed interest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Build the first stage for people who do not know you: keep it broad, exclude buyers from the last 30 days, leave audience expansion and automatic placement on so the creative does the work. Duplicate that stage twice, then rename and change the audience. Stage two is people who engaged with your own social pages (for example 365 days). Stage three is people who acted on your site (for example add to cart or visited a collection page in the last 14 days), with buyers excluded. Name each audience with its action and number of days. Set a small minimum spend per stage (for example 5 a day) so no stage gets starved; add a maximum only after a day or two shows one stage taking most of the money.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-three-stages-and-name-each-audience",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (build a campaign in 30 minutes; newest strategies; ad walkthrough), https://www.youtube.com/watch?v=UNqBIE9G2GE, https://www.youtube.com/watch?v=lxVDnXVB40U, https://www.youtube.com/watch?v=W2NWXIoRKkw"
+                  ],
+                  "checks": [],
+                  "do": "Put a mix of formats in the cold stage (several single images and one multi-image post) because you cannot know in advance which will work. Use the same copy across them. For the later stages use one video or the strongest image, with copy that is more direct and carries urgency. Send cold traffic to the page that lets them look around, and send site-acted people to the quickest path to buying. Name every ad with its format, copy version and date. Duplicate an ad instead of rebuilding it. Check the preview, character counts and links, then publish and confirm each ad shows as in review.",
+                  "done_when": "At least six ads published across the stages, each named, with the right destination and showing as in review or live.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 4 cold ads, 1 video and 1 image in the later stages, all named \"image 2 copy 1 02-23\" style. Fails: unpublished drafts left inside the campaign.",
+                  "handoff": "work",
+                  "if_missing": "If a draft refuses to publish, publish the campaign level first, then the stages, then the ads.",
+                  "part_of": [
+                    "workflow:build-a-paid-social-campaign-in-three-audience-stages"
+                  ],
+                  "step_id": "load-ads-per-stage-and-publish",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Load the ads for each stage with matching names, check them, and publish",
+                  "when": "The three stages exist.",
+                  "why": "Several formats at the top and one clear path at the bottom gets data fastest."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Put a mix of formats in the cold stage (several single images and one multi-image post) because you cannot know in advance which will work. Use the same copy across them. For the later stages use one video or the strongest image, with copy that is more direct and carries urgency. Send cold traffic to the page that lets them look around, and send site-acted people to the quickest path to buying. Name every ad with its format, copy version and date. Duplicate an ad instead of rebuilding it. Check the preview, character counts and links, then publish and confirm each ad shows as in review.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "load-ads-per-stage-and-publish",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Foundr's method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Foundr \" (build a campaign in 30 minutes; newest strategies; ad walkthrough), https://www.youtube.com/watch?v=UNqBIE9G2GE, https://www.youtube.com/watch?v=lxVDnXVB40U, https://www.youtube.com/watch?v=W2NWXIoRKkw"
+                  ],
+                  "checks": [],
+                  "do": "After the first days of spend, look at how each stage and ad used its budget, clicks, cost per purchase and revenue. Record what each result shows, which ad or stage to change first, and what you will leave alone. Note where tracking under-reports purchases.",
+                  "done_when": "A short record of results per stage, the single change chosen, what stays, and any tracking gap.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"cold stage spent 60 percent, cost per purchase 54 vs target 40, change: swap the first image, keep the copy\". Fails: changing five things at once.",
+                  "handoff": "work",
+                  "if_missing": "If there is too little spend to read, write how much more spend is needed and wait.",
+                  "part_of": [
+                    "workflow:build-a-paid-social-campaign-in-three-audience-stages"
+                  ],
+                  "step_id": "read-first-days-and-record-next-change",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the first days of data and record the one change to make next",
+                  "when": "The ads have spent for at least a day or two.",
+                  "why": "One change at a time shows which change did the work; what matters most next is recorded for whoever decides."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "After the first days of spend, look at how each stage and ad used its budget, clicks, cost per purchase and revenue. Record what each result shows, which ad or stage to change first, and what you will leave alone. Note where tracking under-reports purchases.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-first-days-and-record-next-change",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "ad-to-launch",
+                        "request-to-set-up"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to build a paid social campaign in three audience stages",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-build-a-paid-social-campaign-in-three-audience-stages",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:build-a-paid-social-campaign-in-three-audience-stages",
+                  "condition": "a part asks to build a paid social campaign in three audience stages"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "gather-copy-and-creative-first"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

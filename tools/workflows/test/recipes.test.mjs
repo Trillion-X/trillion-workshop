@@ -6,6 +6,8 @@ import { recipeProblems, CHECK_VOCABULARY, sharedBlocks, stepAnatomyProblems, ST
 import { measureStepExplicitness } from '../do-work/measure-step-explicitness.mjs';
 import { spawnSync } from 'node:child_process';
 import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import { publicRecipes } from '../read-data/public-recipes.mjs';
+import { askedSteps } from '../read-data/asked-steps.mjs';
 
 const recipesFolder = new URL('../recipes/', import.meta.url);
 const files = readdirSync(recipesFolder).filter(name => name.endsWith('.json')).sort();
@@ -123,19 +125,17 @@ test('measurement reports anatomy gaps and never claims semantic proof or an emp
   assert.ok(malformed.details[0].problems.some(problem => problem.includes('invalid JSON')));
 });
 
-test('measurement reads current published consumers and CLI JSON without mutating rows', () => {
-  const published = JSON.parse(readFileSync(new URL('../published/workflow-steps.json', import.meta.url), 'utf8'));
-  const report = measureStepExplicitness(published);
+test('measurement reads the asked steps of every recipe file and workflow row, and CLI JSON, without mutating rows', () => {
+  const asked = publicRecipes().flatMap(askedSteps);
+  const report = measureStepExplicitness(asked);
   assert.ok(report.total > 0);
+  assert.equal(report.total, asked.length);
   assert.equal(report.anatomy_complete + report.incomplete, report.total);
-  assert.ok(report.incomplete > 0, 'published DATA migration remains necessary');
-  assert.equal(report.details[0].id, published.rows[0].id);
-  assert.ok(!report.details[0].problems.some(problem => problem.includes('.do ')), 'published words were decoded rather than measuring the wrapper');
   const cli = new URL('../do-work/measure-step-explicitness.mjs', import.meta.url);
   const run = spawnSync(process.execPath, [cli.pathname], { input: JSON.stringify([explicitStep()]), encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   assert.equal(JSON.parse(run.stdout).anatomy_complete, 1);
-  const summary = spawnSync(process.execPath, [cli.pathname, new URL('../published/workflow-steps.json', import.meta.url).pathname, '--summary'], { encoding: 'utf8' });
+  const summary = spawnSync(process.execPath, [cli.pathname, '--summary'], { input: JSON.stringify(asked), encoding: 'utf8', maxBuffer: 1 << 28 });
   assert.equal(summary.status, 0, summary.stderr);
   assert.equal(JSON.parse(summary.stdout).total, report.total);
   assert.equal(JSON.parse(summary.stdout).details, undefined);

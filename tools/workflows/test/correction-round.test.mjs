@@ -53,3 +53,11 @@ test('a second refusal fails the run in the rule\'s words; a good first answer g
   assert.deepEqual(good.waiting.map(item => item.step_id), ['use']);
   assert.deepEqual(good.waiting[0].input.items.map(item => item.id), ['a', 'b', 'c']);
 });
+
+test('a checked tool step with no words for a person gets no correction round: its refusal fails the run', () => {
+  const judged = checkSteps('read', [rule]);
+  const read = { id: 'read', kind: 'ask', config: { name: 'tool:run-sql-in-my-database', input: { database: 'shop_for_who_runs_it', sql: 'select 1' }, context: { step_id: 'read', checks: [rule] } } };
+  const { definition, subjects } = withCorrections({ steps: [read, ...judged.steps], edges: judged.edges });
+  assert.deepEqual(subjects, []);
+  assert.equal(definition.steps.some(step => step.id === 'read#again'), false);
+});

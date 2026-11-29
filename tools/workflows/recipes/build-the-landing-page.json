@@ -1,0 +1,482 @@
+{
+  "about": "workflow:build-the-landing-page: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:build-the-landing-page",
+        "label": "Build the landing page",
+        "job": "Write the page words as rows, check them against the person's rules, publish the page as a site, name it, attach the person's domain, and critique the live page.",
+        "produces": "A published page on the person's address, built from rows the person can edit.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "business": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of the credential that opens the business's own management database. The parent workflow passes it."
+                }
+              }
+            }
+          },
+          "required": [
+            "business"
+          ]
+        },
+        "source": {
+          "from": "business-on-the-account meta-workflow, generic and public",
+          "note": "Middle of funnel. Live tools: check-copy, copy-a-site, publish_site, name_site, attach_domain, critique-a-public-page. DNS is set by the person at their DNS host."
+        },
+        "fires_when": [
+          {
+            "label": "someone wants a landing page written, published and given a domain",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "landing-page-request",
+                        "business-setup"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-facts",
+            "title": "Read the business facts",
+            "do": "Call tool:run-sql-in-my-database with { credential_name: input.business.credential_name, sql: \"SELECT coalesce(jsonb_object_agg(name, value), '{}'::jsonb) AS facts FROM business_facts\", params: [] }. Keep the returned facts object. If facts is {} (no fact rows yet), stop this stage: submit blocked with reason \"business facts missing\" and tell the person to run the parent workflow workflow:set-up-a-business-on-the-account step write-the-business-facts first.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "facts"
+              ],
+              "properties": {
+                "facts": {
+                  "type": "object"
+                },
+                "blocked": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "The landing page stage starts.",
+            "done_when": "The facts value is read back and every field this stage uses is present in it, or the blocker names the missing field.",
+            "if_missing": "Ask the person for that field only (never invent it), then rerun this step.",
+            "why": "Every later step reads its names and values from this one row, so no stage asks the person for the same fact twice.",
+            "good_answer": "Passes: facts holds business_name, owner_name and channels exactly as business_facts keeps them. Fails: facts is an invented or guessed value, or a field this stage uses is absent without a blocker.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:write-the-business-facts",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          },
+          {
+            "id": "write-the-page-rows",
+            "title": "Write the page words into the page_blocks table",
+            "do": "Run CREATE TABLE IF NOT EXISTS page_blocks (block_order integer PRIMARY KEY, heading text NOT NULL, body text NOT NULL, offer text, price text, kept_at timestamptz NOT NULL DEFAULT now()) with tool:run-sql-in-my-database on credential input.business.credential_name and params []. Then, for each block of the page, run INSERT INTO page_blocks (block_order, heading, body, offer, price, kept_at) VALUES ($1, $2, $3, $4, $5, now()) ON CONFLICT (block_order) DO UPDATE SET heading = EXCLUDED.heading, body = EXCLUDED.body, offer = EXCLUDED.offer, price = EXCLUDED.price, kept_at = now(), with params [order, heading, the words, facts.first_offer_name, facts.first_offer_price_text]. Blocks, in order: headline, what the person gets, who it is for, price, one proof line the person can stand behind, the buy button label, and one question answered. Then read them back: SELECT block_order, heading, body FROM page_blocks ORDER BY block_order with params [], and confirm each block is there.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "blocks"
+              ],
+              "properties": {
+                "blocks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "order": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "order"
+                    ]
+                  }
+                }
+              }
+            },
+            "when": "read-facts returned facts with business_name, first_offer_name and first_offer_price_text.",
+            "done_when": "blocks holds every block row, read back, in order.",
+            "if_missing": "If facts.first_offer_price_text is absent, submit a blocker and ask the person for the price in their own words.",
+            "why": "Page copy in rows is the one place the page's words live, so a later edit changes the page on its next publish.",
+            "good_answer": "Passes: seven blocks in order, each with its id, text and price. Fails: a proof line with a claim the person has not given.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          },
+          {
+            "id": "check-the-page-words",
+            "title": "Check the page words against the person's rules",
+            "do": "Read the rules first. With tool:run-sql-in-my-database on credential input.business.credential_name, run CREATE TABLE IF NOT EXISTS word_checks (id text PRIMARY KEY, says text NOT NULL DEFAULT '', words text[] NOT NULL DEFAULT '{}', exact text[] NOT NULL DEFAULT '{}', pattern text, \"check\" text, kinds text[] NOT NULL DEFAULT '{}', because text[] NOT NULL DEFAULT '{}', \"on\" text NOT NULL DEFAULT 'On', why_off text, switched_by text, switched_at timestamptz, kept_at timestamptz NOT NULL DEFAULT now()) with params [], then SELECT id, says, words, exact, pattern, \"check\", kinds, because, \"on\", why_off FROM word_checks WHERE \"on\" <> 'Off' ORDER BY id with params []. Then call tool:check-copy with input {\"texts\": [{\"from\": [\"steps\", \"write-the-page-rows\", \"blocks\"]}], \"kind\": \"copy\"}. A failing block is rewritten and saved with UPDATE page_blocks SET body = $2, kept_at = now() WHERE block_order = $1 (params [block order, rewritten words]) before publish.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "failing"
+              ],
+              "properties": {
+                "failing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:check-copy",
+              "input": {
+                "texts": [
+                  {
+                    "from": [
+                      "steps",
+                      "write-the-page-rows",
+                      "blocks"
+                    ]
+                  }
+                ],
+                "kind": "copy"
+              }
+            },
+            "when": "write-the-page-rows returned blocks.",
+            "done_when": "failing is empty after rewrites.",
+            "if_missing": "If word_checks has no On rows, submit a gap and continue.",
+            "why": "A page is the first words a buyer reads; they pass the same rules as posts.",
+            "good_answer": "Passes: a block with a banned word in failing. Fails: failing empty over a banned word.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "tool:check-copy input_schema"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          },
+          {
+            "id": "copy-a-reference-site",
+            "title": "Copy a reference site, only when the person gives one",
+            "do": "Call tool:copy-a-site with input {\"url\": \"<the reference address the person gave>\", \"max_pages\": 1}. Use the copied layout as a reference only. The words of the reference are not copied into the page; the blocks from write-the-page-rows are the words.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "copied"
+              ],
+              "properties": {
+                "copied": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:copy-a-site",
+              "input": {
+                "url": "<the reference address the person gave>",
+                "max_pages": 1
+              }
+            },
+            "when": "facts has a reference address given by the person in this run. Otherwise submit Not applicable.",
+            "done_when": "copied is true with the layout reference kept, or Not applicable.",
+            "if_missing": "If the reference address is not given, submit Not applicable: this step is optional.",
+            "why": "A reference layout is useful only when the person chose it; the words stay the person's.",
+            "good_answer": "Passes: copied false with Not applicable when no address was given. Fails: a reference's paragraphs in the page.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "tool:copy-a-site input_schema"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          },
+          {
+            "id": "publish-the-site",
+            "title": "Publish the page as a site",
+            "do": "Call the tool that publishes a site from its files (id publish_site) with input {\"site\": \"landing\", \"files\": {\"index.html\": \"<the page HTML built from the blocks in order>\"}}. The HTML is built from the page-block rows only. Keep the installation id the tool answers; the next steps need it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "installation"
+              ],
+              "properties": {
+                "installation": {
+                  "type": "string"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:publish_site",
+              "input": {
+                "site": "landing",
+                "files": {
+                  "index.html": "<the page HTML built from the blocks in order>"
+                }
+              }
+            },
+            "when": "check-the-page-words returned failing empty.",
+            "done_when": "installation is a 32 character lower-case hex id.",
+            "if_missing": "If the tool answers an error, submit the error text as a gap and stop.",
+            "why": "The installation id is the site's handle; name_site and attach_domain both need it.",
+            "good_answer": "Passes: a 32 hex installation id. Fails: an installation id typed from memory.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "the tool that publishes a site from its files (id publish_site) input_schema"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          },
+          {
+            "id": "name-the-site",
+            "title": "Name the site",
+            "do": "Call the tool that names a published site (id name_site) with input {\"installation\": {\"from\": [\"steps\", \"publish-the-site\", \"installation\"]}, \"name\": \"<a short lower-case name from facts.business_name>\", \"title\": {\"from\": [\"steps\", \"read-facts\", \"facts\", \"business_name\"]}}. The name is the site's own handle in the Trillion app.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:name_site",
+              "input": {
+                "installation": {
+                  "from": [
+                    "steps",
+                    "publish-the-site",
+                    "installation"
+                  ]
+                },
+                "name": "<a short lower-case name from facts.business_name>",
+                "title": {
+                  "from": [
+                    "steps",
+                    "read-facts",
+                    "facts",
+                    "business_name"
+                  ]
+                }
+              }
+            },
+            "when": "publish-the-site returned installation.",
+            "done_when": "name is the name the tool kept.",
+            "if_missing": "If the tool answers an error, submit it as a gap.",
+            "why": "A named site is found by name later; an unnamed one is found only by its id.",
+            "good_answer": "Passes: the name the tool kept. Fails: a name different from the one it returned.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "the tool that names a published site (id name_site) input_schema"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          },
+          {
+            "id": "attach-the-domain",
+            "title": "Attach the domain the person owns",
+            "do": "Call the tool that attaches a domain to a site (id attach_domain) with input {\"installation\": {\"from\": [\"steps\", \"publish-the-site\", \"installation\"]}, \"domain\": {\"from\": [\"steps\", \"read-facts\", \"facts\", \"domain\"]}, \"account\": \"<the 64 hex Trillion account id from facts.trillion_account_id>\"}. The domain's DNS records are the person's to set at their DNS host, as in the accounts stage. If the tool says a DNS record is needed, submit a gap naming it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "attached"
+              ],
+              "properties": {
+                "attached": {
+                  "type": "boolean"
+                },
+                "dns_needed": {
+                  "type": "string"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:attach_domain",
+              "input": {
+                "installation": {
+                  "from": [
+                    "steps",
+                    "publish-the-site",
+                    "installation"
+                  ]
+                },
+                "domain": {
+                  "from": [
+                    "steps",
+                    "read-facts",
+                    "facts",
+                    "domain"
+                  ]
+                },
+                "account": "<the 64 hex Trillion account id from facts.trillion_account_id>"
+              }
+            },
+            "when": "name-the-site returned name and facts.domain is set.",
+            "done_when": "attached is true, or the DNS record the tool asked for is named in dns_needed.",
+            "if_missing": "If facts.domain is absent, submit Not applicable: the page stays on the site's own address.",
+            "why": "The buyer reaches the page through the person's own domain only after this step and the DNS record.",
+            "good_answer": "Passes: attached false with the DNS record named. Fails: attached true without the tool's answer.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "the tool that attaches a domain to a site (id attach_domain) input_schema"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          },
+          {
+            "id": "critique-the-page",
+            "title": "Critique the live page",
+            "do": "Call tool:critique-a-public-page with input {\"url\": \"<https:// + facts.domain, or the site's address from publish-the-site when no domain is attached>\"}. Read every issue it lists. Fix each issue in the page-block rows, then publish again with publish-the-site.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "issues"
+              ],
+              "properties": {
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:critique-a-public-page",
+              "input": {
+                "url": "<https:// + facts.domain, or the site's address from publish-the-site when no domain is attached>"
+              }
+            },
+            "when": "attach-the-domain returned attached or Not applicable.",
+            "done_when": "issues lists every finding, or is empty.",
+            "if_missing": "If the page is not reachable, submit a gap naming the address.",
+            "why": "A page is checked on the real address, not on a local copy.",
+            "good_answer": "Passes: each issue named with its fix. Fails: an issue dropped without a fix or a reason.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:middle",
+              "L082",
+              "tool:critique-a-public-page input_schema"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          },
+          {
+            "id": "record-the-stage",
+            "title": "Tick this stage on the checklist and write its gaps",
+            "do": "Run these statements in order with tool:run-sql-in-my-database on credential input.business.credential_name. (1) ALTER TABLE setup_stages ADD COLUMN IF NOT EXISTS steps_status jsonb, ADD COLUMN IF NOT EXISTS gaps text[], params []. (2) INSERT INTO setup_stages (stage, label, status, steps_status, gaps, kept_at) VALUES ($1, $2, $3, $4::jsonb, $5::text[], now()) ON CONFLICT (stage) DO UPDATE SET label = EXCLUDED.label, status = EXCLUDED.status, steps_status = EXCLUDED.steps_status, gaps = EXCLUDED.gaps, kept_at = now(), with params [\"landing-page\", \"Landing page\", \"<Done | Not done | Gap | Blocked | Not applicable>\", \"<JSON text: one entry per step id of this workflow, in this order: read-facts, write-the-page-rows, check-the-page-words, copy-a-reference-site, publish-the-site, name-the-site, attach-the-domain, critique-the-page; each value is Done, Not done, Gap or Not applicable>\", \"<each gap id written in (3)>\"]. (3) For every gap found in this run (a step that used its if_missing branch, a tool that is not live, or a choice the step did not decide), run ALTER TABLE setup_gaps ADD COLUMN IF NOT EXISTS evidence text, params [], then INSERT INTO setup_gaps (id, stage, step, undecided, chosen, evidence, status, kept_at) VALUES ($1, $2, $3, $4, $5, $6, 'open', now()) ON CONFLICT (id) DO UPDATE SET undecided = EXCLUDED.undecided, chosen = EXCLUDED.chosen, evidence = EXCLUDED.evidence, kept_at = now(), with params [\"landing-page:<step id>-<n>\", \"landing-page\", \"<step id>\", \"<what the step did not decide>\", \"<what this run did>\", \"<the tool answer or the missing field>\"]. The gap status is never changed here, so a closed gap stays closed. (4) Read back: SELECT stage, status, steps_status, gaps FROM setup_stages WHERE stage = $1 with params [\"landing-page\"], and SELECT id, status FROM setup_gaps WHERE id = ANY($1::text[]) with the gap ids. Status is Done only when every step is Done or Not applicable and no gap is open. Status is Blocked when a step lacks an input it cannot get. Status is Gap when a step lacks a live tool or a decided choice. Confirm the status and every gap id read back.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "status",
+                "gaps_written",
+                "row_read_back"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string"
+                },
+                "gaps_written": {
+                  "type": "integer"
+                },
+                "row_read_back": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "Every other step of this stage has finished or has been recorded as not done.",
+            "done_when": "setup_stages holds the stage row with the status and steps_status written here, and every gap row reads back with status open.",
+            "if_missing": "If setup_stages does not exist, the parent step make-the-checklist has not run: run it first, then rerun this step. If a write fails, submit the failure text and do not claim the stage Done.",
+            "why": "The checklist is the only place a person sees what is done, not done or open. A stage that is ticked Done with an open step or an unwritten gap makes the checklist false.",
+            "good_answer": "Passes: the row reads back with status Done only when every step is Done or Not applicable, and each gap found in the run has a gap row with status open. Fails: status Done while a step is Not done, or a gap found in the run is missing from setup_gaps.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:make-the-checklist",
+              "record:check:every-step-is-banana-explicit",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:build-the-landing-page"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-wants-a-landing-page-written-published-and-given-a-domain",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:build-the-landing-page",
+                  "condition": "someone wants a landing page written, published and given a domain"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-facts"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:check-copy",
+            "tool:copy-a-site",
+            "tool:critique-a-public-page"
+          ]
+        }
+      }
+    }
+  ]
+}

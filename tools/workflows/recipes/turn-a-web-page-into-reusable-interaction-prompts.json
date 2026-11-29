@@ -1,0 +1,1074 @@
+{
+  "about": "workflow:turn-a-web-page-into-reusable-interaction-prompts: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:14:27.434Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:turn-a-web-page-into-reusable-interaction-prompts",
+        "label": "Turn a web page into reusable interaction prompts",
+        "job": "Reads the page source for its interactions, writes one flexible prompt per idea with evidence and publishes them in an article. For someone collecting reusable page effects.",
+        "produces": "One prompt per interaction idea in a five-part shape, stills and motion evidence per prompt, an article with relative media and a verified commit of only intended files.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-real-source",
+              "kind": "always",
+              "to": "decide-the-prompt-list"
+            },
+            {
+              "from": "decide-the-prompt-list",
+              "kind": "always",
+              "to": "write-prompts-anyone-can-reuse"
+            },
+            {
+              "from": "write-prompts-anyone-can-reuse",
+              "kind": "always",
+              "to": "write-a-section-anatomy-for-whole-pages"
+            },
+            {
+              "from": "write-a-section-anatomy-for-whole-pages",
+              "kind": "always",
+              "to": "capture-screenshots-and-video-as-evidence"
+            },
+            {
+              "from": "capture-screenshots-and-video-as-evidence",
+              "kind": "always",
+              "to": "put-it-in-the-article"
+            },
+            {
+              "from": "put-it-in-the-article",
+              "kind": "always",
+              "to": "verify-and-commit-narrowly"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='html-to-interaction-prompts'"
+                  ],
+                  "checks": [],
+                  "do": "Read the page's markup, styles and scripts. Search them for interaction terms (pointer and mouse moves, canvas, 3D or shader use, scroll-trigger libraries, animation frames, hover, sticky, pinned, parallax, magnetic, glow). Treat source behaviour as truth: when the source is available, never infer exact effects from a screenshot alone. Check the state of the working copy before editing and keep later staging narrow, since a dirty working copy is normal.",
+                  "done_when": "The interaction terms found are listed with where they occur in the source.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Found: pointer-move listener driving a canvas particle field in the hero; scroll-pinned section in the middle.",
+                  "if_missing": "If only a screenshot exists, say the prompts are a reconstruction and mark every effect as inferred.",
+                  "part_of": [
+                    "workflow:turn-a-web-page-into-reusable-interaction-prompts"
+                  ],
+                  "step_id": "read-the-real-source",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the real source before deciding anything",
+                  "when": "A person supplies a page (exported file, generated page, local or live address) and asks for the interactions, prompts, screenshots or an article from it.",
+                  "why": "The source is the truth; a picture hides what drives the motion."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the page's markup, styles and scripts. Search them for interaction terms (pointer and mouse moves, canvas, 3D or shader use, scroll-trigger libraries, animation frames, hover, sticky, pinned, parallax, magnetic, glow). Treat source behaviour as truth: when the source is available, never infer exact effects from a screenshot alone. Check the state of the working copy before editing and keep later staging narrow, since a dirty working copy is normal.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-real-source",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='html-to-interaction-prompts'"
+                  ],
+                  "checks": [],
+                  "do": "Make one prompt per reusable interaction idea, not per line of code. Split one request that holds two distinct effects only when that makes the article more useful. Name each prompt by the interaction concept, such as \"hero particle field that follows the mouse\", \"cursor glow hover on cards\" or \"scroll behaviour and section reveal system\".",
+                  "done_when": "Each prompt has a concept name and one idea.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Three prompts: particle field, hover glow, section reveal.",
+                  "if_missing": "If two ideas cannot be told apart, merge them.",
+                  "part_of": [
+                    "workflow:turn-a-web-page-into-reusable-interaction-prompts"
+                  ],
+                  "step_id": "decide-the-prompt-list",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Split the prompts by reusable interaction idea",
+                  "when": "The interactions are found.",
+                  "why": "A prompt per idea can be reused on any project."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make one prompt per reusable interaction idea, not per line of code. Split one request that holds two distinct effects only when that makes the article more useful. Name each prompt by the interaction concept, such as \"hero particle field that follows the mouse\", \"cursor glow hover on cards\" or \"scroll behaviour and section reveal system\".",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-the-prompt-list",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='html-to-interaction-prompts'"
+                  ],
+                  "checks": [],
+                  "do": "Write each prompt flexible enough for any brand, color system, card size, layout or content model: core idea, technology, implementation, interaction, and what success looks like. Lock nothing to one color, size, threshold, element id, card type or asset unless exact recreation was asked for; say \"derive colors from the page theme\" and \"scale density to the layout and device\". Describe how it should feel, what drives it, what is measured and how it settles. Name likely libraries only when that helps the builder choose, and let the project's own stack win: simple hover, focus and fade states in plain style transitions; light reveal-on-scroll in an observer or the native animation interface; component entrances and shared-element changes in a motion library for the framework; pinned, scrubbed or multi-layer scroll work in a timeline library with scroll triggers; smooth scrolling only when the choreography needs it; scroll-snap before a carousel library; authored vector animation in a designer-timeline format; real 3D or shaders only with a capped pixel ratio, pause offscreen, less density on mobile and a still fallback; plain sticky before pinning. Every animation prompt carries reduced-motion behaviour, touch behaviour, keyboard and focus behaviour and performance limits. Source-specific details appear only as examples.",
+                  "done_when": "Each prompt follows the five-part shape, has no locked values, and carries reduced-motion, touch, keyboard and performance notes.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Particles follow the pointer with easing; density scales to the viewport; static fallback for reduced motion.\"",
+                  "if_missing": "If an exact value matters, say it is an example and why.",
+                  "part_of": [
+                    "workflow:turn-a-web-page-into-reusable-interaction-prompts"
+                  ],
+                  "step_id": "write-prompts-anyone-can-reuse",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write prompts that fit any brand, size and content",
+                  "when": "The prompt list is decided.",
+                  "why": "A portable prompt is useful beyond the one page."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write each prompt flexible enough for any brand, color system, card size, layout or content model: core idea, technology, implementation, interaction, and what success looks like. Lock nothing to one color, size, threshold, element id, card type or asset unless exact recreation was asked for; say \"derive colors from the page theme\" and \"scale density to the layout and device\". Describe how it should feel, what drives it, what is measured and how it settles. Name likely libraries only when that helps the builder choose, and let the project's own stack win: simple hover, focus and fade states in plain style transitions; light reveal-on-scroll in an observer or the native animation interface; component entrances and shared-element changes in a motion library for the framework; pinned, scrubbed or multi-layer scroll work in a timeline library with scroll triggers; smooth scrolling only when the choreography needs it; scroll-snap before a carousel library; authored vector animation in a designer-timeline format; real 3D or shaders only with a capped pixel ratio, pause offscreen, less density on mobile and a still fallback; plain sticky before pinning. Every animation prompt carries reduced-motion behaviour, touch behaviour, keyboard and focus behaviour and performance limits. Source-specific details appear only as examples.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-prompts-anyone-can-reuse",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='html-to-interaction-prompts'"
+                  ],
+                  "checks": [],
+                  "do": "For each meaningful section (global shell, navigation, hero, proof strip, feature modules, product or demo media, process, gallery or case studies, testimonials, pricing or comparison, questions, final call to action, footer, and mobile behaviour, wherever the page has them), write: purpose in the story, trust or conversion path; layout (grid, column behaviour, media placement, sticky regions, card structure, call-to-action placement, spacing, responsive collapse); visual details (type, color behaviour, surfaces, borders, shadows, media treatment, icons, density); animation (initial state, trigger, easing, duration, stagger, transform origin, opacity, blur, clip or mask, parallax depth, loop, settled state); interaction states (hover, focus, tap, active, cursor, accordion, carousel, form, keyboard, loading, disabled, error); scroll interaction (reveal threshold, pinned beat, scrubbed values, parallax layers, section handoff, progress, navigation changes); the library or interface to use; and the reduced-motion fallback. Add a note that the stills, video and frames were captured from the real address, not from a cover image, when the source is a live page.",
+                  "done_when": "Every section of the page has all eight parts, in page order.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Pricing section: purpose compare plans; layout three cards, stack on mobile; reduced motion: no card lift.",
+                  "if_missing": "If a part does not apply to a section, write \"not present\" for it.",
+                  "part_of": [
+                    "workflow:turn-a-web-page-into-reusable-interaction-prompts"
+                  ],
+                  "step_id": "write-a-section-anatomy-for-whole-pages",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "For a whole landing page, describe every section in order",
+                  "when": "The source is a whole landing page.",
+                  "why": "Section-by-section prompts let a builder recreate the page flow without the page."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each meaningful section (global shell, navigation, hero, proof strip, feature modules, product or demo media, process, gallery or case studies, testimonials, pricing or comparison, questions, final call to action, footer, and mobile behaviour, wherever the page has them), write: purpose in the story, trust or conversion path; layout (grid, column behaviour, media placement, sticky regions, card structure, call-to-action placement, spacing, responsive collapse); visual details (type, color behaviour, surfaces, borders, shadows, media treatment, icons, density); animation (initial state, trigger, easing, duration, stagger, transform origin, opacity, blur, clip or mask, parallax depth, loop, settled state); interaction states (hover, focus, tap, active, cursor, accordion, carousel, form, keyboard, loading, disabled, error); scroll interaction (reveal threshold, pinned beat, scrubbed values, parallax layers, section handoff, progress, navigation changes); the library or interface to use; and the reduced-motion fallback. Add a note that the stills, video and frames were captured from the real address, not from a cover image, when the source is a live page.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-a-section-anatomy-for-whole-pages",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='html-to-interaction-prompts'"
+                  ],
+                  "checks": [],
+                  "do": "Capture at least one screenshot per prompt showing the section where the interaction happens, after causing the interaction (move the pointer, hover cards, scroll into pinned sections, wait for canvas motion). If a local file cannot be opened directly, copy only the needed page into a separate temporary folder and serve it locally. After every scroll, wait 2 seconds before capturing so lazy media, reveals and sticky changes settle. For a live site, capture the first view plus later scroll states from the site itself, and one full-page scroll image as a single tall file; cut section images from that exact image, contiguous and without skipped pixel rows (overlap only where sticky elements force it), as many as the page has meaningful sections, at least the hero, each middle section in page order and the footer, labelled by purpose (proof, features, process, gallery, pricing, questions, final call to action) or numbered in order. Record, for each crop, its label, file, source image, start and end rows and height in the article's data record, not under the picture. When video is asked for, record a short local video of a slow scroll through the real address (first view, reveals, sticky navigation, parallax, loops, hover states, lower content); never make a pan, zoom or slideshow from a cover image and present it as site motion. Extract several frames from the video that show real page states across the scroll. If live capture is blocked, replace the candidate with another live site; use a still-based fallback only when replacement is impossible or the source has only images, and say why in the article and the record. Save each file in the article folder with a descriptive name, and show each screenshot directly under its prompt heading.",
+                  "done_when": "Every prompt has its evidence, crops are contiguous, and any video is from the real address.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Crops 0-900, 900-1850, 1850-2700 rows; no gap; frames show three different scroll states.",
+                  "if_missing": "If a capture is blocked, record the attempted address and the reason and choose another source.",
+                  "part_of": [
+                    "workflow:turn-a-web-page-into-reusable-interaction-prompts"
+                  ],
+                  "step_id": "capture-screenshots-and-video-as-evidence",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Capture the evidence: stills, full-page image, section crops and motion",
+                  "when": "Prompts are written.",
+                  "why": "Screenshots are evidence for the motion idea, not exact style specs."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Capture at least one screenshot per prompt showing the section where the interaction happens, after causing the interaction (move the pointer, hover cards, scroll into pinned sections, wait for canvas motion). If a local file cannot be opened directly, copy only the needed page into a separate temporary folder and serve it locally. After every scroll, wait 2 seconds before capturing so lazy media, reveals and sticky changes settle. For a live site, capture the first view plus later scroll states from the site itself, and one full-page scroll image as a single tall file; cut section images from that exact image, contiguous and without skipped pixel rows (overlap only where sticky elements force it), as many as the page has meaningful sections, at least the hero, each middle section in page order and the footer, labelled by purpose (proof, features, process, gallery, pricing, questions, final call to action) or numbered in order. Record, for each crop, its label, file, source image, start and end rows and height in the article's data record, not under the picture. When video is asked for, record a short local video of a slow scroll through the real address (first view, reveals, sticky navigation, parallax, loops, hover states, lower content); never make a pan, zoom or slideshow from a cover image and present it as site motion. Extract several frames from the video that show real page states across the scroll. If live capture is blocked, replace the candidate with another live site; use a still-based fallback only when replacement is impossible or the source has only images, and say why in the article and the record. Save each file in the article folder with a descriptive name, and show each screenshot directly under its prompt heading.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "capture-screenshots-and-video-as-evidence",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='html-to-interaction-prompts'"
+                  ],
+                  "checks": [],
+                  "do": "If an article already exists, update it; otherwise create a dated article folder in the content workspace. Keep image and video paths relative to the article folder and keep all media inside it. Embed any video directly. When full-page evidence is shown, use the established structure: a heading for full-page and section evidence, the full-page image as a normal image, a sub-heading for the crops, and each crop as a normal image in top-to-bottom order, with no text links, file lists, tables, raw grids, renamed headings or coordinate captions. A standalone prompt file is never the only deliverable when an article was asked for. For a daily inspiration article the contract is: exactly 5 inspirations, none shallow; each with a representative local still, an embedded local video, several screenshots or motion frames, motion and interaction notes, source details and one long builder-ready prompt covering reference boundaries, anti-patterns, core idea, design system, layout rules, motion system, section-by-section anatomy, conversion and footer, responsive behaviour, accessibility, performance and reduced motion; the data record holds the count and exactly those items.",
+                  "done_when": "The article renders the prompts with their media in the established structure.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Article folder 2026-11-18-ui-inspiration-capture with 5 items, each with a local video and four frames.",
+                  "if_missing": "If an article must follow a pattern the person set, read their latest examples first and match them.",
+                  "part_of": [
+                    "workflow:turn-a-web-page-into-reusable-interaction-prompts"
+                  ],
+                  "step_id": "put-it-in-the-article",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Create or update the article with local, relative media",
+                  "when": "Prompts and evidence exist.",
+                  "why": "The article is what the reader opens; loose files are not the deliverable."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If an article already exists, update it; otherwise create a dated article folder in the content workspace. Keep image and video paths relative to the article folder and keep all media inside it. Embed any video directly. When full-page evidence is shown, use the established structure: a heading for full-page and section evidence, the full-page image as a normal image, a sub-heading for the crops, and each crop as a normal image in top-to-bottom order, with no text links, file lists, tables, raw grids, renamed headings or coordinate captions. A standalone prompt file is never the only deliverable when an article was asked for. For a daily inspiration article the contract is: exactly 5 inspirations, none shallow; each with a representative local still, an embedded local video, several screenshots or motion frames, motion and interaction notes, source details and one long builder-ready prompt covering reference boundaries, anti-patterns, core idea, design system, layout rules, motion system, section-by-section anatomy, conversion and footer, responsive behaviour, accessibility, performance and reduced motion; the data record holds the count and exactly those items.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "put-it-in-the-article",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows where note.name='html-to-interaction-prompts'"
+                  ],
+                  "checks": [],
+                  "do": "Check the whitespace of the changed text files. Confirm every referenced image and video exists and is not empty. Confirm video files are readable by a media probe and spot-check at least one live-site video for a visible scroll through the real page. For a daily article confirm the count of 5, five embedded videos or explicit fallbacks, at least four stills or frames each, one full-page image and ordered crops per live item, a real address, a site-capture type and a recorded video from that page, and no cover-image fallback language. If the content app is running, open the article there and scroll far enough for lazy media. If a check is blocked, say what was checked locally. Stage only the article text and its media, never unrelated changes, forcing in ignored media only where it must be kept, and commit when the workspace rules ask for it. Keep what was found and which prompt or source matters most with the article.",
+                  "done_when": "Every check passes or the blocked ones are named, and the commit holds only the intended files.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Commit lists 1 article file and 31 media files; nothing else.",
+                  "if_missing": "If a referenced file is missing or empty, recapture it before committing.",
+                  "part_of": [
+                    "workflow:turn-a-web-page-into-reusable-interaction-prompts"
+                  ],
+                  "step_id": "verify-and-commit-narrowly",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Verify every file and the rendered article, then commit only what belongs",
+                  "when": "The article is built.",
+                  "why": "A broken image in a published article is found by the reader, not by the maker."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Check the whitespace of the changed text files. Confirm every referenced image and video exists and is not empty. Confirm video files are readable by a media probe and spot-check at least one live-site video for a visible scroll through the real page. For a daily article confirm the count of 5, five embedded videos or explicit fallbacks, at least four stills or frames each, one full-page image and ordered crops per live item, a real address, a site-capture type and a recorded video from that page, and no cover-image fallback language. If the content app is running, open the article there and scroll far enough for lazy media. If a check is blocked, say what was checked locally. Stage only the article text and its media, never unrelated changes, forcing in ignored media only where it must be kept, and commit when the workspace rules ask for it. Keep what was found and which prompt or source matters most with the article.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "verify-and-commit-narrowly",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "prompt-request",
+                        "content-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to turn a web page into reusable interaction prompts",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-turn-a-web-page-into-reusable-interaction-prompts",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:turn-a-web-page-into-reusable-interaction-prompts",
+                  "condition": "a part asks to turn a web page into reusable interaction prompts"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-real-source"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

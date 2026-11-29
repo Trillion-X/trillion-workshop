@@ -1,0 +1,235 @@
+{
+  "about": "workflow:find-their-own-map: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:find-their-own-map",
+        "label": "Find a person's own map of their life",
+        "job": "Before using a default map, look through everything a person keeps for how they themselves divide their life (the parts they name, the areas they keep coming back to, a framework they wrote or follow) and keep their map as rows of their own map list in their own words, each with where they said it; when they have none, keep the default map.",
+        "produces": "The person's own map of their life in their list, each area in their words.",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        },
+        "source": {
+          "from": "a method a person repeated across their work"
+        },
+        "fires_when": [
+          {
+            "label": "someone's own way of dividing their life is needed before a default map is used",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "life-map-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "look",
+            "title": "Look for how they divide their life",
+            "do": "Search everything they keep (recordings' transcripts, notes, messages, earlier chats, framework files under /Frameworks) for how they name the parts of their life: words like body, health, mind, family, friends, money, work, faith, craft, or a list or wheel they wrote. Keep every quote with where and when.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "searched",
+                "found"
+              ],
+              "properties": {
+                "searched": {
+                  "type": "array",
+                  "minItems": 3,
+                  "items": {
+                    "type": "string",
+                    "minLength": 2
+                  }
+                },
+                "found": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "part",
+                      "where",
+                      "quote"
+                    ],
+                    "properties": {
+                      "part": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "where": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "quote": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "compare",
+            "title": "Lay their parts beside the map",
+            "do": "Read their map from their own map list (each area and its list). For each part they named, say which area it is, or that it is a new area of their own (with what it is part of). Keep their words for its name and meaning.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "rows"
+              ],
+              "properties": {
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "part",
+                      "area_id",
+                      "new"
+                    ],
+                    "properties": {
+                      "part": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "area_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "new": {
+                        "type": "boolean"
+                      },
+                      "part_of": {
+                        "type": "string"
+                      },
+                      "means": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "rows",
+                  "*",
+                  "part"
+                ],
+                "of": [
+                  "steps",
+                  "look",
+                  "found",
+                  "*",
+                  "part"
+                ],
+                "says": "Only parts they actually named are kept"
+              }
+            ]
+          },
+          {
+            "id": "keep",
+            "title": "Keep their map",
+            "do": "Put each new area and each renamed area in their own map list (fields area, part_of, means, sides, optional), in their words. Remove nothing they did not say to remove. Then place their pursuits on their own map again.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "list_id",
+                "kept"
+              ],
+              "properties": {
+                "list_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "checks": [
+              {
+                "kind": "subset-of",
+                "path": [
+                  "this",
+                  "kept",
+                  "*"
+                ],
+                "of": [
+                  "steps",
+                  "compare",
+                  "rows",
+                  "*",
+                  "area_id"
+                ],
+                "says": "Only the parts laid beside the map are kept"
+              }
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-s-own-way-of-dividing-their-life-is-needed-before-a-default-map-is-used",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-their-own-map",
+                  "condition": "someone's own way of dividing their life is needed before a default map is used"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "look"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

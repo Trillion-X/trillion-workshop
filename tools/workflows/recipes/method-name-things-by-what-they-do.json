@@ -1,0 +1,237 @@
+{
+  "about": "workflow:method-name-things-by-what-they-do: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:method-name-things-by-what-they-do",
+        "label": "Name things by what they do",
+        "job": "Name every part, field, screen and message by what it does for the person, in plain words a newcomer understands, so each name can be pointed at in the real result.",
+        "produces": "Plain names for each part, field, screen and message, each one pointed to in the real result.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "request"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 10,
+              "description": "What you are deciding, designing or building, in plain words"
+            }
+          }
+        },
+        "source": {
+          "from": "a decision method",
+          "names": [
+            "generic-naming.md"
+          ]
+        },
+        "fires_when": [
+          {
+            "label": "parts, fields, screens or messages have unclear names",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "design-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          },
+          {
+            "label": "someone asks for a name for a product, project, part or screen",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "naming-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "ai-judgment",
+            "state": "On",
+            "evidence": "Item 3 of the item of record:calendar-task:the-one-tree-has-a-fallback-and-specific-reply-and-task-conditions, lane every-workflow-is-a-branch, Nov 14 2026: the part \"the app side project needs a name ... something short\" ranked this workflow 6th of 10, behind workflows that only matched app-idea, and a fresh AI picked it."
+          }
+        ],
+        "steps": [
+          {
+            "id": "naming",
+            "title": "Prove it worked",
+            "do": "For the request in this run's input: What exact words will people see or hear, and can every claim be pointed to in the real result?\n\nThen answer each check below in your own words, about this request only, as its good answer describes. A check that does not bear on this request says which fact of it shows that.\n- naming-finger-point-test: Would different new readers point to the same concrete thing when they read each name or phrase? A good answer: For each key name, states the specific object, behavior or failure it refers to, and confirms a newcomer would pick the same one without asking. Names that need explaining are replaced.\n- naming-name-the-job: Do names describe the job done or the thing you can observe, rather than an abstract label? A good answer: Names say what happens or what it is ('read saved conversation', 'current booking list'), not a grand category word ('conversation engine'). Each abstract label is swapped for a concrete one.\n- naming-sentence-over-vague-word: Where no single plain word is accurate, did you use a short sentence instead of a shorter but vaguer word? A good answer: Shows that the chosen name keeps its concrete meaning, and accepts extra length where a single word would lose it. Brevity that removes meaning is treated as worse, not better.\n- naming-state-the-actual-cause: Do error messages and plans name the actual cause in plain terms? A good answer: Each failure message says what specifically is wrong ('the saved file is not where it was expected'), not a category label ('processing failure'), so the reader knows what to fix.\n- naming-translate-insider-terms: Is any insider jargon or technical metaphor reaching the people who will read or hear this? A good answer: Lists insider terms that were found and the plain wording each was replaced with; where an internal identifier must appear, it is translated first. Readers should not need specialist knowledge to follow the words.\n- naming-meaning-not-sequence-number: For things you control, do names say how they differ rather than just which one came first or second? A good answer: Replaces labels like 'second version' or 'new one' with the actual difference ('with weekend hours', 'for groups'). Numbers that someone else publishes and people rely on can stay as factual identifiers.\n- naming-claims-literally-true: Is every promise in the wording literally true of what exists today, and consistent with the price and limits? A good answer: Each claim is matched to a current, checkable capability and to the stated price and limits. Absolutes such as 'unlimited' or 'never fails' are removed unless they are exactly true.\n- naming-fix-where-you-are: Are unclear names fixed where you are already making the change, without turning renaming into a separate sweeping project? A good answer: Names touched by this change are corrected now; renaming elsewhere is not made a prerequisite or a separate review before the real work can proceed.\n- naming-examples-not-owner-names: Does a product-specific example stay an example, rather than becoming the name or the limit of the general part it illustrates? A good answer: The general part is named for its job, and the product example appears only as one instance of it. A shared part named after one product, or bounded by what that product needs, fails.\n- naming-promise-matches-reality: Does what people have been told this does match what it actually does today? A good answer: Compares each promise made to others against observed behaviour and closes any gap by changing the thing, not by quietly lowering the promise.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "answer",
+                "checks"
+              ],
+              "properties": {
+                "answer": {
+                  "type": "string",
+                  "minLength": 40,
+                  "description": "What exact words will people see or hear, and can every claim be pointed to in the real result?"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "naming-finger-point-test",
+                    "naming-name-the-job",
+                    "naming-sentence-over-vague-word",
+                    "naming-state-the-actual-cause",
+                    "naming-translate-insider-terms",
+                    "naming-meaning-not-sequence-number",
+                    "naming-claims-literally-true",
+                    "naming-fix-where-you-are",
+                    "naming-examples-not-owner-names",
+                    "naming-promise-matches-reality"
+                  ],
+                  "properties": {
+                    "naming-finger-point-test": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Would different new readers point to the same concrete thing when they read each name or phrase?"
+                    },
+                    "naming-name-the-job": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Do names describe the job done or the thing you can observe, rather than an abstract label?"
+                    },
+                    "naming-sentence-over-vague-word": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Where no single plain word is accurate, did you use a short sentence instead of a shorter but vaguer word?"
+                    },
+                    "naming-state-the-actual-cause": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Do error messages and plans name the actual cause in plain terms?"
+                    },
+                    "naming-translate-insider-terms": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is any insider jargon or technical metaphor reaching the people who will read or hear this?"
+                    },
+                    "naming-meaning-not-sequence-number": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "For things you control, do names say how they differ rather than just which one came first or second?"
+                    },
+                    "naming-claims-literally-true": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Is every promise in the wording literally true of what exists today, and consistent with the price and limits?"
+                    },
+                    "naming-fix-where-you-are": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Are unclear names fixed where you are already making the change, without turning renaming into a separate sweeping project?"
+                    },
+                    "naming-examples-not-owner-names": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does a product-specific example stay an example, rather than becoming the name or the limit of the general part it illustrates?"
+                    },
+                    "naming-promise-matches-reality": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Does what people have been told this does match what it actually does today?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--parts-fields-screens-or-messages-have-unclear-names",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:method-name-things-by-what-they-do",
+                  "condition": "parts, fields, screens or messages have unclear names"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "naming"
+            }
+          },
+          {
+            "id": "chosen--someone-asks-for-a-name-for-a-product-project-part-or-screen",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:method-name-things-by-what-they-do",
+                  "condition": "someone asks for a name for a product, project, part or screen"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "naming"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

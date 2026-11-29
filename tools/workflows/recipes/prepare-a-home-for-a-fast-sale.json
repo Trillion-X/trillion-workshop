@@ -1,0 +1,794 @@
+{
+  "about": "workflow:prepare-a-home-for-a-fast-sale: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.800Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:prepare-a-home-for-a-fast-sale",
+        "label": "Prepare a home for a fast sale with a few key improvements",
+        "job": "Walks a seller through the few places a buyer judges in the first half minute so the home sells faster. For anyone about to list a house or flat.",
+        "produces": "A list of the entrance, living room, kitchen, bedroom and bathroom work chosen for the budget, each item with its cost and a before and after photo.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator CNBC Make It, video ids fFzaPhUDWxA, mbkRIlX7jv8, vRhbxf5Pwc8, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "walk-in-as-the-buyer",
+              "kind": "always",
+              "to": "lift-the-outside-first"
+            },
+            {
+              "from": "lift-the-outside-first",
+              "kind": "always",
+              "to": "make-the-living-room-look-large"
+            },
+            {
+              "from": "make-the-living-room-look-large",
+              "kind": "always",
+              "to": "lift-the-kitchen-and-bedroom"
+            },
+            {
+              "from": "lift-the-kitchen-and-bedroom",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator CNBC Make It, video ids fFzaPhUDWxA, mbkRIlX7jv8, vRhbxf5Pwc8"
+                  ],
+                  "checks": [],
+                  "do": "Arrive the way a buyer does: from the street, to the front entrance, then inside. Note what a buyer sees and feels in the first 30 seconds, because that is when they decide whether they like the home. Take a photo of each place as it is now.",
+                  "done_when": "There is a photo and a note for the street view, the entrance, the living room, the kitchen and the main bedroom.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A note per photo: 'door paint peeling, bushes untidy, living room rug too small'. Fails: 'house looks fine'.",
+                  "if_missing": "If the person cannot visit, use their photos taken from where a buyer would stand.",
+                  "part_of": [
+                    "workflow:prepare-a-home-for-a-fast-sale"
+                  ],
+                  "step_id": "walk-in-as-the-buyer",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Walk in as the buyer and note the first 30 seconds",
+                  "when": "First, before any money is spent.",
+                  "why": "A buyer's decision is made quickly and from the outside in; the work should follow the buyer's path, not the owner's list."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Arrive the way a buyer does: from the street, to the front entrance, then inside. Note what a buyer sees and feels in the first 30 seconds, because that is when they decide whether they like the home. Take a photo of each place as it is now.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "walk-in-as-the-buyer",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator CNBC Make It, video ids fFzaPhUDWxA, mbkRIlX7jv8, vRhbxf5Pwc8"
+                  ],
+                  "checks": [],
+                  "do": "Repaint the front door, tidy the bushes and the garden, and pressure wash the path and drive. Keep the colours consistent and the outdoor lighting soft so the house does not glare against its neighbours. Spend on the lawn, shrubs and paint before anything inside.",
+                  "done_when": "The door, plants, path and drive are each done or dropped with a reason, and the street view photo is retaken.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A buyer who pulls up can picture themselves coming home here in the evening.",
+                  "if_missing": "If the budget is small, do the door and the path and skip the rest, and say so.",
+                  "part_of": [
+                    "workflow:prepare-a-home-for-a-fast-sale"
+                  ],
+                  "step_id": "lift-the-outside-first",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Lift the street view and the front entrance",
+                  "when": "After the walk-in.",
+                  "why": "The street view is the first thing a buyer sees and sets how interested they are before they step inside."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Repaint the front door, tidy the bushes and the garden, and pressure wash the path and drive. Keep the colours consistent and the outdoor lighting soft so the house does not glare against its neighbours. Spend on the lawn, shrubs and paint before anything inside.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "lift-the-outside-first",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator CNBC Make It, video ids fFzaPhUDWxA, mbkRIlX7jv8, vRhbxf5Pwc8"
+                  ],
+                  "checks": [],
+                  "do": "Paint the living room a light colour, add new lighting, add covers over worn seating and put down a larger rug, because buyers judge the size of a room by its rug and by its light. Keep floors light-coloured and the look neutral rather than personal.",
+                  "done_when": "The living room is painted or cleaned, has brighter lighting and a rug sized to the room, and a new photo is taken.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "The room looks bigger in the second photo than in the first.",
+                  "if_missing": "If painting is not possible, change the rug, the lighting and the covers only.",
+                  "part_of": [
+                    "workflow:prepare-a-home-for-a-fast-sale"
+                  ],
+                  "step_id": "make-the-living-room-look-large",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make the living room look large and bright",
+                  "when": "After the entrance.",
+                  "why": "Buyers read a room's size from its colour and its rug; a personal or dark look narrows the number of buyers who like it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Paint the living room a light colour, add new lighting, add covers over worn seating and put down a larger rug, because buyers judge the size of a room by its rug and by its light. Keep floors light-coloured and the look neutral rather than personal.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-the-living-room-look-large",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator CNBC Make It, video ids fFzaPhUDWxA, mbkRIlX7jv8, vRhbxf5Pwc8"
+                  ],
+                  "checks": [],
+                  "do": "In the kitchen, resurface or paint the cabinets and make sure the refrigerator is clean and looks new, because buyers open it first. Add low-cost lighting under the counters and dimmers in the rooms people live in. In the main bedroom, put the bed against the wall that faces the door, bedside stands on each side with lamps, natural light from the windows, and no loose wires showing. Treat the main bathroom the same way.",
+                  "done_when": "The kitchen, bedroom and bathroom are each done or dropped with a reason, and each has a new photo.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Cabinets resurfaced, a clean refrigerator, under-counter light, a bed facing the door with lamps on each side.",
+                  "if_missing": "If only one room can be done, do the kitchen.",
+                  "part_of": [
+                    "workflow:prepare-a-home-for-a-fast-sale"
+                  ],
+                  "step_id": "lift-the-kitchen-and-bedroom",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Lift the kitchen, the main bedroom and its bathroom",
+                  "when": "After the living room.",
+                  "why": "These are the rooms where buyers decide; a small cost there changes the impression more than the same money spent elsewhere."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "In the kitchen, resurface or paint the cabinets and make sure the refrigerator is clean and looks new, because buyers open it first. Add low-cost lighting under the counters and dimmers in the rooms people live in. In the main bedroom, put the bed against the wall that faces the door, bedside stands on each side with lamps, natural light from the windows, and no loose wires showing. Treat the main bathroom the same way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "lift-the-kitchen-and-bedroom",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator CNBC Make It, video ids fFzaPhUDWxA, mbkRIlX7jv8, vRhbxf5Pwc8"
+                  ],
+                  "checks": [],
+                  "do": "Record each place with its cost and its before and after photo, and name the one piece of work that changed the first impression the most. Keep it wherever the person keeps this pursuit's rows, in that store's own way.",
+                  "done_when": "Each place has a cost and two photos, and one piece of work is named as the biggest change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Biggest change: the repainted front door and the larger living room rug.",
+                  "if_missing": "If a place was skipped, write the reason beside it.",
+                  "part_of": [
+                    "workflow:prepare-a-home-for-a-fast-sale"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was done and what matters most",
+                  "when": "At the end.",
+                  "why": "The record shows what the money bought and lets the next seller repeat the useful work."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record each place with its cost and its before and after photo, and name the one piece of work that changed the first impression the most. Keep it wherever the person keeps this pursuit's rows, in that store's own way.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "thing-to-sell",
+                        "home-to-prepare"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to prepare a home for a fast sale with a few key improvements",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-prepare-a-home-for-a-fast-sale-with-a-few-key-improvements",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:prepare-a-home-for-a-fast-sale",
+                  "condition": "a part asks to prepare a home for a fast sale with a few key improvements"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "walk-in-as-the-buyer"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

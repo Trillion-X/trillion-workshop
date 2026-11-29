@@ -1,0 +1,1744 @@
+{
+  "about": "workflow:deliver-it-and-keep-it-sustainable: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:52.811Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:deliver-it-and-keep-it-sustainable",
+        "label": "Deliver it and keep it paying for itself",
+        "job": "How do people actually receive and use the contribution, and what is required to keep it available? For a business: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business? Every step is a plain checklist answered with evidence.",
+        "produces": "Each checklist line answered with its evidence or left open with what would answer it, kept wherever the person keeps the pursuit's rows, and what matters most next.",
+        "source": {
+          "from": "the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'",
+          "note": "Every leaf is a line of the conversation's own checklists, kept in its words; nothing here names a field, product or person, so tennis lessons, a software tool and a bakery run the same steps."
+        },
+        "input_schema": {
+          "properties": {
+            "known": {
+              "description": "What is already known, decided or tested, so the run starts from it instead of asking again.",
+              "type": "string"
+            },
+            "pursuit": {
+              "description": "The pursuit or business this run is for, in the person's words (for example: teaching people to hit a Federer-style forehand).",
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "define-the-exchange",
+              "kind": "always",
+              "to": "investigate-payment-arrangements"
+            },
+            {
+              "from": "investigate-payment-arrangements",
+              "kind": "always",
+              "to": "test-the-price"
+            },
+            {
+              "from": "test-the-price",
+              "kind": "always",
+              "to": "make-purchasing-work"
+            },
+            {
+              "from": "make-purchasing-work",
+              "kind": "always",
+              "to": "help-customers-begin-using-it"
+            },
+            {
+              "from": "help-customers-begin-using-it",
+              "kind": "always",
+              "to": "deliver-the-promised-result"
+            },
+            {
+              "from": "deliver-the-promised-result",
+              "kind": "always",
+              "to": "provide-continuing-support-when-needed"
+            },
+            {
+              "from": "provide-continuing-support-when-needed",
+              "kind": "always",
+              "to": "determine-what-the-business-actually-costs"
+            },
+            {
+              "from": "determine-what-the-business-actually-costs",
+              "kind": "always",
+              "to": "calculate-the-economics"
+            },
+            {
+              "from": "calculate-the-economics",
+              "kind": "always",
+              "to": "determine-whether-the-business-can-continue"
+            },
+            {
+              "from": "determine-whether-the-business-can-continue",
+              "kind": "always",
+              "to": "check-it-is-done-and-keep-it"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Define the exchange, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify who receives the value.\n- Identify who pays.\n- Determine whether they are the same person.\n- Identify exactly what is being purchased.\n- Identify what must be delivered.\n- Determine what the customer must do.\n- Determine what you must do.\n- Explain when the work is considered complete.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "define-the-exchange",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Define the exchange",
+                  "when": "When the run starts.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify who receives the value.\n- Identify who pays.\n- Determine whether they are the same person.\n- Identify exactly what is being purchased.\n- Identify what must be delivered.\n- Determine what the customer must do.\n- Determine what you must do.\n- Explain when the work is considered complete.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "define-the-exchange",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Investigate payment arrangements, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- One-time purchase.\n- Per session.\n- Per use.\n- Per project.\n- Package of services.\n- Ongoing subscription.\n- License.\n- Payment linked to a result.\n- Payment from a business or sponsoring organization.\n- Payment shared among multiple beneficiaries.\n- Another arrangement appropriate to the value created.\nFor each plausible arrangement:\n- Determine how much the customer pays.\n- Determine when they pay.\n- Determine what they receive.\n- Determine what ongoing work is required.\n- Determine whether customers would accept the arrangement.\n- Compare the arrangement with existing alternatives.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "investigate-payment-arrangements",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Investigate payment arrangements",
+                  "when": "After 'Define the exchange', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- One-time purchase.\n- Per session.\n- Per use.\n- Per project.\n- Package of services.\n- Ongoing subscription.\n- License.\n- Payment linked to a result.\n- Payment from a business or sponsoring organization.\n- Payment shared among multiple beneficiaries.\n- Another arrangement appropriate to the value created.\nFor each plausible arrangement:\n- Determine how much the customer pays.\n- Determine when they pay.\n- Determine what they receive.\n- Determine what ongoing work is required.\n- Determine whether customers would accept the arrangement.\n- Compare the arrangement with existing alternatives.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "investigate-payment-arrangements",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Test the price, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Research prices for comparable alternatives.\n- Determine what the result is worth to the customer.\n- Determine what you must spend to deliver it.\n- Calculate how many customers would be needed.\n- Present an actual offer at a specific price.\n- Observe purchasing decisions.\n- Ask why interested people decline.\n- Compare different prices where worthwhile.\n- Record actual payments rather than relying on stated willingness to pay.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "test-the-price",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Test the price",
+                  "when": "After 'Investigate payment arrangements', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Research prices for comparable alternatives.\n- Determine what the result is worth to the customer.\n- Determine what you must spend to deliver it.\n- Calculate how many customers would be needed.\n- Present an actual offer at a specific price.\n- Observe purchasing decisions.\n- Ask why interested people decline.\n- Compare different prices where worthwhile.\n- Record actual payments rather than relying on stated willingness to pay.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "test-the-price",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Make purchasing work, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Explain the offer.\n- Explain the price.\n- Explain the delivery arrangement.\n- Answer necessary questions.\n- Provide a reliable purchasing or agreement process.\n- Record the purchase.\n- Confirm what happens next.\n- Make sure the customer actually receives what they purchased.\n- Handle failed payments, cancellations, and other foreseeable problems.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "make-purchasing-work",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Make purchasing work",
+                  "when": "After 'Test the price', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Explain the offer.\n- Explain the price.\n- Explain the delivery arrangement.\n- Answer necessary questions.\n- Provide a reliable purchasing or agreement process.\n- Record the purchase.\n- Confirm what happens next.\n- Make sure the customer actually receives what they purchased.\n- Handle failed payments, cancellations, and other foreseeable problems.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "make-purchasing-work",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Help customers begin using it, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify what the customer must do first.\n- Remove unnecessary setup.\n- Provide instructions.\n- Provide any necessary access.\n- Provide tools or materials needed for use.\n- Help with common difficulties.\n- Check whether the customer reaches the first useful result.\n- Correct obstacles preventing progress.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "help-customers-begin-using-it",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Help customers begin using it",
+                  "when": "After 'Make purchasing work', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Identify what the customer must do first.\n- Remove unnecessary setup.\n- Provide instructions.\n- Provide any necessary access.\n- Provide tools or materials needed for use.\n- Help with common difficulties.\n- Check whether the customer reaches the first useful result.\n- Correct obstacles preventing progress.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "help-customers-begin-using-it",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Deliver the promised result, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Perform the required work.\n- Check that it meets the agreed requirements.\n- Confirm the customer can use what was delivered.\n- Measure the intended improvement where possible.\n- Identify any remaining problems.\n- Correct failures.\n- Record the time and resources used.\n- Determine whether the delivery process could be improved.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "deliver-the-promised-result",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Deliver the promised result",
+                  "when": "After 'Help customers begin using it', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Perform the required work.\n- Check that it meets the agreed requirements.\n- Confirm the customer can use what was delivered.\n- Measure the intended improvement where possible.\n- Identify any remaining problems.\n- Correct failures.\n- Record the time and resources used.\n- Determine whether the delivery process could be improved.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "deliver-the-promised-result",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Provide continuing support when needed, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Determine which questions customers commonly ask.\n- Identify what help is necessary.\n- Establish how customers request that help.\n- Determine who or what responds.\n- Provide answers and corrections.\n- Track recurring problems.\n- Update instructions or products to prevent repeat problems.\n- Check whether customers continue receiving value.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "provide-continuing-support-when-needed",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Provide continuing support when needed",
+                  "when": "After 'Deliver the promised result', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Determine which questions customers commonly ask.\n- Identify what help is necessary.\n- Establish how customers request that help.\n- Determine who or what responds.\n- Provide answers and corrections.\n- Track recurring problems.\n- Update instructions or products to prevent repeat problems.\n- Check whether customers continue receiving value.\nIf a workflow the person can run already does this part, run it for the pursuit and answer the lines from what it finds.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "provide-continuing-support-when-needed",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Determine what the business actually costs, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nCalculate the real cost of attracting and serving customers.\n- Advertising and marketing.\n- Sales effort.\n- People and contractors.\n- Your own time.\n- Equipment and materials.\n- Computing and software.\n- Payment processing.\n- Delivery.\n- Customer support.\n- Repairs and rework.\n- Refunds.\n- Ongoing administration.\n- Other necessary operating expenses.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "determine-what-the-business-actually-costs",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Determine what the business actually costs",
+                  "when": "After 'Provide continuing support when needed', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\nCalculate the real cost of attracting and serving customers.\n- Advertising and marketing.\n- Sales effort.\n- People and contractors.\n- Your own time.\n- Equipment and materials.\n- Computing and software.\n- Payment processing.\n- Delivery.\n- Customer support.\n- Repairs and rework.\n- Refunds.\n- Ongoing administration.\n- Other necessary operating expenses.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "determine-what-the-business-actually-costs",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Calculate the economics, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Record money received from each customer.\n- Subtract refunds.\n- Subtract costs directly associated with serving that customer.\n- Estimate the cost of acquiring that customer.\n- Calculate the money remaining.\n- Determine how many customers are needed to cover ongoing expenses.\n- Determine whether enough suitable customers can be reached.\n- Determine whether you can serve that many customers.\n- Calculate how much cash is required while waiting for revenue.\n- Test what happens if sales are lower than expected.\n- Test what happens if costs are higher than expected.\n- Determine whether repeated or recurring purchases materially change the result.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "calculate-the-economics",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Calculate the economics",
+                  "when": "After 'Determine what the business actually costs', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Record money received from each customer.\n- Subtract refunds.\n- Subtract costs directly associated with serving that customer.\n- Estimate the cost of acquiring that customer.\n- Calculate the money remaining.\n- Determine how many customers are needed to cover ongoing expenses.\n- Determine whether enough suitable customers can be reached.\n- Determine whether you can serve that many customers.\n- Calculate how much cash is required while waiting for revenue.\n- Test what happens if sales are lower than expected.\n- Test what happens if costs are higher than expected.\n- Determine whether repeated or recurring purchases materially change the result.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "calculate-the-economics",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 (Enable actual use and sustain the conditions needed to keep providing the contribution), Determine whether the business can continue, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Are customers receiving sufficient value?\n- Are they willing to pay enough?\n- Can you reliably deliver it?\n- Can you obtain the necessary resources?\n- Can you support the required number of customers?\n- Can you maintain product quality as demand changes?\n- Can you continue operating without depending on unsustainable personal effort?\n- Does the business still deserve the resources it consumes?",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "determine-whether-the-business-can-continue",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Determine whether the business can continue",
+                  "when": "After 'Calculate the economics', or first when the person says this is the part that matters now.",
+                  "why": "Fundamental question: How do people actually receive and use the contribution, and what is required to keep it available? Business question: How do people become customers, receive the promised result, get the help they need, and generate enough revenue to sustain the business?"
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in the input, answer each line below from what is actually known, found or tested:\n- Are customers receiving sufficient value?\n- Are they willing to pay enough?\n- Can you reliably deliver it?\n- Can you obtain the necessary resources?\n- Can you support the required number of customers?\n- Can you maintain product quality as demand changes?\n- Can you continue operating without depending on unsustainable personal effort?\n- Does the business still deserve the resources it consumes?",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "determine-whether-the-business-can-continue",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "The person's 13-part process, part 11 completion check, and the Needle Mover rule, from the 2026-11-17 to 11-18 conversation 'start to GTM frameworks'"
+                  ],
+                  "checks": [],
+                  "do": "Completion check: Customers can purchase and receive the intended result, and you understand whether continued delivery can be financially and operationally sustained.\nKeep each answered line, its answer, its evidence and when it was asked wherever the person keeps this pursuit's rows, in that store's own way, so the next run starts from it.\nSay what the evidence now says matters most next, and why.",
+                  "done_when": "Every line above is in checked with an answer and where it came from, or in open with what would answer it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: each answer quotes or points at something real (a customer's words, a count, a price page, a test result) and says who supplied it. Fails: answers that restate the line, describe what could be done instead of what was found, or have no source.",
+                  "if_missing": "When a line needs something only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on to the next line; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:deliver-it-and-keep-it-sustainable"
+                  ],
+                  "step_id": "check-it-is-done-and-keep-it",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Check it is done, keep what was found, and choose what is next",
+                  "when": "After every other step, or when the person stops this run.",
+                  "why": "One rule governs every part: what is the most important thing worth accomplishing next, and what is the best way to accomplish it? Do it. Check what actually happened. Use what you learned to decide what matters next. This is an area to account for, not a waiting room in a line: run it whenever it deserves attention."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Completion check: Customers can purchase and receive the intended result, and you understand whether continued delivery can be financially and operationally sustained.\nKeep each answered line, its answer, its evidence and when it was asked wherever the person keeps this pursuit's rows, in that store's own way, so the next run starts from it.\nSay what the evidence now says matters most next, and why.",
+                  "submit": {
+                    "properties": {
+                      "checked": {
+                        "description": "Each line answered: the line, the answer, and where the answer came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "answer": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "line": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "answer",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each line not answerable yet, with what would answer it.",
+                        "items": {
+                          "properties": {
+                            "line": {
+                              "type": "string"
+                            },
+                            "needs": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "checked",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "check-it-is-done-and-keep-it",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "customer-arrived",
+                        "pricing-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to deliver it and keep it paying for itself",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-deliver-it-and-keep-it-paying-for-itself",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:deliver-it-and-keep-it-sustainable",
+                  "condition": "a part asks to deliver it and keep it paying for itself"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "define-the-exchange"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

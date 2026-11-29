@@ -1,0 +1,934 @@
+{
+  "about": "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:35.282Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer",
+        "label": "Make a bold promise believable to a skeptical buyer",
+        "job": "Shapes a landing page and ad script so a buyer who has failed with other solutions believes the promise: speak to one buyer, name the promise and its time, admit the doubt, give the breakthrough, then stack proof and risk reversal. For a seller whose ads or page do not convert.",
+        "produces": "A page and an ad script with a one-buyer promise, a stated time and guarantee, a moment of doubt, a breakthrough, objection lines, and five kinds of proof.",
+        "source": {
+          "from": "Sweat Equity (Marketing Examined)'s method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Sweat Equity (Marketing Examined)\" (deconstruct a funnel; ads not converting; why nobody trusts your brand), https://episodes.captivate.fm/episode/c8b81629-821f-40dd-a4ce-b591ee813d1b.mp3, https://podcasts.captivate.fm/media/8be05775-db0b-413d-b1fa-0129ae2357ff/EP-43-Audio-Final.mp3, https://episodes.captivate.fm/episode/1680b8cc-3646-4504-b384-1ad8676d4615.mp3, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-one-buyer-and-one-promise",
+              "kind": "always",
+              "to": "admit-the-doubt-and-the-failed-solutions"
+            },
+            {
+              "from": "admit-the-doubt-and-the-failed-solutions",
+              "kind": "always",
+              "to": "give-the-breakthrough-and-the-mechanism"
+            },
+            {
+              "from": "give-the-breakthrough-and-the-mechanism",
+              "kind": "always",
+              "to": "answer-objections-in-the-script"
+            },
+            {
+              "from": "answer-objections-in-the-script",
+              "kind": "always",
+              "to": "stack-five-kinds-of-proof-and-risk-reversal"
+            },
+            {
+              "from": "stack-five-kinds-of-proof-and-risk-reversal",
+              "kind": "always",
+              "to": "record-the-page-and-the-next-change"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Sweat Equity (Marketing Examined)'s method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Sweat Equity (Marketing Examined)\" (deconstruct a funnel; ads not converting; why nobody trusts your brand), https://episodes.captivate.fm/episode/c8b81629-821f-40dd-a4ce-b591ee813d1b.mp3, https://podcasts.captivate.fm/media/8be05775-db0b-413d-b1fa-0129ae2357ff/EP-43-Audio-Final.mp3, https://episodes.captivate.fm/episode/1680b8cc-3646-4504-b384-1ad8676d4615.mp3"
+                  ],
+                  "checks": [],
+                  "do": "Write the buyer in a sentence (for example, parents of teenagers with blemishes). Put their problem in their words at the top of the page, with one real testimonial above the fold. Make the promise a change with a time on it (for example, clear in 60 days), and shape the guarantee around it.",
+                  "done_when": "A one-line buyer, a one-line promise with a time, and a guarantee line written to match.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"parents of teens with acne: clear in 60 days or money back\". Fails: \"for everyone, great skin\".",
+                  "if_missing": "If you cannot name one buyer, read your reviews and pick the group that writes most.",
+                  "part_of": [
+                    "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer"
+                  ],
+                  "step_id": "name-one-buyer-and-one-promise",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Name the one buyer, the problem they feel and a promise with a time",
+                  "when": "A person writes or fixes a page or ad.",
+                  "why": "Speaking to one buyer makes the page feel made for them."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write the buyer in a sentence (for example, parents of teenagers with blemishes). Put their problem in their words at the top of the page, with one real testimonial above the fold. Make the promise a change with a time on it (for example, clear in 60 days), and shape the guarantee around it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-one-buyer-and-one-promise",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Sweat Equity (Marketing Examined)'s method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Sweat Equity (Marketing Examined)\" (deconstruct a funnel; ads not converting; why nobody trusts your brand), https://episodes.captivate.fm/episode/c8b81629-821f-40dd-a4ce-b591ee813d1b.mp3, https://podcasts.captivate.fm/media/8be05775-db0b-413d-b1fa-0129ae2357ff/EP-43-Audio-Final.mp3, https://episodes.captivate.fm/episode/1680b8cc-3646-4504-b384-1ad8676d4615.mp3"
+                  ],
+                  "checks": [],
+                  "do": "Write a short passage that names what the buyer has already tried and why it fell short. Add a moment of doubt in the story (for example, a point where the person almost quit) so the skepticism is acknowledged, not ignored.",
+                  "done_when": "A passage on failed solutions and one line of doubt in the script.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"I tried three creams and quit after 10 days, then...\". Fails: a smooth story where everything works at once.",
+                  "if_missing": "If you have no real doubt story, take it from reviews or support messages.",
+                  "part_of": [
+                    "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer"
+                  ],
+                  "step_id": "admit-the-doubt-and-the-failed-solutions",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say why earlier solutions failed and admit the buyer doubt",
+                  "when": "The promise is written.",
+                  "why": "A bold promise raises doubt; naming it first makes the rest believable."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write a short passage that names what the buyer has already tried and why it fell short. Add a moment of doubt in the story (for example, a point where the person almost quit) so the skepticism is acknowledged, not ignored.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "admit-the-doubt-and-the-failed-solutions",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Sweat Equity (Marketing Examined)'s method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Sweat Equity (Marketing Examined)\" (deconstruct a funnel; ads not converting; why nobody trusts your brand), https://episodes.captivate.fm/episode/c8b81629-821f-40dd-a4ce-b591ee813d1b.mp3, https://podcasts.captivate.fm/media/8be05775-db0b-413d-b1fa-0129ae2357ff/EP-43-Audio-Final.mp3, https://episodes.captivate.fm/episode/1680b8cc-3646-4504-b384-1ad8676d4615.mp3"
+                  ],
+                  "checks": [],
+                  "do": "Write what changed: the source, ingredient, method or discovery that explains why this works when earlier solutions did not. Be specific about the parts. Justify the price against the outcome.",
+                  "done_when": "A short breakthrough passage with specifics and a line that justifies the price.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: names the ingredient and the process. Fails: \"our secret formula\".",
+                  "if_missing": "If the claim cannot be backed, tone the claim down.",
+                  "part_of": [
+                    "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer"
+                  ],
+                  "step_id": "give-the-breakthrough-and-the-mechanism",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give the breakthrough and the specific mechanism that makes this different",
+                  "when": "The doubt is written.",
+                  "why": "A named mechanism gives the buyer a reason to believe."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write what changed: the source, ingredient, method or discovery that explains why this works when earlier solutions did not. Be specific about the parts. Justify the price against the outcome.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "give-the-breakthrough-and-the-mechanism",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Sweat Equity (Marketing Examined)'s method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Sweat Equity (Marketing Examined)\" (deconstruct a funnel; ads not converting; why nobody trusts your brand), https://episodes.captivate.fm/episode/c8b81629-821f-40dd-a4ce-b591ee813d1b.mp3, https://podcasts.captivate.fm/media/8be05775-db0b-413d-b1fa-0129ae2357ff/EP-43-Audio-Final.mp3, https://episodes.captivate.fm/episode/1680b8cc-3646-4504-b384-1ad8676d4615.mp3"
+                  ],
+                  "checks": [],
+                  "do": "List the objections the buyer will raise. In the script, state each as a real scenario and its answer (for example, \"I wear them in the shower\" instead of \"waterproof\"). Make it read as a two-sided conversation.",
+                  "done_when": "A list of objections, each answered by a scene or a plain line in the script.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 5 objections, 5 answers in scenes. Fails: feature lists.",
+                  "if_missing": "If you do not know the objections, read your lowest reviews and pre-sale questions.",
+                  "part_of": [
+                    "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer"
+                  ],
+                  "step_id": "answer-objections-in-the-script",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Put the buyer likely objections and their answers in the script",
+                  "when": "The breakthrough is written.",
+                  "why": "People are convinced when they hear you say what they were about to say."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List the objections the buyer will raise. In the script, state each as a real scenario and its answer (for example, \"I wear them in the shower\" instead of \"waterproof\"). Make it read as a two-sided conversation.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "answer-objections-in-the-script",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Sweat Equity (Marketing Examined)'s method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Sweat Equity (Marketing Examined)\" (deconstruct a funnel; ads not converting; why nobody trusts your brand), https://episodes.captivate.fm/episode/c8b81629-821f-40dd-a4ce-b591ee813d1b.mp3, https://podcasts.captivate.fm/media/8be05775-db0b-413d-b1fa-0129ae2357ff/EP-43-Audio-Final.mp3, https://episodes.captivate.fm/episode/1680b8cc-3646-4504-b384-1ad8676d4615.mp3"
+                  ],
+                  "checks": [],
+                  "do": "Place on the page: single testimonials, the count of people who benefited, before-and-after case studies, expert or press endorsements, and customer-made content. Add a guarantee that matches the promise, plus stock or time limits only where true. Add proof of building in the open (milestones, behind the scenes) in content.",
+                  "done_when": "The page with each of the five kinds of proof present and a guarantee.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: all five present. Fails: only a star rating.",
+                  "if_missing": "If a kind of proof is missing, schedule how to gather it and list it as open.",
+                  "part_of": [
+                    "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer"
+                  ],
+                  "step_id": "stack-five-kinds-of-proof-and-risk-reversal",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Add five kinds of proof and a risk reversal",
+                  "when": "Objections are answered.",
+                  "why": "More kinds of proof cover more kinds of doubt."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Place on the page: single testimonials, the count of people who benefited, before-and-after case studies, expert or press endorsements, and customer-made content. Add a guarantee that matches the promise, plus stock or time limits only where true. Add proof of building in the open (milestones, behind the scenes) in content.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "stack-five-kinds-of-proof-and-risk-reversal",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "Sweat Equity (Marketing Examined)'s method, taught in 3 videos: the person's old kept store, table video_transcripts creator \"Sweat Equity (Marketing Examined)\" (deconstruct a funnel; ads not converting; why nobody trusts your brand), https://episodes.captivate.fm/episode/c8b81629-821f-40dd-a4ce-b591ee813d1b.mp3, https://podcasts.captivate.fm/media/8be05775-db0b-413d-b1fa-0129ae2357ff/EP-43-Audio-Final.mp3, https://episodes.captivate.fm/episode/1680b8cc-3646-4504-b384-1ad8676d4615.mp3"
+                  ],
+                  "checks": [],
+                  "do": "Save the page and script with the promise, the doubt line, the breakthrough, the objections and the proof present. Record what to test next and the number to watch.",
+                  "done_when": "A saved page and script with a note of the next test and its measure.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"test the guarantee line, watch conversion on the page\". Fails: no record.",
+                  "if_missing": "If there is no traffic yet, record the first test to run when there is.",
+                  "part_of": [
+                    "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer"
+                  ],
+                  "step_id": "record-the-page-and-the-next-change",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record the finished page and the next change to test",
+                  "when": "The page is complete.",
+                  "why": "The record shows what matters most next for whoever decides."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Save the page and script with the promise, the doubt line, the breakthrough, the objections and the proof present. Record what to test next and the number to watch.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-page-and-the-next-change",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "request-to-write",
+                        "ad-to-improve"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make a bold promise believable to a skeptical buyer",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-a-bold-promise-believable-to-a-skeptical-buyer",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-a-bold-promise-believable-to-a-skeptical-buyer",
+                  "condition": "a part asks to make a bold promise believable to a skeptical buyer"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-one-buyer-and-one-promise"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

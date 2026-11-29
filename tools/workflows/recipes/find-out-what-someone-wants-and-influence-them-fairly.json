@@ -1,0 +1,798 @@
+{
+  "about": "workflow:find-out-what-someone-wants-and-influence-them-fairly: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:29.990Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:find-out-what-someone-wants-and-influence-them-fairly",
+        "label": "Find out what someone wants and influence them fairly",
+        "job": "Pays close attention to what the other person wants, builds closeness through body position and agreement, and asks in terms of their wants. For anyone who needs a person to say yes.",
+        "produces": "What you think they want and the clues, the rapport step used, the frame you proposed, the ask in their terms, and the result.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Charisma on Command', 16 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vLr1FImQ-JM https://www.youtube.com/watch?v=CaGF6sWi6ZM https://www.youtube.com/watch?v=qMliNd2b2K0 https://www.youtube.com/watch?v=v-ps2nfkAiA https://www.youtube.com/watch?v=6NQiHtbpa8s\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "ask-what-do-they-want",
+              "kind": "always",
+              "to": "stand-on-their-side"
+            },
+            {
+              "from": "stand-on-their-side",
+              "kind": "always",
+              "to": "pick-the-frame-for-the-ask"
+            },
+            {
+              "from": "pick-the-frame-for-the-ask",
+              "kind": "always",
+              "to": "ask-in-terms-of-what-they-want"
+            },
+            {
+              "from": "ask-in-terms-of-what-they-want",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 16 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vLr1FImQ-JM https://www.youtube.com/watch?v=CaGF6sWi6ZM https://www.youtube.com/watch?v=qMliNd2b2K0 https://www.youtube.com/watch?v=v-ps2nfkAiA https://www.youtube.com/watch?v=6NQiHtbpa8s"
+                  ],
+                  "checks": [],
+                  "do": "Before asking for anything, write what you think they want, and the clues you saw: what they talk about, what makes them light up, what they avoid. Do not shout what is fair.",
+                  "done_when": "A written guess of what they want, with two clues.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'wants to avoid a bad review; mentioned it twice'. Fails: 'wants to do the right thing'.",
+                  "handoff": "work",
+                  "if_missing": "If you do not know, ask a plain question about their goals.",
+                  "part_of": [
+                    "workflow:find-out-what-someone-wants-and-influence-them-fairly"
+                  ],
+                  "step_id": "ask-what-do-they-want",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask: what do they want?",
+                  "when": "You need another person to agree to something and it is not working.",
+                  "why": "People move toward what they want, so your ask must fit it. This is the method of the creator Charisma on Command, taught in 16 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before asking for anything, write what you think they want, and the clues you saw: what they talk about, what makes them light up, what they avoid. Do not shout what is fair.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-what-do-they-want",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 16 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vLr1FImQ-JM https://www.youtube.com/watch?v=CaGF6sWi6ZM https://www.youtube.com/watch?v=qMliNd2b2K0 https://www.youtube.com/watch?v=v-ps2nfkAiA https://www.youtube.com/watch?v=6NQiHtbpa8s"
+                  ],
+                  "checks": [],
+                  "do": "Position yourself beside them, not in front. Show you hear them: nod, repeat their point, say 'I see why you think that'.",
+                  "done_when": "You used one body position and one agreeing phrase.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: stood beside the desk and said 'I see the problem you have'. Fails: stood over them.",
+                  "if_missing": "If seats are fixed, angle your body toward theirs.",
+                  "part_of": [
+                    "workflow:find-out-what-someone-wants-and-influence-them-fairly"
+                  ],
+                  "step_id": "stand-on-their-side",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Stand on their side",
+                  "when": "You need another person to agree to something and it is not working.",
+                  "why": "Standing beside someone feels safe; standing in front feels like pressure."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Position yourself beside them, not in front. Show you hear them: nod, repeat their point, say 'I see why you think that'.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "stand-on-their-side",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 16 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vLr1FImQ-JM https://www.youtube.com/watch?v=CaGF6sWi6ZM https://www.youtube.com/watch?v=qMliNd2b2K0 https://www.youtube.com/watch?v=v-ps2nfkAiA https://www.youtube.com/watch?v=6NQiHtbpa8s"
+                  ],
+                  "checks": [],
+                  "do": "Decide the beliefs you want in the room, for instance 'we are two people solving a shared problem'. Say it in the way you open, and watch whether they accept it.",
+                  "done_when": "You stated the frame in one sentence and saw whether they accepted it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'We both want this tenant to stay warm and happy.' Fails: 'You must fix this'.",
+                  "handoff": "work",
+                  "if_missing": "If they reject the frame, return to listening.",
+                  "part_of": [
+                    "workflow:find-out-what-someone-wants-and-influence-them-fairly"
+                  ],
+                  "step_id": "pick-the-frame-for-the-ask",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Pick the frame for the ask",
+                  "when": "You need another person to agree to something and it is not working.",
+                  "why": "The frame gives meaning to your words."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Decide the beliefs you want in the room, for instance 'we are two people solving a shared problem'. Say it in the way you open, and watch whether they accept it.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "pick-the-frame-for-the-ask",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 16 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vLr1FImQ-JM https://www.youtube.com/watch?v=CaGF6sWi6ZM https://www.youtube.com/watch?v=qMliNd2b2K0 https://www.youtube.com/watch?v=v-ps2nfkAiA https://www.youtube.com/watch?v=6NQiHtbpa8s"
+                  ],
+                  "checks": [],
+                  "do": "Make the ask and tie it to what you found they want. If the answer is a no from someone following a rule, ask 'have you ever made an exception?'.",
+                  "done_when": "The ask names what they gain.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Fixing it now saves you a winter of calls.' Fails: 'Please do it, it is the rule'.",
+                  "handoff": "work",
+                  "if_missing": "If they say no, ask what would make it a yes.",
+                  "part_of": [
+                    "workflow:find-out-what-someone-wants-and-influence-them-fairly"
+                  ],
+                  "step_id": "ask-in-terms-of-what-they-want",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Ask in terms of what they want",
+                  "when": "You need another person to agree to something and it is not working.",
+                  "why": "A yes comes when your ask matches their wants."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Make the ask and tie it to what you found they want. If the answer is a no from someone following a rule, ask 'have you ever made an exception?'.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "ask-in-terms-of-what-they-want",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 16 matching videos, 5 most viewed: https://www.youtube.com/watch?v=vLr1FImQ-JM https://www.youtube.com/watch?v=CaGF6sWi6ZM https://www.youtube.com/watch?v=qMliNd2b2K0 https://www.youtube.com/watch?v=v-ps2nfkAiA https://www.youtube.com/watch?v=6NQiHtbpa8s"
+                  ],
+                  "checks": [],
+                  "do": "Write down what they wanted, what you asked, what they said, and one change.",
+                  "done_when": "A record exists with their want, the ask, the answer and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'wanted fewer calls; asked in those terms; yes'. Fails: 'he agreed'.",
+                  "handoff": "work",
+                  "if_missing": "If they refused, record what they said.",
+                  "part_of": [
+                    "workflow:find-out-what-someone-wants-and-influence-them-fairly"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "You need another person to agree to something and it is not working.",
+                  "why": "A record builds your reading of people."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down what they wanted, what you asked, what they said, and one change.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "person-task",
+                        "decision-to-make"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to find out what someone wants and influence them fairly",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-find-out-what-someone-wants-and-influence-them-fairly",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-out-what-someone-wants-and-influence-them-fairly",
+                  "condition": "a part asks to find out what someone wants and influence them fairly"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "ask-what-do-they-want"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

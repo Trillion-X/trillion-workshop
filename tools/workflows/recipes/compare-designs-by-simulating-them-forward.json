@@ -1,0 +1,934 @@
+{
+  "about": "workflow:compare-designs-by-simulating-them-forward: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:52.011Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:compare-designs-by-simulating-them-forward",
+        "label": "Compare designs by simulating them forward",
+        "job": "Lists every candidate design and job, fixes a repeatable run, runs every candidate on every job at short and long horizons and disqualifies by correctness before choosing by whole-workload cost. For an engineer choosing between designs.",
+        "produces": "A repeatable result for every candidate, job, horizon and fault level, costs by cause and growth, each candidate kept or disqualified, and a choice citing the numbers.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "name-the-candidates-and-the-jobs",
+              "kind": "always",
+              "to": "fix-the-run"
+            },
+            {
+              "from": "fix-the-run",
+              "kind": "always",
+              "to": "run-every-candidate-on-every-job"
+            },
+            {
+              "from": "run-every-candidate-on-every-job",
+              "kind": "always",
+              "to": "read-the-results"
+            },
+            {
+              "from": "read-the-results",
+              "kind": "always",
+              "to": "disqualify-and-choose"
+            },
+            {
+              "from": "disqualify-and-choose",
+              "kind": "always",
+              "to": "record-what-was-found"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsimulate-before-deciding%2FSKILL.md (parts 1)"
+                  ],
+                  "checks": [],
+                  "do": "List every surviving candidate for the choice (for example a layout, engine, index, cache or background policy) and every workload they must carry: each read, write, search, delete, erase and background task, at the real mix and rate. Include a candidate only if it can be run; an unrunnable one is written as unknown.",
+                  "done_when": "Candidates and workloads are listed, each with how it is run.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"4 candidates by 9 workloads\". Fails: \"tested my favourite\".",
+                  "if_missing": "If a workload is missing, add it before comparing.",
+                  "part_of": [
+                    "workflow:compare-designs-by-simulating-them-forward"
+                  ],
+                  "step_id": "name-the-candidates-and-the-jobs",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "List every candidate design and every job it must do",
+                  "when": "A design is about to be chosen or recommended.",
+                  "why": "One experiment never chooses a design; the whole mix does."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "List every surviving candidate for the choice (for example a layout, engine, index, cache or background policy) and every workload they must carry: each read, write, search, delete, erase and background task, at the real mix and rate. Include a candidate only if it can be run; an unrunnable one is written as unknown.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "name-the-candidates-and-the-jobs",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsimulate-before-deciding%2FSKILL.md (parts 1)"
+                  ],
+                  "checks": [],
+                  "do": "Choose the number of days (a short run while iterating, a long one such as a year before deciding), the random seed, the fault level (light, then heavy before trusting recovery), the rate scale, and the price list in the provider's own units. Read prices from the one source that holds them. The same seed must give byte-identical output.",
+                  "done_when": "The settings are written and a second run gives identical output.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"365 days, seed 42, light then heavy faults; two runs byte-identical\". Fails: \"ran it once\".",
+                  "if_missing": "If real data is wanted, copy only what is selected into a scratch folder and never open the live data.",
+                  "part_of": [
+                    "workflow:compare-designs-by-simulating-them-forward"
+                  ],
+                  "step_id": "fix-the-run",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Fix the run so it can be repeated",
+                  "when": "Candidates are listed.",
+                  "why": "A result that cannot be repeated cannot be defended."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Choose the number of days (a short run while iterating, a long one such as a year before deciding), the random seed, the fault level (light, then heavy before trusting recovery), the rate scale, and the price list in the provider's own units. Read prices from the one source that holds them. The same seed must give byte-identical output.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "fix-the-run",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsimulate-before-deciding%2FSKILL.md (parts 1)"
+                  ],
+                  "checks": [],
+                  "do": "Run all candidates on all workloads at the short and the long horizon, with light and heavy faults. Do not stop at one operation, one day or one measurement.",
+                  "done_when": "Results exist for every cell of candidate by workload by horizon by fault level.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"all 36 cells run\". Fails: \"read path only\".",
+                  "if_missing": "If a cell cannot run, record it as unsupported and unknown, never zero.",
+                  "part_of": [
+                    "workflow:compare-designs-by-simulating-them-forward"
+                  ],
+                  "step_id": "run-every-candidate-on-every-job",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Run every candidate on every job at short and long horizons",
+                  "when": "Settings are fixed.",
+                  "why": "Costs differ by operation and grow with history; a single cell hides that."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Run all candidates on all workloads at the short and the long horizon, with light and heavy faults. Do not stop at one operation, one day or one measurement.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "run-every-candidate-on-every-job",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsimulate-before-deciding%2FSKILL.md (parts 1)"
+                  ],
+                  "checks": [],
+                  "do": "For each job read the rows read and written per operation against the target (one read per read, one write per save) and flag everything above it with the causes of the extra rows. Decide whether each extra is needed or can be removed. Read cost in money, not rows (a write can cost as much as a thousand reads), idle cost on its own (target zero), modelled delay, and growth (last day over first day per operation: above 1 means cost climbs with history). Unpriced or unsupported items are unknown. When a result is surprising, read the cause split and growth before explaining it, then add the missing job or candidate rather than arguing.",
+                  "done_when": "Each job has costs in money, growth, causes of extra work and unknowns written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"write path costs 14 rows, 11 of them index; growth 1.0\". Fails: \"design B is faster\".",
+                  "if_missing": "If a meter is missing, name who can close it.",
+                  "part_of": [
+                    "workflow:compare-designs-by-simulating-them-forward"
+                  ],
+                  "step_id": "read-the-results",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the results by cause and by growth",
+                  "when": "Runs are done.",
+                  "why": "Reading by cause is what turns a number into a design change."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each job read the rows read and written per operation against the target (one read per read, one write per save) and flag everything above it with the causes of the extra rows. Decide whether each extra is needed or can be removed. Read cost in money, not rows (a write can cost as much as a thousand reads), idle cost on its own (target zero), modelled delay, and growth (last day over first day per operation: above 1 means cost climbs with history). Unpriced or unsupported items are unknown. When a result is surprising, read the cause split and growth before explaining it, then add the missing job or candidate rather than arguing.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-results",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsimulate-before-deciding%2FSKILL.md (parts 1)"
+                  ],
+                  "checks": [],
+                  "do": "Any lost acknowledged write, wrong read, or leftover of erased data disqualifies the design until fixed; cost never offsets it. Among the rest compare total cost over the long horizon with growth and recovery under heavy faults.",
+                  "done_when": "Each candidate is kept or disqualified with the reason, and the choice cites the numbers.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"A disqualified: lost 2 writes on crash; B costs $3.10 a month at day 365\". Fails: \"B feels simpler\".",
+                  "if_missing": "If two tie, say what extra job would separate them.",
+                  "part_of": [
+                    "workflow:compare-designs-by-simulating-them-forward"
+                  ],
+                  "step_id": "disqualify-and-choose",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Disqualify by correctness, then choose by whole-workload cost",
+                  "when": "Results are read.",
+                  "why": "A cheaper wrong answer is still wrong."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Any lost acknowledged write, wrong read, or leftover of erased data disqualifies the design until fixed; cost never offsets it. Among the rest compare total cost over the long horizon with growth and recovery under heavy faults.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "disqualify-and-choose",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsimulate-before-deciding%2FSKILL.md (parts 1)"
+                  ],
+                  "checks": [],
+                  "do": "Record the choice, the settings and seed, the unknowns with their owners, the disqualified designs, and the one result that most moves the decision. Keep the run outputs where the person keeps such evidence so the claim can be re-run.",
+                  "done_when": "One record holds the choice, the numbers, the unknowns and the one thing that matters most next.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: \"choose B; unknown: search cost, owner named; re-run command kept\". Fails: \"B won\".",
+                  "if_missing": "If no choice is possible, say which unknown blocks it.",
+                  "part_of": [
+                    "workflow:compare-designs-by-simulating-them-forward"
+                  ],
+                  "step_id": "record-what-was-found",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The choice is made.",
+                  "why": "A decision with its run can be checked and reused."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the choice, the settings and seed, the unknowns with their owners, the disqualified designs, and the one result that most moves the decision. Keep the run outputs where the person keeps such evidence so the claim can be re-run.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-was-found",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "decision-to-make",
+                        "design-comparison"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to compare designs by simulating them forward",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-compare-designs-by-simulating-them-forward",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:compare-designs-by-simulating-them-forward",
+                  "condition": "a part asks to compare designs by simulating them forward"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "name-the-candidates-and-the-jobs"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

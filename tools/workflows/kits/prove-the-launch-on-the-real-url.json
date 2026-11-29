@@ -1,5 +1,5 @@
 {
-  "drafted_from": "workflow row in tools/workflows/recipes/workflows.json (steps, submit shapes), the shipped list rows in tools/workflows/kit-lists.json; values synthetic",
+  "drafted_from": "workflow row in its workflow_recipes row (steps, submit shapes), the shipped list rows in tools/workflows/kit-lists.json; values synthetic",
   "start_here": "Say to your AI: \"Run workflow:prove-the-launch-on-the-real-url for my bakery site at https://example.com: read the live page, check it for search and answer engines, check phone, tablet and desktop, and count my launch checklist.\"",
   "lists": [
     {
@@ -211,7 +211,7 @@
       },
       "workflow": "workflow:prove-the-launch-on-the-real-url",
       "step": "read-the-live-page",
-      "given": "Read from tools/workflows/recipes/workflows.json (step read-the-live-page): facts.domain is example.com, so the step calls tool:read-public-web-page with {\"url\":\"https://example.com\"} on the real address, not a local copy.",
+      "given": "Read from its workflow_recipes row (step read-the-live-page): facts.domain is example.com, so the step calls tool:read-public-web-page with {\"url\":\"https://example.com\"} on the real address, not a local copy.",
       "hands_back": "{\"status\":200,\"title\":\"Sunrise Bakery - fresh sourdough every morning\"}"
     }
   ],

@@ -1,0 +1,795 @@
+{
+  "about": "workflow:turn-nerves-into-calm-confidence: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:38.511Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:turn-nerves-into-calm-confidence",
+        "label": "Turn nerves into calm confidence",
+        "job": "Uses body language, honest nerves and a few mindsets to feel and look at ease in a social moment. For anyone who gets awkward or shy around people.",
+        "produces": "The body signals chosen, the honest line about being nervous, the mindset set, and how you looked and felt after.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Charisma on Command', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=_PZKok5_KVA https://www.youtube.com/watch?v=wHHwE8Y-pqk https://www.youtube.com/watch?v=lIqSNhDTDUs https://www.youtube.com/watch?v=jkblpon3C50 https://www.youtube.com/watch?v=rh5NFxIrFlE\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "set-your-body-for-ease",
+              "kind": "always",
+              "to": "say-the-nerves-in-a-light-line"
+            },
+            {
+              "from": "say-the-nerves-in-a-light-line",
+              "kind": "always",
+              "to": "accept-that-not-everyone-will-like-you"
+            },
+            {
+              "from": "accept-that-not-everyone-will-like-you",
+              "kind": "always",
+              "to": "turn-praise-toward-others"
+            },
+            {
+              "from": "turn-praise-toward-others",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=_PZKok5_KVA https://www.youtube.com/watch?v=wHHwE8Y-pqk https://www.youtube.com/watch?v=lIqSNhDTDUs https://www.youtube.com/watch?v=jkblpon3C50 https://www.youtube.com/watch?v=rh5NFxIrFlE"
+                  ],
+                  "checks": [],
+                  "do": "Stand upright, show your palms when you gesture, and give each person about three seconds of eye contact in turn. Take up your own space and do not hold your arms tight to your body.",
+                  "done_when": "You named three body settings and used them in the moment.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'palms visible, three seconds each, shoulders back'. Fails: looking at the floor.",
+                  "if_missing": "If it feels stiff, practise once alone.",
+                  "part_of": [
+                    "workflow:turn-nerves-into-calm-confidence"
+                  ],
+                  "step_id": "set-your-body-for-ease",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Set your body for ease",
+                  "when": "You must be in a social moment that makes you nervous.",
+                  "why": "The body tells others and yourself that you are safe. This is the method of the creator Charisma on Command, taught in 54 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Stand upright, show your palms when you gesture, and give each person about three seconds of eye contact in turn. Take up your own space and do not hold your arms tight to your body.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "set-your-body-for-ease",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=_PZKok5_KVA https://www.youtube.com/watch?v=wHHwE8Y-pqk https://www.youtube.com/watch?v=lIqSNhDTDUs https://www.youtube.com/watch?v=jkblpon3C50 https://www.youtube.com/watch?v=rh5NFxIrFlE"
+                  ],
+                  "checks": [],
+                  "do": "When you are nervous, you can say it simply: 'I have butterflies right now'. Match how much you share to the moment; do not share more than the setting calls for.",
+                  "done_when": "You wrote one honest line about your state, sized to the setting.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I am a bit nervous, bear with me'. Fails: telling a long sad story at a party.",
+                  "if_missing": "If you do not want to say it, slow your speech and breathe.",
+                  "part_of": [
+                    "workflow:turn-nerves-into-calm-confidence"
+                  ],
+                  "step_id": "say-the-nerves-in-a-light-line",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say the nerves in one light line",
+                  "when": "You must be in a social moment that makes you nervous.",
+                  "why": "Honesty calms you and makes people root for you."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When you are nervous, you can say it simply: 'I have butterflies right now'. Match how much you share to the moment; do not share more than the setting calls for.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "say-the-nerves-in-a-light-line",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=_PZKok5_KVA https://www.youtube.com/watch?v=wHHwE8Y-pqk https://www.youtube.com/watch?v=lIqSNhDTDUs https://www.youtube.com/watch?v=jkblpon3C50 https://www.youtube.com/watch?v=rh5NFxIrFlE"
+                  ],
+                  "checks": [],
+                  "do": "Decide that you are there to see whether you like them, too. React honestly to people. Do not try to make the whole room like you.",
+                  "done_when": "You wrote that you would let one person not like you.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I will say what I think and see who answers'. Fails: 'I must please everyone'.",
+                  "if_missing": "If you cannot, pick one person and focus on them.",
+                  "part_of": [
+                    "workflow:turn-nerves-into-calm-confidence"
+                  ],
+                  "step_id": "accept-that-not-everyone-will-like-you",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Accept that some will not like you",
+                  "when": "You must be in a social moment that makes you nervous.",
+                  "why": "Trying to please all gives you no clear impression."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Decide that you are there to see whether you like them, too. React honestly to people. Do not try to make the whole room like you.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "accept-that-not-everyone-will-like-you",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=_PZKok5_KVA https://www.youtube.com/watch?v=wHHwE8Y-pqk https://www.youtube.com/watch?v=lIqSNhDTDUs https://www.youtube.com/watch?v=jkblpon3C50 https://www.youtube.com/watch?v=rh5NFxIrFlE"
+                  ],
+                  "checks": [],
+                  "do": "If you are quiet, give a warm thanks for a compliment and then give credit to others. Speak in calm tones; use short pauses.",
+                  "done_when": "You received one compliment with thanks and passed credit on.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Thank you, and I could not have done it without my team.' Fails: 'No, it was nothing'.",
+                  "if_missing": "If no praise comes, thank people for what they did.",
+                  "part_of": [
+                    "workflow:turn-nerves-into-calm-confidence"
+                  ],
+                  "step_id": "turn-praise-toward-others",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Turn praise toward others",
+                  "when": "You must be in a social moment that makes you nervous.",
+                  "why": "Giving credit shows warmth without needing the spotlight."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "If you are quiet, give a warm thanks for a compliment and then give credit to others. Speak in calm tones; use short pauses.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "turn-praise-toward-others",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 54 matching videos, 5 most viewed: https://www.youtube.com/watch?v=_PZKok5_KVA https://www.youtube.com/watch?v=wHHwE8Y-pqk https://www.youtube.com/watch?v=lIqSNhDTDUs https://www.youtube.com/watch?v=jkblpon3C50 https://www.youtube.com/watch?v=rh5NFxIrFlE"
+                  ],
+                  "checks": [],
+                  "do": "Write down which setting helped most and one thing to repeat.",
+                  "done_when": "A record exists with one setting that helped and one to repeat.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the three-second rule kept me calm'. Fails: 'it was OK'.",
+                  "handoff": "work",
+                  "if_missing": "If you did not use any, record why.",
+                  "part_of": [
+                    "workflow:turn-nerves-into-calm-confidence"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "You must be in a social moment that makes you nervous.",
+                  "why": "A record shows what to practise."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down which setting helped most and one thing to repeat.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "person-task",
+                        "process-complaint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to turn nerves into calm confidence",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-turn-nerves-into-calm-confidence",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:turn-nerves-into-calm-confidence",
+                  "condition": "a part asks to turn nerves into calm confidence"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "set-your-body-for-ease"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

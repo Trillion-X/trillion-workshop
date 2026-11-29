@@ -1,0 +1,654 @@
+{
+  "about": "workflow:check-a-claim-and-explain-it-in-plain-words: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:12:49.932Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:check-a-claim-and-explain-it-in-plain-words",
+        "label": "Check a claim and explain it in plain words",
+        "job": "Finds the real source of truth for a claim, verifies it with the strongest evidence available and explains the result in short plain sentences, keeping fact and judgment apart. For anyone who needs a trustworthy answer.",
+        "produces": "An answer first with its evidence and kind, short plain sentences with no undefined technical word, fact and judgment labelled, and at most one next test.",
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "find-the-real-source-of-truth",
+              "kind": "always",
+              "to": "verify-with-the-strongest-evidence-available"
+            },
+            {
+              "from": "verify-with-the-strongest-evidence-available",
+              "kind": "always",
+              "to": "explain-in-short-plain-sentences"
+            },
+            {
+              "from": "explain-in-short-plain-sentences",
+              "kind": "always",
+              "to": "separate-fact-from-judgment-and-name-the-next-test"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of audit-verify-explain-grade-5 (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Audit before you answer: for a code change read the difference, the touched files, related callers and existing tests; for a fix identify the behaviour before and after on the path a person uses; for a performance claim separate what was measured from what is merely likely; for a release or app behaviour check the built or running thing when possible; for a document or content compare the request with what was actually made. Look for obvious bugs, missing edge cases, stale assumptions, unverified claims, mismatches between what was done and what was asked, and risks a simple explanation could hide.",
+                  "done_when": "The source of truth for each claim is named and the list of concerns is written.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Claim: the list loads faster. Source: the timing trace of the build run on Monday.\"",
+                  "if_missing": "If no source can be found, the claim is marked unverified.",
+                  "part_of": [
+                    "workflow:check-a-claim-and-explain-it-in-plain-words"
+                  ],
+                  "step_id": "find-the-real-source-of-truth",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find the real source of truth",
+                  "when": "Someone asks to review, audit, check, verify, explain a change or a fix, summarise test results or put technical findings in plain words.",
+                  "why": "Plain words about something you did not check are only a confident guess."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Audit before you answer: for a code change read the difference, the touched files, related callers and existing tests; for a fix identify the behaviour before and after on the path a person uses; for a performance claim separate what was measured from what is merely likely; for a release or app behaviour check the built or running thing when possible; for a document or content compare the request with what was actually made. Look for obvious bugs, missing edge cases, stale assumptions, unverified claims, mismatches between what was done and what was asked, and risks a simple explanation could hide.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-the-real-source-of-truth",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of audit-verify-explain-grade-5 (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Prefer evidence in this order: automated tests, builds, type checks or validators; running the real app or process; logs, process checks, screenshots, made files or live output; reading the code when running is not practical; and a clearly labelled inference when nothing stronger exists. When a check fails, report the blocker and what it means. When it is partial, say exactly what was and was not checked. Do not say \"this removes repeated work\" unless the code clearly does; say \"should improve\" when no timing was taken; say \"measured faster\" only when there are before and after numbers.",
+                  "done_when": "Each claim has the strongest evidence you could get, its kind and its result, and partial checks say what is untested.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"Tests: 41 passed. Not run: the packaged app.\"",
+                  "if_missing": "If you could not verify, say so; never write \"everything works\" unless the full path was tested.",
+                  "part_of": [
+                    "workflow:check-a-claim-and-explain-it-in-plain-words"
+                  ],
+                  "step_id": "verify-with-the-strongest-evidence-available",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Verify with the strongest evidence available",
+                  "when": "The claims and sources are listed.",
+                  "why": "The level of evidence decides how strongly the claim may be put."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Prefer evidence in this order: automated tests, builds, type checks or validators; running the real app or process; logs, process checks, screenshots, made files or live output; reading the code when running is not practical; and a clearly labelled inference when nothing stronger exists. When a check fails, report the blocker and what it means. When it is partial, say exactly what was and was not checked. Do not say \"this removes repeated work\" unless the code clearly does; say \"should improve\" when no timing was taken; say \"measured faster\" only when there are before and after numbers.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "verify-with-the-strongest-evidence-available",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of audit-verify-explain-grade-5 (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Write for a smart reader who is new to the topic: short sentences, technical words explained in plain words (\"cache\" is remembering an answer so the question is not asked twice), one comparison only if it truly helps, and the important caveats kept visible. Lead with the answer. Say what changed, why it matters, how it was checked and what is still not proven. Use a short paragraph for a very small answer. Keep file paths, commands, hashes, test names or log lines when they are the evidence, kept brief.",
+                  "done_when": "The explanation leads with the answer and has the four parts, with no technical word left undefined.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "\"What changed / Why it matters / How I checked it / What is not proven yet.\"",
+                  "if_missing": "If a part has nothing to say, say that in one line instead of leaving it out silently.",
+                  "part_of": [
+                    "workflow:check-a-claim-and-explain-it-in-plain-words"
+                  ],
+                  "step_id": "explain-in-short-plain-sentences",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Explain in short, plain sentences",
+                  "when": "The evidence is gathered.",
+                  "why": "Plain words are only useful if they stay true."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write for a smart reader who is new to the topic: short sentences, technical words explained in plain words (\"cache\" is remembering an answer so the question is not asked twice), one comparison only if it truly helps, and the important caveats kept visible. Lead with the answer. Say what changed, why it matters, how it was checked and what is still not proven. Use a short paragraph for a very small answer. Keep file paths, commands, hashes, test names or log lines when they are the evidence, kept brief.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "explain-in-short-plain-sentences",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table agent_skill rows of audit-verify-explain-grade-5 (the SKILL.md file, all parts)"
+                  ],
+                  "checks": [],
+                  "do": "Mark which statements are fact (\"the tests passed\") and which are judgment (\"that gives confidence in the planner, not in the whole editor\"). End with the most useful next test only if another test would clearly raise confidence, and record what was found and what matters most next.",
+                  "done_when": "Each statement is labelled or is clearly one or the other, and the closing names at most one next test.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "A closing line: \"Next most useful check: run the packaged app on a clean computer.\"",
+                  "if_missing": "If no further test would help, say that.",
+                  "part_of": [
+                    "workflow:check-a-claim-and-explain-it-in-plain-words"
+                  ],
+                  "step_id": "separate-fact-from-judgment-and-name-the-next-test",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Separate fact from judgment and name the next test",
+                  "when": "The explanation is drafted.",
+                  "why": "The reader can then decide how much to rely on it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Mark which statements are fact (\"the tests passed\") and which are judgment (\"that gives confidence in the planner, not in the whole editor\"). End with the most useful next test only if another test would clearly raise confidence, and record what was found and what matters most next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "separate-fact-from-judgment-and-name-the-next-test",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "claim-to-check",
+                        "question-asked"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to check a claim and explain it in plain words",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-check-a-claim-and-explain-it-in-plain-words",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:check-a-claim-and-explain-it-in-plain-words",
+                  "condition": "a part asks to check a claim and explain it in plain words"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "find-the-real-source-of-truth"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

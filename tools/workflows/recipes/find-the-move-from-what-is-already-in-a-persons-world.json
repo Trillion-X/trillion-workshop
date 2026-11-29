@@ -1,0 +1,654 @@
+{
+  "about": "workflow:find-the-move-from-what-is-already-in-a-persons-world: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-20T06:38:00.520Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:find-the-move-from-what-is-already-in-a-persons-world",
+        "label": "Find the next move in what is already in a person's world",
+        "job": "Before proposing anything new, find the move that carries a pursuit furthest from what is already moving, what holds it back, and what the person already has: contacts, commitments, things owned and abilities barely used.",
+        "produces": "The candidate moves, each with its evidence and its cost, the one question that would unblock a stalled item, and a one-sentence statement of what the person is for, tested with them.",
+        "source": {
+          "from": "the person's old kept store, table pursuit_lens, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "start-from-what-is-already-moving",
+              "kind": "always",
+              "to": "find-what-holds-the-move-back"
+            },
+            {
+              "from": "find-what-holds-the-move-back",
+              "kind": "always",
+              "to": "find-moves-in-their-own-world"
+            },
+            {
+              "from": "find-moves-in-their-own-world",
+              "kind": "always",
+              "to": "say-what-matters-most-and-keep-it"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table pursuit_lens rows record:pursuit-lens:lens-nm-already-in-motion, record:pursuit-lens:lens-con-choosing-or-carrying-out, record:pursuit-lens:lens-con-how-far-each-want-got, record:pursuit-lens:lens-nm-new-arrivals-against-pursuits, record:pursuit-lens:lens-nm-events-that-reopen-the-move, record:pursuit-lens:lens-aa-just-do-and-watch, record:pursuit-lens:lens-nm-what-each-area-needs"
+                  ],
+                  "checks": [],
+                  "do": "Before proposing anything new, list each pursuit already moving and how far along it is (recent output, drafts, commits, a shop taking orders), then ask which one step would carry it furthest this week, often finishing and publishing what is nearly done. For each pursuit say whether they are still choosing or already carrying it out: for choosing, set a date to choose and the evidence that decides it; for chosen, point out each reopened choice. Find the step where each want stops (liked, has time for it, intends it, accepted it, committed) and aim the next action at that step. Check each new arrival against every recorded pursuit and raise it with the exact move it makes possible. Search again only when something changed, such as a new aim stated, a move, or a finished project.",
+                  "done_when": "Each moving pursuit has its progress and the one step that would carry it furthest, and each want has the step where it stops.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Three pursuits moving; the nearest to done is a draft with 2 sections left, so the step is to finish and publish it this week.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:find-the-move-from-what-is-already-in-a-persons-world"
+                  ],
+                  "step_id": "start-from-what-is-already-moving",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Start from what is already moving",
+                  "when": "When the run starts.",
+                  "why": "Before proposing anything new, find the move that carries a pursuit furthest from what is already moving, what holds it back, and what the person already has: contacts, commitments, things owned and abilities barely used."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Before proposing anything new, list each pursuit already moving and how far along it is (recent output, drafts, commits, a shop taking orders), then ask which one step would carry it furthest this week, often finishing and publishing what is nearly done. For each pursuit say whether they are still choosing or already carrying it out: for choosing, set a date to choose and the evidence that decides it; for chosen, point out each reopened choice. Find the step where each want stops (liked, has time for it, intends it, accepted it, committed) and aim the next action at that step. Check each new arrival against every recorded pursuit and raise it with the exact move it makes possible. Search again only when something changed, such as a new aim stated, a move, or a finished project.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "start-from-what-is-already-moving",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table pursuit_lens rows record:pursuit-lens:lens-nm-stuck-on-not-knowing, record:pursuit-lens:lens-nm-chores-crowding-the-core, record:pursuit-lens:lens-nm-repeat-chores, record:pursuit-lens:lens-elt-the-pattern-that-decides-results, record:pursuit-lens:lens-nm-time-by-pull, record:pursuit-lens:lens-nm-pursuits-kept-by-guilt, record:pursuit-lens:lens-nm-pause-and-see-what-returns, record:pursuit-lens:lens-con-daily-fights-with-themselves, record:pursuit-lens:lens-con-the-moment-work-stops"
+                  ],
+                  "checks": [],
+                  "do": "Name the one question whose answer would unblock a stalled item and the cheapest way to get it (one person who knows, one test, one real attempt). Estimate how their hours split between core work and the chores around it, name the chore that takes the most time from the core, and count how often repeat chores happen in a month. Name the one repeated pattern that decides their current results and ask what they would practise if it were the only thing that mattered. Tag recent time blocks by what pulled them (someone asked, urgent, easy, chosen for its effect) and show the share chosen for effect. List pursuits kept alive by guilt or habit, ask whether each still fits, and clear what each still costs. For a pursuit they doubt but keep doing, read what they returned to in earlier breaks, or propose a set pause and record what they come back to.",
+                  "done_when": "Each blocker named is one thing with the cheapest way to remove it, and time is shown split by what pulled it.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "The one blocker: not knowing which audience reads their notes; cheapest answer: ask the 5 people who replied last month.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:find-the-move-from-what-is-already-in-a-persons-world"
+                  ],
+                  "step_id": "find-what-holds-the-move-back",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find what holds the move back",
+                  "when": "After 'Start from what is already moving'.",
+                  "why": "Before proposing anything new, find the move that carries a pursuit furthest from what is already moving, what holds it back, and what the person already has: contacts, commitments, things owned and abilities barely used."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Name the one question whose answer would unblock a stalled item and the cheapest way to get it (one person who knows, one test, one real attempt). Estimate how their hours split between core work and the chores around it, name the chore that takes the most time from the core, and count how often repeat chores happen in a month. Name the one repeated pattern that decides their current results and ask what they would practise if it were the only thing that mattered. Tag recent time blocks by what pulled them (someone asked, urgent, easy, chosen for its effect) and show the share chosen for effect. List pursuits kept alive by guilt or habit, ask whether each still fits, and clear what each still costs. For a pursuit they doubt but keep doing, read what they returned to in earlier breaks, or propose a set pause and record what they come back to.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-what-holds-the-move-back",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table pursuit_lens rows record:pursuit-lens:lens-nm-moves-hiding-in-their-world, record:pursuit-lens:lens-walk-capacity-they-have-and-do-not-use, record:pursuit-lens:lens-nm-where-their-skills-are-rare, record:pursuit-lens:lens-aa-combine-their-unrelated-worlds, record:pursuit-lens:lens-aa-earned-secrets, record:pursuit-lens:lens-soi-connect-the-right-person, record:pursuit-lens:lens-soi-breadth-or-depth, record:pursuit-lens:lens-walk-ready-to-be-put-to-use"
+                  ],
+                  "checks": [],
+                  "do": "For the pursuit in question, find one concrete candidate move from each place a move could come from (contacts who have already done it, commitments on the calendar, things they already own, abilities they barely use) before ranking, so the best move is not limited to what they listed; show them the candidates they did not name. List abilities, tools, memberships and relationships they have and barely use, with how much each is used, and consider putting the biggest unused one to work this week. Look for settings where their existing skill is rare and a contact who has taken that route. Combine two unrelated fields they know well, and ask what they know from doing it that most people in their field get wrong. Match their aim against people in their network when one introduction would move both.",
+                  "done_when": "At least one candidate comes from each place a move could come from, the ones they did not name are shown to them, and each names the first action.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Candidates: ask a contact who already did it; use an unused paid membership; introduce two people. They named none of these.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:find-the-move-from-what-is-already-in-a-persons-world"
+                  ],
+                  "step_id": "find-moves-in-their-own-world",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Find moves in their own world",
+                  "when": "After 'Find what holds the move back'.",
+                  "why": "Before proposing anything new, find the move that carries a pursuit furthest from what is already moving, what holds it back, and what the person already has: contacts, commitments, things owned and abilities barely used."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For the pursuit in question, find one concrete candidate move from each place a move could come from (contacts who have already done it, commitments on the calendar, things they already own, abilities they barely use) before ranking, so the best move is not limited to what they listed; show them the candidates they did not name. List abilities, tools, memberships and relationships they have and barely use, with how much each is used, and consider putting the biggest unused one to work this week. Look for settings where their existing skill is rare and a contact who has taken that route. Combine two unrelated fields they know well, and ask what they know from doing it that most people in their field get wrong. Match their aim against people in their network when one introduction would move both.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "find-moves-in-their-own-world",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table pursuit_lens rows record:pursuit-lens:lens-aa-pursuit-in-one-sentence, record:pursuit-lens:lens-nm-moves-hiding-in-their-world"
+                  ],
+                  "checks": [],
+                  "do": "Draft one sentence of what they are for from the evidence, in their own words (what they give, through what, to whom), and test it with them. Keep the candidate moves found, each with the evidence and the cost, wherever the person keeps this pursuit's rows, in that store's own way. End by saying what was found and which move now matters most; choosing what runs next is someone else's job.",
+                  "done_when": "The candidate moves are kept with evidence and cost, and the run ends by saying which matters most now.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "'I exist to help people see their own mistakes through short lessons for adult beginners', tested and kept; matters most now: finishing the half-done course.",
+                  "if_missing": "When something needs what only the person has (a decision, a conversation, an account, money), put it in open with exactly what is needed and go on; never invent an answer, and never count a guess, an AI's agreement or a compliment as evidence.",
+                  "part_of": [
+                    "workflow:find-the-move-from-what-is-already-in-a-persons-world"
+                  ],
+                  "step_id": "say-what-matters-most-and-keep-it",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Say what matters most and keep it",
+                  "when": "After 'Find moves in their own world'.",
+                  "why": "Before proposing anything new, find the move that carries a pursuit furthest from what is already moving, what holds it back, and what the person already has: contacts, commitments, things owned and abilities barely used."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Draft one sentence of what they are for from the evidence, in their own words (what they give, through what, to whom), and test it with them. Keep the candidate moves found, each with the evidence and the cost, wherever the person keeps this pursuit's rows, in that store's own way. End by saying what was found and which move now matters most; choosing what runs next is someone else's job.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "say-what-matters-most-and-keep-it",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "stuck-pursuit",
+                        "what-next-question"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to find the next move in what is already in a person's world",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-find-the-next-move-in-what-is-already-in-a-person-s-world",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-the-move-from-what-is-already-in-a-persons-world",
+                  "condition": "a part asks to find the next move in what is already in a person's world"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "start-from-what-is-already-moving"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

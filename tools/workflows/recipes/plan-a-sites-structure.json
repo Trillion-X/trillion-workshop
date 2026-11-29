@@ -1,0 +1,485 @@
+{
+  "about": "workflow:plan-a-sites-structure: the published definition is kept while the workflow engine cannot run the row-rendered version.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:plan-a-sites-structure",
+        "label": "Plan a site's structure",
+        "job": "Learns what the site is for and what exists, drafts a page tree as flat as navigation stays clean, designs navigation per place, sets address rules with redirects, and plans links between pages. For anyone building or reworking a site.",
+        "produces": "A finished run hands back the page tree, navigation spec, address table with redirects, link plan with hubs, spokes and orphans, and one stated top change.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to plan a site's structure",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "plan-request",
+                        "landing-page-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "learn-the-site-and-goals",
+            "title": "Learn what the site is for and what exists",
+            "do": "Read any kept notes about the product, audience and positioning first and ask only for what is missing. Find out what the organisation does, who the audiences are, the top goals for the site (for example sales, search traffic, teaching, support), whether it is new or a rebuild, what is broken if rebuilding, which existing addresses must be kept, the platform and whether changing it is allowed, what kind of site it is, how many pages exist or are planned, and the five most important pages.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A person wants to plan or restructure a site, or asks which pages they need or where something belongs.",
+            "done_when": "Goals, audiences, current state, must-keep addresses and the five key pages are written.",
+            "if_missing": "If something is unknown, ask once; do not guess the kind of site.",
+            "why": "A structure is only good against a stated goal.",
+            "good_answer": "Passes: \"goal: demo requests; 40 pages; 12 old addresses must keep working\". Fails: \"a marketing site\".",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsite-architecture%2FSKILL.md (parts 1-3)"
+            ],
+            "part_of": [
+              "workflow:plan-a-sites-structure"
+            ]
+          },
+          {
+            "id": "draft-the-page-hierarchy",
+            "title": "Draft the page tree, as flat as navigation stays clean",
+            "do": "Start from the pages the goals need and where the kind of site usually puts them. Keep the important pages within three clicks of the home page. Go as flat as possible; when a menu would hold 20 or more items, add a level. Draw it as an indented tree with an address at each node; use a graph picture when navigation zones or linking patterns need showing.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The facts are written.",
+            "done_when": "A tree with an address at every node and every key page within three clicks.",
+            "if_missing": "If the page count is unknown, draft for the pages named and mark the rest open.",
+            "why": "Burying a key page hides it from people and search.",
+            "good_answer": "Passes: \"pricing 1 click, docs article 3\". Fails: \"key page at level 5\".",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsite-architecture%2FSKILL.md (parts 1-3)"
+            ],
+            "part_of": [
+              "workflow:plan-a-sites-structure"
+            ]
+          },
+          {
+            "id": "design-the-navigation",
+            "title": "Design the navigation for each place it appears",
+            "do": "Header: no more than 7 main items ordered by importance, the action button furthest right, the logo to home. Menus: groups of at most 3 to 4 columns. Footer: link columns grouped by purpose, with legal links. Side navigation for sections such as docs. Breadcrumbs that mirror the address path, each part a link except the current page. Contextual links for related content.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The tree exists.",
+            "done_when": "A navigation spec with header items in order, the footer groups, side navigation where wanted, and the breadcrumb rule.",
+            "if_missing": "If the platform limits navigation, write the limit and adapt.",
+            "why": "Too many choices lead people to none.",
+            "good_answer": "Passes: \"6 header items, button right, footer in 4 groups\". Fails: \"12 header items\".",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsite-architecture%2FSKILL.md (parts 1-3)"
+            ],
+            "part_of": [
+              "workflow:plan-a-sites-structure"
+            ]
+          },
+          {
+            "id": "set-the-address-rules",
+            "title": "Set the address rules and the map of pages to addresses",
+            "do": "Addresses are readable by people, lowercase, hyphen-separated, short but descriptive, and mirror the hierarchy; pick one trailing-slash policy and enforce it. No dates in post addresses, no deep over-nesting, no ids or query strings in place of names, no mixed parents for the same kind of page. Produce a table of page, address, parent, navigation place and priority. Every old address that changes gets a permanent redirect to its new one.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The tree and navigation are settled.",
+            "done_when": "A table covers every page, and every changed old address has a redirect.",
+            "if_missing": "If old addresses are unknown, list the ones to collect from the site and its inbound links.",
+            "why": "Changing an address without a redirect loses links and strands bookmarks.",
+            "good_answer": "Passes: \"old /f/a123 redirects to /features/analytics\". Fails: \"renamed the pages\".",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsite-architecture%2FSKILL.md (parts 1-3)"
+            ],
+            "part_of": [
+              "workflow:plan-a-sites-structure"
+            ]
+          },
+          {
+            "id": "plan-the-internal-links",
+            "title": "Plan the links between pages",
+            "do": "Every page has at least one link pointing to it. Anchor text says what the target is. Around 5 to 10 links per 1,000 words as a rough guide. Important pages get the most inbound links. For content clusters use a hub page linked to and from each of its pages. Add related-content sections and cross-section links (for example a feature to a customer story). When restructuring, audit for orphan pages, broken links, vague anchor text, missing breadcrumbs.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The addresses are settled.",
+            "done_when": "A plan names hubs and their spokes, cross-section links, orphan pages found and recommended links for key pages.",
+            "if_missing": "If the live site cannot be crawled, say which part was checked by hand.",
+            "why": "Links decide what people and search find.",
+            "good_answer": "Passes: \"3 orphan pages found; hub with 6 spokes\". Fails: \"add more links\".",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsite-architecture%2FSKILL.md (parts 1-3)"
+            ],
+            "part_of": [
+              "workflow:plan-a-sites-structure"
+            ]
+          },
+          {
+            "id": "record-what-was-found",
+            "title": "Record what was found and what matters most",
+            "do": "Deliver the tree, the visual map, the address table, the navigation spec and the link plan. State what was found in the current site, what is still unknown, and the one structural change that matters most.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "All parts above are done.",
+            "done_when": "The five deliverables and one stated top change.",
+            "if_missing": "If a deliverable cannot be made, say why.",
+            "why": "A plan with a clear top change is built; a long list stalls.",
+            "good_answer": "Passes: \"top change: move pricing to the header and redirect 12 old addresses\". Fails: \"attached the tree only\".",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows record:agent-skill:documents~%2F.agents%2Fskills%2Fsite-architecture%2FSKILL.md (parts 1-3)"
+            ],
+            "part_of": [
+              "workflow:plan-a-sites-structure"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-plan-a-site-s-structure",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:plan-a-sites-structure",
+                  "condition": "a part asks to plan a site's structure"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "learn-the-site-and-goals"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

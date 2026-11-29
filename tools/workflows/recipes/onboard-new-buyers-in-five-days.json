@@ -1,0 +1,433 @@
+{
+  "about": "workflow:onboard-new-buyers-in-five-days: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because its row fails the recipe check or uses what its kit does not name. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:onboard-new-buyers-in-five-days",
+        "label": "Onboard new buyers in five days",
+        "job": "Sign each new buyer up for the five-day course with their consent, send the lessons on their days, add them as customers, record their steps, see where each one is, and record the follow-up gap.",
+        "produces": "Each new buyer on the five-day course with a customer record and a day-by-day journey.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "business": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of the credential that opens the business's own management database. The parent workflow passes it."
+                }
+              }
+            }
+          },
+          "required": [
+            "business"
+          ]
+        },
+        "source": {
+          "from": "business-on-the-account meta-workflow, generic and public",
+          "note": "After the sale. Live tools: sign-someone-up-for-an-email-course, send-due-email-lessons, add-a-customer, record-a-customer-step, see-where-each-customer-is, send-an-email. send-follow-up-emails-after-sign-up is not a live tool."
+        },
+        "fires_when": [
+          {
+            "label": "a new buyer needs the five-day onboarding course",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "customer-arrived",
+                        "course-idea"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "read-facts",
+            "title": "Read the business facts",
+            "do": "Call tool:run-sql-in-my-database with { credential_name: input.business.credential_name, sql: \"SELECT coalesce(jsonb_object_agg(name, value), '{}'::jsonb) AS facts FROM business_facts\", params: [] }. Keep the returned facts object. If facts is {} (no fact rows yet), stop this stage: submit blocked with reason \"business facts missing\" and tell the person to run the parent workflow workflow:set-up-a-business-on-the-account step write-the-business-facts first.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "facts"
+              ],
+              "properties": {
+                "facts": {
+                  "type": "object"
+                },
+                "blocked": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "The onboarding stage starts.",
+            "done_when": "The facts value is read back and every field this stage uses is present in it, or the blocker names the missing field.",
+            "if_missing": "Ask the person for that field only (never invent it), then rerun this step.",
+            "why": "Every later step reads its names and values from this one row, so no stage asks the person for the same fact twice.",
+            "good_answer": "Passes: facts holds business_name, owner_name and channels exactly as business_facts keeps them. Fails: facts is an invented or guessed value, or a field this stage uses is absent without a blocker.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:write-the-business-facts",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:onboard-new-buyers-in-five-days"
+            ]
+          },
+          {
+            "id": "sign-up-the-buyer",
+            "title": "Sign a new buyer up for the five-day course",
+            "do": "Call tool:sign-someone-up-for-an-email-course with input {\"email\": \"<the buyer's email>\", \"consent\": true, \"course\": {\"id\": \"five-day-start\", \"public_origin\": \"<https site root>\", \"checkout_url\": \"<the payment link>\", \"from\": \"<verified sending address>\", \"mailing_address\": \"<mailing address>\", \"consent_text\": \"<the words the buyer agreed to>\", \"consent_version\": \"1\", \"lessons\": \"<the five lessons>\"}, \"provider\": \"<the id of the person's email provider>\", \"source\": \"buyer-after-payment\"}. consent is true only when the buyer agreed to the consent words in this run. A buyer who did not agree is not signed up.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "signed_up"
+              ],
+              "properties": {
+                "signed_up": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:sign-someone-up-for-an-email-course",
+              "input": {
+                "email": "<the buyer's email>",
+                "consent": true,
+                "course": {
+                  "id": "five-day-start",
+                  "public_origin": "<https site root>",
+                  "checkout_url": "<the payment link>",
+                  "from": "<verified sending address>",
+                  "mailing_address": "<mailing address>",
+                  "consent_text": "<the words the buyer agreed to>",
+                  "consent_version": "1",
+                  "lessons": "<the five lessons>"
+                },
+                "provider": "<the id of the person's email provider>",
+                "source": "buyer-after-payment"
+              }
+            },
+            "when": "A buyer has paid and ticked the course consent box on the person's sign-up form.",
+            "done_when": "signed_up is true with the tool's answer for this buyer.",
+            "if_missing": "If the buyer's email or consent is absent, submit a blocker naming the field.",
+            "why": "Each new buyer enters the course on the day they pay, not in a batch.",
+            "good_answer": "Passes: signed_up true for the one buyer named. Fails: a batch of addresses signed up with no consent per address.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale",
+              "L082",
+              "tool:sign-someone-up-for-an-email-course input_schema"
+            ],
+            "part_of": [
+              "workflow:onboard-new-buyers-in-five-days"
+            ]
+          },
+          {
+            "id": "send-due-lessons",
+            "title": "Send the due lessons each day",
+            "do": "Call tool:send-due-email-lessons with input {\"provider\": \"<the id of the person's email provider>\", \"limit\": 100}. The answer counts the lessons sent and lists any failures.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "sent",
+                "failed"
+              ],
+              "properties": {
+                "sent": {
+                  "type": "integer"
+                },
+                "failed": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:send-due-email-lessons",
+              "input": {
+                "provider": "<the id of the person's email provider>",
+                "limit": 100
+              }
+            },
+            "when": "Run once a day, after sign-up-the-buyer has run for each buyer.",
+            "done_when": "The day's sends are counted and failures are listed.",
+            "if_missing": "If the tool answers an error, submit it as a gap.",
+            "why": "The five days run on the clock; this daily call is what moves the clock.",
+            "good_answer": "Passes: failed lists each failure. Fails: sent counted for a failure.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale",
+              "L082",
+              "tool:send-due-email-lessons input_schema"
+            ],
+            "part_of": [
+              "workflow:onboard-new-buyers-in-five-days"
+            ]
+          },
+          {
+            "id": "add-the-buyer-as-a-customer",
+            "title": "Add the buyer as a customer",
+            "do": "Call tool:add-a-customer with input {\"name\": \"<the buyer's name>\", \"reach_them_by\": \"<the buyer's email>\", \"came_from\": \"buyer-after-payment\", \"owner\": \"<facts.owner_name>\"}. The answer gives a contact_id. Keep it for the step record.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "contact_id"
+              ],
+              "properties": {
+                "contact_id": {
+                  "type": "string"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:add-a-customer",
+              "input": {
+                "name": "<the buyer's name>",
+                "reach_them_by": "<the buyer's email>",
+                "came_from": "buyer-after-payment",
+                "owner": "<facts.owner_name>"
+              }
+            },
+            "when": "sign-up-the-buyer returned signed_up true.",
+            "done_when": "contact_id is kept.",
+            "if_missing": "If the name is absent, submit a blocker: a customer is not added without a name.",
+            "why": "A customer record is the start of the journey the retention stage reads.",
+            "good_answer": "Passes: contact_id returned. Fails: a customer with no reach-them-by address.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale",
+              "L082",
+              "tool:add-a-customer input_schema"
+            ],
+            "part_of": [
+              "workflow:onboard-new-buyers-in-five-days"
+            ]
+          },
+          {
+            "id": "record-day-one",
+            "title": "Record the buyer's first onboarding step",
+            "do": "Call tool:record-a-customer-step with input {\"contact_id\": {\"from\": [\"steps\", \"add-the-buyer-as-a-customer\", \"contact_id\"]}, \"product_id\": \"<the offer id>\", \"step\": \"onboarding-day-1\"}. The step names the day. Each later day records its own step the same way.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "recorded"
+              ],
+              "properties": {
+                "recorded": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:record-a-customer-step",
+              "input": {
+                "contact_id": {
+                  "from": [
+                    "steps",
+                    "add-the-buyer-as-a-customer",
+                    "contact_id"
+                  ]
+                },
+                "product_id": "<the offer id>",
+                "step": "onboarding-day-1"
+              }
+            },
+            "when": "add-the-buyer-as-a-customer returned contact_id.",
+            "done_when": "recorded is true.",
+            "if_missing": "If the tool answers an error, submit it as a gap.",
+            "why": "The step is what the journey view shows; without it the buyer looks new forever.",
+            "good_answer": "Passes: recorded true with step onboarding-day-1. Fails: a step recorded for the wrong buyer.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale",
+              "L082",
+              "tool:record-a-customer-step input_schema"
+            ],
+            "part_of": [
+              "workflow:onboard-new-buyers-in-five-days"
+            ]
+          },
+          {
+            "id": "see-where-each-buyer-is",
+            "title": "See where each customer is on the journey",
+            "do": "Call tool:see-where-each-customer-is with input {}. With no input the tool reads the person's customer records. The answer lists each customer and their last step.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "customers"
+              ],
+              "properties": {
+                "customers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contact_id": {
+                        "type": "string"
+                      },
+                      "last_step": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "contact_id",
+                      "last_step"
+                    ]
+                  }
+                }
+              }
+            },
+            "run_tool": {
+              "tool_id": "tool:see-where-each-customer-is",
+              "input": {}
+            },
+            "when": "record-day-one returned recorded true.",
+            "done_when": "customers lists each customer with a last step.",
+            "if_missing": "If the answer is empty, submit customers empty and the reason 'no customer records yet'.",
+            "why": "The journey view shows who is stuck; it is read weekly.",
+            "good_answer": "Passes: each customer's last step matches their recorded steps. Fails: a customer with no step listed.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale",
+              "L082",
+              "tool:see-where-each-customer-is input_schema"
+            ],
+            "part_of": [
+              "workflow:onboard-new-buyers-in-five-days"
+            ]
+          },
+          {
+            "id": "follow-up-after-sign-up",
+            "title": "Send the follow-up after sign-up",
+            "do": "send-follow-up-emails-after-sign-up is not a live tool (it exists only as a ports folder with no tool row). Submit the gap naming it. Then draft the follow-up in the person's words, check it with check-copy, and hand it to the person to send with send-an-email (live) to the buyer's address. Nothing is sent by this step.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "gap",
+                "draft"
+              ],
+              "properties": {
+                "gap": {
+                  "type": "string"
+                },
+                "draft": {
+                  "type": "string"
+                }
+              }
+            },
+            "when": "A buyer finished the five lessons or has not opened one in 3 days.",
+            "done_when": "gap names the missing tool and draft holds the follow-up words.",
+            "if_missing": "None: this step always records the gap.",
+            "why": "A stage that claims an automatic follow-up with no live send is a broken promise.",
+            "good_answer": "Passes: gap names send-follow-up-emails-after-sign-up. Fails: a follow-up claimed as sent.",
+            "came_from": [
+              "brief:business-on-the-account-2026-11-12:after-the-sale",
+              "L082",
+              "send-follow-up-emails-after-sign-up (ports only; no tool row)",
+              "tool:check-copy input_schema"
+            ],
+            "part_of": [
+              "workflow:onboard-new-buyers-in-five-days"
+            ]
+          },
+          {
+            "id": "record-the-stage",
+            "title": "Tick this stage on the checklist and write its gaps",
+            "do": "Run these statements in order with tool:run-sql-in-my-database on credential input.business.credential_name. (1) ALTER TABLE setup_stages ADD COLUMN IF NOT EXISTS steps_status jsonb, ADD COLUMN IF NOT EXISTS gaps text[], params []. (2) INSERT INTO setup_stages (stage, label, status, steps_status, gaps, kept_at) VALUES ($1, $2, $3, $4::jsonb, $5::text[], now()) ON CONFLICT (stage) DO UPDATE SET label = EXCLUDED.label, status = EXCLUDED.status, steps_status = EXCLUDED.steps_status, gaps = EXCLUDED.gaps, kept_at = now(), with params [\"onboarding\", \"Onboarding\", \"<Done | Not done | Gap | Blocked | Not applicable>\", \"<JSON text: one entry per step id of this workflow, in this order: read-facts, sign-up-the-buyer, send-due-lessons, add-the-buyer-as-a-customer, record-day-one, see-where-each-buyer-is, follow-up-after-sign-up; each value is Done, Not done, Gap or Not applicable>\", \"<each gap id written in (3)>\"]. (3) For every gap found in this run (a step that used its if_missing branch, a tool that is not live, or a choice the step did not decide), run ALTER TABLE setup_gaps ADD COLUMN IF NOT EXISTS evidence text, params [], then INSERT INTO setup_gaps (id, stage, step, undecided, chosen, evidence, status, kept_at) VALUES ($1, $2, $3, $4, $5, $6, 'open', now()) ON CONFLICT (id) DO UPDATE SET undecided = EXCLUDED.undecided, chosen = EXCLUDED.chosen, evidence = EXCLUDED.evidence, kept_at = now(), with params [\"onboarding:<step id>-<n>\", \"onboarding\", \"<step id>\", \"<what the step did not decide>\", \"<what this run did>\", \"<the tool answer or the missing field>\"]. The gap status is never changed here, so a closed gap stays closed. (4) Read back: SELECT stage, status, steps_status, gaps FROM setup_stages WHERE stage = $1 with params [\"onboarding\"], and SELECT id, status FROM setup_gaps WHERE id = ANY($1::text[]) with the gap ids. Status is Done only when every step is Done or Not applicable and no gap is open. Status is Blocked when a step lacks an input it cannot get. Status is Gap when a step lacks a live tool or a decided choice. Confirm the status and every gap id read back.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "status",
+                "gaps_written",
+                "row_read_back"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string"
+                },
+                "gaps_written": {
+                  "type": "integer"
+                },
+                "row_read_back": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "when": "Every other step of this stage has finished or has been recorded as not done.",
+            "done_when": "setup_stages holds the stage row with the status and steps_status written here, and every gap row reads back with status open.",
+            "if_missing": "If setup_stages does not exist, the parent step make-the-checklist has not run: run it first, then rerun this step. If a write fails, submit the failure text and do not claim the stage Done.",
+            "why": "The checklist is the only place a person sees what is done, not done or open. A stage that is ticked Done with an open step or an unwritten gap makes the checklist false.",
+            "good_answer": "Passes: the row reads back with status Done only when every step is Done or Not applicable, and each gap found in the run has a gap row with status open. Fails: status Done while a step is Not done, or a gap found in the run is missing from setup_gaps.",
+            "came_from": [
+              "workflow:set-up-a-business-on-the-account:make-the-checklist",
+              "record:check:every-step-is-banana-explicit",
+              "L082"
+            ],
+            "part_of": [
+              "workflow:onboard-new-buyers-in-five-days"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-new-buyer-needs-the-five-day-onboarding-course",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:onboard-new-buyers-in-five-days",
+                  "condition": "a new buyer needs the five-day onboarding course"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-facts"
+            }
+          }
+        ],
+        "records": {
+          "runs": [
+            "tool:add-a-customer",
+            "tool:record-a-customer-step",
+            "tool:see-where-each-customer-is",
+            "tool:send-due-email-lessons",
+            "tool:sign-someone-up-for-an-email-course"
+          ]
+        }
+      }
+    }
+  ]
+}

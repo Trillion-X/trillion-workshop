@@ -1,5 +1,5 @@
 {
-  "drafted_from": "tools/workflows/recipes/workflows.json (the workflow:set-up-a-business-on-the-account row: input_schema, steps write-the-business-facts and make-the-checklist with their stage keys); no test names it",
+  "drafted_from": "its workflow_recipes row (the workflow:set-up-a-business-on-the-account row: input_schema, steps write-the-business-facts and make-the-checklist with their stage keys); no test names it",
   "start_here": "Say to your AI: \"Run workflow:set-up-a-business-on-the-account for Sunrise Bakery: I am Sam, I sell a weekend bread box for $49 once, I post to Instagram and YouTube twice a day, in USD.\"",
   "lists": [
     {
@@ -234,7 +234,7 @@
       },
       "workflow": "workflow:set-up-a-business-on-the-account",
       "step": "write-the-business-facts",
-      "given": "Read from the step in tools/workflows/recipes/workflows.json: the person gave all 8 required fields, so none is asked for. The step keeps record:business-setup:facts in the person's own store with business_name \"Sunrise Bakery\", owner_name \"Sam\", owner_email \"sam@example.com\", first_offer_name \"Weekend bread box\", first_offer_price_text \"$49 once\", channels [\"instagram\",\"youtube\"], posts_per_day 2 and currency \"USD\", then reads it back to confirm each field.",
+      "given": "Read from the step in its workflow_recipes row: the person gave all 8 required fields, so none is asked for. The step keeps record:business-setup:facts in the person's own store with business_name \"Sunrise Bakery\", owner_name \"Sam\", owner_email \"sam@example.com\", first_offer_name \"Weekend bread box\", first_offer_price_text \"$49 once\", channels [\"instagram\",\"youtube\"], posts_per_day 2 and currency \"USD\", then reads it back to confirm each field.",
       "hands_back": "{\"facts_written\":true,\"fields_missing\":[]}"
     },
     {

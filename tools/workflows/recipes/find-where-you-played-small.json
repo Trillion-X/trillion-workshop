@@ -1,0 +1,794 @@
+{
+  "about": "workflow:find-where-you-played-small: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-22T10:13:14.113Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:find-where-you-played-small",
+        "label": "Find where you played small",
+        "job": "Reads the asks the person made of their AIs in a window, marks those smaller than they could have been, writes a bigger ask beside each and collects team members' most unreasonable asks. For a person who wants to ask for more.",
+        "produces": "Every small ask with how it was small and its bigger ask, each team member's question and answer, and the week's record kept and shared with the person.",
+        "source": {
+          "from": "the person's old kept store, table workflow_recipe record:workflow-recipe:find-where-you-played-small, workflow_step recipe like '%\"find-where-you-played-small\"%' (5, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-asks-the-person-made-of-their-ais",
+              "kind": "always",
+              "to": "mark-each-ask-that-was-smaller-than-it-could-have-been"
+            },
+            {
+              "from": "mark-each-ask-that-was-smaller-than-it-could-have-been",
+              "kind": "always",
+              "to": "write-the-bigger-ask-beside-each"
+            },
+            {
+              "from": "write-the-bigger-ask-beside-each",
+              "kind": "always",
+              "to": "collect-each-team-members-most-unreasonable-ask"
+            },
+            {
+              "from": "collect-each-team-members-most-unreasonable-ask",
+              "kind": "always",
+              "to": "keep-the-weeks-review-and-tell-the-person"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:find-where-you-played-small, workflow_step recipe like '%\"find-where-you-played-small\"%' (5 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Read the person's asks to their AIs over the stated number of days (7 when left out) from their own conversation records. Keep each ask as the person wrote it, with the date and which AI it went to; leave out another person's private words and anything the person marked private.",
+                  "done_when": "Every ask in the window is listed with its words, date and recipient.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'ask 12, Tue 9:40: \"make a title for this page\" to the writing AI'. Fails: 'you asked for a few things'.",
+                  "if_missing": "If no conversation can be read, write 'no data' and stop; invent no asks.",
+                  "part_of": [
+                    "workflow:find-where-you-played-small"
+                  ],
+                  "step_id": "read-the-asks-the-person-made-of-their-ais",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read the asks the person made of their ais",
+                  "when": "A week has ended.",
+                  "why": "The review can only be as honest as the asks it reads."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Read the person's asks to their AIs over the stated number of days (7 when left out) from their own conversation records. Keep each ask as the person wrote it, with the date and which AI it went to; leave out another person's private words and anything the person marked private.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-asks-the-person-made-of-their-ais",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:find-where-you-played-small, workflow_step recipe like '%\"find-where-you-played-small\"%' (5 rows)"
+                  ],
+                  "checks": [],
+                  "do": "For each ask say whether it was small: one version where ten could be asked and compared, one polite request where several could run at once, a wait for a review that an AI does not need, a task done by hand that an AI could have run. Quote the ask. An ask that was already large is not listed.",
+                  "done_when": "Every small ask names how it was small.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'ask 12 asked for one title; ten title versions could have been compared'. Fails: 'be bolder'.",
+                  "if_missing": "If every ask was already large, say so; do not invent small ones.",
+                  "part_of": [
+                    "workflow:find-where-you-played-small"
+                  ],
+                  "step_id": "mark-each-ask-that-was-smaller-than-it-could-have-been",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Mark each ask that was smaller than it could have been",
+                  "when": "The asks are listed.",
+                  "why": "Naming where the person played small is the point of the review."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each ask say whether it was small: one version where ten could be asked and compared, one polite request where several could run at once, a wait for a review that an AI does not need, a task done by hand that an AI could have run. Quote the ask. An ask that was already large is not listed.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "mark-each-ask-that-was-smaller-than-it-could-have-been",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:find-where-you-played-small, workflow_step recipe like '%\"find-where-you-played-small\"%' (5 rows)"
+                  ],
+                  "checks": [],
+                  "do": "For each small ask write the bigger ask: how many versions, how many in parallel, which number decides, who measures. List at most five, the ones that would save the most of the person's time or reach the most people. Where the bigger ask is many versions run against one number, say so in those words.",
+                  "done_when": "Each listed small ask has its bigger ask.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'ask 12 -> ten title versions, each with a named difference, read by which one the answer engine quotes'. Fails: 'ask for more'.",
+                  "if_missing": "If there are no small asks, hand back an empty list.",
+                  "part_of": [
+                    "workflow:find-where-you-played-small"
+                  ],
+                  "step_id": "write-the-bigger-ask-beside-each",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Write the bigger ask beside each",
+                  "when": "The small asks are marked.",
+                  "why": "The person can act on a bigger ask the same day; a general plea cannot be acted on."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each small ask write the bigger ask: how many versions, how many in parallel, which number decides, who measures. List at most five, the ones that would save the most of the person's time or reach the most people. Where the bigger ask is many versions run against one number, say so in those words.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "write-the-bigger-ask-beside-each",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:find-where-you-played-small, workflow_step recipe like '%\"find-where-you-played-small\"%' (5 rows)"
+                  ],
+                  "checks": [],
+                  "do": "When the person names a team, write for each member the single question: 'What is the most unreasonable thing you asked your AI in the last seven days?' Show the questions to the person; they send them. Record the answers the person pastes, with who gave each. Send nothing to anyone yourself.",
+                  "done_when": "Each named person has the question and, when pasted, their answer.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'Sam: \"asked for 12 landing page versions at once\" (pasted Friday)'. Fails: 'the team is fine'.",
+                  "if_missing": "If no team is named, hand back empty lists and say there is no team.",
+                  "part_of": [
+                    "workflow:find-where-you-played-small"
+                  ],
+                  "step_id": "collect-each-team-members-most-unreasonable-ask",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Collect each team members most unreasonable ask",
+                  "when": "The bigger asks are written.",
+                  "why": "A manager learns where the team plays small only by asking each person each week."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When the person names a team, write for each member the single question: 'What is the most unreasonable thing you asked your AI in the last seven days?' Show the questions to the person; they send them. Record the answers the person pastes, with who gave each. Send nothing to anyone yourself.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "collect-each-team-members-most-unreasonable-ask",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table workflow_recipe record:workflow-recipe:find-where-you-played-small, workflow_step recipe like '%\"find-where-you-played-small\"%' (5 rows)"
+                  ],
+                  "checks": [],
+                  "do": "Keep the week as one dated review record holding the small asks, the bigger asks and the team's answers, wherever the person keeps their weekly reviews. Then tell the person in a short message the top three bigger asks and what each would take. Change nothing yourself and contact no one. Record what now matters most: the one bigger ask that would save the most. Do not choose what runs next.",
+                  "done_when": "The week's record is kept and the person is told.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'weekly review 2026-11-23 holds 4 small asks and 3 bigger asks; message sent'. Fails: 'summary in chat only'.",
+                  "if_missing": "If the record cannot be written, hand the review back in the message and say so.",
+                  "part_of": [
+                    "workflow:find-where-you-played-small"
+                  ],
+                  "step_id": "keep-the-weeks-review-and-tell-the-person",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Keep the weeks review and tell the person",
+                  "when": "The review is complete.",
+                  "why": "A review that is not kept cannot be compared with next week's."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Keep the week as one dated review record holding the small asks, the bigger asks and the team's answers, wherever the person keeps their weekly reviews. Then tell the person in a short message the top three bigger asks and what each would take. Change nothing yourself and contact no one. Record what now matters most: the one bigger ask that would save the most. Do not choose what runs next.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "keep-the-weeks-review-and-tell-the-person",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "week-ended",
+                        "review-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to find where you played small",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-find-where-you-played-small",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:find-where-you-played-small",
+                  "condition": "a part asks to find where you played small"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-asks-the-person-made-of-their-ais"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

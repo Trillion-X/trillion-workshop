@@ -1,0 +1,485 @@
+{
+  "about": "workflow:turn-a-set-of-ui-references-into-separate-original-builds: the published definition is kept while the workflow engine cannot run the row-rendered version.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:turn-a-set-of-ui-references-into-separate-original-builds",
+        "label": "Turn a set of UI references into separate original builds",
+        "job": "Validates a capture, gives each item a new identity, writes one complete brief per item and starts one task per item for a private original page. For a design studio exploring many directions.",
+        "produces": "A validated capture, a distinct identity and complete brief per item, exactly one task per item, and a map from each reference to its identity and task state.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
+        "source": {
+          "from": "the person's old kept store, table agent_skill, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "fires_when": [
+          {
+            "label": "a part asks to turn a set of UI references into separate original builds",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "design-request",
+                        "landing-page-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "fires_when",
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table agent_skill; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "check-the-capture-is-complete-before-starting",
+            "title": "Check the capture is complete before starting",
+            "do": "Locate the capture the person named (or the newest dated capture in the content area) and require: a manifest with the number of items the capture says it holds; the content text; one non-empty full-page image per item; a page address for each live-site item; one detailed builder prompt per item. Run the capture's own validator. Stop if validation fails and report the missing full-page image; never swap in another still, video, frame, crop or live capture. Do not recollect inspiration unless asked.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Someone asks to turn a finished inspiration capture into original pages.",
+            "done_when": "The capture validates and every item has its full-page image.",
+            "if_missing": "If anything is missing, stop and name it.",
+            "why": "The builds are only as good as the evidence they start from.",
+            "good_answer": "\"Manifest valid, 5 items, 5 full-page images present.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of build-daily-inspiration-sites (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:turn-a-set-of-ui-references-into-separate-original-builds"
+            ]
+          },
+          {
+            "id": "give-each-item-a-new-identity",
+            "title": "Give each item a new identity",
+            "do": "Before any build, define one replacement identity per item: a new name and short name, a new positioning line for its category, a fresh audience and conversion goal, new vocabulary, new proof points, metrics, plans and prices, and a new direction for imagery. Names must be materially different from the reference titles and from each other (search the proposed names against one another). The change must be coherent: a new statistic agrees everywhere, and prices, testimonials, places, service names, product screens and footer details all belong to the new identity. Avoid five generic names or five colour swaps.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The capture validates.",
+            "done_when": "Each item has a complete, distinct identity and the replacement list is exhaustive.",
+            "if_missing": "If two identities are too alike, change one.",
+            "why": "The capture is evidence and art direction, never a template to copy.",
+            "good_answer": "A matrix: reference title, new name, audience, offer, goal, proof points, imagery direction.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of build-daily-inspiration-sites (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:turn-a-set-of-ui-references-into-separate-original-builds"
+            ]
+          },
+          {
+            "id": "write-one-complete-brief-per-item",
+            "title": "Write one complete brief per item",
+            "do": "Write one brief per item with every placeholder filled (never send one containing \"NEW_BRAND\", \"TODO\" or similar). Each brief has: the item's exact title and creator; the paths to the manifest and content; exactly one attached image, that item's full-page image, shown as a rendered image rather than a path; the new identity, category, audience, offer and goal; an explicit originality boundary listing everything to replace (brand, logo, wordmark, copy, people, companies, testimonials, figures, dates, plans, prices, links, legal text, interface screenshots, photography, marks); one semantic single-route page; responsive, accessibility, reduced-motion and interaction needs; the build check, a narrow commit and a private publish with the final address. Tell the builder to look at the attached image first and to keep only high-level visual grammar (hierarchy, pacing, section logic, contrast, spacing, image treatment). A still image does not show motion or technique, so do not claim those.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Identities are set.",
+            "done_when": "Each brief is complete and has exactly one rendered image and no unresolved marker.",
+            "if_missing": "If the surface cannot render the image, stop and report that instead of sending a path.",
+            "why": "A builder given the right inputs makes an original page; one given a path guesses.",
+            "good_answer": "\"Brief 3 of 5: attached image rendered; no placeholders left.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of build-daily-inspiration-sites (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:turn-a-set-of-ui-references-into-separate-original-builds"
+            ]
+          },
+          {
+            "id": "create-one-separate-task-per-item",
+            "title": "Create one separate task per item",
+            "do": "Only when the person asked for separate tasks, first look for an existing task for the same date and reference or proposed name and reuse it rather than duplicating. Create one task per item (never combine items in one build), each in its own uniquely named folder, with a clear title (\"Build <name> landing page\"). Confirm that all are active. Never edit several builds at once in the same checkout; the capture is read-only evidence and each build writes only to its own folder. If tasks cannot be created, stop and report that; do not fold the work into the current task.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Briefs are ready and separate tasks were asked for.",
+            "done_when": "Each item has exactly one active task, found or created.",
+            "if_missing": "If waiting on status is not possible, use the task list as proof.",
+            "why": "Isolated builds cannot overwrite each other and can be opened independently.",
+            "good_answer": "\"5 tasks active: titles and states listed.\"",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of build-daily-inspiration-sites (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:turn-a-set-of-ui-references-into-separate-original-builds"
+            ]
+          },
+          {
+            "id": "require-a-full-private-publication-from-each-build",
+            "title": "Require a full private publication from each build",
+            "do": "Each task must start its site at once, build a complete single-route page (not a hero mock-up) with a semantic structure and original, properly licensed media (no hand-written vector illustrations), run the production build and fix failures, commit only the checked source, publish privately, and return the address, source place, commit and a short change summary. Use the existing owner of publication when only shared or public access is available. A task's site is not complete until it reports a successful build and publication.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Tasks are running.",
+            "done_when": "Each task returns an address, a commit and a build result, or says what blocked it.",
+            "if_missing": "If a build fails, say which and why; do not mark it complete.",
+            "why": "Complete and published is the only state worth reporting.",
+            "good_answer": "A list of five addresses with commit and build status.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of build-daily-inspiration-sites (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:turn-a-set-of-ui-references-into-separate-original-builds"
+            ]
+          },
+          {
+            "id": "report-the-launch-and-what-matters-next",
+            "title": "Report the launch and what matters next",
+            "do": "Return a short map from each reference to its new identity and the task state, and state what each task will produce: one original page, one isolated source place, one checked commit, one private publication. End by recording what was found and what matters most next.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Tasks are created.",
+            "done_when": "The report maps every reference to its identity and task state.",
+            "if_missing": "If a task is not started, say why.",
+            "why": "The person can open each task independently from the map.",
+            "good_answer": "A compact list of reference, new identity, task, status.",
+            "came_from": [
+              "the person's old kept store, table agent_skill rows of build-daily-inspiration-sites (the SKILL.md file, all parts)"
+            ],
+            "part_of": [
+              "workflow:turn-a-set-of-ui-references-into-separate-original-builds"
+            ]
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-turn-a-set-of-ui-references-into-separate-original-builds",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:turn-a-set-of-ui-references-into-separate-original-builds",
+                  "condition": "a part asks to turn a set of UI references into separate original builds"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "check-the-capture-is-complete-before-starting"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,796 @@
+{
+  "about": "workflow:make-a-strong-first-impression-when-speaking: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:29.872Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:make-a-strong-first-impression-when-speaking",
+        "label": "Make a strong first impression when speaking",
+        "job": "Plans an entrance, a first ten seconds and an early moment of audience interaction, and swaps weak phrases for strong ones. For anyone who is about to meet or speak to a group.",
+        "produces": "The entrance planned, the opening that gets attention, the phrases replaced, and the early audience action.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Charisma on Command', 20 matching videos, 5 most viewed: https://www.youtube.com/watch?v=hsQLksbfDSo https://www.youtube.com/watch?v=k8GvTgWtR7o https://www.youtube.com/watch?v=z_Nn2qMZXjA https://www.youtube.com/watch?v=5xzEgqoSdfQ https://www.youtube.com/watch?v=RuXkEJzmp50\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "plan-the-entrance",
+              "kind": "always",
+              "to": "grab-attention-in-the-first-ten-seconds"
+            },
+            {
+              "from": "grab-attention-in-the-first-ten-seconds",
+              "kind": "always",
+              "to": "get-the-audience-to-act-in-the-first-minute"
+            },
+            {
+              "from": "get-the-audience-to-act-in-the-first-minute",
+              "kind": "always",
+              "to": "swap-weak-phrases-for-strong-ones"
+            },
+            {
+              "from": "swap-weak-phrases-for-strong-ones",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 20 matching videos, 5 most viewed: https://www.youtube.com/watch?v=hsQLksbfDSo https://www.youtube.com/watch?v=k8GvTgWtR7o https://www.youtube.com/watch?v=z_Nn2qMZXjA https://www.youtube.com/watch?v=5xzEgqoSdfQ https://www.youtube.com/watch?v=RuXkEJzmp50"
+                  ],
+                  "checks": [],
+                  "do": "A first impression begins when someone first sees you. Walk in with your head up, shoulders back, a smile and a clear hello. Arrive with a little more energy than the average person in the room.",
+                  "done_when": "You wrote how you will enter, in three settings.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'head up, smile, a big hello, a bit more energy'. Fails: 'I will slip in'.",
+                  "if_missing": "If you are nervous, practise the entrance once.",
+                  "part_of": [
+                    "workflow:make-a-strong-first-impression-when-speaking"
+                  ],
+                  "step_id": "plan-the-entrance",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Plan the entrance",
+                  "when": "You are about to meet people for the first time or speak to a group.",
+                  "why": "People judge you before you speak. This is the method of the creator Charisma on Command, taught in 20 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "A first impression begins when someone first sees you. Walk in with your head up, shoulders back, a smile and a clear hello. Arrive with a little more energy than the average person in the room.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "plan-the-entrance",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 20 matching videos, 5 most viewed: https://www.youtube.com/watch?v=hsQLksbfDSo https://www.youtube.com/watch?v=k8GvTgWtR7o https://www.youtube.com/watch?v=z_Nn2qMZXjA https://www.youtube.com/watch?v=5xzEgqoSdfQ https://www.youtube.com/watch?v=RuXkEJzmp50"
+                  ],
+                  "checks": [],
+                  "do": "In a talk, begin with something that makes people wonder: an object, a question, a short story. Speak slowly and leave pauses; take the stage.",
+                  "done_when": "Your first line is written, and it can be said in ten seconds.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: holding up an object and asking 'who thinks this is worth a thousand dollars?' Fails: 'thank you for having me'.",
+                  "if_missing": "If you have no object, use a surprising fact.",
+                  "part_of": [
+                    "workflow:make-a-strong-first-impression-when-speaking"
+                  ],
+                  "step_id": "grab-attention-in-the-first-ten-seconds",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Grab attention in the first ten seconds",
+                  "when": "You are about to meet people for the first time or speak to a group.",
+                  "why": "You have a short time before people stop listening."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "In a talk, begin with something that makes people wonder: an object, a question, a short story. Speak slowly and leave pauses; take the stage.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "grab-attention-in-the-first-ten-seconds",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 20 matching videos, 5 most viewed: https://www.youtube.com/watch?v=hsQLksbfDSo https://www.youtube.com/watch?v=k8GvTgWtR7o https://www.youtube.com/watch?v=z_Nn2qMZXjA https://www.youtube.com/watch?v=5xzEgqoSdfQ https://www.youtube.com/watch?v=RuXkEJzmp50"
+                  ],
+                  "checks": [],
+                  "do": "Ask them to do one small thing: raise a hand, answer a question, turn to a neighbour.",
+                  "done_when": "You wrote one small action and when you will ask.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'raise a hand if you have been late this week'. Fails: a long monologue.",
+                  "if_missing": "If the room is small, ask a person by name.",
+                  "part_of": [
+                    "workflow:make-a-strong-first-impression-when-speaking"
+                  ],
+                  "step_id": "get-the-audience-to-act-in-the-first-minute",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Get the audience to act in the first minute",
+                  "when": "You are about to meet people for the first time or speak to a group.",
+                  "why": "People who act listen more."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Ask them to do one small thing: raise a hand, answer a question, turn to a neighbour.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "get-the-audience-to-act-in-the-first-minute",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 20 matching videos, 5 most viewed: https://www.youtube.com/watch?v=hsQLksbfDSo https://www.youtube.com/watch?v=k8GvTgWtR7o https://www.youtube.com/watch?v=z_Nn2qMZXjA https://www.youtube.com/watch?v=5xzEgqoSdfQ https://www.youtube.com/watch?v=RuXkEJzmp50"
+                  ],
+                  "checks": [],
+                  "do": "Replace 'sorry to take your time' with 'I appreciate you making time'. Replace 'I am fine' with something real that invites talk.",
+                  "done_when": "You replaced two weak phrases and wrote the new ones.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I appreciate you making time' replaces 'sorry to bother you'. Fails: keeping every old phrase.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot find a swap, drop the apology.",
+                  "part_of": [
+                    "workflow:make-a-strong-first-impression-when-speaking"
+                  ],
+                  "step_id": "swap-weak-phrases-for-strong-ones",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Swap weak phrases for strong ones",
+                  "when": "You are about to meet people for the first time or speak to a group.",
+                  "why": "Weak phrases put you below the listener."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Replace 'sorry to take your time' with 'I appreciate you making time'. Replace 'I am fine' with something real that invites talk.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "swap-weak-phrases-for-strong-ones",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Charisma on Command', 20 matching videos, 5 most viewed: https://www.youtube.com/watch?v=hsQLksbfDSo https://www.youtube.com/watch?v=k8GvTgWtR7o https://www.youtube.com/watch?v=z_Nn2qMZXjA https://www.youtube.com/watch?v=5xzEgqoSdfQ https://www.youtube.com/watch?v=RuXkEJzmp50"
+                  ],
+                  "checks": [],
+                  "do": "Write down which move was noticed and one change.",
+                  "done_when": "A record exists with the move and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the hand-raise woke the room; next time shorten the opening'. Fails: 'went fine'.",
+                  "handoff": "work",
+                  "if_missing": "If you did not do any, record why.",
+                  "part_of": [
+                    "workflow:make-a-strong-first-impression-when-speaking"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "You are about to meet people for the first time or speak to a group.",
+                  "why": "A record shows what works for you."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down which move was noticed and one change.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "person-task",
+                        "story-to-tell"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to make a strong first impression when speaking",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-make-a-strong-first-impression-when-speaking",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:make-a-strong-first-impression-when-speaking",
+                  "condition": "a part asks to make a strong first impression when speaking"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "plan-the-entrance"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

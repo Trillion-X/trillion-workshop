@@ -1,0 +1,800 @@
+{
+  "about": "workflow:plan-a-sale-season-as-a-run-of-different-offers: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:35.701Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:plan-a-sale-season-as-a-run-of-different-offers",
+        "label": "Plan a sale season as a run of different offers",
+        "job": "Helps a seller plan a busy season from last season's figures. It spends early while reaching people is cheap, gives each period its own offer, and schedules owned-channel sends for every period.",
+        "produces": "A season plan with five findings from last season, dated periods each with a different offer, dated email and text sends with last-chance cut-offs, and the one choice expected to matter most.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=KHK4pyofUgs, https://www.youtube.com/watch?v=eOhczskI5OQ, https://www.youtube.com/watch?v=XOkaGMGTXTQ, https://www.youtube.com/watch?v=JkAaIqhC_JY, judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "read-the-last-season",
+              "kind": "always",
+              "to": "fill-the-list-early"
+            },
+            {
+              "from": "fill-the-list-early",
+              "kind": "always",
+              "to": "stack-different-offers"
+            },
+            {
+              "from": "stack-different-offers",
+              "kind": "always",
+              "to": "schedule-the-sends"
+            },
+            {
+              "from": "schedule-the-sends",
+              "kind": "always",
+              "to": "record-the-season-plan"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=KHK4pyofUgs, https://www.youtube.com/watch?v=eOhczskI5OQ, https://www.youtube.com/watch?v=XOkaGMGTXTQ, https://www.youtube.com/watch?v=JkAaIqhC_JY"
+                  ],
+                  "checks": [],
+                  "do": "Pull last season's figures: when buyers started looking, the week most orders came, what share came from email and text messages, the cost of reaching a person by month, and what happened to profit after discounts, ad costs, shipping and returns.",
+                  "done_when": "Five findings stated with figures: start of interest, peak week, owned-channel share, cost by month, profit.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'most orders in the last week; owned channels 42%; reach cost twice as high in the peak month'. Fails: 'sales were up'.",
+                  "handoff": "work",
+                  "if_missing": "If the brand has no history, use stated industry figures and label them.",
+                  "part_of": [
+                    "workflow:plan-a-sale-season-as-a-run-of-different-offers"
+                  ],
+                  "step_id": "read-the-last-season",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Read what the last peak season showed",
+                  "when": "A peak sale season is coming.",
+                  "why": "Max Sturtevant's method, taught in 4 videos: Plans are built on when attention is cheap and where profit really came from."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Pull last season's figures: when buyers started looking, the week most orders came, what share came from email and text messages, the cost of reaching a person by month, and what happened to profit after discounts, ad costs, shipping and returns.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "read-the-last-season",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=KHK4pyofUgs, https://www.youtube.com/watch?v=eOhczskI5OQ, https://www.youtube.com/watch?v=XOkaGMGTXTQ, https://www.youtube.com/watch?v=JkAaIqhC_JY"
+                  ],
+                  "checks": [],
+                  "do": "Plan the early period to capture emails and phone numbers (giveaways, awareness, a gifting page), instead of saving the budget for the dearest weeks.",
+                  "done_when": "The early period has a spend, a list-growth target and a set of capture actions.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'September: giveaway, +4,000 subscribers target'. Fails: 'run ads'.",
+                  "handoff": "work",
+                  "if_missing": "If no budget exists, use free capture only.",
+                  "part_of": [
+                    "workflow:plan-a-sale-season-as-a-run-of-different-offers"
+                  ],
+                  "step_id": "fill-the-list-early",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Spend early while reaching people is cheap and build the list",
+                  "when": "The findings are stated.",
+                  "why": "Max Sturtevant's method, taught in 4 videos: The list does not rise in price when ads do."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Plan the early period to capture emails and phone numbers (giveaways, awareness, a gifting page), instead of saving the budget for the dearest weeks.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "fill-the-list-early",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=KHK4pyofUgs, https://www.youtube.com/watch?v=eOhczskI5OQ, https://www.youtube.com/watch?v=XOkaGMGTXTQ, https://www.youtube.com/watch?v=JkAaIqhC_JY"
+                  ],
+                  "checks": [],
+                  "do": "Set a run of periods (a warm-up, early access, the biggest sale, a follow-on sale, gifting, a last-chance) each with a different mechanic: percent off, dollars off, free gifts that step up with spend, bundles, a product drop. Make the biggest sale the strongest offer. Keep each offer simple and let the season last weeks, not a weekend.",
+                  "done_when": "Each period has dates and one different offer, and the biggest offer is in the biggest sale.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'warm-up bundles; early access up to 50% sitewide; biggest sale stacked gifts; follow-on extra 15% by code'. Fails: 'same 20% all month'.",
+                  "handoff": "work",
+                  "if_missing": "If margin is thin, use gifts and bundles in place of deeper discounts.",
+                  "part_of": [
+                    "workflow:plan-a-sale-season-as-a-run-of-different-offers"
+                  ],
+                  "step_id": "stack-different-offers",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Give each period its own offer",
+                  "when": "The early plan exists.",
+                  "why": "Max Sturtevant's method, taught in 4 videos: Different offers give new urgency each week and bring back those who skipped the first."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Set a run of periods (a warm-up, early access, the biggest sale, a follow-on sale, gifting, a last-chance) each with a different mechanic: percent off, dollars off, free gifts that step up with spend, bundles, a product drop. Make the biggest sale the strongest offer. Keep each offer simple and let the season last weeks, not a weekend.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "stack-different-offers",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=KHK4pyofUgs, https://www.youtube.com/watch?v=eOhczskI5OQ, https://www.youtube.com/watch?v=XOkaGMGTXTQ, https://www.youtube.com/watch?v=JkAaIqhC_JY"
+                  ],
+                  "checks": [],
+                  "do": "For each period, schedule email and text messages, with last-chance sends and cut-off dates for delivery. Plan heavy sends in the peak and lean on owned channels where ads are dear.",
+                  "done_when": "Every period has dated sends in each owned channel and a last-chance send.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'peak week: 8 emails and 4 texts, last chance at 9 pm'. Fails: 'send a lot'.",
+                  "handoff": "work",
+                  "if_missing": "If texts are not yet allowed, schedule email only and note the gap.",
+                  "part_of": [
+                    "workflow:plan-a-sale-season-as-a-run-of-different-offers"
+                  ],
+                  "step_id": "schedule-the-sends",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Schedule the messages to the owned channels for every period",
+                  "when": "The offers are set.",
+                  "why": "Max Sturtevant's method, taught in 4 videos: Owned channels carried the profit last time."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "For each period, schedule email and text messages, with last-chance sends and cut-off dates for delivery. Plan heavy sends in the peak and lean on owned channels where ads are dear.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "schedule-the-sends",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator 'Max Sturtevant' https://www.youtube.com/watch?v=KHK4pyofUgs, https://www.youtube.com/watch?v=eOhczskI5OQ, https://www.youtube.com/watch?v=XOkaGMGTXTQ, https://www.youtube.com/watch?v=JkAaIqhC_JY"
+                  ],
+                  "checks": [],
+                  "do": "Record the plan, the figures behind each choice, and the one offer or period expected to carry the season, to be read when the season ends.",
+                  "done_when": "A saved record lists periods, offers, sends and the one choice expected to matter most.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'biggest sale carries; read orders per period afterwards'. Fails: 'full plan'.",
+                  "handoff": "work",
+                  "if_missing": "If any period has no offer, say so.",
+                  "part_of": [
+                    "workflow:plan-a-sale-season-as-a-run-of-different-offers"
+                  ],
+                  "step_id": "record-the-season-plan",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what was found and what matters most",
+                  "when": "The plan is ready.",
+                  "why": "Max Sturtevant's method, taught in 4 videos: A written plan lets the next season start from what was learned."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Record the plan, the figures behind each choice, and the one offer or period expected to carry the season, to be read when the season ends.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-the-season-plan",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "plan-request",
+                        "pricing-question",
+                        "week-ended"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to plan a sale season as a run of different offers",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-plan-a-sale-season-as-a-run-of-different-offers",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:plan-a-sale-season-as-a-run-of-different-offers",
+                  "condition": "a part asks to plan a sale season as a run of different offers"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "read-the-last-season"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

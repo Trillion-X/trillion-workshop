@@ -1,8 +1,8 @@
-// tools/workflows: a recipe is read back from the rows of a list, recipes/workflows.json is exactly what the two
-// published view files make, and a recipe that names a tool nothing offers is reported as a gap, not refused.
+// tools/workflows: a recipe is read back from the rows of a list, and a recipe that names a tool nothing offers is
+// reported as a gap, not refused.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recipeFromRows, recipesFromViews } from '../read-data/recipe-rows.mjs';
+import { recipeFromRows } from '../read-data/recipe-rows.mjs';
 import { recipeProblems, recipeToolGaps, recipeToolIds, HOST_TOOLS } from '../read-data/recipe-problems.mjs';
 
 
@@ -30,18 +30,6 @@ test('rows of the door, which hold `value`, are read the same as rows of a publi
   const rows = stepRows('bake-the-morning-batch', bakery).map(({ id, values }) => ({ id, value: values }));
   const row = recipeRow('bake-the-morning-batch', bakery);
   assert.deepEqual(recipeFromRows({ id: row.id, value: row.values }, rows), bakery);
-});
-
-test('two views make every recipe, ordered by id, and refuse steps that link to no recipe, a recipe with no steps and text that is not JSON', () => {
-  const other = { ...bakery, id: 'workflow:another-one', label: 'Another one' };
-  const workflows = { rows: [recipeRow('bake-the-morning-batch', bakery), recipeRow('another-one', other)] };
-  const steps = { rows: [...stepRows('bake-the-morning-batch', bakery), ...stepRows('another-one', other)] };
-  assert.deepEqual(recipesFromViews(workflows, steps).map(recipe => recipe.id), ['workflow:another-one', 'workflow:bake-the-morning-batch']);
-  assert.throws(() => recipesFromViews({ rows: [recipeRow('another-one', other)] }, steps), /does not hold/);
-  assert.throws(() => recipesFromViews(workflows, { rows: stepRows('another-one', other) }), /has no steps/);
-  const broken = stepRows('another-one', other);
-  broken[0].values.submit = '{not json';
-  assert.throws(() => recipesFromViews({ rows: [recipeRow('another-one', other)] }, { rows: broken }), /not JSON/);
 });
 
 test('a tool the Workshop offers is no gap, a host tool is no gap, and a tool nothing offers is one', () => {

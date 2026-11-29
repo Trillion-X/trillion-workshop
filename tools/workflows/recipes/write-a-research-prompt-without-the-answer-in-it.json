@@ -1,0 +1,254 @@
+{
+  "about": "workflow:write-a-research-prompt-without-the-answer-in-it: the published definition is kept while the workflow engine cannot run the row-rendered version.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:write-a-research-prompt-without-the-answer-in-it",
+        "label": "Write a research prompt without the answer in it",
+        "job": "Write a research prompt (for an AI or a person) that tests the requester's question without slipping in the writer's expected answer: keep the requester's goal and scope in their own words, find every term that presumes a result (a tradeoff, a limit, a fixed number of dimensions, a physical constraint, a frontier), delete it or turn it into something to be tested, keep only the constraints the requester gave, and log every change.",
+        "produces": "A research prompt that tests the requester's question in their own words without the writer's expected answer.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "goal"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string",
+              "minLength": 3
+            },
+            "draft_prompt": {
+              "type": "string"
+            },
+            "constraints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "source": {
+          "from": "a method a person repeated across their work",
+          "note": "did you taint my prompts with your subjective opinion. Nothing here names a subject, field or person."
+        },
+        "fires_when": [
+          {
+            "label": "someone wants a research prompt written for an AI or person that does not lead toward an expected answer",
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "research-question",
+                        "prompt-request"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "made_by": "derived",
+            "state": "On",
+            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "goal",
+            "title": "Keep the goal and scope in their own words",
+            "do": "Write the requester's goal and the exact scope they gave, quoting their words. Do not widen or narrow it.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "goal",
+                "scope"
+              ],
+              "properties": {
+                "goal": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "id": "mark",
+            "title": "Find every term that presumes a result",
+            "do": "In the draft (or the prompt you would write), mark every word or phrase that presumes an answer: tradeoffs, limits, frontiers, a number of dimensions, physical constraints, a preferred conclusion, your own opinion.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "marked"
+              ],
+              "properties": {
+                "marked": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "rewrite",
+            "title": "Delete or turn each into a question",
+            "do": "Delete each marked term, or restate it as something the research must test. Keep only constraints the requester stated. Write the revised prompt and a log of every deleted or restated phrase.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "prompt",
+                "constraints_kept",
+                "change_log"
+              ],
+              "properties": {
+                "prompt": {
+                  "type": "string"
+                },
+                "constraints_kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "change_log": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "was",
+                      "now"
+                    ],
+                    "properties": {
+                      "was": {
+                        "type": "string"
+                      },
+                      "now": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "verify",
+            "title": "Read it back against the goal",
+            "do": "Check the revised prompt names no conclusion, matches the requester's scope, and that the change log covers every marked term. Say what you fixed on this pass.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "names_no_conclusion",
+                "scope_matches",
+                "fixed"
+              ],
+              "properties": {
+                "names_no_conclusion": {
+                  "type": "boolean"
+                },
+                "scope_matches": {
+                  "type": "boolean"
+                },
+                "fixed": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "id": "label-claims",
+            "title": "Label the claims in the research notes and reports",
+            "do": "This step applies only to an agent's own research notes and reports to the person about what the research found. It never applies to anything written in the person's own voice (their posts, video copy, captions, narration, titles, descriptions or scripts): those state things plainly in the person's voice or leave them out, and they never carry labels or hedges such as \"his guess\", \"not yet tested\", \"reports\" or \"estimate\". For each claim the research notes or the report to the person rest on, label it Fact (a cited source states it, with its limitation), Inference (reasoned from named facts), Hypothesis (untested) or Unknown (no support yet), and name the test that would settle each Hypothesis and Unknown. One case, one deal or one buyer's reasons never establish a repeatable rule, and distinct paths are never filed under one name. If the research needs no notes or report, submit an empty claims list.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "claims",
+                "person_voice_text_unlabelled"
+              ],
+              "properties": {
+                "claims": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "claim",
+                      "label"
+                    ],
+                    "properties": {
+                      "claim": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string",
+                        "enum": [
+                          "Fact",
+                          "Inference",
+                          "Hypothesis",
+                          "Unknown"
+                        ]
+                      },
+                      "basis": {
+                        "type": "string"
+                      },
+                      "test": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "person_voice_text_unlabelled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--someone-wants-a-research-prompt-written-for-an-ai-or-person-that-does-not-lead-toward-an-expected-answer",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:write-a-research-prompt-without-the-answer-in-it",
+                  "condition": "someone wants a research prompt written for an AI or person that does not lead toward an expected answer"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "goal"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,798 @@
+{
+  "about": "workflow:flirt-with-playful-teasing: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "source_kept_at": "2026-11-24T02:58:28.745Z",
+        "kind": "workflow-recipe",
+        "id": "workflow:flirt-with-playful-teasing",
+        "label": "Flirt with playful teasing",
+        "job": "Turns an ordinary statement into a tease, then into a flirt, and builds a spark between two people, while checking that they enjoy it. For anyone who only gives compliments.",
+        "produces": "The decision to be playful, a statement turned into a tease and then a flirt, their reaction, and the pace you set.",
+        "source": {
+          "from": "the person's old kept store, table video_transcripts creator='Todd V Dating', 47 matching videos, 5 most viewed: https://www.youtube.com/watch?v=oxOih6GwSXI https://www.youtube.com/watch?v=l9OkHE4XZ2Q https://www.youtube.com/watch?v=o_k55geMKkU https://www.youtube.com/watch?v=n45zboegRqo https://www.youtube.com/watch?v=86BsveW5ZjU\"], judged and drafted 2026-11-18 from the person's own kept rows",
+          "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
+        },
+        "input_schema": {
+          "properties": {
+            "about": {
+              "description": "What this run is for, in the person's words.",
+              "minLength": 3,
+              "type": "string"
+            },
+            "known": {
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "definition": {
+          "edges": [
+            {
+              "from": "decide-to-be-playful",
+              "kind": "always",
+              "to": "turn-a-statement-into-a-tease"
+            },
+            {
+              "from": "turn-a-statement-into-a-tease",
+              "kind": "always",
+              "to": "turn-a-tease-into-a-flirt"
+            },
+            {
+              "from": "turn-a-tease-into-a-flirt",
+              "kind": "always",
+              "to": "let-the-connection-grow"
+            },
+            {
+              "from": "let-the-connection-grow",
+              "kind": "always",
+              "to": "record-what-happened-and-what-matters-most"
+            }
+          ],
+          "steps": [
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 47 matching videos, 5 most viewed: https://www.youtube.com/watch?v=oxOih6GwSXI https://www.youtube.com/watch?v=l9OkHE4XZ2Q https://www.youtube.com/watch?v=o_k55geMKkU https://www.youtube.com/watch?v=n45zboegRqo https://www.youtube.com/watch?v=86BsveW5ZjU"
+                  ],
+                  "checks": [],
+                  "do": "Decide that this talk will be light and fun, and that you will let them know you are interested as a person who likes them. Do not just give compliments or say how much you like them.",
+                  "done_when": "You have said in one sentence how you will be playful.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'I will tease her about her taste in music'. Fails: 'I will tell her she is beautiful'.",
+                  "if_missing": "If you do not feel playful, wait or leave it.",
+                  "part_of": [
+                    "workflow:flirt-with-playful-teasing"
+                  ],
+                  "step_id": "decide-to-be-playful",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Decide to be playful",
+                  "when": "You are talking to someone you are attracted to and the talk is polite but flat.",
+                  "why": "The attitude comes first; lines without it fall flat. This is the method of the creator Todd V Dating, taught in 47 videos."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Decide that this talk will be light and fun, and that you will let them know you are interested as a person who likes them. Do not just give compliments or say how much you like them.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "decide-to-be-playful",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 47 matching videos, 5 most viewed: https://www.youtube.com/watch?v=oxOih6GwSXI https://www.youtube.com/watch?v=l9OkHE4XZ2Q https://www.youtube.com/watch?v=o_k55geMKkU https://www.youtube.com/watch?v=n45zboegRqo https://www.youtube.com/watch?v=86BsveW5ZjU"
+                  ],
+                  "checks": [],
+                  "do": "Take a plain statement and aim it at the person. 'That is a ridiculous thing to do' is a statement; 'you are a ridiculous person' is a tease. Keep it kind: the tease should make them smile.",
+                  "done_when": "One plain statement and its tease version are written down.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'that is a strange order' becomes 'you are a strange person to order that'. Fails: a tease about their body.",
+                  "handoff": "work",
+                  "if_missing": "If you cannot make one, say what they said back with a mock-serious face.",
+                  "part_of": [
+                    "workflow:flirt-with-playful-teasing"
+                  ],
+                  "step_id": "turn-a-statement-into-a-tease",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Turn a statement into a tease",
+                  "when": "You are talking to someone you are attracted to and the talk is polite but flat.",
+                  "why": "A tease shows attention to the person."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Take a plain statement and aim it at the person. 'That is a ridiculous thing to do' is a statement; 'you are a ridiculous person' is a tease. Keep it kind: the tease should make them smile.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "turn-a-statement-into-a-tease",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 47 matching videos, 5 most viewed: https://www.youtube.com/watch?v=oxOih6GwSXI https://www.youtube.com/watch?v=l9OkHE4XZ2Q https://www.youtube.com/watch?v=o_k55geMKkU https://www.youtube.com/watch?v=n45zboegRqo https://www.youtube.com/watch?v=86BsveW5ZjU"
+                  ],
+                  "checks": [],
+                  "do": "Aim the line at what is between the two of you: 'you are a ridiculous person, I do not know if we will get along'. Watch whether they play back.",
+                  "done_when": "One flirt line is written and their reaction is noted.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: she answers with her own tease. Fails: she looks away and you push on.",
+                  "handoff": "work",
+                  "if_missing": "If she does not play along, return to ordinary talk.",
+                  "part_of": [
+                    "workflow:flirt-with-playful-teasing"
+                  ],
+                  "step_id": "turn-a-tease-into-a-flirt",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Turn a tease into a flirt",
+                  "when": "You are talking to someone you are attracted to and the talk is polite but flat.",
+                  "why": "A line about the two of you creates a little uncertainty and a spark."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Aim the line at what is between the two of you: 'you are a ridiculous person, I do not know if we will get along'. Watch whether they play back.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "turn-a-tease-into-a-flirt",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 47 matching videos, 5 most viewed: https://www.youtube.com/watch?v=oxOih6GwSXI https://www.youtube.com/watch?v=l9OkHE4XZ2Q https://www.youtube.com/watch?v=o_k55geMKkU https://www.youtube.com/watch?v=n45zboegRqo https://www.youtube.com/watch?v=86BsveW5ZjU"
+                  ],
+                  "checks": [],
+                  "do": "When they connect with you and open up, stop teasing and listen. Return to teasing when the talk becomes dull or too logical.",
+                  "done_when": "You can name one moment you stopped teasing to listen.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'she told me about her sister, so I listened'. Fails: teasing during a serious moment.",
+                  "handoff": "work",
+                  "if_missing": "If unsure, ask a plain question.",
+                  "part_of": [
+                    "workflow:flirt-with-playful-teasing"
+                  ],
+                  "step_id": "let-the-connection-grow",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Let the connection grow",
+                  "when": "You are talking to someone you are attracted to and the talk is polite but flat.",
+                  "why": "Flirting conveys who you are; once she is connected, listening is what builds it."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "When they connect with you and open up, stop teasing and listen. Return to teasing when the talk becomes dull or too logical.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "let-the-connection-grow",
+              "kind": "ask"
+            },
+            {
+              "config": {
+                "context": {
+                  "came_from": [
+                    "the person's old kept store, table video_transcripts creator='Todd V Dating', 47 matching videos, 5 most viewed: https://www.youtube.com/watch?v=oxOih6GwSXI https://www.youtube.com/watch?v=l9OkHE4XZ2Q https://www.youtube.com/watch?v=o_k55geMKkU https://www.youtube.com/watch?v=n45zboegRqo https://www.youtube.com/watch?v=86BsveW5ZjU"
+                  ],
+                  "checks": [],
+                  "do": "Write down the tease and the flirt that got the best reaction, and the one thing to change.",
+                  "done_when": "A record exists with the best line and one change.",
+                  "flags": [
+                    "public"
+                  ],
+                  "good_answer": "Passes: 'the strange-order tease got a laugh; keep it kind'. Fails: 'she was shy'.",
+                  "handoff": "work",
+                  "if_missing": "If no line worked, record what you said just before they pulled back.",
+                  "part_of": [
+                    "workflow:flirt-with-playful-teasing"
+                  ],
+                  "step_id": "record-what-happened-and-what-matters-most",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  },
+                  "title": "Record what happened and what matters most",
+                  "when": "You are talking to someone you are attracted to and the talk is polite but flat.",
+                  "why": "A record shows what to repeat."
+                },
+                "input": {
+                  "checks": [],
+                  "do": "Write down the tease and the flirt that got the best reaction, and the one thing to change.",
+                  "submit": {
+                    "properties": {
+                      "found": {
+                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                        "items": {
+                          "properties": {
+                            "evidence": {
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "what": {
+                              "minLength": 3,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "evidence"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "open": {
+                        "description": "Each thing not found or done yet, with what would settle it.",
+                        "items": {
+                          "properties": {
+                            "needs": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "what",
+                            "needs"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "found",
+                      "open"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                }
+              },
+              "id": "record-what-happened-and-what-matters-most",
+              "kind": "ask"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "condition": {
+              "fields": [
+                {
+                  "id": "kinds",
+                  "kind": "tags",
+                  "path": [
+                    "kinds"
+                  ]
+                }
+              ],
+              "tree": {
+                "combinator": "and",
+                "kind": "group",
+                "negate": false,
+                "rules": [
+                  {
+                    "field": "kinds",
+                    "kind": "rule",
+                    "operator": "has_any_of",
+                    "params": {
+                      "values": [
+                        "conversation-to-have",
+                        "person-task"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "a part asks to flirt with playful teasing",
+            "made_by": "fires_when",
+            "state": "On"
+          }
+        ],
+        "wakes": [
+          {
+            "id": "chosen--a-part-asks-to-flirt-with-playful-teasing",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:flirt-with-playful-teasing",
+                  "condition": "a part asks to flirt with playful teasing"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "decide-to-be-playful"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
