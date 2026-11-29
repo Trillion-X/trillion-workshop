@@ -78,6 +78,11 @@ test('fresh provisioning works through a named prepared statement and keeps a va
   assert.equal(index.valid,true);
   assert.equal(index.first,'txid');
   assert.equal(index.second.replaceAll('"',''),'position');
+  const { rows: [replayIndex] } = await main.query(`SELECT indisvalid AS valid,
+    pg_get_indexdef(indexrelid) AS definition
+    FROM pg_index WHERE indexrelid='public.row_changes_at_cursor_idx'::regclass`);
+  assert.equal(replayIndex.valid, true);
+  assert.match(replayIndex.definition, /USING btree \(at\) INCLUDE \(txid, "?position"?\)/);
   assert.deepEqual(await prune(main,[]),removed(0));
   await main.query({ name: 'piece_gate_tables', text: setup('piece-gate-tables') });
   await main.query({ name: 'piece_gate', text: setup('piece-gate') });
@@ -266,7 +271,7 @@ test('the canonical setup keeps a differently named equivalent index with quoted
   await client.query('CREATE INDEX row_changes_in_commit_order ON public.row_changes (txid, "position")');
   const names = await indexNames(client);
   await apply(client);
-  assert.deepEqual(await indexNames(client), names);
+  assert.deepEqual(await indexNames(client), [...names, 'row_changes_at_cursor_idx'].sort());
 });
 
 test('same-direction descending keys are reusable even with different null flags and a trailing key', async (t) => {
@@ -275,7 +280,7 @@ test('same-direction descending keys are reusable even with different null flags
     (txid DESC NULLS LAST, position DESC NULLS FIRST, lower(op))`);
   const names = await indexNames(client);
   await apply(client);
-  assert.deepEqual(await indexNames(client), names);
+  assert.deepEqual(await indexNames(client), [...names, 'row_changes_at_cursor_idx'].sort());
 });
 
 test('a partial, reversed-order, mixed-direction, expression or INCLUDE-only prefix cannot replace the canonical index', async (t) => {

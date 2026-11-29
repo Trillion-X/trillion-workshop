@@ -37,6 +37,11 @@ IF NOT EXISTS (
   CREATE INDEX row_changes_txid_position_idx ON public.row_changes (txid, position);
 END IF;
 
+-- An old replay may find no candidates. Seek by time before sorting the
+-- matching cursor tuples, without reading the heap on a fully visible page.
+CREATE INDEX IF NOT EXISTS row_changes_at_cursor_idx
+  ON public.row_changes (at) INCLUDE (txid, position);
+
 -- The expected list is the pursuit owner's complete inventory of places for this log.
 -- Only a confirmed empty list allows pruning with no readers. Each declared
 -- place (including an inheritable fallback) must belong to this database.
