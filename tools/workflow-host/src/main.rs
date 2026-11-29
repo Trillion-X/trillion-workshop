@@ -1893,9 +1893,15 @@ async fn main() {
             }
             if let Some(refusal) = shown["failed"].as_array().and_then(|f| f.iter().find(|f| f["step"] == step.as_str())).cloned() {
                 // A refused answer is not kept, and the run is run again without it, so the step waits again for an answer
-                // that fits and the run is never left failed by a refusal.
+                // that fits and the run is never left failed by a refusal. Who answered it and when go with it, as for an answer
+                // held for review: a refused answer left in answered_at.json made wf runs RUN list the step as answered while it
+                // still waited (Nov 29 2026, 3:5x PM CST).
                 answers.remove(step);
                 std::fs::write(format!("{run}/answers.json"), serde_json::to_vec_pretty(&answers).unwrap()).unwrap();
+                answered_by.remove(step);
+                std::fs::write(format!("{run}/answered_by.json"), serde_json::to_vec_pretty(&answered_by).unwrap()).unwrap();
+                answered_at.remove(step);
+                std::fs::write(format!("{run}/answered_at.json"), serde_json::to_vec_pretty(&answered_at).unwrap()).unwrap();
                 let again = go(run, true).await;
                 eprintln!("the answer to {step} was refused and not kept; the run is {} and {step} waits again: {}", again["status"], refusal["error"]);
                 std::process::exit(2);
