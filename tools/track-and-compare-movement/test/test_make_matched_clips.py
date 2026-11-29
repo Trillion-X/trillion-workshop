@@ -25,6 +25,16 @@ class PureParts(unittest.TestCase):
         self.assertEqual(m.YEAR.search("practice hard court white shirt 2019_Sub_14").group(1), "2019")
         self.assertIsNone(m.YEAR.search("Forehand Back View Practice Blue Shirt Hard"))
 
+    def test_a_camera_counter_file_takes_the_day_of_its_folder(self):
+        swings = "/Recordings/school/player_swings/Ada Lane/"
+        self.assertEqual(m.day_of(swings + "24-05-20/C1995.MP4"), "2024-05-20")
+        self.assertEqual(m.day_of(swings + "24-12-23/IMG_3344.MOV"), "2024-12-23")
+        self.assertEqual(m.day_of(swings + "24-04-22/Backhand/Back View/Backhand Hard 4-22-24 1.mp4"), "2024-04-22")
+        self.assertEqual(m.day_of("/Desktop/Vert 4 - 26-09-10 - back view ada lane.mp4"), "2026-09-10")
+        self.assertEqual(m.day_of("/a/26-01-01/clip 26-09-10.mp4"), "2026-09-10")   # the file's own name wins
+        self.assertIsNone(m.day_of("/Bo Reyes/Forehand/Back View/practice 2019_Sub_14.mp4"))
+        self.assertIsNone(m.day_of("/x/12-34-56/clip.mp4"))                          # not a month and day
+
     def test_a_clip_name_carries_both_dates(self):
         job = {"targets": [{"path": "/t.mp4", "identity": "1f:" + "c" * 64, "people": ["Ada Lane"], "date": "2026-09-10"}],
                "references": [{"path": "/r.mp4", "identity": "1f:" + "d" * 64, "people": ["Bo Reyes"], "year": "unknown-year"}],

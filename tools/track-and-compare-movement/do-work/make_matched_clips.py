@@ -1062,6 +1062,18 @@ DATE = re.compile(r"(?<!\d)(\d\d)-(\d\d)-(\d\d)(?!\d)")
 YEAR = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
 
 
+def day_of(name):
+    """The day a recording was made, as YYYY-MM-DD: a YY-MM-DD in its file name, else in its nearest folder. Camera
+    files are often named by a counter (".../24-05-20/C1995.MP4", ".../24-12-23/IMG_3344.MOV"), so the day folder
+    they are filed in is the date; read from the file name alone, 215 of 250 recordings of one Nov 29 2026 batch
+    had no date and C1995 read as the year 1995. A part that is not a real month and day is not a date."""
+    for part in reversed(name.replace("\\", "/").split("/")):
+        for d in DATE.finditer(part):
+            if 1 <= int(d.group(2)) <= 12 and 1 <= int(d.group(3)) <= 31:
+                return f"20{d.group(1)}-{d.group(2)}-{d.group(3)}"
+    return None
+
+
 def prepare(spec):
     """Fetch the models and record how to read each clip by identity, then write the job the other stages read.
     spec: {work, call, models: [{name, identity}], targets: [{name, identity}], references: [{name, identity}],
@@ -1155,11 +1167,11 @@ def prepare(spec):
                 clip["hand"] = spec[f"{side}_hand"]             # side is then read from its heading (stroke_side.py)
             if spec.get(f"{side}_forehand_side") in (1, -1):  # given, it overrides that reading: +1 forehand takebacks
                 clip["forehand_side"] = spec[f"{side}_forehand_side"]   # go to screen right, -1 to screen left
-            d = DATE.search(os.path.basename(row["name"]))
-            if d:
-                clip["date"] = f"20{d.group(1)}-{d.group(2)}-{d.group(3)}"
+            date = day_of(row["name"])
+            if date:
+                clip["date"] = date
             y = YEAR.search(os.path.basename(row["name"]))
-            clip["year"] = y.group(1) if y else (clip["date"][:4] if "date" in clip else "unknown-year")
+            clip["year"] = date[:4] if date else (y.group(1) if y else "unknown-year")
             out.append(clip)
         return out
     settings = {k: v for k, v in spec.items() if k not in ("models", "targets", "references", "target_people", "reference_people")}
