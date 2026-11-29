@@ -245,9 +245,11 @@
   white-space: normal;
   align-items: center;
   appearance: none;
+  /* A row of the list, never a button face: no fill and no edge at rest; hovered and chosen it takes the screen look's list
+     fills (--glass-bg-hover, --glass-bg-active), the way a list shows its selection, and never an outline of its own. */
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 11px;
+  border: 0;
+  border-radius: var(--radius-control, 11px);
   color: inherit;
   cursor: pointer;
   display: grid;
@@ -259,17 +261,16 @@
 }
 
 .libraryItem:hover {
-  background: rgba(49, 92, 73, 0.055);
+  background: var(--glass-bg-hover);
 }
 
 .libraryItem:focus-visible {
-  outline: 3px solid rgba(49, 92, 73, 0.34);
-  outline-offset: 1px;
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
 }
 
 .libraryItem[data-active='true'] {
-  background: rgba(49, 92, 73, 0.1);
-  border-color: rgba(49, 92, 73, 0.22);
+  background: var(--glass-bg-active);
 }
 
 .libraryItem[data-obscured='true'] {
