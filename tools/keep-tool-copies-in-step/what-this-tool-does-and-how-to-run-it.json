@@ -61,6 +61,21 @@
               "type": "object",
               "description": "For apply: plan's whole answer."
             },
+            "share": {
+              "type": "array",
+              "description": "Optional per-tool permission for apply to offer edits to exact files on the recorded source repository and branch. Each rule affects only its named files.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["tool", "source_repo", "source_branch", "paths"],
+                "properties": {
+                  "tool": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+                  "source_repo": { "type": "string", "minLength": 1 },
+                  "source_branch": { "type": "string", "minLength": 1 },
+                  "paths": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+                }
+              }
+            },
             "tool": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "The recorded copy to propose edits from." },
             "project_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "The exact project revision whose edits were selected." },
             "source_repo": { "type": "string", "minLength": 1, "description": "The source repository allowed to receive selected edits." },
@@ -342,7 +357,26 @@
               "items": {
                 "type": "string"
               },
-              "description": "Tools with project changes only: they stay in the project and nothing is pushed for them"
+              "description": "Tools with project changes only. Apply offers a source review only for edits approved by share."
+            },
+            "proposals": {
+              "type": "array",
+              "description": "Source review outcomes for opted-in files.",
+              "items": {
+                "type": "object",
+                "required": ["tool", "state"],
+                "properties": {
+                  "tool": { "type": "string" },
+                  "state": { "enum": ["unchanged", "refused", "conflict", "proposed"] },
+                  "said": { "type": "string" },
+                  "paths": { "type": "array", "items": { "type": "string" } },
+                  "repo": { "type": "string" },
+                  "base": { "type": "string" },
+                  "branch": { "type": "string" },
+                  "commit": { "type": "string" },
+                  "created": { "type": "boolean" }
+                }
+              }
             }
           }
         },

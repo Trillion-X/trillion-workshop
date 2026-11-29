@@ -101,7 +101,7 @@ test('a selected project edit goes back to its source and a published pin flows 
   assert.deepEqual(refsOf(upstream.bare), beforeConflict);
 });
 
-test('explicit source proposals add and remove files and merge a mode change with a source edit', async () => {
+test('sync offers only approved project edits to their source and the next subscriber receives them', async () => {
   const tool = 'script';
   const script = 'do-work/run.mjs';
   const modeOnly = 'helper.sh';
@@ -135,8 +135,17 @@ test('explicit source proposals add and remove files and merge a mode change wit
   writeFileSync(join(copy, 'private.txt'), 'Keep local.\n');
   publish(project);
   const tip = commitUpstream(upstream, { [`${top}/${script}`]: 'export const label = "source edit";\n' });
-  const result = await propose({ ...remote, tool, source_repo: upstream.bare, source_branch: 'main',
-    project_commit: git(project, 'rev-parse', 'HEAD'), paths: [script, modeOnly, old, 'new.txt'], clones: [registry] });
+  const scope = { ...remote, only: [tool], clones: [registry] };
+  const checked = await plan(scope);
+  const before = refsOf(upstream.bare);
+  assert.deepEqual((await apply({ ...scope, plan: checked })).project_only, [tool]);
+  assert.deepEqual(refsOf(upstream.bare), before);
+  const share = [{ tool, source_repo: upstream.bare, source_branch: 'main', paths: [script, modeOnly, old, 'new.txt'] }];
+  const applyShared = () => apply({ ...scope, plan: checked, share });
+  const results = await applyShared();
+  assert.deepEqual(results.refused, []);
+  assert.equal(results.proposals?.length, 1);
+  const result = results.proposals![0];
   assert.equal(result.state, 'proposed', JSON.stringify(result));
   if (result.state !== 'proposed') return;
   assert.equal(result.base, tip);
@@ -145,6 +154,9 @@ test('explicit source proposals add and remove files and merge a mode change wit
   assert.equal(git(upstream.bare, 'show', `${result.commit}:${top}/new.txt`), 'New notes.');
   assert.equal(git(upstream.bare, 'ls-tree', result.commit, `${top}/${old}`), '');
   assert.equal(git(upstream.bare, 'ls-tree', result.commit, `${top}/private.txt`), '');
+  assert.equal(refsOf(upstream.bare)['refs/heads/main'], tip);
+  assert.equal(result.created, true);
+  assert.deepEqual((await applyShared()).proposals, [{ ...result, created: false }]);
   git(upstream.work, 'fetch', 'upstream', `refs/heads/${result.branch}`);
   git(upstream.work, 'merge', '--ff-only', 'FETCH_HEAD');
   git(upstream.work, 'push', 'upstream', 'main');

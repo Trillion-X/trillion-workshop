@@ -35,8 +35,9 @@
 //   6. A tool's record line advances (copied_at_commit, copied_at_files_blake3, files) only in that branch commit, only for
 //      a tool with no conflict, and then to exactly the upstream version it was compared with. A pointer's `paths` bound
 //      what upstream is: a file outside them is never brought, so a file the pointer dropped is never added again.
-//   7. Apply leaves project changes local. Propose requires explicit file selection, a pinned project revision, and
-//      agreement with the source mapping. It may only create a proposal ref and it never publishes a registry pin.
+//   7. Apply leaves project changes local unless its caller names exact files and a source under share. Propose requires
+//      explicit file selection, a pinned project revision, and agreement with the source mapping. It may only create a
+//      proposal ref and it never publishes a registry pin.
 //   8. Fetch, hash and record code is the add tool's (tools/add-a-tool-to-a-project/read-data), imported, never copied:
 //      a local clone named in `clones` that holds a commit, or whose origin is the registry address a record line names,
 //      is read instead of the network, exactly as the add tool reads it. Nothing is imported from outside the Workshop.
@@ -71,14 +72,17 @@ export type PlanResult = { record_blake3: string; project_tip?: string; because?
 /** Where the project is: its repository address, the branch read (main when not named), and the tool's state folder. */
 export type ProjectInput = { state: string; repo: string; branch?: string };
 export type PlanInput = ProjectInput & { only?: string[]; fact?: unknown; clones?: string[] };
-export type ProposalInput = ProjectInput & {
+type ShareRule = {
   tool: string;
-  project_commit: string;
   source_repo: string;
   source_branch: string;
   paths: string[];
+};
+export type ProposalInput = ProjectInput & ShareRule & {
+  project_commit: string;
   clones?: string[];
 };
+type ApplyInput = ProjectInput & { plan: PlanResult; clones?: string[]; share?: ShareRule[] };
 export type ProposalResult =
   | { state: 'unchanged' }
   | { state: 'refused'; said: string }
@@ -88,8 +92,9 @@ export type ApplyResult = {
   forked: string[];
   conflicts: { tool: string; path: string; diff: string }[];
   unchanged: string[];
-  /** Tools with project changes only: they stay in the project, and nothing is pushed for them. */
+  /** Tools with project changes only. A source review is offered only when the caller opted those files in. */
   project_only: string[];
+  proposals?: Array<{ tool: string } & ProposalResult>;
   /** One branch per upstream change: created is the push's own answer (a new ref); would_open marks a newly available review. */
   waiting: { tools: string[]; branch: string; commit: string; created: boolean; would_open: boolean; pull_request: null }[];
   gap?: string;
@@ -528,12 +533,19 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
 }
 
 const REVIEW_READY = 'A review branch is available in the project repository.';
+const PROJECT_EDITS = new Set<Verdict>(['project-only', 'deleted-project', 'renamed-project', 'both-clean']);
 
 /** Settles what `plan` found (see the invariants above). */
-export async function apply(input: ProjectInput & { plan: PlanResult; clones?: string[] }, io: Io = realIo(input.clones)): Promise<ApplyResult> {
+export async function apply(input: ApplyInput, io: Io = realIo(input.clones)): Promise<ApplyResult> {
   const result: ApplyResult = { forked: [], conflicts: [], unchanged: [], project_only: [], waiting: [], skipped: [], refused: [] };
   const planned = input.plan?.tools;
   if (!planned || typeof planned !== 'object' || typeof input.plan.record_blake3 !== 'string') throw new Error('apply needs plan: the answer of op plan.');
+  const share = input.share ?? [];
+  if (!Array.isArray(share) || share.some(rule => !validShare(rule)) ||
+      new Set(share.map(rule => rule.tool)).size !== share.length ||
+      (share.length && !COMMIT.test(input.plan.project_tip ?? ''))) {
+    throw new Error('Sharing needs a pinned project plan and one source and exact file list per selected tool.');
+  }
   return withScratch(input.state, async scratch => {
     const { dir, tip, recordAt } = openProject(input, scratch);
     const { expected, record } = readProjectRecord(join(dir, recordAt));
@@ -601,6 +613,27 @@ export async function apply(input: ProjectInput & { plan: PlanResult; clones?: s
         for (const tool of tools) result.refused.push({ tool: tool.name, why: 'push-refused', said: error.message });
       }
     }
+    if (share.length) {
+      result.proposals = [];
+      const compared = new Map(settling.map(one => [one.name, one]));
+      for (const rule of share) {
+        const one = compared.get(rule.tool);
+        if (!one) continue;
+        const paths = rule.paths.filter(path => PROJECT_EDITS.has(one.files[path]));
+        if (!paths.length) continue;
+        try {
+          const proposal = await propose({
+            state: input.state, repo: input.repo, branch: input.branch, clones: input.clones,
+            tool: rule.tool, source_repo: rule.source_repo, source_branch: rule.source_branch,
+            project_commit: tip, paths,
+          }, io);
+          result.proposals.push({ tool: rule.tool, ...proposal });
+        } catch (error) {
+          if (!(error instanceof GitRefused || error instanceof NotAtCommit)) throw error;
+          result.proposals.push({ tool: rule.tool, state: 'refused', said: error.message });
+        }
+      }
+    }
     return result;
   });
 }
@@ -636,14 +669,17 @@ function rebasedFile(local: ProjectFile | undefined, base: ProjectFile | undefin
   return merged.ok ? { bytes: Buffer.from(merged.bytes), executable } : false;
 }
 
+function validShare(rule: ShareRule | undefined | null): rule is ShareRule {
+  return !!rule && typeof rule.tool === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(rule.tool) &&
+    typeof rule.source_repo === 'string' && !!rule.source_repo && !rule.source_repo.startsWith('-') &&
+    typeof rule.source_branch === 'string' && !!rule.source_branch && !rule.source_branch.startsWith('-') &&
+    Array.isArray(rule.paths) && rule.paths.length > 0 && rule.paths.every(path => isInsidePath(path) && !path.includes('\0'));
+}
+
 /** Offer explicitly selected project edits back to the verified source for review. */
 export async function propose(input: ProposalInput, io: Io = realIo(input.clones)): Promise<ProposalResult> {
   const { tool, source_repo: repo, source_branch: branch, paths } = input;
-  if (typeof tool !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(tool) ||
-    typeof input.project_commit !== 'string' || !COMMIT.test(input.project_commit) ||
-    typeof repo !== 'string' || !repo || repo.startsWith('-') ||
-    typeof branch !== 'string' || !branch || branch.startsWith('-') ||
-    !Array.isArray(paths) || !paths.length || paths.some(path => !isInsidePath(path) || path.includes('\0'))) {
+  if (!validShare(input) || typeof input.project_commit !== 'string' || !COMMIT.test(input.project_commit)) {
     return { state: 'refused', said: 'Name a copied tool, the expected project commit, its source repository and branch, and the exact files.' };
   }
   const selected = [...new Set(paths)].sort();
@@ -764,14 +800,15 @@ function publishProposal(dir: string, repo: string, folder: string, parent: stri
 async function main(): Promise<void> {
   const [state] = process.argv.slice(2);
   if (!state) throw new Error('Usage: node do-work/sync.ts STATE-FOLDER < input.json');
-  const input = JSON.parse(readFileSync(0, 'utf8')) as Partial<ProposalInput> & { op?: string; only?: string[]; fact?: unknown; plan?: PlanResult; git_credential_name?: string };
+  const input = JSON.parse(readFileSync(0, 'utf8')) as Partial<ProposalInput & ApplyInput & PlanInput> & { op?: string; git_credential_name?: string };
   // A local clone is read only from inside the state folder.
   if (input.clones !== undefined && (!Array.isArray(input.clones) || !input.clones.every(c => typeof c === 'string' && c.length > 0))) throw new Error('clones is a list of folder paths.');
+  if (input.only !== undefined && (!Array.isArray(input.only) || !input.only.every(name => typeof name === 'string'))) throw new Error('only is a list of tool names.');
   const clones = (input.clones as string[] | undefined ?? []).map(clone => projectInGrant(state, clone));
   const where = { state, repo: input.repo as string, ...(input.branch !== undefined ? { branch: input.branch } : {}) };
   const perform = () => {
     if (input.op === 'plan') return plan({ ...where, only: input.only, fact: input.fact, clones });
-    if (input.op === 'apply') return apply({ ...where, plan: input.plan as PlanResult, clones });
+    if (input.op === 'apply') return apply({ ...where, plan: input.plan as PlanResult, clones, share: input.share });
     if (input.op === 'propose') return propose({ ...where, tool: input.tool!, project_commit: input.project_commit!,
       source_repo: input.source_repo!, source_branch: input.source_branch!, paths: input.paths!, clones });
     throw new Error('op is plan, apply or propose.');
