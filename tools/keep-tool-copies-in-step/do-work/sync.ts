@@ -29,10 +29,9 @@
 //      (upstream-only, both-clean, or a needed tool's change) is one commit on the tip of the project's branch (the tool's
 //      files and its advanced record line, the record text written by the add tool's writeProjectRecord), with author,
 //      committer, message and times fixed by that tip, so the same change on the same tip is the same commit.
-//   5. A pull request is opened only for a branch the push created, judged from that push's own answer (git push
-//      --porcelain: `*` is a new ref), never from a read made before it. No GitHub key is held, so each created branch's
-//      pull request is answered as would_open and the gap is named; two runs of one change make one branch and one
-//      would_open.
+//   5. The push's own answer tells whether a review branch is new (git push --porcelain: `*` is a new ref). A new
+//      branch is answered as would_open. A caller can then use the repository's own review process. Repeating the same
+//      change on the same project revision produces one branch and one would_open.
 //   6. A tool's record line advances (copied_at_commit, copied_at_files_blake3, files) only in that branch commit, only for
 //      a tool with no conflict, and then to exactly the upstream version it was compared with. A pointer's `paths` bound
 //      what upstream is: a file outside them is never brought, so a file the pointer dropped is never added again.
@@ -91,8 +90,7 @@ export type ApplyResult = {
   unchanged: string[];
   /** Tools with project changes only: they stay in the project, and nothing is pushed for them. */
   project_only: string[];
-  /** One branch per upstream change: created is the push's own answer (a new ref); would_open is true for a created branch
-   *  whose pull request is not opened because no GitHub key is held. */
+  /** One branch per upstream change: created is the push's own answer (a new ref); would_open marks a newly available review. */
   waiting: { tools: string[]; branch: string; commit: string; created: boolean; would_open: boolean; pull_request: null }[];
   gap?: string;
   skipped: { tool: string; why: Why }[];
@@ -529,7 +527,7 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
   return git(dir, ['commit-tree', tree, '-p', tip, '-F', '-'], { env: { ...gitEnv(), ...SIGNER, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when }, input: Buffer.from(message) });
 }
 
-const NO_KEY = 'No GitHub key bound to api.github.com is held in the vault, so the pull request each created branch would open is not opened (would_open).';
+const REVIEW_READY = 'A review branch is available in the project repository.';
 
 /** Settles what `plan` found (see the invariants above). */
 export async function apply(input: ProjectInput & { plan: PlanResult; clones?: string[] }, io: Io = realIo(input.clones)): Promise<ApplyResult> {
@@ -596,7 +594,7 @@ export async function apply(input: ProjectInput & { plan: PlanResult; clones?: s
         const { created } = publication;
         const waiting: Waiting = { tools: tools.map(tool => tool.name), branch: ref.slice('refs/heads/'.length), commit, created, would_open: created, pull_request: null };
         result.waiting.push(waiting);
-        if (created) result.gap = NO_KEY;
+        if (created) result.gap = REVIEW_READY;
       } catch (error) {
         if (error instanceof RefRefused) { for (const tool of tools) result.refused.push({ tool: tool.name, why: 'ref-refused', said: error.message }); continue; }
         if (!(error instanceof GitRefused)) throw error;

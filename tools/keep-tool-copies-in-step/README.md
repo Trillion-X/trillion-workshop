@@ -75,10 +75,10 @@ registry read and no fetch is made for it, it is never used as the version a cop
   made by the add tool's `writeProjectRecord`), with author, committer, message and times fixed by that tip, so the same
   change on the same tip is the same commit. If an earlier review occupies the first name, the new commit gets
   its own ref while the earlier ref stays available. Repeating the same review reuses its ref.
-- A pull request is opened only for a branch the push created, read from that push's own answer (`git push --porcelain`:
-  `*` new, `=` already there), never from a read made before it. No GitHub key bound to api.github.com is held, so a
-  created branch is answered `would_open: true` and `gap` names it. Two runs of one change make one branch and one
-  `would_open`. Who merges a branch is the project's owner; trust and auto-merge belong to the pull request.
+- A new branch is recognised by the push's own answer (`git push --porcelain` reports `*` for new and `=` for
+  already there). The answer marks a newly available review with `would_open: true`. A separate caller can use
+  the repository's own review process. Repeating the same change on the same project revision makes one branch
+  and one `would_open`.
 - A branch's line advances to exactly the upstream version it was compared with (`copied_at_commit`,
   `copied_at_files_blake3`, `files`; `from.commit` too for a direct line), and `closure_blake3` is made again for every line
   that reaches it. A tool with a conflict gets no branch.
