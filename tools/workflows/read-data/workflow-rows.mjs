@@ -17,7 +17,7 @@
 //   whose md5 differs from the one kept, so a kept row is never older than the row.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, fchmodSync, fstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileFromRow } from '../../render-a-workflow-file-from-its-row/read-data/render.mjs';
@@ -67,6 +67,27 @@ export function sqlRows(sql, params, { run = execFileSync, setting = liveSetting
 
 const held = new Map();
 
+function readCache(path) {
+  let file;
+  try {
+    file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (error) {
+    if (error.code === 'ENOENT') return { rows: {} };
+    throw error;
+  }
+  try {
+    const info = fstatSync(file);
+    if (!info.isFile() || info.nlink !== 1 || (process.getuid && info.uid !== process.getuid())) {
+      throw new NoRowsReachable(`the cache at ${path} is not a private file owned by this user`);
+    }
+    // The old writer could leave a readable cache even when every row was already fresh.
+    if ((info.mode & 0o777) !== 0o600) fchmodSync(file, 0o600);
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } finally {
+    closeSync(file);
+  }
+}
+
 export function workflowRows({ run = execFileSync, setting = liveSetting(), cacheDir = join(homedir(), '.cache', 'trillion-workshop') } = {}) {
   const source = JSON.stringify([setting.command, setting.database, setting.table, cacheDir]);
   if (run === execFileSync && held.has(source)) return held.get(source);
@@ -75,7 +96,7 @@ export function workflowRows({ run = execFileSync, setting = liveSetting(), cach
   const marks = sql(`select recipe, md5(t::text) mark from ${setting.table} t order by recipe`);
   if (!marks.length) throw new NoRowsReachable(`${setting.database}.${setting.table} holds no rows`);
   const cache = join(cacheDir, `${setting.database}.${setting.table}.json`);
-  const kept = existsSync(cache) ? JSON.parse(readFileSync(cache, 'utf8')) : { rows: {} };
+  const kept = readCache(cache);
   const keptRows = kept.rows && !Array.isArray(kept.rows) ? kept.rows : {};
   const stale = marks.filter(({ recipe, mark }) => keptRows[recipe]?.mark !== mark).map(({ recipe }) => recipe);
   const fresh = {};
