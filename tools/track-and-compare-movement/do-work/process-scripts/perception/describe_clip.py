@@ -448,7 +448,7 @@ def swing_quality(person, lo, hi, hand, salience_keypoints=None):
     cleanness=1.0 if npk<=2 else max(0.0,1.0-(npk-2)*0.22)
     return round(0.3*prominence+0.25*magnitude+0.15*conf+0.1*dur_ok+0.2*cleanness,3)
 
-def _elevation(source, t0, t1, peak_t=None):
+def _elevation(source, t0, t1, peak_t=None, *, clip_properties=None):
     """Camera ELEVATION (pitch) — the 2nd camera-on-sphere axis (birdseye vs eye-level) that pose+facing
     can't supply. Read the SAME query-robust way as facing: CLIP text-projection on player crops
     (overhead−eyelevel axis). Replaces the framing-fragile monocular-3D (mediapipe/camera_sphere) read —
@@ -456,11 +456,16 @@ def _elevation(source, t0, t1, peak_t=None):
     video / no CLIP / no person → None (fail-closed). Matcher treats None as factor-unavailable."""
     try:
         import perception_backend
+        if clip_properties is not None:
+            return perception_backend.orientation_module().elevation_for_window(
+                source, t0, t1, frames=8, clip_properties=clip_properties)
         return perception_backend.orientation_module().elevation_for_window(source, t0, t1, frames=8)
     except Exception as e:
+        if clip_properties is not None:
+            raise RuntimeError("stream elevation window failed") from None
         log(f"elevation unavailable ({type(e).__name__}: {str(e)[:80]})"); return None
 
-def _heading(source, t0, t1):
+def _heading(source, t0, t1, *, clip_properties=None):
     """Camera-on-sphere AZIMUTH: per-frame BODY HEADING in degrees over the window (body_orientation.py,
     JointBDOE). ~180=chest/front, ~0=back, ~90/270=side. Replaces the CLIP `facing` scalar which PROVABLY
     could not resolve front/back in profile (measured: scalar/multi-prompt/learned-probe all failed
@@ -469,8 +474,13 @@ def _heading(source, t0, t1):
     a guess); the heading gate then REJECTS the pair (orientation is a hard invariant, not optional)."""
     try:
         import perception_backend
+        if clip_properties is not None:
+            return perception_backend.heading_module().heading_for_window(
+                source, t0, t1, frames=16, clip_properties=clip_properties)
         return perception_backend.heading_module().heading_for_window(source, t0, t1, frames=16)
     except Exception as e:
+        if clip_properties is not None:
+            raise RuntimeError("stream heading window failed") from None
         log(f"heading unavailable ({type(e).__name__}: {str(e)[:80]})"); return None
 
 def _state(person, lo, hi, hand, fps, salience_keypoints=None):
@@ -508,10 +518,13 @@ def _file_md5(path, chunk=1<<20):
         for block in iter(lambda: f.read(chunk), b""): h.update(block)
     return h.hexdigest()
 
-def describe(kp, source, salience_cfg=DEFAULT_SALIENCE_CONFIG):
+def describe(kp, source, salience_cfg=DEFAULT_SALIENCE_CONFIG, *,
+             media_url=None, source_identity=None):
     person=main_track(kp)
     if not person: return None
     fps=kp.get("video",{}).get("fps",30.0) or 30.0
+    observed_source = media_url or source
+    read_options = {"clip_properties": (fps, kp["video"]["frames"])} if media_url else {}
     frames=person["frames"]
     clip_t0=round(frames[0]["t"],3); clip_t1=round(frames[-1]["t"],3)   # clip time bounds (truncation test)
     wins=detect_windows(person,fps,salience_cfg)   # salience (which joints = the motion event) is DATA (None default = wrists, byte-identical; iter46)
@@ -536,8 +549,8 @@ def describe(kp, source, salience_cfg=DEFAULT_SALIENCE_CONFIG):
             "full_swing": whole_stroke(sm, lo, hi, pt, clip_t0, clip_t1, t0, t1, salience_cfg),
             "peak_t":pt,
             "viewpoint":{"vec":vec,"confidence":conf},
-            "heading":_heading(source,t0,t1),             # camera-on-sphere AZIMUTH: body heading deg trajectory (JointBDOE)
-            "elevation":_elevation(source,t0,t1),  # camera-on-sphere ELEVATION (birdseye) from pixels (orientation.py CLIP axis)
+            "heading":_heading(observed_source,t0,t1,**read_options),
+            "elevation":_elevation(observed_source,t0,t1,**read_options),
             "signature":signature(person,lo,hi,hand,sk),
             "state":_state(person,lo,hi,hand,fps,sk),    # multi-channel biomechanics+situation (effector contact/arc + universal stance/legs/COM); effector = DATA (iter47)
             "quality":swing_quality(person,lo,hi,hand,sk),  # is this a real motion EVENT (effector spike)? (rejects warmup/walk; effector=DATA so footwork admits on ankle)
@@ -546,7 +559,7 @@ def describe(kp, source, salience_cfg=DEFAULT_SALIENCE_CONFIG):
             # multimodal slots the index layer fills later (Codex: pose isn't universal):
             "visual_embedding_ref":None,"motion_embedding_ref":None,"identity_ref":None
         })
-    fp=_file_md5(source) if Path(source).exists() else hashlib.md5(source.encode()).hexdigest()
+    fp=source_identity or (_file_md5(source) if Path(source).exists() else hashlib.md5(source.encode()).hexdigest())
     return {"schema":"motion-clip-descriptor.v1","source":{"path":str(source),"fingerprint":fp},
             "fps":round(fps,3),"frames":len(person["frames"]),
             "clip_t0":clip_t0,"clip_t1":clip_t1,                # clip time bounds — consumers verify truncation
@@ -555,11 +568,17 @@ def describe(kp, source, salience_cfg=DEFAULT_SALIENCE_CONFIG):
 def main()->int:
     ap=argparse.ArgumentParser()
     ap.add_argument("--kp",required=True); ap.add_argument("--source",required=True); ap.add_argument("--out",required=True)
+    ap.add_argument("--media-url", help="stream used to decode the recording named by --source")
+    ap.add_argument("--source-identity", help="content identity of the streamed recording")
     ap.add_argument("--salience-config",default=None,help="JSON SalienceConfig override (which joints define the motion event, e.g. '{\"salience_keypoints\":[\"r_ankle\",\"l_ankle\"]}'); omitted = tennis wrist default (byte-identical). The DATA seam that lets any motion domain segment on its own salient joints, zero code change (S3/D27/iter46).")
     a=ap.parse_args()
+    if bool(a.media_url) != bool(a.source_identity):
+        ap.error("--media-url and --source-identity must be supplied together")
     kp=canonicalize_pose_track(json.loads(Path(a.kp).read_text()))   # #198.2: canonicalize keypoints at ingestion — a NaN coord -> absent (conf 0), never reaches the descriptor math
     scfg=salience_config_from_dict(json.loads(a.salience_config)) if a.salience_config else DEFAULT_SALIENCE_CONFIG
-    desc=describe(kp,a.source,scfg)
+    if a.source_identity and kp.get("video", {}).get("source_identity") != a.source_identity:
+        ap.error("streamed descriptor source identity does not match its pose track")
+    desc=describe(kp,a.source,scfg,media_url=a.media_url,source_identity=a.source_identity)
     if not desc: log("no athlete track"); return 1
     desc["salience_fp"]=salience_fingerprint(a.salience_config)   # iter124/F3: self-describe the effector so a cache can detect an effector change (None→"default", byte-identical tennis)
     Path(a.out).parent.mkdir(parents=True,exist_ok=True)

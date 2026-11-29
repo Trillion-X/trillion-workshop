@@ -35,6 +35,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 # LAYOUT-AGNOSTIC stage resolution so THIS FILE IS BYTE-IDENTICAL in both homes (SSOT — one file, no
@@ -69,11 +70,23 @@ def _stage(argv: list[str], out: Path, label: str) -> str | None:
 def run_perception(clip: Path, out: Path, kp: Path | None = None,
                    salience_config: str | None = None,
                    device: str | None = None, checkpoint: str | None = None,
-                   max_frames: int | None = None) -> int:
+                   max_frames: int | None = None, *,
+                   media_url: str | None = None, source_identity: str | None = None) -> int:
     """clip -> pose_estimate -> describe(pose, clip, salience_cfg) -> descriptor JSON. rc 0 = success."""
     clip = Path(clip).resolve()
     out = Path(out)
-    if not clip.exists():
+    if bool(media_url) != bool(source_identity):
+        log("REFUSED: --media-url and --source-identity must be supplied together")
+        return 2
+    if media_url:
+        address = urlsplit(media_url)
+        if address.scheme not in ("http", "https") or not address.hostname:
+            log("REFUSED: --media-url must be an HTTP or HTTPS address")
+            return 2
+        if perception_backend.backend() != "onnx":
+            log("REFUSED: streamed perception requires MATCH_PERCEPTION_BACKEND=onnx")
+            return 2
+    elif not clip.exists():
         log(f"REFUSED: clip does not exist: {clip}")
         return 2
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -85,6 +98,8 @@ def run_perception(clip: Path, out: Path, kp: Path | None = None,
     # contract. pose self-caches, content-addressed; we always invoke and let it decide.
     pose_estimate = perception_backend.pose_script(HERE)
     pose_argv = [sys.executable, str(pose_estimate), "--video", str(clip), "--out", str(kp)]
+    stream_args = ["--media-url", media_url, "--source-identity", source_identity] if media_url else []
+    pose_argv += stream_args
     if checkpoint:
         pose_argv += ["--checkpoint", checkpoint]
     if perception_backend.pose_needs_ffmpeg():
@@ -101,6 +116,7 @@ def run_perception(clip: Path, out: Path, kp: Path | None = None,
 
     # STAGE 2 — describe (the DATA effector seam; omitted salience-config => byte-identical default).
     desc_argv = [sys.executable, str(DESCRIBE_CLIP), "--kp", str(kp), "--source", str(clip), "--out", str(out)]
+    desc_argv += stream_args
     if salience_config:
         desc_argv += ["--salience-config", salience_config]
     err = _stage(desc_argv, out, "describe")
@@ -114,6 +130,8 @@ def run_perception(clip: Path, out: Path, kp: Path | None = None,
 def main() -> int:
     ap = argparse.ArgumentParser(description="One perception process-job: clip -> motion-clip-descriptor.v1")
     ap.add_argument("--clip", required=True, help="source clip (any player/angle/swing)")
+    ap.add_argument("--media-url", help="authorized streaming address. --clip remains the stable source path")
+    ap.add_argument("--source-identity", help="source content identity, required with --media-url")
     ap.add_argument("--out", required=True, help="descriptor JSON output path (motion-clip-descriptor.v1)")
     ap.add_argument("--kp", default=None, help="intermediate pose.json path (default: <out>.kp.json, reused)")
     ap.add_argument("--salience-config", default=None,
@@ -123,7 +141,8 @@ def main() -> int:
     ap.add_argument("--max-frames", type=int, default=None, help="pass-through frame cap to pose_estimate (0 = all); omitted = its default")
     a = ap.parse_args()
     return run_perception(Path(a.clip), Path(a.out), Path(a.kp) if a.kp else None,
-                          a.salience_config, a.device, a.checkpoint, a.max_frames)
+                          a.salience_config, a.device, a.checkpoint, a.max_frames,
+                          media_url=a.media_url, source_identity=a.source_identity)
 
 
 if __name__ == "__main__":

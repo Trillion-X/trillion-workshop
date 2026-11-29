@@ -2,9 +2,9 @@
 """The stages of workflow:make-matched-movement-clips, each one command that prints one {"result"} or {"error"} line.
 
 Each stage only chains pieces this tool already has; it adds no matcher, renderer or contact finder of its own:
-  prepare   reads what is already measured about every clip (measured_facts.py rows, keyed by identity), files_road.fetch
-            of the models and of every clip not yet measured, and the job file. A measured clip is fetched only when a
-            later stage needs its pictures (ensure_media).
+  prepare   reads saved measurements, fetches models and writes the job. Recordings are bound by content identity.
+            The stage that needs their pictures reads raw byte ranges through Files. Originals are never staged
+            for a streaming job; a caller can explicitly request local copies with stream_media: false.
   perceive  process-scripts/perception/run_perception.py on each clip (pose, then describe_clip with the physical
             stroke rules on), written as an index folder the matcher reads: <key>.desc.json + _work/<key>.kp.json.
             A clip described here before, or measured anywhere before under the same settings (its pose track and
@@ -58,6 +58,8 @@ import re
 import subprocess
 import sys
 
+import files_stream
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PERCEPTION = os.path.join(HERE, "process-scripts", "perception")
 MATCH = os.path.join(HERE, "process-scripts", "match")
@@ -82,6 +84,7 @@ def perceive(job, side):
     os.makedirs(os.path.join(index, "_work"), exist_ok=True)
     env = {**os.environ, "MATCH_VENDOR_ROOT": job["models"], "MATCH_PERCEPTION_BACKEND": job.get("backend", "onnx")}
     made, kept, reused, before, failed, todo = [], [], [], [], [], []
+    stream_failed = []
     rules = json.dumps(job.get("salience") or {})
     fp = salience_fingerprint(rules)
     pfp = perception_fingerprint(job)
@@ -110,16 +113,26 @@ def perceive(job, side):
     def describe(item):
         clip, k, desc, kp = item
         try:
-            ensure_media(job, clip)
+            source = ensure_media(job, clip)
+            cmd = [sys.executable, os.path.join(PERCEPTION, "run_perception.py"), "--clip", clip["path"], "--out", desc,
+                   "--kp", kp, "--salience-config", rules]
+            if job.get("_streams"):
+                cmd += ["--media-url", source, "--source-identity", clip["identity"]]
+            r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+            check_stream(job, clip)
+            if r.returncode or not os.path.exists(desc):
+                reason = (r.stderr.strip().splitlines() or ["no output"])[-1][:300]
+                if job.get("_streams"):
+                    raise files_stream.StreamFailure(clean_sources(job, reason))
+                failed.append({"clip": clip["path"], "identity": clip.get("identity"), "why": reason})
+                return
         except (RuntimeError, OSError) as e:
-            failed.append({"clip": clip["path"], "identity": clip.get("identity"), "why": f"could not fetch: {e}"[:300]})
-            return
-        cmd = [sys.executable, os.path.join(PERCEPTION, "run_perception.py"), "--clip", clip["path"], "--out", desc,
-               "--kp", kp, "--salience-config", rules]
-        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
-        if r.returncode or not os.path.exists(desc):
-            failed.append({"clip": clip["path"], "identity": clip.get("identity"),
-                           "why": (r.stderr.strip().splitlines() or ["no output"])[-1][:300]})
+            if job.get("_streams"):
+                for output in (desc, kp):
+                    if os.path.exists(output):
+                        os.unlink(output)
+            failures = stream_failed if job.get("_streams") else failed
+            failures.append({"clip": clip["path"], "identity": clip.get("identity"), "why": str(e)[:300]})
             return
         made.append(k)
     # several clips at once (job.perceive_parallel, default 4): one at a time, 250 practice recordings (about 410
@@ -130,16 +143,41 @@ def perceive(job, side):
     made.sort(key=[key(c) for c in job[side]].index)
     with open(os.path.join(job["work"], f"{side}-refused.json"), "w") as f:
         json.dump(failed, f, indent=1)
-    return {"index": index, "made": made, "already": kept, "reused": reused, "refused_before": before, "failed": failed}
+    result = {"index": index, "made": made, "already": kept, "reused": reused, "refused_before": before, "failed": failed}
+    if stream_failed:
+        result["stream_failed"] = stream_failed
+    return result
 
 
 def ensure_media(job, clip):
-    """The clip's own pictures in the work folder, fetched from Files by identity when a stage needs them."""
+    """Resolve the source when a stage actually needs its pictures."""
+    if streams := job.get("_streams"):
+        return streams.source(clip["path"])
+    if job.get("stream_media"):
+        raise files_stream.StreamFailure("The Files stream is not open for this stage")
     if not os.path.exists(clip["path"]):
+        if job.get("stream_media") is not False:
+            raise files_stream.StreamFailure("This older job needs to be prepared for streaming")
         sys.path.insert(0, HERE)
         import files_road
         files_road.fetch(job["call"], clip["identity"], clip["path"])
     return clip["path"]
+
+
+def clean_sources(job, value):
+    streams = job.get("_streams")
+    return streams.restore(value) if streams else value
+
+
+def runtime_sources(job, value):
+    streams = job.get("_streams")
+    return streams.replace(value) if streams else value
+
+
+def check_stream(job, *clips):
+    if streams := job.get("_streams"):
+        for clip in clips:
+            streams.check(clip)
 
 
 def measured_rows(job):
@@ -188,8 +226,9 @@ def contact_of(job, side, clip, window):
     got = run_json([sys.executable, os.path.join(HERE, "contact_moment.py"), "--clip", ensure_media(job, clip),
                     "--t0", str(window["t0"]), "--t1", str(window["t1"]), "--wrist-peak", str(peak),
                     "--media-composition", media_of(job), "--tolerance", str(tolerance), "--audio-lag", str(lag)])
+    check_stream(job, clip)
     if "error" in got:
-        raise RuntimeError(f"contact: {got['error']}")
+        raise RuntimeError(f"contact: {clean_sources(job, got['error'])}")
     return got["result"]
 
 
@@ -212,6 +251,7 @@ def measure(job):
                                                 "value": value, "measured_by": by}
     new, to_keep, out = [], [], {"targets": {}, "references": {}}
     counts = {"measured": 0, "read": 0, "refused": 0}
+    stream_failed = []
     for side in ("targets", "references"):
         index = os.path.join(job["work"], f"{side}-index")
         refusals = os.path.join(job["work"], f"{side}-refused.json")
@@ -235,17 +275,21 @@ def measure(job):
             else:
                 desc, kp = read(desc_path), read(kp_path)
                 swings = {}
-                for w, window in enumerate(desc.get("windows", [])):
-                    reading = stroke_side.read_stroke(kp, window, clip.get("hand"), clip.get("forehand_side"), rules) \
-                        if readable(clip) else None
-                    heading = window.get("heading") or {}
-                    swings[str(w)] = {"t0": window["t0"], "t1": window["t1"], "peak_t": window["peak_t"],
-                                      "full_swing": window.get("full_swing"),
-                                      "heading": {"traj": heading.get("traj"), "conf": heading.get("conf")},
-                                      "camera": stroke_side.camera_of(window, rules), "reading": reading,
-                                      "contact": contact_of(job, side, clip, window),
-                                      "people": clip.get("people") or [], "date": clip.get("date"), "name": clip.get("name")}
-                    new.append(row(ident, "swing", str(w), rfp, swings[str(w)]))
+                try:
+                    for w, window in enumerate(desc.get("windows", [])):
+                        reading = stroke_side.read_stroke(kp, window, clip.get("hand"), clip.get("forehand_side"), rules) \
+                            if readable(clip) else None
+                        heading = window.get("heading") or {}
+                        swings[str(w)] = {"t0": window["t0"], "t1": window["t1"], "peak_t": window["peak_t"],
+                                          "full_swing": window.get("full_swing"),
+                                          "heading": {"traj": heading.get("traj"), "conf": heading.get("conf")},
+                                          "camera": stroke_side.camera_of(window, rules), "reading": reading,
+                                          "contact": contact_of(job, side, clip, window),
+                                          "people": clip.get("people") or [], "date": clip.get("date"), "name": clip.get("name")}
+                except files_stream.StreamFailure as error:
+                    stream_failed.append({"identity": ident, "name": clip.get("name"), "why": str(error)})
+                    continue
+                new.extend(row(ident, "swing", part, rfp, value) for part, value in swings.items())
                 sides = sorted({(s["reading"] or {}).get("forehand_side") for s in swings.values()} - {None})
                 record = {"name": clip.get("name"), "people": clip.get("people") or [], "date": clip.get("date"),
                           "hand": clip.get("hand"), "windows": len(swings),
@@ -263,8 +307,16 @@ def measure(job):
         kp_id = files_road.keep(job["call"], kp_path, folder + ".kp.json", "application/json")
         if not (desc_id and kp_id):
             return clip, None
+        video = read(kp_path).get("video", {})
+        seconds = clip.get("seconds") or video.get("duration") or video.get("duration_s")
+        if seconds is None and job.get("_streams"):
+            seconds = duration(ensure_media(job, clip))
+            try:
+                check_stream(job, clip)
+            except files_stream.StreamFailure:
+                return clip, None
         return clip, {"descriptor": desc_id, "pose_track": kp_id, "windows": len(read(desc_path).get("windows", [])),
-                      "duration_s": clip.get("seconds") or duration(ensure_media(job, clip)),
+                      "duration_s": seconds if job.get("_streams") else clip.get("seconds") or duration(ensure_media(job, clip)),
                       "salience_fp": read(desc_path).get("salience_fp")}
     kept, not_kept = 0, []
     if facts and to_keep:
@@ -280,7 +332,7 @@ def measure(job):
     with open(path, "w") as f:
         json.dump(out, f)
     return {"file": path, **counts, "outputs_kept": kept, "outputs_not_kept": not_kept, "rows_written": written,
-            "rows_kept": bool(facts)}
+            "rows_kept": bool(facts), **({"stream_failed": stream_failed} if stream_failed else {})}
 
 
 _MEASURED = {}
@@ -485,8 +537,11 @@ def plan_pair(job, pair, base, media, steps):
         sync_spec["settings"] = {"landmarks": {"contact_off_s": 0.35}}
     with open(base + ".sync-spec.json", "w") as f:
         json.dump(sync_spec, f, indent=1)
-    got = run_json([sys.executable, os.path.join(HERE, "phase_sync.py"), "--spec", base + ".sync-spec.json",
-                    "--out", base + ".sync.json"])
+    with files_stream.input_spec(job, base + ".sync-spec.json") as sync_input:
+        got = run_json([sys.executable, os.path.join(HERE, "phase_sync.py"), "--spec", sync_input,
+                        "--out", base + ".sync.json"])
+    check_stream(job, t, r)
+    got = clean_sources(job, got)
     # a refused sync never distorts the reference: the pair is cut on contact alone (both contacts meet, the
     # phases around them play as recorded) and the clip's row says which alignment it has
     synced = "error" not in got
@@ -502,8 +557,14 @@ def plan_pair(job, pair, base, media, steps):
     steps["mirror"] = {"flip": flip, **facts, "matcher_parity": pair.get("parity")}
 
     def side(clip, k, index, peak, flip, sync=None):
-        return {"clip": clip["path"], "kp": kp_of(job, index, k), "peak": peak, "label": "",
-                **({"flip": "h"} if flip else {}), **({"sync": sync} if sync else {})}
+        result = {"clip": clip["path"], "kp": kp_of(job, index, k), "peak": peak, "label": "",
+                  **({"flip": "h"} if flip else {}), **({"sync": sync} if sync else {})}
+        if job.get("_streams"):
+            result["seconds"] = clip.get("seconds") or duration(ensure_media(job, clip))
+            check_stream(job, clip)
+            if result["seconds"] is None:
+                raise files_stream.StreamFailure(f"Could not read the duration of {clip['name']}")
+        return result
     spec = {"encode": {"fps": 30, "crf": 18, "preset": "medium"}, "bg": "black",
             "left": side(r, pair["reference"], "references", rc, flip,
                          base + ".sync.json" if synced else None),
@@ -518,10 +579,16 @@ def frame_edit(job, edit, framed, when_too_wide):
     crop of the cell's shape fits the source, the whole movement fitted over a blurred fill (`when_too_wide`
     fit-blurred) or refused (refuse), written to `framed`. Answers (framing result, None) or (framing result, why)."""
     seg_model = os.path.join(job["models"], job.get("framing_model", "yolo11n-seg.pt"))
-    got = run_json([sys.executable, os.path.join(HERE, "whole_movement_check.py"), "--edit", edit, "--model", seg_model,
-                    "--work", framed[:-5] + ".framing", "--write-edit", framed, "--when-too-wide", when_too_wide])
+    with files_stream.input_spec(job, edit) as edit_input:
+        got = run_json([sys.executable, os.path.join(HERE, "whole_movement_check.py"), "--edit", edit_input, "--model", seg_model,
+                        "--work", framed[:-5] + ".framing", "--write-edit", framed, "--when-too-wide", when_too_wide])
+    got = clean_sources(job, got)
     if "error" in got or not os.path.exists(framed) or (got.get("result") or {}).get("cells_refused"):
         return got.get("result"), f"framing: {got.get('error') or 'a cell cannot hold the whole movement'}"
+    if job.get("_streams"):
+        data = clean_sources(job, read(framed))
+        with open(framed, "w") as f:
+            json.dump(data, f, indent=1)
     return got.get("result"), None
 
 
@@ -571,8 +638,15 @@ def render(job):
             fid = fmt["id"]
             edit, out = f"{base}.edit.{fid}.json", f"{base}.{fid}.mp4"   # author_comparison_edl --variants names OUT.FORMAT.json
             framing, why = frame_edit(job, edit, f"{base}.{fid}.edit.json", variants.get("when_too_wide", "fit-blurred"))
-            why = why or render_edit(media, read(f"{base}.{fid}.edit.json"), out)
+            why = why or render_edit(media, runtime_sources(job, read(f"{base}.{fid}.edit.json")), out)
+            why = clean_sources(job, why)
+            try:
+                check_stream(job, by_key(job, "targets")[pair["target"]], by_key(job, "references")[pair["reference"]])
+            except files_stream.StreamFailure as error:
+                why = str(error)
             if why:
+                if job.get("_streams") and os.path.exists(out):
+                    os.remove(out)
                 failed.append({"pair": pair, "format": fid, "why": why, "framing": framing, "steps": steps})
                 continue
             entry = {"pair": pair, "file": out, "edit": f"{base}.{fid}.edit.json", "format": fid,
@@ -764,9 +838,16 @@ def progression(job):
     edl = {**edit, "spine": {"segments": segments}, "subtitles": {"ass": caption["result"]["ass"], **fonts}}
     with open(out[:-4] + ".edit.json", "w") as f:
         json.dump(edl, f, indent=1)
-    why = render_edit(media, edl, out)
-    if why:
-        raise RuntimeError(why)
+    why = render_edit(media, runtime_sources(job, edl), out)
+    try:
+        for item in chosen:
+            check_stream(job, T[item["pair"]["target"]], R[item["pair"]["reference"]])
+        if why:
+            raise RuntimeError(clean_sources(job, why))
+    except RuntimeError:
+        if job.get("_streams") and os.path.exists(out):
+            os.remove(out)
+        raise
     r = R[swing[0]]
     made = {"file": out, "edit": out[:-4] + ".edit.json", "size": [width, height], "seconds": round(at_frame / fps, 3),
             "reference": {"key": swing[0], "window": swing[1], "name": r.get("name"), "identity": r.get("identity")},
@@ -863,7 +944,8 @@ def check(job):
             fps = read(os.path.join(job["work"], f"{data_side}-index", "_work", f"{key(clip)}.kp.json"))["video"]["fps"]
             c = src["crop"]
             inner = (src.get("fit") or {}).get("inner")
-            return {"source": clip["path"], "fps": fps, "contact_frame": round(peak * fps), "crop": [c["w"], c["h"], c["x"], c["y"]],
+            return {"source": clip["path"], **({"source_identity": clip["identity"]} if job.get("_streams") else {}),
+                    "fps": fps, "contact_frame": round(peak * fps), "crop": [c["w"], c["h"], c["x"], c["y"]],
                     **({"inner": [inner["w"], inner["h"], inner["x"], inner["y"]]} if inner else {}),
                     "mirror": src.get("flip") == "h", "stroke": job.get("movement"), **on_screen(clip, job, reading),
                     "stroke_seen": f"{job.get('movement')}: the reference's labelled class, and the matcher admitted the pair (motion {pair.get('motion_dist')}, class check {pair.get('class_check')})"}
@@ -878,8 +960,14 @@ def check(job):
         spec_path = item["file"][:-4] + ".check-spec.json"
         with open(spec_path, "w") as f:
             json.dump(spec, f, indent=1)
-        got = run_json([sys.executable, os.path.join(HERE, "side_by_side.py"), "check", "--spec", spec_path, "--clip", item["file"],
-                        "--sheet", item["file"][:-4] + ".sheet.jpg"])
+        with files_stream.input_spec(job, spec_path) as check_input:
+            got = run_json([sys.executable, os.path.join(HERE, "side_by_side.py"), "check", "--spec", check_input, "--clip", item["file"],
+                            "--sheet", item["file"][:-4] + ".sheet.jpg"])
+        got = clean_sources(job, got)
+        try:
+            check_stream(job, R[pair["reference"]], T[pair["target"]])
+        except files_stream.StreamFailure as error:
+            got = {"error": str(error)}
         results.append({"file": item["file"], "pair": pair, "format": item.get("format"), "steps": item.get("steps"),
                         "check": got.get("result", got)})
     with open(os.path.join(job["work"], "checked.json"), "w") as f:
@@ -931,17 +1019,18 @@ YEAR = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
 
 
 def prepare(spec):
-    """Fetch the models and every clip by identity from Files into spec.work, and write the job the other stages read.
+    """Fetch the models and record how to read each clip by identity, then write the job the other stages read.
     spec: {work, call, models: [{name, identity}], targets: [{name, identity}], references: [{name, identity}],
     target_people, reference_people, target_hand / reference_hand (each side's playing hand), target_forehand_side /
     reference_forehand_side (overrides), facts (where measurements are kept), and the job settings (movement, view,
     layout, padding_s, size, keep_folder, salience, stroke_side_rules)}. A person's contact marks come from the
     contact-mark rows, never from the spec. A clip already measured under the same perception settings is not fetched
-    here (its length comes from its perception row), nor is a reference whose kept length rules it out; a length
-    probed here is kept as a length row."""
+    here (its length comes from its perception row). Only reference lengths needed to admit a clip are probed
+    from the stream here; other lengths can wait for perception. A probed length is kept as a length row."""
     sys.path.insert(0, HERE)
     import files_road
     import measured_facts
+    spec = {"stream_media": True, **spec}
     work, call = spec["work"], spec["call"]  # the engine command that holds the Files right, given by the caller
     models, media = os.path.join(work, "models"), os.path.join(work, "media")
     os.makedirs(models, exist_ok=True)
@@ -993,7 +1082,10 @@ def prepare(spec):
 
     def clips(rows, people, side):
         out = []
-        not_fetched = fetch_all(rows, side)
+        if spec["stream_media"]:
+            not_fetched = {}
+        else:
+            not_fetched = fetch_all(rows, side)
         for row in rows:
             path = path_of(row, side)
             known = have.get((row["identity"], "perception", "", pfp))
@@ -1003,13 +1095,13 @@ def prepare(spec):
             if row["identity"] in not_fetched:            # one file that won't come is left out by name, not the batch
                 left_out.append({"name": row["name"], "why": f"could not fetch: {not_fetched[row['identity']]}"})
                 continue
-            if seconds is None:
+            if seconds is None and not spec["stream_media"]:
                 seconds = duration(path)
                 if seconds is not None:                    # a file's length is a fact of its bytes, kept once
                     lengths.append({"identity": row["identity"], "fact": "length", "part": "", "fingerprint": "",
                                     "value": {"seconds": seconds}, "measured_by": by})
             if side == "reference" and longest:
-                if seconds is None or seconds > float(longest):
+                if (seconds is None and not spec["stream_media"]) or (seconds is not None and seconds > float(longest)):
                     left_out.append({"name": row["name"], "seconds": seconds, "why": f"longer than {longest} s or unreadable"})
                     continue
             clip = {"path": path, "identity": row["identity"], "name": row["name"], "people": people, "seconds": seconds}
@@ -1031,13 +1123,38 @@ def prepare(spec):
            "model_identities": {m["name"]: m["identity"] for m in spec["models"]},
            "targets": clips(spec["targets"], spec.get("target_people") or [], "target"),
            "references": clips(spec["references"], spec.get("reference_people") or [], "reference")}
+    source_reads = None
+    if spec["stream_media"] and longest:
+        unknown = [clip for clip in job["references"] if clip["seconds"] is None]
+        if unknown:
+            from concurrent.futures import ThreadPoolExecutor
+            with files_stream.opened(job, unknown) as probing:
+                def probe(clip):
+                    seconds = duration(ensure_media(probing, clip))
+                    try:
+                        check_stream(probing, clip)
+                    except files_stream.StreamFailure as error:
+                        return None, str(error)
+                    return seconds, None
+                with ThreadPoolExecutor(max_workers=max(1, int(spec.get("fetch_parallel", 6)))) as pool:
+                    for clip, (seconds, why) in zip(unknown, pool.map(probe, unknown)):
+                        clip["seconds"] = seconds
+                        if seconds is not None:
+                            lengths.append({"identity": clip["identity"], "fact": "length", "part": "", "fingerprint": "",
+                                            "value": {"seconds": seconds}, "measured_by": by})
+                        if seconds is None or seconds > float(longest):
+                            left_out.append({"name": clip["name"], "seconds": seconds,
+                                             "why": why or f"longer than {longest} s or unreadable"})
+                source_reads = probing["_streams"].status()
+            job["references"] = [clip for clip in job["references"]
+                                 if clip["seconds"] is not None and clip["seconds"] <= float(longest)]
     measured_facts.write_rows(spec.get("facts"), lengths)
     path = os.path.join(work, "job.json")
     with open(path, "w") as f:
         json.dump(job, f, indent=1)
     return {"job": path, "targets": len(job["targets"]), "references": len(job["references"]), "references_left_out": left_out,
             "measured_before": measured_before, "facts_read": len(rows),
-            "progression": bool(job.get("progression"))}
+            "progression": bool(job.get("progression")), **({"source_reads": source_reads} if source_reads else {})}
 
 
 def duration(path):
@@ -1061,9 +1178,16 @@ def main():
             out = prepare(json.load(sys.stdin))
         else:
             job = read(a.job)
-            out = perceive(job, a.side) if a.stage == "perceive" else \
-                {"measure": measure, "match": match, "render": render, "check": check, "keep": keep,
-                 "progression": progression}[a.stage](job)
+            clips = (job.get(a.side, []) if a.stage == "perceive" else
+                     job.get("targets", []) + job.get("references", []))
+            if a.stage in ("match", "keep"):
+                clips = []
+            with files_stream.opened(job, clips) as active:
+                out = perceive(active, a.side) if a.stage == "perceive" else \
+                    {"measure": measure, "match": match, "render": render, "check": check, "keep": keep,
+                     "progression": progression}[a.stage](active)
+                if streams := active.get("_streams"):
+                    out["source_reads"] = streams.status()
     except Exception as e:  # one line the workflow reads, with the reason
         print(json.dumps({"error": f"{a.stage}: {type(e).__name__}: {e}"}))
         return 1

@@ -168,7 +168,11 @@ def check(spec, clip, limits=None):
                   for c in clip_cells(clip, k - s, k + s, cell, row, spec.get("layout", "v"))]
         best = int(np.argmax(scores))
         found[name] = {"frame": k - s + best, "match_db": scores[best], "scores": scores}
-    distinct = blake3_or_sha(spec["top"]["source"]) != blake3_or_sha(spec["bottom"]["source"])
+    # A Files stream is bound to its immutable identity on every range read.
+    # A local input still needs its bytes checked here.
+    def identity(side):
+        return side.get("source_identity") or blake3_or_sha(side["source"])
+    distinct = identity(spec["top"]) != identity(spec["bottom"])
     matched = all(found[n]["match_db"] >= limits["min_match_db"] for n in found)
     offset = found["top"]["frame"] - found["bottom"]["frame"]
     checks = {

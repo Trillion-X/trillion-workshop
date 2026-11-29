@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import subprocess
 from functools import lru_cache
+from fractions import Fraction
 
 import numpy as np
 
@@ -30,22 +31,50 @@ def clip_props(video: str) -> tuple[float, int]:
 
 
 @lru_cache(maxsize=8)
-def _shape(video: str) -> tuple[int, int]:
-    """(width, height) of the frames ffmpeg hands over: the stored size, turned when the clip carries a 90/270 rotation."""
+def _video_info(video: str):
     ran = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=width,height:stream_side_data=rotation", "-of", "json", video],
+                          "stream=width,height,avg_frame_rate,r_frame_rate,nb_frames:stream_side_data=rotation",
+                          "-of", "json", video],
                          capture_output=True, text=True, check=True)
     stream = json.loads(ran.stdout)["streams"][0]
     width, height = int(stream["width"]), int(stream["height"])
     turns = [abs(int(float(side.get("rotation", 0)))) % 180 for side in stream.get("side_data_list", [])]
-    return (height, width) if any(turn == 90 for turn in turns) else (width, height)
+    if any(turn == 90 for turn in turns):
+        width, height = height, width
+    return width, height, stream
 
 
-def read_frames(video, frame_numbers) -> list:
+def stream_video_info(video: str) -> tuple[int, int, float, int]:
+    """Read the video header without hashing or copying the source. A missing frame count is allowed."""
+    try:
+        width, height, stream = _video_info(video)
+        rate = stream.get("avg_frame_rate") or "0/0"
+        if rate == "0/0":
+            rate = stream["r_frame_rate"]
+        fps = float(Fraction(rate))
+        if width <= 0 or height <= 0 or fps <= 0:
+            raise ValueError("invalid stream geometry")
+        count = stream.get("nb_frames") or ""
+        return width, height, fps, int(count) if str(count).isdigit() else 0
+    except (OSError, subprocess.CalledProcessError, KeyError, IndexError, ValueError, ZeroDivisionError):
+        raise RuntimeError("stream probe failed to read valid video metadata") from None
+
+
+def _shape(video: str) -> tuple[int, int]:
+    """(width, height) of the frames ffmpeg hands over, including clip rotation."""
+    width, height, _ = _video_info(video)
+    return width, height
+
+
+def read_frames(video, frame_numbers, *, fps=None, ffmpeg="ffmpeg", strict=False) -> list:
     """The BGR frame (H, W, 3 uint8) for each frame number, in the order asked; None where the clip has no such frame."""
     video = str(video)
-    fps, _ = clip_props(video)
-    width, height = _shape(video)
+    if fps is None:
+        fps, _ = clip_props(video)
+    if strict:
+        width, height, _, _ = stream_video_info(video)
+    else:
+        width, height = _shape(video)
     wanted = sorted({int(n) for n in frame_numbers})
     first = wanted[0]
     # Start half a frame early so the first decoded frame is exactly `first`; the filter then counts from it.
@@ -54,17 +83,36 @@ def read_frames(video, frame_numbers) -> list:
     size = width * height * 3
     # One buffer of exactly the size asked for, filled straight from the pipe (no growing list of chunks to join).
     buffer = np.empty(len(wanted) * size, np.uint8)
-    with subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{start:.6f}", "-i", video, "-vf", f"select={pick}", "-vsync", "0",
-                           "-frames:v", str(len(wanted)), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as ffmpeg:
+    argv = [ffmpeg, "-v", "error"]
+    if strict:
+        argv += ["-xerror"]
+    argv += ["-ss", f"{start:.6f}", "-i", video, "-vf", f"select={pick}", "-vsync", "0",
+             "-frames:v", str(len(wanted)), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+    with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as reader:
         filled = 0
         view = memoryview(buffer)
         while filled < len(buffer):
-            count = ffmpeg.stdout.readinto(view[filled:])
+            count = reader.stdout.readinto(view[filled:])
             if not count:
                 break
             filled += count
         view.release()
+    if strict and (reader.returncode != 0 or filled != len(buffer)):
+        raise RuntimeError("stream window decode failed to read all selected frames")
     got = {n: buffer[i * size:(i + 1) * size].reshape(height, width, 3)
            for i, n in enumerate(wanted) if (i + 1) * size <= filled}
     return [got.get(int(n)) for n in frame_numbers]
+
+
+def stream_window_rgb(video, t0, t1, samples, clip_properties, ffmpeg):
+    """Sample the same window as the ONNX local readers, using a bounded, seekable stream read."""
+    fps, total = clip_properties
+    if total <= 0:
+        return []
+    first = max(0, int(t0 * fps)) if t1 > t0 else 0
+    last = min(total - 1, int(t1 * fps)) if t1 > t0 else total - 1
+    if last <= first:
+        first, last = 0, total - 1
+    numbers = [int(first + (last - first) * (k + 0.5) / samples) for k in range(samples)]
+    frames = read_frames(video, numbers, fps=fps, ffmpeg=ffmpeg, strict=True)
+    return [frame[:, :, ::-1] for frame in frames]

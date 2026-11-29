@@ -1,0 +1,126 @@
+"""Connect a workflow stage's media readers to its Files content identities."""
+
+import json
+import os
+import select
+import shutil
+import subprocess
+import tempfile
+import urllib.request
+from contextlib import contextmanager
+from pathlib import Path
+
+
+class StreamFailure(RuntimeError):
+    """A recording could not be read. The job can retry it on another run."""
+
+
+class FilesStreams:
+    def __init__(self, job, clips):
+        self.job = job
+        self.clips = {clip["path"]: clip["identity"] for clip in clips}
+        self.process = None
+        self.base = None
+
+    def __enter__(self):
+        # The match workflow deliberately runs on this Mac and already uses the
+        # installed account shell for Files, model and saved measurement calls.
+        call = self.job["call"]
+        executable = shutil.which(call[0]) if len(call) == 2 and call[1] == "op" else None
+        if not executable:
+            raise StreamFailure("Streaming needs the workflow's local account shell")
+        runner = Path(__file__).with_name("files-stream.mjs")
+        self.process = subprocess.Popen(
+            ["node", str(runner)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        )
+        try:
+            self.process.stdin.write(json.dumps({
+                "cli": os.path.realpath(executable), "invoked": os.path.basename(call[0]),
+                "identities": list(dict.fromkeys(self.clips.values())),
+                "waitSeconds": self.job.get("stream_retry_s", 300),
+            }) + "\n")
+            self.process.stdin.flush()
+            if select.select([self.process.stdout], [], [], 45)[0]:
+                answer = self.process.stdout.readline().strip()
+                if answer.startswith("http://127.0.0.1:") and answer.endswith("/"):
+                    self.base = answer
+                    return self
+            raise StreamFailure("The local Files stream reader did not start")
+        except Exception:
+            self.__exit__()
+            raise
+
+    def __exit__(self, *_):
+        if self.process is None:
+            return
+        try:
+            self.process.stdin.close()
+            self.process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+        finally:
+            self.process.stdout.close()
+
+    def source(self, path):
+        return self.base + self.clips[path] if path in self.clips else path
+
+    def status(self, identity=None):
+        try:
+            with urllib.request.urlopen(self.base + "status" + ("/" + identity if identity else ""), timeout=5) as reply:
+                return json.load(reply)
+        except (OSError, ValueError) as error:
+            raise StreamFailure("The local Files stream reader stopped") from error
+
+    def check(self, clip):
+        why = self.status(clip["identity"]).get("error")
+        if why:
+            raise StreamFailure(f"{clip['name']}: {why}")
+
+    def restore(self, value):
+        if isinstance(value, str):
+            for path, identity in self.clips.items():
+                if value == self.base + identity:
+                    return path
+            if self.base in value:
+                return value.replace(self.base, "[Files stream]/")
+            return value
+        if isinstance(value, list):
+            return [self.restore(item) for item in value]
+        if isinstance(value, dict):
+            return {name: self.restore(item) for name, item in value.items()}
+        return value
+
+    def replace(self, value):
+        if isinstance(value, str):
+            return self.source(value)
+        if isinstance(value, list):
+            return [self.replace(item) for item in value]
+        if isinstance(value, dict):
+            return {name: self.replace(item) for name, item in value.items()}
+        return value
+
+
+@contextmanager
+def opened(job, clips):
+    if not job.get("stream_media") or not clips:
+        yield job
+        return
+    with FilesStreams(job, clips) as streams:
+        yield {**job, "_streams": streams}
+
+
+@contextmanager
+def input_spec(job, path):
+    streams = job.get("_streams")
+    if streams is None:
+        yield path
+        return
+    with open(path) as original, tempfile.NamedTemporaryFile(mode="w", suffix=".json") as live:
+        json.dump(streams.replace(json.load(original)), live)
+        live.flush()
+        yield live.name
