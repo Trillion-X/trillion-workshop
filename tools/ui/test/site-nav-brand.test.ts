@@ -40,3 +40,12 @@ test('the nav\'s actions and its Menu toggle are the one Button', async () => {
   assert.match(html, /<button[^>]*class="[^"]*site-nav__toggle[^"]*"[^>]*data-button-face="secondary"[^>]*>Menu<\/button>/);
   assert.doesNotMatch(html.slice(html.indexOf('</style>')), /site-nav__action[ "-]/, "no action draws the nav's own face");
 });
+
+// A look that names neither --ground-card nor --paper-tint still draws the open panel and a menu card filled: they fall back to
+// the screen look's surface, then its page colour, never see-through over the page under them.
+test('the open panel and the menu card fall back to the look\'s surface when the site names no card fill', async () => {
+  const html = await renderAView(entry, { nav: { ...nav, actions: [{ label: 'Log in', href: '/in' }] }, icons: {} });
+  const fills = html.match(/background:var\(--ground-card, var\(--paper-tint[^;}]*/g) ?? [];
+  assert.ok(fills.length >= 2, 'the panel and the menu card read a card fill');
+  for (const fill of fills) assert.match(fill, /var\(--paper-tint, var\(--bg-surface, var\(--bg-primary\)\)\)/);
+});

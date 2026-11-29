@@ -17,7 +17,9 @@
 //      entry with `href` is a link; an action with `primary: true` is the call to action. A new item,
 //      feature or action is a DATA row.
 //   2. No colour value is written here; every colour is a theme role token (`--ink`, `--thread`,
-//      `--grey-strong`, `--grey-soft`, `--surface-base`, `--paper-tint`, `--on-accent`, `--focus-ring`).
+//      `--grey-strong`, `--grey-soft`, `--surface-base`, `--paper-tint`, `--on-accent`, `--focus-ring`). A card's fill (the open
+//      panel, a menu card) falls back to the screen look's `--bg-surface`, then `--bg-primary`, so a look that names no card
+//      fill never draws the panel see-through over the page.
 //   3. Hover timing and the pointer path live in `siteNavHover` only. `SiteNav.tsx` calls it and `SITE_NAV_SCRIPT`
 //      carries its source (Function.prototype.toString), so it reads nothing outside its own body and arguments, and
 //      the two renderers cannot drift.
@@ -110,7 +112,7 @@ export const SITE_NAV_CSS = `
 .site-nav__trigger[aria-expanded="true"] .site-nav__chevron{transform:rotate(180deg)}
 .site-nav__menu{display:none;position:absolute;top:calc(50% + 14px);left:0;right:0;width:min(880px,calc(100% - 32px));margin:0 auto;padding-top:9.5px}
 .site-nav:not([data-nav-ready]) .site-nav__item--menu:hover>.site-nav__menu,.site-nav:not([data-nav-ready]) .site-nav__item--menu:focus-within>.site-nav__menu,.site-nav__trigger[aria-expanded="true"]+.site-nav__menu{display:block;animation:site-nav-in 160ms cubic-bezier(.22,1,.36,1) both}
-.site-nav__menu-card{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 250px;border:1px solid var(--grey-soft);border-radius:18px;background:var(--ground-card, var(--paper-tint));box-shadow:0 24px 60px color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden}
+.site-nav__menu-card{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 250px;border:1px solid var(--grey-soft);border-radius:18px;background:var(--ground-card, var(--paper-tint, var(--bg-surface, var(--bg-primary))));box-shadow:0 24px 60px color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden}
 .site-nav__menu-main{padding:20px}
 .site-nav__menu-heading{margin:0 0 10px 12px;font-size:12px;color:var(--words-secondary, var(--grey-strong))}
 .site-nav__features{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
@@ -137,12 +139,12 @@ export const SITE_NAV_CSS = `
 .site-nav__action--primary{padding:var(--site-nav-primary-padding,11px 20px);border:0;border-radius:var(--site-nav-primary-radius,999px);background:var(--ground-accent, var(--thread));color:var(--words-on-accent, var(--on-accent));font-weight:var(--site-nav-primary-weight,600)}
 .site-nav__action--primary:hover{color:var(--words-on-accent, var(--on-accent));background:var(--thread-deep,var(--ground-accent, var(--thread)))}
 .site-nav__toggle{display:none;margin-left:auto}
-.site-nav__toggle:not([data-button-face]){padding:9px 14px;border:1px solid var(--grey-soft);border-radius:999px;background:var(--ground-card, var(--paper-tint));font:inherit;font-size:14px;color:var(--words-primary, var(--ink));cursor:pointer}
+.site-nav__toggle:not([data-button-face]){padding:9px 14px;border:1px solid var(--grey-soft);border-radius:999px;background:var(--ground-card, var(--paper-tint, var(--bg-surface, var(--bg-primary))));font:inherit;font-size:14px;color:var(--words-primary, var(--ink));cursor:pointer}
 @keyframes site-nav-in{from{opacity:0;transform:translate3d(0,-6px,0)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.site-nav__menu,.site-nav__chevron{animation:none!important;transition:none}}
 @media (max-width:1400px){
 .site-nav__toggle{display:inline-flex}
-.site-nav__panel{display:none;position:absolute;top:100%;left:12px;right:12px;flex-direction:column;align-items:stretch;gap:12px;padding:12px;border:1px solid var(--grey-soft);border-radius:18px;background:var(--ground-card, var(--paper-tint));box-shadow:0 24px 60px color-mix(in srgb,var(--ink) 14%,transparent);max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow:auto}
+.site-nav__panel{display:none;position:absolute;top:100%;left:12px;right:12px;flex-direction:column;align-items:stretch;gap:12px;padding:12px;border:1px solid var(--grey-soft);border-radius:18px;background:var(--ground-card, var(--paper-tint, var(--bg-surface, var(--bg-primary))));box-shadow:0 24px 60px color-mix(in srgb,var(--ink) 14%,transparent);max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow:auto}
 .site-nav:not([data-nav-ready]) .site-nav__panel,.site-nav__toggle[aria-expanded="true"]+.site-nav__panel{display:flex}
 .site-nav__list{flex-direction:column;align-items:stretch;gap:0;margin:0}
 .site-nav__link{width:100%;padding:12px;font-size:16px;border-radius:10px}
