@@ -9,20 +9,21 @@ const props = JSON.parse(JSON.stringify({
   questions: [{ position: 0, prompt: 'What is your goal?', required: true }, { position: 1, prompt: 'Anything else?', required: false }],
 }));
 
-test('the server draws the first step: the welcome, which says the answers are saved and how to go on later, with Start', async () => {
+test('the server draws the first step: the welcome, which says the answers are saved, with Start', async () => {
   const html = await renderAView(entry, props);
   assert.match(html, /Welcome to your booking/);
   assert.match(html, /You answer 2 questions/);
   assert.match(html, /saved the moment you press Next/);
-  assert.match(html, /type the same email/);
   assert.match(html, />Start</);
   assert.doesNotMatch(html, /name="email"/);
   assert.doesNotMatch(html, />Back</, 'the welcome is the first step: nothing to go back to');
   assert.doesNotMatch(html, /<script/);
 });
 
-test('words given by the page replace the defaults', async () => {
-  const html = await renderAView(entry, { ...props, words: { welcome_title: 'Hello there', start: 'Go on' } });
+test('words given by the page replace the defaults; how to go on later is drawn only in the site\'s own words', async () => {
+  assert.doesNotMatch(await renderAView(entry, props), /go on later/);
+  const html = await renderAView(entry, { ...props, words: { welcome_title: 'Hello there', start: 'Go on', welcome_later: 'To go on later, sign in with this email.' } });
+  assert.match(html, /To go on later, sign in with this email\./);
   assert.match(html, /Hello there/);
   assert.match(html, />Go on</);
   assert.doesNotMatch(html, /Welcome to your booking/);

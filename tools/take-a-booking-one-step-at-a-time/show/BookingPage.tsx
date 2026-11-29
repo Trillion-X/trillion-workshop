@@ -2,7 +2,8 @@
 //
 // PURPOSE
 //   The screen of tool:read-a-booking-page: a booking made one step at a time. It welcomes the person and says, in plain words,
-//   that each answer is saved as they go and how to go on later; it asks for the email, then each question of the page, then
+//   that each answer is saved as they go and, in the site's own words (`words.welcome_later`, drawn only when the site gives
+//   them: only the site knows how its people sign in), how to go on later; it asks for the email, then each question of the page, then
 //   lists every answer to check and edit (the review), then offers the open times from the page's calendar, asks the person to confirm one, and shows the booking, flat on the
 //   page (no card, no drop shadow), one thing on the screen at a time, under one progress piece per step (../../ask-questions-sort-answers-follow-up/show/step-pieces.ts), each
 //   new step opening at the top of the page. The site's
@@ -75,7 +76,7 @@ const WORDS: BookingWords = {
   failed: 'Something went wrong. Try again.',
   welcome_title: 'Welcome to your booking', welcome_lead: 'You answer {count} questions, one on each screen, then you check your answers and pick a time for your call.',
   welcome_saved: 'Each answer is saved the moment you press Next, so nothing is lost if you close this page.',
-  welcome_later: 'To go on later, open this page again and type the same email. You start where you stopped.',
+  welcome_later: '',
   start: 'Start', back: 'Back', welcome_step: 'Welcome', email_step: 'Your email', review_step: 'Your answers', time_step: 'Your time', confirm_step: 'Confirm',
   email_title: 'Start with your email', email_lead: 'Each question comes next, one at a time.', email_label: 'Your email', email_help: 'Your confirmation goes to this address.', email_placeholder: 'you@example.com', continue: 'Continue',
   question_of: 'Question {number} of {count}', answer_label: 'Your answer', next: 'Next', skip: 'Skip', pick_many: 'Select all that apply.',
@@ -302,7 +303,7 @@ export function View({ page, title, timezone, duration_minutes, questions, words
       <Step mark="booking-step" at={0} pieces={pieces} title={words.welcome_title} lead={fill(words.welcome_lead, { count: questions.length })}>
         <Container layout="vertical" gap="sm" width="full">
           <Text as="p" variant="body" color="strong" className="text-pretty">{words.welcome_saved}</Text>
-          <Text as="p" variant="body" color="strong" className="text-pretty">{words.welcome_later}</Text>
+          {words.welcome_later ? <Text as="p" variant="body" color="strong" className="text-pretty">{words.welcome_later}</Text> : null}
         </Container>
         <StepActions>
           <Button type="button" size="lg" loading={sending} disabled={sending} onClick={begin}>{words.start}</Button>
