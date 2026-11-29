@@ -1,7 +1,7 @@
 # tools/keep-tool-copies-in-step/
 
 `tool:keep-tool-copies-in-step` keeps the tool folders a project copied (with `tool:add-a-tool-to-a-project`, each at
-the place its record line names, `at`) in step with where they came from. It reads the project from a clone it keeps itself in its own state folder, fetched from the project's
+the place its record line names, `at`) in step with where they came from. Each run reads the project from a private temporary clone in the tool's state folder, fetched from the project's
 repository address (`repo`) at the tip of its branch (`main` unless `branch` names another); no working checkout of the
 project, and no deploy folder, is ever read or written. The record is the project's one `where-each-tool-comes-from.json`,
 found in the tip's file list wherever it is (the add tool's `recordPlaceIn`; two are refused). For each of its lines it
@@ -15,10 +15,14 @@ fact arrives, and once a day.
 | Name | What it is | Where it is read |
 |---|---|---|
 | base (b) | the files the copy started from | the record line's `files` (hashes) and, for a file changed on both sides, its bytes fetched at `copied_at_commit` |
-| project (l) | the copy now | the tool's folder at the tip of the project's branch, in the tool's own clone (`<state>/projects/<repo>-<id>`: a depth-1, blob-less fetch and a sparse checkout of only the record and each line's `at`) |
+| project (l) | the copy now | the tool's folder at the tip of the project's branch, in the run's own clone (a depth-1, blob-less fetch and a sparse checkout of only the record and each line's `at`) |
 | upstream (u) | the source now | the folder at the commit the registry's pointer names now (`paths` only, when the pointer names them), checked against the pointer's `files_blake3`; for a direct `{repo, path, commit}` line, the repository's HEAD |
 
 ## The algebra (read-data/classify.ts)
+
+The merge compares the files as they belong in the project. Sync verifies the incoming source fingerprints, then uses
+the same import adjustment as add. A three-way merge fetches and verifies the raw base before reconstructing its recorded
+project form. If the reconstructed base differs from the recorded digest, that file stays a conflict.
 
 Per file, in this order:
 
@@ -89,7 +93,7 @@ node do-work/sync.ts STATE-FOLDER < {"op":"plan","repo":"https://github.com/OWNE
 node do-work/sync.ts STATE-FOLDER < {"op":"apply","repo":"https://github.com/OWNER/PROJECT.git","plan":<plan's answer>}
 ```
 
-The state folder is the tool's own: it holds `projects/<repo>-<id>`, the clone of each project it keeps, and nothing else.
+Each run makes its own clone in the tool's state folder and cleans it up when the run ends. Overlapping runs never share a checkout or Git index.
 The run needs that folder read and written, the system's git, and the network to the project's and the sources' git
 hosts. `plan` answers `{record_blake3, because?, tools: {name: {state, files, upstream_commit, renames?, why?, said?,
 closure?}}}` and writes nothing but its own clone. `apply` answers `{forked, conflicts: [{tool, path, diff}], unchanged,

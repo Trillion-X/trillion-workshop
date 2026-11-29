@@ -45,11 +45,12 @@ import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
-import { BadFrom, TOOL_NAME, addressOf, isInsidePath, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
+import { BadFrom, TOOL_NAME, addressOf, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-data/fetch-folder.ts';
 import { BadCard, OldCardName, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RecordChanged, importMapOf, placeOf, readProjectRecord, recordPlace, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
+import { projectCopy } from '../read-data/project-files.ts';
 
 export type Direct = { repo: string; path: string; commit: string };
 export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; prepare?: boolean; clones?: string[] };
@@ -64,7 +65,7 @@ export type AddOutput = { added: Added[]; already: string[]; refused: Refusal[];
 // One folder of the set being added: where it comes from and, when it is new, its fetched files and card facts.
 type Wanted = { folder: string; from: Exclude<FromWhere, 'made-here'>; repo: string; path: string; commit: string;
   files_blake3: Hex64 | null; paths?: string[]; needs: string[] };
-type Member = { folder: string; at: string; from: Exclude<FromWhere, 'made-here'>; commit: string; files_blake3: Hex64; needs: string[];
+type Member = { folder: string; at: string; from: Exclude<FromWhere, 'made-here'>; source: { repo: string; path: string }; commit: string; files_blake3: Hex64; needs: string[];
   fetched: Fetched | null; prepare: string[] | null };
 
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -74,13 +75,13 @@ const sameFrom = (a: FromWhere | undefined, b: FromWhere): boolean => a !== unde
 function unedited(folder: string, line: ToolRecord): boolean {
   return Object.entries(line.files ?? {}).every(([path, digest]) => {
     const at = join(folder, path);
-    return existsSync(at) && lstatSync(at).isFile() && fileDigest(readFileSync(at)) === digest;
+    return existsSync(at) && lstatSync(at).isFile() && fileDigest(readFileSync(at)) === (line.projected_files?.[path] ?? digest);
   });
 }
 
 /** Writes fetched files under `into`, executable bits kept. */
-function writeFolder(into: string, fetched: Fetched): void {
-  for (const [path, bytes, executable] of fetched.files) {
+function writeFolder(into: string, files: Fetched['files']): void {
+  for (const [path, bytes, executable] of files) {
     const at = join(into, ...path.split('/'));
     mkdirSync(dirname(at), { recursive: true });
     writeFileSync(at, bytes);
@@ -229,6 +230,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
       }
       fromOf.set(wanted.folder, wanted.from);
       const line = record.tools[wanted.folder];
+      const source = { repo: 'repo' in wanted.from ? wanted.from.repo : wanted.repo, path: wanted.path };
       const at = line ? line.at : posix.join(into || '.', wanted.folder);
       const here = join(project, at);
       let needs = wanted.needs;
@@ -237,14 +239,14 @@ export async function add(input: AddInput): Promise<AddOutput> {
         const clean = unedited(here, line);
         if (same && clean) {
           already.push(wanted.folder);
-          members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, commit: line.copied_at_commit!, files_blake3: line.copied_at_files_blake3!,
+          members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: line.copied_at_commit!, files_blake3: line.copied_at_files_blake3!,
             needs: line.needs_tools ?? [], fetched: null, prepare: null });
           needs = line.needs_tools ?? [];
         } else if (!clean) {
           let fetched: Fetched;
           try { fetched = fetchFolder(wanted); } catch (error) { refused.push(fetchRefusal(wanted.folder, error)); continue; }
           const compare = join(staging, 'pointer', wanted.folder);
-          writeFolder(compare, fetched);
+          writeFolder(compare, fetched.files);
           const paths = [...new Set([...Object.keys(line.files ?? {}), ...Object.keys(fetched.digests)])].sort();
           refused.push({ tool: wanted.folder, why: 'edited-copy', said: `${here} was edited after it was copied; nothing was written.`, diff: unifiedDiff(compare, here, paths) });
           continue;
@@ -270,7 +272,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
           throw error;
         }
         needs = [...new Set([...wanted.needs, ...card.needs_tools])].sort();
-        members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, commit: wanted.commit, files_blake3: fetched.files_blake3, needs, fetched, prepare: card.prepare });
+        members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: wanted.commit, files_blake3: fetched.files_blake3, needs, fetched, prepare: card.prepare });
       }
       for (const need of needs) {
         if (registry) {
@@ -290,10 +292,21 @@ export async function add(input: AddInput): Promise<AddOutput> {
     if (fresh.length === 0) return { added: [], already, refused: [], prepared: [], not_prepared: [], import_map: importMapOf(record) };
 
     const lines: Record<string, ToolRecord> = {};
+    const known = new Map(Object.entries(record.tools).flatMap(([name, line]) => {
+      const source = line.source ?? (typeof line.from === 'object' && 'repo' in line.from ? line.from :
+        typeof line.from === 'object' && registry?.address === line.from.registry ? registry?.tools[line.from.tool] : undefined);
+      return source ? [[name, { at: line.at, source }] as const] : [];
+    }));
+    for (const member of members.values()) known.set(member.folder, member);
     for (const member of fresh) {
-      writeFolder(join(staging, 'tools', member.folder), member.fetched!);
+      const places = [...known.values()].filter(item => item.source.repo === member.source.repo)
+        .map(item => ({ at: item.at, source: item.source.path }));
+      const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at }, places);
+      writeFolder(join(staging, 'tools', member.folder), copy.files);
       lines[member.folder] = { at: member.at, from: member.from, synced: true, copied_at_commit: member.commit, copied_at_files_blake3: member.files_blake3,
-        closure_blake3: closureOf(member.folder), needs_tools: member.needs, files: member.fetched!.digests };
+        closure_blake3: closureOf(member.folder), needs_tools: member.needs, files: member.fetched!.digests,
+        ...(isReachableAddress(member.source.repo) ? { source: member.source } : {}),
+        ...(Object.keys(copy.projected).length ? { projected_files: copy.projected } : {}) };
     }
     const next: RecordFile = { ...record, ...(registry && !record.registry ? { registry: registry.address } : {}), tools: { ...record.tools, ...lines } };
     try {

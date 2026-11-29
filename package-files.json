@@ -182,6 +182,30 @@
    "at": "/opt/content-identity"
   },
   {
+   "package": "move-code-between-trees",
+   "paths": [
+    "index.js",
+    "read-data/check-move.mjs",
+    "read-data/check-receipts.mjs",
+    "read-data/code-tree.mjs",
+    "read-data/imports.mjs",
+    "read-data/settle-receipts.mjs",
+    "read-data/swap-calls.mjs"
+   ],
+   "at": "/opt/move-code-between-trees"
+  },
+  {
+   "packages": [
+    "node_modules/@babel/parser"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "lib"
+   ],
+   "at": "/opt/node_modules/@babel/parser"
+  },
+  {
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -26272,6 +26296,30 @@
     "read-data"
    ],
    "at": "/opt/content-identity"
+  },
+  {
+   "package": "move-code-between-trees",
+   "paths": [
+    "index.js",
+    "read-data/check-move.mjs",
+    "read-data/check-receipts.mjs",
+    "read-data/code-tree.mjs",
+    "read-data/imports.mjs",
+    "read-data/settle-receipts.mjs",
+    "read-data/swap-calls.mjs"
+   ],
+   "at": "/opt/move-code-between-trees"
+  },
+  {
+   "packages": [
+    "node_modules/@babel/parser"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "lib"
+   ],
+   "at": "/opt/node_modules/@babel/parser"
   },
   {
    "packages": [

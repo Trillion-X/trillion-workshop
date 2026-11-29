@@ -41,6 +41,10 @@ export type ToolRecord = {
   closure_blake3?: Hex64;
   needs_tools?: string[];
   files?: FileMap;
+  /** Source coordinates used to resolve imports between independently placed copies. */
+  source?: { repo: string; path: string };
+  /** Digests of the files whose references were adjusted to the project layout. */
+  projected_files?: FileMap;
 };
 export type RecordFile = { _what: string; registry?: string; tools: Record<string, ToolRecord>; [other: string]: unknown };
 export type ReadRecord = { expected: string; record: RecordFile };

@@ -64,6 +64,23 @@ test('two runs of the same change make exactly one branch and one would_open', a
   assert.equal(second.gap, undefined, 'a run that created no branch names no pull request to open');
 });
 
+test('overlapping plans read their own branch even when the project and state folder are shared', async () => {
+  const up = makeUpstream(toolFiles('greet'));
+  const { project, clones, at } = await projectWith(up, ['greet']);
+  git(project, 'switch', '-c', 'alternate');
+  writeFileSync(join(project, PLACE, 'greet', 'do-work', 'run.mjs'), TEXT.replace('two', 'TWO'));
+  git(project, 'add', '-A');
+  git(project, '-c', 'user.name=Example', '-c', 'user.email=maker@example.com', 'commit', '-qm', 'alternate edit');
+  git(project, 'push', '-q', 'origin', 'alternate');
+
+  const [mainPlan, alternatePlan] = await Promise.all([
+    plan({ ...at, clones }),
+    plan({ ...at, branch: 'alternate', clones }),
+  ]);
+  assert.equal(mainPlan.tools.greet.state, 'none-changed');
+  assert.equal(alternatePlan.tools.greet.state, 'project-only');
+});
+
 test('every ref but a sync/upstream branch is refused before git starts, and the remote keeps every ref', async () => {
   const up = makeUpstream(toolFiles('greet'));
   const { project, at } = await projectWith(up, ['greet']);

@@ -5,8 +5,8 @@
 //   record being the project's one where-each-tool-comes-from.json, found in the tip's file list), compares three versions: the base (the files its record where-each-tool-comes-from.json says the copy started
 //   from), the project's folder at the tip of the project's branch, and the upstream folder at the commit its pointer names
 //   (the registry's pointer, only its `paths` when it names them, or the repository's HEAD for a direct pointer). The
-//   project is read from a clone the tool keeps itself in its own state folder (the granted folder), fetched from the
-//   project's repository address each run; no working checkout of the project is read or written. `plan` says what each
+//   project is read from a temporary clone in the tool's state folder, fetched from the project's repository address
+//   each run. Overlapping runs have separate clones and indexes. No working checkout is read or written. `plan` says what each
 //   tool's state is and writes nothing to the project. `apply` offers each upstream change to the project as one branch
 //   sync/upstream/<record line>/<upstream commit>, refuses conflicts with their diff, and skips forks.
 //
@@ -42,7 +42,6 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
@@ -53,6 +52,7 @@ import { BadPlace, RECORD_FILE, placeOf, readProjectRecord, recordPlaceIn, write
 import { projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
+import { projectCopy, projectModule, type ToolLocation } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
 
 export type ToolState = ToolVerdict | 'forked' | 'skipped' | 'refused' | 'local-edit';
 export type Why = 'made-here' | 'not-in-registry' | 'bad-from' | 'fetch-refused' | 'identity-mismatch' | 'no-base'
@@ -118,6 +118,8 @@ type Computed = PlannedTool & {
   line: ToolRecord;
   upstream?: Upstream;
   fetched?: Fetched;
+  projected?: FileMap;
+  placed?: Fetched['files'];
   commitDir?: string;
   project: Map<string, ProjectFile>;
   merged: Map<string, Uint8Array>;
@@ -155,7 +157,7 @@ function projectFiles(project: string, place: string): Map<string, ProjectFile> 
 }
 
 const digestsOf = (files: Map<string, ProjectFile>): FileMap => Object.fromEntries([...files].map(([path, file]) => [path, fileDigest(file.bytes)]));
-const fileMapOf = (fetched: Fetched): Map<string, ProjectFile> => new Map(fetched.files.map(([path, bytes, executable]) => [path, { bytes, executable }]));
+const fileMapOf = (files: Fetched['files']): Map<string, ProjectFile> => new Map(files.map(([path, bytes, executable]) => [path, { bytes, executable }]));
 
 /** Compares every tool the record names (only those in `only`, when given). Shared by plan and apply. */
 async function compareAll(project: string, record: RecordFile, only: string[] | undefined, io: Io, scratch: string): Promise<Computed[]> {
@@ -185,11 +187,18 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
       continue;
     }
 
+    if (Object.entries(line.projected_files ?? {}).some(([path, digest]) =>
+      !Object.hasOwn(line.files ?? {}, path) || !/^[0-9a-f]{64}$/.test(digest))) {
+      computed.push(refused('local-edit', `The record line of ${name} has projected file digests without valid source files.`));
+      continue;
+    }
     let upstream: Upstream;
+    let registry: Registry | undefined;
     try {
       if ('registry' in line.from) {
         if (!registries.has(line.from.registry)) registries.set(line.from.registry, io.readRegistry(line.from.registry));
-        const pointer = (await registries.get(line.from.registry)!).tools[line.from.tool];
+        registry = await registries.get(line.from.registry)!;
+        const pointer = registry.tools[line.from.tool];
         if (!pointer) { computed.push(refused('not-in-registry', `${line.from.registry} holds no tool ${line.from.tool}.`)); continue; }
         upstream = { repo: pointer.repo, path: pointer.path, commit: pointer.commit, ...(pointer.paths ? { paths: pointer.paths } : {}), files_blake3: pointer.files_blake3 };
       } else {
@@ -226,20 +235,34 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
       continue;
     }
 
-    const base = line.files;
+    const locations: ToolLocation[] = Object.values(record.tools).flatMap(other => {
+      if (typeof other.at !== 'string' || other.from === 'made-here') return [];
+      const position = other.source ?? ('repo' in other.from ? other.from :
+        registry?.address === other.from.registry ? registry?.tools[other.from.tool] : undefined);
+      return position?.repo === upstream.repo ? [{ at: other.at, source: position.path }] : [];
+    });
+    const own = { at: line.at, source: upstream.path };
+    const placed = projectCopy(fetched, own, locations);
+    const base = { ...line.files, ...line.projected_files };
     const projectNow = projectFiles(project, line.at);
     const projectMap = digestsOf(projectNow);
-    const upstreamNow = fileMapOf(fetched);
-    const upstreamMap = fetched.digests;
+    const upstreamNow = fileMapOf(placed.files);
+    const upstreamMap = { ...fetched.digests, ...placed.projected };
     // First pass with no merges: which files are three-way different (or differently absent) and need the base bytes.
     const first = classifyTool(base, projectMap, upstreamMap);
     const needBase = Object.entries(first.files).filter(([path, verdict]) => verdict === 'both-conflict' && base[path] !== undefined).map(([path]) => path);
     const baseBytes = new Map<string, Buffer>();
     if (needBase.length) {
       try {
-        const old = fetchAt(upstream.repo, line.copied_at_commit).folder(upstream.path, needBase);
+        const source = line.source ?? upstream;
+        const old = fetchAt(source.repo, line.copied_at_commit).folder(source.path, needBase);
         // A base whose bytes are not what the record names is no base: those files stay conflicts.
-        for (const [path, bytes] of old.files) if (fileDigest(bytes) === base[path]) baseBytes.set(path, bytes);
+        for (const [path, raw] of old.files) {
+          if (fileDigest(raw) !== line.files[path]) continue;
+          const bytes = line.projected_files?.[path] ?
+            projectModule(path, raw, { source: source.path, at: line.at }, locations) : raw;
+          if (fileDigest(bytes) === base[path]) baseBytes.set(path, bytes);
+        }
       } catch (error) {
         if (!(error instanceof GitRefused || error instanceof NotAtCommit)) throw error;
       }
@@ -262,7 +285,8 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
       diffs.set(path, note + threeWayDiff(path, b, projectNow.get(path)?.bytes ?? null, upstreamNow.get(path)?.bytes ?? null));
     }
     computed.push({ ...plain, state: settled.tool, files: settled.files, upstream_commit: upstream.commit,
-      ...(settled.renames.length ? { renames: settled.renames } : {}), upstream, fetched, commitDir, project: projectNow, merged, diffs });
+      ...(settled.renames.length ? { renames: settled.renames } : {}), upstream, fetched, placed: placed.files,
+      projected: placed.projected, commitDir, project: projectNow, merged, diffs });
   }
   // A change in any needed tool is an upstream change of this tool (plan 30.3, B3): its closure_blake3, made as the add
   // tool makes it over every folder it reaches, is compared with the same identity over the upstream versions.
@@ -296,16 +320,16 @@ function becauseOf(fact: unknown): PlanResult['because'] | undefined {
   return because;
 }
 
-function withScratch<T>(work: (scratch: string) => Promise<T>): Promise<T> {
-  const scratch = mkdtempSync(join(tmpdir(), 'keep-tool-copies-'));
+function withScratch<T>(state: string, work: (scratch: string) => Promise<T>): Promise<T> {
+  const scratch = mkdtempSync(join(realpathSync(state), 'run-'));
   return work(scratch).finally(() => rmSync(scratch, { recursive: true, force: true }));
 }
 
 /** What each tool's state is, with every file's verdict. Writes nothing to the project (it fetches into its own clone). */
 export async function plan(input: PlanInput, io: Io = realIo(input.clones)): Promise<PlanResult> {
-  const { dir, recordAt } = openProject(input);
-  const { expected, record } = readProjectRecord(join(dir, recordAt));
-  return withScratch(async scratch => {
+  return withScratch(input.state, async scratch => {
+    const { dir, recordAt } = openProject(input, scratch);
+    const { expected, record } = readProjectRecord(join(dir, recordAt));
     const computed = await compareAll(dir, record, input.only, io, scratch);
     const because = becauseOf(input.fact);
     return { record_blake3: expected, ...(because ? { because } : {}), tools: Object.fromEntries(computed.map(one => [one.name, plannedOf(one)])) };
@@ -321,7 +345,7 @@ type Change = { bytes: Uint8Array | null; executable: boolean };
 function movesOf(one: Computed): { into: Map<string, Change>; projectChanged: boolean } {
   const into = new Map<string, Change>();
   let projectChanged = false;
-  const upstreamNow = fileMapOf(one.fetched!);
+  const upstreamNow = fileMapOf(one.placed!);
   for (const [path, verdict] of Object.entries(one.files)) {
     const mine = one.project.get(path) ?? null;
     if (verdict === 'both-clean') into.set(path, { bytes: one.merged.get(path)!, executable: mine?.executable ?? false });
@@ -371,19 +395,18 @@ export function pushSyncBranch(dir: string, repo: string, commit: string, ref: s
   throw new GitRefused(`git push of ${ref} answered ${JSON.stringify(line)}, which neither created nor found the branch.`);
 }
 
-/** The tool's own clone of the project, in its state folder: fetched blob-less at the tip of `branch`, with a sparse
+/** This run's private clone of the project: fetched blob-less at the tip of `branch`, with a sparse
  *  checkout of only the record and each copy its lines place (`at`). The record is the project's one record file in the
  *  tip's file list (recordPlaceIn; two are refused). Its folder is the project the comparison reads; the project's own
  *  working checkout is never read or written. The tip commit and the record's folder are returned with it. */
-function openProject(input: ProjectInput): { dir: string; tip: string; recordAt: string } {
+function openProject(input: ProjectInput, scratch: string): { dir: string; tip: string; recordAt: string } {
   const branch = input.branch ?? 'main';
   if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) || branch.includes('..')) throw new Error(`branch ${JSON.stringify(branch)} is not a branch name.`);
   if (typeof input.repo !== 'string' || input.repo.length === 0) throw new Error('repo is the project repository address.');
-  const dir = join(realpathSync(input.state), 'projects', `${branchPart(input.repo)}-${fileDigest(Buffer.from(input.repo)).slice(0, 12)}`);
-  mkdirSync(dir, { recursive: true });
-  if (!existsSync(join(dir, '.git'))) git(dir, ['init', '-q']);
-  const remotes = git(dir, ['remote']).split('\n');
-  git(dir, remotes.includes('origin') ? ['remote', 'set-url', 'origin', input.repo] : ['remote', 'add', 'origin', input.repo]);
+  const dir = join(scratch, 'project');
+  mkdirSync(dir);
+  git(dir, ['init', '-q']);
+  git(dir, ['remote', 'add', 'origin', input.repo]);
   git(dir, ['-c', 'protocol.version=2', 'fetch', '-q', '--no-tags', '--depth', '1', '--filter=blob:none', 'origin', `refs/heads/${branch}`]);
   const tip = git(dir, ['rev-parse', 'FETCH_HEAD']);
   if (!COMMIT.test(tip)) throw new GitRefused(`${input.repo} answered no commit for ${branch}.`);
@@ -402,11 +425,8 @@ function openProject(input: ProjectInput): { dir: string; tip: string; recordAt:
     try { return [placeOf(line.at, 'at')]; } catch (error) { if (error instanceof BadPlace) return []; throw error; }
   }).filter(Boolean);
   checkout([recordPath, ...places.map(place => `${place}/`)]);
-  for (const place of places) git(dir, ['clean', '-q', '-ffdx', '--', place]);
   return { dir, tip, recordAt };
 }
-
-const branchPart = (text: string): string => text.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'project';
 
 /** The record text the add tool's writeProjectRecord writes for `record`, written into a fresh folder of the run's own. */
 function recordBytes(scratch: string, record: RecordFile): Buffer {
@@ -430,8 +450,12 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
       const blob = git(dir, ['hash-object', '-w', '--stdin'], { input: change.bytes });
       git(dir, ['update-index', '--add', '--cacheinfo', `${change.executable ? '100755' : '100644'},${blob},${full}`], { env });
     }
-    lines[one.name] = { ...one.line, copied_at_commit: one.upstream!.commit, copied_at_files_blake3: one.fetched!.files_blake3,
-      files: one.fetched!.digests, ...(typeof one.line.from === 'object' && 'repo' in one.line.from ? { from: { ...one.line.from, commit: one.upstream!.commit } } : {}) };
+    const { projected_files: _previous, ...previous } = one.line;
+    const { repo, path, commit } = one.upstream!;
+    lines[one.name] = { ...previous, copied_at_commit: commit, copied_at_files_blake3: one.fetched!.files_blake3,
+      files: one.fetched!.digests, ...(isReachableAddress(repo) ? { source: { repo, path } } : {}),
+      ...(Object.keys(one.projected!).length ? { projected_files: one.projected } : {}),
+      ...(typeof one.line.from === 'object' && 'repo' in one.line.from ? { from: { ...one.line.from, commit } } : {}) };
   }
   const moved = new Set(tools.map(one => one.name));
   for (const [name, line] of Object.entries(lines)) {
@@ -456,13 +480,13 @@ export async function apply(input: ProjectInput & { plan: PlanResult; clones?: s
   const result: ApplyResult = { forked: [], conflicts: [], unchanged: [], project_only: [], waiting: [], skipped: [], refused: [] };
   const planned = input.plan?.tools;
   if (!planned || typeof planned !== 'object' || typeof input.plan.record_blake3 !== 'string') throw new Error('apply needs plan: the answer of op plan.');
-  const { dir, tip, recordAt } = openProject(input);
-  const { expected, record } = readProjectRecord(join(dir, recordAt));
-  if (expected !== input.plan.record_blake3) {
-    for (const tool of Object.keys(planned)) result.refused.push({ tool, why: 'record-changed-meanwhile', said: `${RECORD_FILE} at ${tip} is not the one plan read.` });
-    return result;
-  }
-  return withScratch(async scratch => {
+  return withScratch(input.state, async scratch => {
+    const { dir, tip, recordAt } = openProject(input, scratch);
+    const { expected, record } = readProjectRecord(join(dir, recordAt));
+    if (expected !== input.plan.record_blake3) {
+      for (const tool of Object.keys(planned)) result.refused.push({ tool, why: 'record-changed-meanwhile', said: `${RECORD_FILE} at ${tip} is not the one plan read.` });
+      return result;
+    }
     const computed = await compareAll(dir, record, Object.keys(planned), io, scratch);
     const settling: Computed[] = [];
     for (const one of computed) {

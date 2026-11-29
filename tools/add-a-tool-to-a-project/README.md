@@ -37,6 +37,8 @@ A record line (keyed by the folder's name):
 | `needs_tools` | the folders this folder needs, each found at its own line's `at` |
 | `closure_blake3` | the manifest identity of `{folder: copied_at_files_blake3}` over this folder and every folder it reaches through `needs_tools` |
 | `files` | path (relative to the folder) to BLAKE3 hex, for every file that came from the pointer |
+| `source` | the reachable source repository and folder used to resolve imports between copied tools |
+| `projected_files` | BLAKE3 of files whose relative imports were adjusted to reach another recorded copy |
 
 ## How it runs
 
@@ -56,8 +58,9 @@ A record line (keyed by the folder's name):
    names every file in it, so the files and the record are the same bytes whichever way they came.
 3. The needs of a folder are DATA: the registry pointer's `needs_tools` and the card's `needs_tools`. A direct pointer's
    needs are the sibling folders of the same commit. Needs that loop copy each folder once.
-4. The folders are written to a staging folder beside the record, then, holding the record's lock, moved to their `at`
-   and the record is written by rename (compare-and-set on the record's BLAKE3).
+4. Relative JavaScript and TypeScript module references between recorded copies are adjusted to the project layout.
+   Source fingerprints still describe the original bytes. The folders are written to a staging folder beside the record,
+   then moved to their `at` under the record's lock. The record is written by rename (compare-and-set on its BLAKE3).
 5. Each new folder's card `prepare` (a list of words: a program and its arguments) runs in the folder, needs first.
    What it makes is never in `files`.
 6. The answer's `import_map` is the TypeScript `paths` entries that reach every recorded copy by its import name:
