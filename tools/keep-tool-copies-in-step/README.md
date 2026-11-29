@@ -6,7 +6,8 @@ repository address (`repo`) at the tip of its branch (`main` unless `branch` nam
 project, and no deploy folder, is ever read or written. The record is the project's one `where-each-tool-comes-from.json`,
 found in the tip's file list wherever it is (the add tool's `recordPlaceIn`; two are refused). For each of its lines it
 compares three versions of the folder, offers each upstream change to the project
-as one branch `sync/upstream/<record line>/<upstream commit>`, refuses conflicts with their diff, and skips forks. It
+as one branch `sync/upstream/<record line>/<upstream commit>`, appending the review commit if the original name
+holds an earlier review. It refuses conflicts with their diff and skips forks. It
 never merges or fast-forwards a project branch. `workflow:keep-tool-copies-in-step` can run the incoming check in
 response to an event or on a configured schedule.
 
@@ -67,13 +68,13 @@ registry read and no fetch is made for it, it is never used as the version a cop
   whose bytes are not what the record names, makes the file a conflict.
 - `apply` re-reads everything. The record must still have the BLAKE3 identity `plan` read (else
   `record-changed-meanwhile`), and every tool must still be what `plan` found (else `changed-since-plan`).
-- Branches only. The one push the tool makes goes through `pushSyncBranch`, which refuses every ref but
-  `refs/heads/sync/upstream/<record line>/<40-hex upstream commit>` before git starts (`ref-refused`): never `main`,
-  a deploy branch, a tag or any other branch. It never force-pushes, never fast-forwards and never merges. Each upstream change
+- Branches only. The push goes through `pushSyncBranch`, which allows review refs of the form
+  `refs/heads/sync/upstream/<record line>/<40-hex upstream commit>`, with an optional `-<40-hex review commit>`.
+  Every push can create a ref or find its exact commit. Each upstream change
   is one commit on the tip of the project's branch holding the tool's files and its advanced record line (the record text
   made by the add tool's `writeProjectRecord`), with author, committer, message and times fixed by that tip, so the same
-  change on the same tip is the same commit. It is pushed without force; a branch of that name holding another commit (the
-  project's branch moved since) is answered `push-refused` with git's words.
+  change on the same tip is the same commit. If an earlier review occupies the first name, the new commit gets
+  its own ref while the earlier ref stays available. Repeating the same review reuses its ref.
 - A pull request is opened only for a branch the push created, read from that push's own answer (`git push --porcelain`:
   `*` new, `=` already there), never from a read made before it. No GitHub key bound to api.github.com is held, so a
   created branch is answered `would_open: true` and `gap` names it. Two runs of one change make one branch and one
@@ -118,11 +119,17 @@ A hosting-service change notification can start the same check. Its callers can 
 
 ## Private Git repositories
 
-The runner can receive `git_credential_name` from workflow settings. The vault entry supplies a JSON list
-with `repo`, `username`, and `password` per login. Each `repo` is the exact HTTPS Git address, ending in
-`.git`, without embedded credentials. Use credentials scoped to the necessary repositories and bind the entry
-to their hosts. The tool reads it from the engine's private descriptor. The Git credential helper responds only
-to an exact repository address, and the run disables HTTP redirects and Git tracing when using the entry.
+The runner can receive `git_credential_name` from workflow settings. The vault entry supplies a JSON list of
+logins. Each `repo` is the exact HTTPS Git address, ending in `.git`, without embedded credentials. Use credentials
+scoped to the necessary repositories and bind the entry to their hosts. The tool reads the value from a private
+descriptor.
+
+- An HTTPS login holds `username` and `password`. The credential helper responds to the exact repository, with
+  TLS verification on and redirects and tracing off.
+- An SSH login holds `ssh: {endpoint, private_key, host_key}`. The endpoint is an SSH Git URL with the user and
+  repository path. The host key is the server's trusted `ssh-ed25519` public key. The runner loads each private
+  key into its own OpenSSH agent through stdin, uses it only for that exact repository, and stops the agent
+  when the run finishes.
 
 Each run makes its own clone in the tool's state folder and cleans it up when the run ends. Overlapping runs never share a checkout or Git index.
 The run needs that folder read and written, the system's git, and the network to the project's and the sources' git

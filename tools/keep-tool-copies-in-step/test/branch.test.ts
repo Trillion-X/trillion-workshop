@@ -64,6 +64,31 @@ test('two runs of the same change make exactly one branch and one would_open', a
   assert.equal(second.gap, undefined, 'a run that created no branch names no pull request to open');
 });
 
+test('a fresh review preserves the older review and has a stable ref of its own', async () => {
+  const up = makeUpstream(toolFiles('greet'));
+  const { project, registry, clones, at } = await projectWith(up, ['greet']);
+  const next = commitUpstream(up, { 'tools/greet/do-work/run.mjs': TEXT.replace('two', 'TWO') });
+  writeRegistry(registry, up, ['greet']);
+  const run = async () => (await apply({ ...at, clones, plan: await plan({ ...at, clones }) })).waiting[0];
+  const older = await run();
+
+  writeFileSync(join(project, 'project-edit.txt'), 'local edit\n');
+  git(project, 'add', 'project-edit.txt');
+  git(project, '-c', 'user.name=Example', '-c', 'user.email=maker@example.com', 'commit', '-qm', 'Advance the project');
+  git(project, 'push', '-q', 'origin', 'main');
+  const main = refsOf(at.repo)[MAIN];
+
+  const fresh = await run();
+  assert.equal(`refs/heads/${fresh.branch}`, syncRef('greet', next, fresh.commit));
+  assert.equal(fresh.created, true);
+  assert.equal(git(at.repo, 'rev-parse', `${fresh.branch}^`), main);
+  assert.equal(show(at.repo, `${fresh.branch}:project-edit.txt`), 'local edit\n');
+  assert.equal(show(at.repo, `${fresh.branch}:${PLACE}/greet/do-work/run.mjs`), TEXT.replace('two', 'TWO'));
+  assert.equal(refsOf(at.repo)[`refs/heads/${older.branch}`], older.commit);
+  assert.deepEqual(await run(), { ...fresh, created: false, would_open: false });
+  assert.equal(syncRefs(at.repo).length, 2);
+});
+
 test('overlapping plans read their own branch even when the project and state folder are shared', async () => {
   const up = makeUpstream(toolFiles('greet'));
   const { project, clones, at } = await projectWith(up, ['greet']);

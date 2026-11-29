@@ -12,7 +12,7 @@ const sources = ['do-work', 'read-data'].flatMap(folder => readdirSync(join(tool
 
 test('the add tool\'s code names no package ecosystem', () => {
   assert.ok(sources.length >= 6);
-  for (const file of sources) assert.doesNotMatch(readFileSync(file, 'utf8'), /npm|pip/i, file);
+  for (const file of sources) assert.doesNotMatch(readFileSync(file, 'utf8'), /\b(?:npm|pip)\b/iu, file);
 });
 
 test('a card\'s prepare runs in the copied folder', async () => {

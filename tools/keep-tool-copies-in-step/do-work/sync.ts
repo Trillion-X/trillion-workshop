@@ -8,7 +8,8 @@
 //   project is read from a temporary clone in the tool's state folder, fetched from the project's repository address
 //   each run. Overlapping runs have separate clones and indexes. No working checkout is read or written. `plan` says what each
 //   tool's state is and writes nothing to the project. `apply` offers each upstream change to the project as one branch
-//   sync/upstream/<record line>/<upstream commit>, refuses conflicts with their diff, and skips forks. An explicit
+//   sync/upstream/<record line>/<upstream commit>, with the review commit appended when an older review occupies the
+//   name. It refuses conflicts with their diff and skips forks. An explicit
 //   `propose` prepares selected project edits in the source repository for its owner to review.
 //
 //   node do-work/sync.ts STATE-FOLDER   < {"op": "plan", "repo", "branch"?, "only"?, "fact"?, "clones"?}
@@ -23,8 +24,8 @@
 //      hashes alone; a base that cannot be fetched makes it a conflict. git merge-file's non-zero exit is a conflict and its
 //      output is never written (read-data/merge-text.ts).
 //   4. Branches only. The one push this tool makes goes through pushSyncBranch, which refuses every ref but
-//      refs/heads/sync/upstream/<record line>/<40-hex upstream commit>, before git is started. It never force-pushes, never
-//      fast-forwards or merges any branch, and never pushes the project's branch, main or any other ref. An upstream change
+//      refs/heads/sync/upstream/<record line>/<40-hex upstream commit> (optionally followed by -<40-hex review commit>).
+//      It can only create a ref or find it already at the intended commit. An upstream change
 //      (upstream-only, both-clean, or a needed tool's change) is one commit on the tip of the project's branch (the tool's
 //      files and its advanced record line, the record text written by the add tool's writeProjectRecord), with author,
 //      committer, message and times fixed by that tip, so the same change on the same tip is the same commit.
@@ -414,26 +415,36 @@ function reach(start: string, tools: Record<string, ToolRecord>): string[] {
   return [...seen];
 }
 
-/** The only refs this tool pushes: refs/heads/sync/upstream/<record line>/<40-hex upstream commit>. */
-const SYNC_REF = /^refs\/heads\/sync\/upstream\/[a-z0-9][a-z0-9._-]*\/[0-9a-f]{40}$/;
+/** Review refs may include the review commit when the original name is already occupied. */
+const SYNC_REF = /^refs\/heads\/sync\/upstream\/[a-z0-9][a-z0-9._-]*\/[0-9a-f]{40}(?:-[0-9a-f]{40})?$/;
 
 /** Refused before git starts: a push to any ref but a sync/upstream branch (invariant 4). */
 export class RefRefused extends Error {}
 
+class OccupiedSyncBranch extends GitRefused {}
+
 /** The branch one upstream change waits on: its record line and the upstream commit it brings. */
-export const syncRef = (line: string, upstreamCommit: string): string => `refs/heads/sync/upstream/${line}/${upstreamCommit}`;
+export const syncRef = (line: string, upstreamCommit: string, reviewCommit?: string): string =>
+  `refs/heads/sync/upstream/${line}/${upstreamCommit}${reviewCommit ? `-${reviewCommit}` : ''}`;
 
 /** Pushes `commit` to `ref` of `repo` from the clone `dir`, without force, and says whether the push created the ref
  *  (its own porcelain answer: `*` new, `=` already there). Every ref but a sync/upstream branch is refused before git
  *  starts. A ref git refuses (it names another commit) is a GitRefused carrying git's words. */
 export function pushSyncBranch(dir: string, repo: string, commit: string, ref: string): { created: boolean } {
-  if (!SYNC_REF.test(ref) || ref.includes('..')) throw new RefRefused(`refusing to push ${ref}: only refs/heads/sync/upstream/<record line>/<upstream commit> is pushed.`);
+  if (!SYNC_REF.test(ref) || ref.includes('..')) throw new RefRefused(`refusing to push ${ref}: only sync/upstream review refs can be pushed.`);
   if (!COMMIT.test(commit)) throw new RefRefused(`refusing to push ${commit}: not a full commit id.`);
-  const done = spawnSync('git', ['-C', dir, 'push', '--porcelain', '--no-verify', repo, `${commit}:${ref}`], { env: gitEnv(), maxBuffer: 1 << 24 });
+  // An empty lease permits creation only, including when the existing ref could be fast-forwarded.
+  const done = spawnSync('git', ['-C', dir, 'push', '--porcelain', '--no-verify', `--force-with-lease=${ref}:`, '--', repo, `${commit}:${ref}`], { env: gitEnv(), maxBuffer: 1 << 24 });
   if (done.error) throw done.error;
   const said = `${done.stdout.toString('utf8')}${done.stderr.toString('utf8')}`;
   const line = done.stdout.toString('utf8').split('\n').find(row => row.split('\t')[1] === `${commit}:${ref}`);
-  if (done.status !== 0 || !line) throw new GitRefused(`git push of ${ref} refused: ${said.trim().slice(-1500)}`);
+  if (done.status !== 0 || !line) {
+    const remote = spawnSync('git', ['-C', dir, 'ls-remote', '--refs', '--', repo, ref], { env: gitEnv(), encoding: 'utf8' });
+    const present = remote.status === 0 ? remote.stdout.trim() : '';
+    if (present === `${commit}\t${ref}`) return { created: false };
+    if (present) throw new OccupiedSyncBranch(`A different commit occupies ${ref}.`);
+    throw new GitRefused(`git push of ${ref} refused: ${said.trim().slice(-1500)}`);
+  }
   const flag = line[0];
   if (flag === '*') return { created: true };
   if (flag === '=') return { created: false };
@@ -571,10 +582,19 @@ export async function apply(input: ProjectInput & { plan: PlanResult; clones?: s
     }
     for (const one of own) {
       const tools = [one, ...(riders.get(one.name) ?? [])];
-      const ref = syncRef(one.name, one.upstream!.commit);
+      const upstreamCommit = one.upstream!.commit;
+      let ref = syncRef(one.name, upstreamCommit);
       try {
         const commit = projectCommit(dir, tip, scratch, recordAt, record, tools);
-        const { created } = pushSyncBranch(dir, input.repo, commit, ref);
+        let publication;
+        try {
+          publication = pushSyncBranch(dir, input.repo, commit, ref);
+        } catch (error) {
+          if (!(error instanceof OccupiedSyncBranch)) throw error;
+          ref = syncRef(one.name, upstreamCommit, commit);
+          publication = pushSyncBranch(dir, input.repo, commit, ref);
+        }
+        const { created } = publication;
         const waiting: Waiting = { tools: tools.map(tool => tool.name), branch: ref.slice('refs/heads/'.length), commit, created, would_open: created, pull_request: null };
         result.waiting.push(waiting);
         if (created) result.gap = NO_KEY;

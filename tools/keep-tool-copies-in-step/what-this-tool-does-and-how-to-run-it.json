@@ -68,7 +68,7 @@
             "git_credential_name": {
               "type": "string",
               "minLength": 1,
-              "description": "Name of a vault entry holding an HTTPS Git login for each private repository this run reads or writes."
+              "description": "Name of a vault entry holding each private repository's exact HTTPS address and its HTTPS or SSH login."
             },
             "paths": {
               "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 },
