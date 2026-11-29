@@ -28,7 +28,7 @@ A site that names `site_file` gets that whole file from `sites/`, each `{{field}
 
 `site_file: "single-name-front-door"` makes a computer the front door of one name (`door_host`) with nothing between Caddy and the engine:
 - Caddy keeps that name's certificate itself. There is no shared store, no attached names and no forwarder.
-- It answers the person's own pages from `pages_root` and every other path with 404.
+- It serves files from `pages_root`, or passes page requests through the program routes in `page_routes`. It answers unmatched paths with 404.
 - It sends the paths in `engine_paths` to the `engine` pool, but only when `engine_routes` names `engine`.
 - `grace_period` is how long a reload lets calls in flight finish.
 - `request_max` bounds every request body but a raw upload (`Content-Type: application/octet-stream`), which `upload_max` bounds: the engine takes an upload in pieces of up to its `upload_most_bytes` (trillion-rust src/mcp/settings.json, 32 MiB), so `upload_max` is that and `request_max` stays small for JSON.

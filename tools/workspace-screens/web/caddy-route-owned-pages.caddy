@@ -1,0 +1,7 @@
+	@owned_pages {
+		method GET HEAD
+		path {page_paths}
+	}
+	handle @owned_pages {
+		{page_owner_proxy}
+	}

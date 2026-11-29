@@ -116,6 +116,41 @@ test('a single-name front door renders its own name, pages, sign-in routes and e
   for (const field of ['request>headers', 'request>remote_ip', 'request>client_ip', 'resp_headers']) assert.match(file.text, new RegExp(`${field} delete`));
 });
 
+test('a gateway can forward its pages without placing or serving page files', async () => {
+  const { pages_root, ...door } = single;
+  const site = {
+    ...door,
+    page_routes: ['tools/workspace-screens/web/caddy-route-owned-pages.caddy'],
+    page_paths: ['/workspace', '/workspace/*', '/home', '/menu-bar'],
+    pools: { ...door.pools, page_owner: { listen: ['127.0.0.1:7204'], health_uri: '/readyz', health_interval: '1s', try_duration: '5s' } },
+  };
+  const { unit } = await prepare({ unit: 'caddy.service', user: 'caddy', site });
+  assert.deepEqual(unit.files.map(file => file.path), ['/etc/caddy/Caddyfile']);
+  assert.equal(unit.owned_folders, undefined);
+  const [{ text }] = unit.files;
+  assert.doesNotMatch(text, /front-door-pages|file_server|@prefix_deep|\{\{/);
+  assert.match(text, /@owned_pages \{\n\t\tmethod GET HEAD\n\t\tpath \/workspace \/workspace\/\* \/home \/menu-bar\n\t\}/);
+  assert.match(text, /handle @owned_pages \{\n\t\treverse_proxy 127\.0\.0\.1:7204/);
+  assert.ok(text.indexOf('handle /api/auth/*') < text.indexOf('handle @owned_pages'));
+  assert.ok(text.indexOf('handle @engine') < text.indexOf('handle @owned_pages'));
+  await assert.rejects(siteFile({ ...site, pages_root }, []), /either pages_root or page_routes/);
+  await assert.rejects(filesOf(site, [{ name: 'index.html', bytes: Buffer.from('page') }]), /cannot place local pages/);
+});
+
+test('Caddy loads the gateway page route alongside sign-in and the engine', { skip: spawnSync('caddy', ['version']).status !== 0 && 'caddy is not installed' }, async () => {
+  const { pages_root, ...door } = single;
+  const site = {
+    ...door,
+    page_routes: ['tools/workspace-screens/web/caddy-route-owned-pages.caddy'],
+    page_paths: ['/workspace', '/workspace/*', '/home', '/menu-bar'],
+    pools: { ...door.pools, page_owner: { listen: ['127.0.0.1:7204'], health_uri: '/readyz', health_interval: '1s', try_duration: '5s' } },
+  };
+  const path = join(mkdtempSync(join(tmpdir(), 'gateway-page-owner-')), 'Caddyfile');
+  writeFileSync(path, (await siteFile(site, [])).text);
+  const reply = spawnSync('caddy', ['validate', '--config', path, '--adapter', 'caddyfile'], { encoding: 'utf8' });
+  assert.equal(reply.status, 0, reply.stderr);
+});
+
 test('a screen\'s route_prefix address is answered by its prefix page, after the exact page and before the page handler', async () => {
   const text = (await siteFile(single)).text;
   const deep = text.indexOf('\t@prefix_deep {\n'), one = text.indexOf('\t@prefix_one {\n'), page = text.indexOf('\t@page file {\n');

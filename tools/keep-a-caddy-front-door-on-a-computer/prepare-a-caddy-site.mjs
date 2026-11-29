@@ -229,11 +229,17 @@ const logFileOwner = (site, unit) => {
 // The fields a site file fills with lines made from the row: absent or empty, a line that is only the field's slot is no line.
 const LINE_FIELDS = { site_sockets: siteSockets, www_first_names: wwwFirstNames, access_log: accessLog, served_elsewhere: servedElsewhere,
   served_elsewhere_names: servedElsewhereNames, served_elsewhere_ask: servedElsewhereAsk, acme_challenge_elsewhere: acmeChallengeElsewhere };
+const LOCAL_PAGES = readFileSync(new URL('./routes/local-pages.fragment', import.meta.url), 'utf8').trimEnd();
 const wholeFile = (site, texts) => {
   const where = `caddy site file ${site.site_file}`;
   const routes = key => (site[key] ?? []).map(path => routeText(texts, path, site)).join('\n');
   const isRoutes = key => key === 'routes' || key.endsWith('_routes');
   const lines = Object.fromEntries(Object.entries(LINE_FIELDS).map(([key, make]) => [key, make(site)]));
+  if (site.site_file === 'single-name-front-door') {
+    if (!site.pages_root && !site.page_routes?.length) throw new Error(`${where} needs pages_root or page_routes`);
+    if (site.pages_root && site.page_routes?.length) throw new Error(`${where} takes either pages_root or page_routes`);
+    lines.local_pages = site.pages_root ? fillFields(LOCAL_PAGES, site, where) : '';
+  }
   const text = SITE_FILE(site.site_file).replace(/^\{\{([a-z_]+)\}\}\n/gm, (line, key) => (isRoutes(key) && !routes(key)) || lines[key] === '' ? '' : line);
   return fillFields(text, site, where, key => (isRoutes(key) ? routes(key) : key === 'refuse_other_hosts' ? REFUSE_OTHER_HOSTS : lines[key]));
 };
@@ -244,6 +250,9 @@ const wholeFile = (site, texts) => {
 export async function prepare(given, { pages } = {}) {
   const { site, ...unit } = given;
   if (site === null || typeof site !== 'object') throw new Error(`unit ${given.unit} needs site: the names, routes and pools Caddy serves`);
+  if (site.site_file === 'single-name-front-door' && site.page_routes?.length && (pages?.length || site.made_pages?.length)) {
+    throw new Error('caddy.page_routes cannot place local pages');
+  }
   const texts = await routeTexts(site);
   const text = (site.site_file ? wholeFile(site, texts) : blockPerName(site, texts)) + innerDoors(site);
   const caddyfile = { path: CADDYFILE, text, check: [site.binary ?? 'caddy', 'validate', '--config', '{file}', '--adapter', 'caddyfile'], then: [...logFileOwner(site, unit), ['systemctl', 'reload', unit.unit]] };
