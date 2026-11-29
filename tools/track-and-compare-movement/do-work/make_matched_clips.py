@@ -51,10 +51,12 @@ JOB.json (DATA; nothing about a person, a sport or a folder is in this file):
 """
 import argparse
 import datetime
+import filecmp
 import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -992,6 +994,7 @@ def keep(job):
             failed.append(item["file"])
             continue
         pair, t, r = item["pair"], T[item["pair"]["target"]], R[item["pair"]["reference"]]
+        placed = place(job.get("place_in"), item, pair, t, r, job)
         rows.append({"id": "record:recording-moment:" + os.path.basename(item["file"])[:-4],
                      "moment": f"{', '.join(t.get('people') or [])} {job.get('movement')} {t.get('date')} vs {', '.join(r.get('people') or [])} {r.get('year') or ''}, {job.get('view')}, synced at contact",
                      "recording": t.get("identity"), "recording_name": t.get("name"), "captured_day": t.get("date"),
@@ -1009,9 +1012,50 @@ def keep(job):
                                          "class_check": pair.get("class_check"), "choice": pair.get("choice"),
                                          "tops": pair.get("tops"), "admitted": pair.get("admitted"),
                                          "scorecard": pair.get("scorecard")},
-                               "format": item.get("format"), "steps": item.get("steps"),
+                               "format": item.get("format"), "steps": item.get("steps"), "placed": placed,
                                "check": item["check"]}})
     return {"rows": rows, "failed": failed}
+
+
+def place(spec, item, pair, t, r, job):
+    """Copy a kept clip and the edit files made with it into a folder of the caller's choosing, by name patterns.
+    spec: {folder, media_as, recipe_as}. Each pattern is a path under folder built from this clip's facts:
+    {movement} {view} {date} (the target's recording day) {target_s} (its contact second) {partner} (the partner
+    choice, or "matched") {target_person} {reference_person} {reference_year} {shape} (the format id) {stem} (the
+    clip's file name without .mp4); recipe_as also has {part}, each edit file's name after the clip's own base
+    (spec.json, sync.json, edit.16x9.json, ...). A file already there with the same bytes is left as it is.
+    Answers the placed paths, relative to folder. No spec: nothing is placed."""
+    if not spec or not spec.get("folder"):
+        return []
+    slug = lambda v: re.sub(r"[^a-z0-9]+", "-", str(v).lower()).strip("-") or "unknown"
+    shape = item.get("format") or ""
+    clip = item["file"]
+    base = clip[:-len(f".{shape}.mp4")] if shape and clip.endswith(f".{shape}.mp4") else clip[:-4]
+    facts = {"movement": slug(job.get("movement", "movement")), "view": slug(job.get("view", "view")),
+             "date": t.get("date") or "unknown-date", "target_s": round(pair["target_peak"]),
+             "partner": slug(pair.get("choice") or "matched"), "target_person": slug((t.get("people") or ["someone"])[0]),
+             "reference_person": slug((r.get("people") or ["someone"])[0]), "reference_year": r.get("year") or "unknown-year",
+             "shape": shape, "stem": os.path.basename(clip)[:-4]}
+    wanted = [(clip, spec.get("media_as", "{stem}.mp4").format(**facts))]
+    if spec.get("recipe_as"):
+        folder = os.path.dirname(base)
+        for name in sorted(os.listdir(folder)):
+            full = os.path.join(folder, name)
+            if full.startswith(base + ".") and name.endswith(".json"):
+                part = name[len(os.path.basename(base)) + 1:]
+                if any(re.fullmatch(r"\d+x\d+", bit) and bit != shape for bit in part.split(".")):
+                    continue   # another shape's own files go with that shape's clip
+                wanted.append((full, spec["recipe_as"].format(**facts, part=part)))
+    placed = []
+    for source, rel in wanted:
+        dest = os.path.normpath(os.path.join(spec["folder"], rel))
+        if not dest.startswith(os.path.normpath(spec["folder"]) + os.sep):
+            raise RuntimeError(f"place_in: {rel} leaves the folder")
+        if not (os.path.exists(dest) and filecmp.cmp(source, dest, shallow=False)):
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copyfile(source, dest)
+        placed.append(rel)
+    return placed
 
 
 DATE = re.compile(r"(?<!\d)(\d\d)-(\d\d)-(\d\d)(?!\d)")
