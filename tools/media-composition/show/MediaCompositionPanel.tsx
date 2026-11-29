@@ -36,7 +36,6 @@ import { detectScenesFromVideo, splitDecisionsFromCuts } from '../do-work/detect
 import { scoreHighlightWindows, highlightDecisions } from '../read-data/highlight-scorer';
 import { narrationAddSourceDecision } from '../read-data/narration-source';
 import { trackSubjectFromVideo } from '../do-work/detect-track-browser';
-import { buildMediaCompositionEditDecisionRecord } from '../do-work/write-media-composition-record';
 import {
   composeTimeline,
   LOOK_CATALOG,

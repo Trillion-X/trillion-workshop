@@ -66,7 +66,6 @@ import { BOARD_HARMONY_SCHEMES, harmonize } from '../show/color-harmony.ts';
 import type { HarmonyScheme } from '../show/color-harmony.ts';
 import { MARKER_FACET_LABELS } from '../show/board-marker-catalog.ts';
 import { SHAPE_FACET_LABELS } from '../show/board-shapes.ts';
-import { finiteCoord } from '../read-data/finite-coord.ts';
 
 // Reduce-based bounds over the SELECTED items — NEVER `minOf(items.map(...))`: a large untrusted
 // selection (select-all on an imported/hostile board) RangeErrors past the JS spread argument limit
