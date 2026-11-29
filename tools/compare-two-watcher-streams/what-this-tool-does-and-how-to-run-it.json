@@ -1,0 +1,103 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:compare-two-watcher-streams",
+        "label": "Compare two watcher streams",
+        "status": "active",
+        "job": "Keep the digests and places of two watcher streams and report whether the captured window matches.",
+        "description": "Validate one native session output page handed by the owner workflow at its captured revision. Save receipt metadata and advance that side’s exact byte place in the same revision-checked statement. The owner workflow reads the sessions.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "capture",
+            "credential_name",
+            "revision",
+            "side",
+            "page"
+          ],
+          "properties": {
+            "capture": {
+              "type": "string",
+              "minLength": 1
+            },
+            "credential_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            },
+            "side": {
+              "enum": [
+                "old",
+                "shadow"
+              ]
+            },
+            "page": {
+              "type": "object"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "result"
+          ]
+        },
+        "result_selector": "$.result",
+        "invoke": {
+          "kind": "container",
+          "workdir": "/opt/compare-two-watcher-streams",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/compare-two-watcher-streams/do-work/compare-two-watcher-streams.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "compare-two-watcher-streams",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/compare-two-watcher-streams"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "read-data/engine-door.mjs"
+                ],
+                "at": "/opt/workflows"
+              }
+            ]
+          },
+          "records": {
+            "fd": 3,
+            "rights": [],
+            "runs": [
+              "tool:run-sql-in-my-database"
+            ]
+          }
+        },
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 128
+        },
+        "maker": "maker:workflows",
+        "licence_class": "licence:maker-own"
+      }
+    }
+  ]
+}

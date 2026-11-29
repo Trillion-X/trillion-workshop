@@ -11766,6 +11766,22 @@
    "at": "/opt/lay-out-a-diagram"
   }
  ],
+ "tool:compare-two-watcher-streams": [
+  {
+   "package": "compare-two-watcher-streams",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/compare-two-watcher-streams"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/engine-door.mjs"
+   ],
+   "at": "/opt/workflows"
+  }
+ ],
  "tool:compile-a-presentation-plan": [
   {
    "package": "generate-content-drafts",

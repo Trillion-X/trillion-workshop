@@ -1,0 +1,40 @@
+{
+  "start_here": "Say to your AI: Collect the next old-watcher page for capture garden-transition from the garden-owner connection. Use the capture's saved revision and log offset.",
+  "lists": [],
+  "no_lists_because": "The pursuit owns the capture ledger and already keeps the two source runs.",
+  "workflows": ["workflow:collect-one-watcher-page"],
+  "tools": ["tool:compare-two-watcher-streams", "tool:run-sql-in-my-database"],
+  "instructions": [
+    "1. Use the pursuit's database owner to create the capture and record the two retained watcher run IDs.",
+    "2. Run the collection workflow for each side. It reads that side's saved offset and passes the native output page and the current revision to this tool.",
+    "3. Read the comparison result. If a concurrent write made the page stale, collect from the new saved revision. A missing byte or unequal receipt must be resolved before promotion."
+  ],
+  "worked_examples": [
+    {
+      "title": "The old watcher has caught up",
+      "ask": "Read the next retained page for garden-transition.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:compare-two-watcher-streams",
+            "input": {
+              "capture": "garden-transition",
+              "credential_name": "garden-owner",
+              "revision": "4",
+              "side": "old",
+              "page": {"run": "garden-old", "from": 312, "next": 312, "written": 312, "text": "", "dropped": false, "state": "running"}
+            }
+          }
+        }
+      },
+      "workflow": "workflow:collect-one-watcher-page",
+      "step": "keep-page",
+      "given": "The owner supplied the retained page from byte 312 of garden-old.",
+      "hands_back": "The old side remains at byte 312 and the result has status \"collecting\"."
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:collect-one-watcher-page",
+        "label": "Collect one page of watcher comparison evidence",
+        "job": "Read one output page from the account that runs both watchers and keep the proof at its exact revision.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "capture",
+            "credential_name",
+            "side"
+          ],
+          "properties": {
+            "capture": {
+              "type": "string",
+              "minLength": 1
+            },
+            "credential_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "side": {
+              "enum": [
+                "old",
+                "shadow"
+              ]
+            }
+          }
+        },
+        "definition": {
+          "id": "workflow:collect-one-watcher-page",
+          "name": "Collect one page of watcher comparison evidence",
+          "kind": "workflow",
+          "is_active": true,
+          "version": 1,
+          "steps": [
+            {
+              "id": "read-place",
+              "kind": "ask",
+              "config": {
+                "name": "tool:run-sql-in-my-database",
+                "input": {
+                  "credential_name": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "credential_name"
+                    }
+                  },
+                  "sql": "SELECT revision::text AS revision, CASE $2 WHEN 'old' THEN old_run WHEN 'shadow' THEN shadow_run END AS run, (cursors -> $2::text -> 'after') AS after_byte FROM watcher_parity.captures WHERE id=$1 AND $2 IN ('old', 'shadow')",
+                  "params": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "capture"
+                      }
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "side"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": "read-page",
+              "kind": "ask",
+              "config": {
+                "name": "tools:read",
+                "input": {
+                  "run": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-place",
+                      "path": "output.rows.0.run"
+                    }
+                  },
+                  "after": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-place",
+                      "path": "output.rows.0.after_byte"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "keep-page",
+              "kind": "ask",
+              "config": {
+                "name": "tool:compare-two-watcher-streams",
+                "input": {
+                  "capture": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "capture"
+                    }
+                  },
+                  "credential_name": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "credential_name"
+                    }
+                  },
+                  "revision": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-place",
+                      "path": "output.rows.0.revision"
+                    }
+                  },
+                  "side": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "side"
+                    }
+                  },
+                  "page": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-page",
+                      "path": "output"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "report",
+              "kind": "return",
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "keep-page",
+                    "path": "output"
+                  }
+                }
+              }
+            }
+          ],
+          "edges": [
+            {
+              "from": "read-place",
+              "to": "read-page",
+              "kind": "always"
+            },
+            {
+              "from": "read-page",
+              "to": "keep-page",
+              "kind": "always"
+            },
+            {
+              "from": "keep-page",
+              "to": "report",
+              "kind": "always"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
