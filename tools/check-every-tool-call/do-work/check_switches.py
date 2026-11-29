@@ -345,10 +345,14 @@ def run_the_check_list(event: dict, settings_file: str) -> tuple[int, str, str]:
         taken = {}
     guards = []
     for guard, value in sorted((taken.get("rows") or {}).items()):
-        try:
-            definition = json.loads(value.get("full_definition") or "{}")
-        except ValueError:
+        if not isinstance(value, dict):
             continue
+        definition = value.get("full_definition")
+        if isinstance(definition, str):
+            try:
+                definition = json.loads(definition)
+            except ValueError:
+                continue
         if isinstance(definition, dict) and definition.get("workshop_run"):
             guards.append({**definition, "id": definition.get("id") or guard})
     project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
