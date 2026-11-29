@@ -27,7 +27,7 @@ import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
 import type { Fetched, FileMap } from './fetch-folder.ts';
-import { IMPORT_ROOT } from './import-names.ts';
+import { IMPORT_ROOT } from './import-names.mjs';
 
 /** One copy the project records: its record line's name, its place (`at`) and its folder in the source repository. */
 export type CopyPlace = { name: string; at: string; source: string };

@@ -85,9 +85,9 @@ export function recordPlace(project: string): string | null {
   return recordPlaceIn([...new Set(done.stdout.toString('utf8').split('\0').filter(Boolean))]);
 }
 
-// The import names every copy is reached by, and the paths entries that reach them, are import-names.ts's (it imports
+// The import names every copy is reached by, and the paths entries that reach them, are import-names.mjs's (it imports
 // nothing, so the Node resolve hook that applies them carries no other file).
-export { IMPORT_ROOT, importMapOf } from './import-names.ts';
+export { IMPORT_ROOT, importMapOf } from './import-names.mjs';
 
 const ABSENT = 'absent';
 const identityOfText = (text: string | null): string => text === null ? ABSENT : fileDigest(new TextEncoder().encode(text));

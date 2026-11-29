@@ -1,6 +1,7 @@
 // Node finds a copy by its import name at its record line's `at` through the add tool's resolve hook, itself a copy in the
 // project (read-data/resolve-hook.mjs, registered by register-resolve-hook.mjs): a module Node loads natively reaches ui
-// placed at src/components/ui; a request the record names nothing for goes on unchanged; with no hook the name is unknown.
+// placed at src/components/ui, and its .ts file loads as an ES module though no package.json there declares a type; a
+// request the record names nothing for goes on unchanged; with no hook the name is unknown.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,11 +12,12 @@ import { add } from '../do-work/add.ts';
 import { emptyProject, makeRegistry, makeRepo, standInTool } from './fixtures.ts';
 
 const own = resolve(import.meta.dirname, '..');
-const hookFiles = ['read-data/import-names.ts', 'read-data/resolve-hook.mjs', 'read-data/register-resolve-hook.mjs'];
+const hookFiles = ['read-data/import-names.mjs', 'read-data/resolve-hook.mjs', 'read-data/register-resolve-hook.mjs'];
 
 test('a module Node loads natively reaches a copy at any at by name through the hook, and other requests pass untouched', async () => {
   const { repo, commit } = makeRepo({
-    ...standInTool('ui'), 'tools/ui/show/Button.mjs': 'export const Button = "button from src/components/ui";\n',
+    ...standInTool('ui'), 'tools/ui/show/Button.mjs': "import { word } from './word.ts';\nexport const Button = `button from ${word}`;\n",
+    'tools/ui/show/word.ts': "export const word: string = 'src/components/ui';\n",
     ...standInTool('booking'), 'tools/booking/do-work/page.mjs': [
       "import { join } from 'node:path';",
       "import { Button } from '../../ui/show/Button.mjs';",
@@ -38,6 +40,7 @@ test('a module Node loads natively reaches a copy at any at by name through the 
 
   const hooked = run(['--import', join(project, 'trillion', 'add-a-tool-to-a-project', 'read-data', 'register-resolve-hook.mjs')]);
   assert.deepEqual(JSON.parse(hooked.stdout.trim() || 'null'), [join('a', 'button from src/components/ui'), 'ERR_MODULE_NOT_FOUND true'], hooked.stderr);
+  assert.doesNotMatch(hooked.stderr, /MODULE_TYPELESS_PACKAGE_JSON/, 'a copy outside any typed folder is an ES module, never guessed');
   const plain = run([]);
   assert.match(plain.stderr, /ERR_MODULE_NOT_FOUND/, 'with no hook, Node does not know the name');
 });

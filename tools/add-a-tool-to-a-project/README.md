@@ -83,9 +83,9 @@ A record line (keyed by the folder's name):
    (`read-data/record.ts` `importMapOf`). A bundler (Next.js,
    tsc) resolves a copy anywhere through them. Node itself resolves a bare import only through a package's `exports`,
    whose targets must stay inside that package's folder (`ERR_INVALID_PACKAGE_TARGET` otherwise), so Node takes the same
-   map through this tool's resolve hook: `read-data/resolve-hook.mjs` applies `importMapOf` (`read-data/import-names.ts`,
+   map through this tool's resolve hook: `read-data/resolve-hook.mjs` applies `importMapOf` (`read-data/import-names.mjs`,
    which imports nothing) to the project's record, found from the hook copy's own place, and passes every other request
-   on unchanged. A project copies those three files (`import-names.ts`, `resolve-hook.mjs`, `register-resolve-hook.mjs`,
+   on unchanged. A project copies those three files (`import-names.mjs`, `resolve-hook.mjs`, `register-resolve-hook.mjs`,
    a pointer with those `paths`) like any tool and starts Node with `--import <its at>/read-data/register-resolve-hook.mjs`
    (or NODE_OPTIONS) before it loads its copies natively.
 
@@ -123,7 +123,7 @@ reason; `edited-copy` also carries `diff`.
 | `read-data/registry.ts` | `readRegistry(from, clones)`, `checkPointer`: the pointer shape; `addressOf`, `isReachableAddress`: the address a record keeps |
 | `read-data/fetch-folder.ts` | `FetchedCommit`: one commit per (repo, commit), borrowed from a local clone that holds it or fetched; `folder(path, paths)`; `objectsHolding(clone, commit)` |
 | `read-data/record.ts` | `readProjectRecord`, `writeProjectRecord` (lock, compare-and-set, rename); `recordPlace`, `recordPlaceIn` (the project's one record); `placeOf` (a place inside the project) |
-| `read-data/import-names.ts` | `IMPORT_ROOT`, `importMapOf`: the one rule for the copies' import names (tsconfig paths and the Node hook) |
+| `read-data/import-names.mjs` | `IMPORT_ROOT`, `importMapOf`: the one rule for the copies' import names (tsconfig paths and the Node hook) |
 | `read-data/resolve-hook.mjs`, `read-data/register-resolve-hook.mjs` | the Node resolve hook a project copies and starts Node with |
 | `read-data/card.ts` | `cardFacts`: `prepare` from the card |
 | `read-data/diff-text.ts` | `unifiedDiff` for the edited-copy refusal |
