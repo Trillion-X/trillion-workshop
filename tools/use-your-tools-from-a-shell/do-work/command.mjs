@@ -665,6 +665,17 @@ export function answeredByWords(door, pins, { rules = settings, verbose = false 
     ...(verbose ? [fill(rules.words.details.answered_by, { mcp: door.mcp })] : [])].join(' ');
 }
 
+/** The computer an unpinned call is sent to once more, or null: the call was refused with `engine.needs_computer.code` (the
+ *  credential the person's secret row keeps only on another computer) and the refusal's detail names that computer in
+ *  `engine.needs_computer.field`, an id the engine's pin rule accepts. A pinned call is never sent on (the person chose its
+ *  computer), and a refusal with no such field is said as it is: the field is read, never the words. */
+export function needsComputerOf(error, pins, { rules = settings } = {}) {
+  const { code, field } = rules.engine.needs_computer;
+  if ((pins?.length ?? 0) > 0 || error?.code !== code) return null;
+  const computer = error.answer?.detail?.[field];
+  return typeof computer === 'string' && new RegExp(rules.engine.pins.id_pattern).test(computer) ? computer : null;
+}
+
 /** The door this run talks to: `asked` (--origin or {CLI}_ORIGIN); else, for the account's key or a sign-in made for this site, the Mac app's local door
  *  when this computer has one; else the origin a sign-in was made at, else the declared address (`declared`, {CLI}_ORIGIN); with none the run is
  *  refused. { mcp, origin, name, local, public (the declared address), localMcp }: `localMcp` is this computer's local door, named when another door refuses the key. */
@@ -2236,21 +2247,38 @@ export async function main(argv, seams = {}) {
   if (command === 'call' || command === 'op') {
     // An answer too large for one reply is read page by page, joined and checked (opWhole) before it is printed.
     const whole = answer => (typeof answer === 'string' ? answer : JSON.stringify(answer, null, 2));
+    // One send, and at most one more: an unpinned call refused because its credential is kept only on another computer
+    // (needsComputerOf) is sent once to that computer, pinned there, through the door a pinned call goes to; the meeting
+    // point carries it only to a computer the person's own account announced. Each answer says which computer answered.
+    const sendOnce = async (sending, routeFor) => {
+      try {
+        const answer = whole(await sending(client, await routeFor(client, pinned)));
+        say(answeredByWords(client.door, pinned.pins, { verbose: flags.verbose === true }));
+        return answer;
+      } catch (error) {
+        const computer = needsComputerOf(error, pinned.pins);
+        if (computer === null) throw error;
+        say(fill(settings.words.needs_computer_hop, { which: client.door.name, computer }));
+        const hop = { pins: [computer] };
+        const there = await signedInClient({ ...context, flags: { ...flags, pin: [computer] } });
+        const answer = whole(await sending(there, await routeFor(there, hop)));
+        say(answeredByWords(there.door, hop.pins, { verbose: flags.verbose === true }));
+        return answer;
+      }
+    };
     if (command === 'call') {
       const tool = need(words[0], `Name the tool: ${cliName()} call TOOL JSON, with an id from ${cliName()} tools.`);
       const input = await readJson(words[1], '{"text": "..."}');
       const timeoutSeconds = flags.timeout === undefined ? undefined : timeoutOf(flags.timeout);
       const request = withUntil(engine.tools_run, { tool, input }, { requestKey: flags['request-key'] ?? null, timeoutSeconds, state: context.state });
-      const answer = whole(await opWhole(client, null, engine.tools_run, request, { requestKey: flags['request-key'], route: { ...await routeOf(client, tool), ...pinned }, upload: uploadOf(flags.upload) }));
-      say(answeredByWords(client.door, pinned.pins, { verbose: flags.verbose === true }));
-      return answer;
+      return sendOnce((at, route) => opWhole(at, null, engine.tools_run, request, { requestKey: flags['request-key'], route, upload: uploadOf(flags.upload) }),
+        async (at, pins) => ({ ...await routeOf(at, tool), ...pins }));
     }
     const method = opMethod(words[0]);
     const timeoutSeconds = flags.timeout === undefined ? undefined : timeoutOf(flags.timeout);
     const request = withUntil(method, await readJson(words[1], '{"id": "..."}'), { requestKey: flags['request-key'] ?? null, timeoutSeconds, state: context.state });
-    const answer = whole(await opWhole(client, flags.address ?? null, method, request, { requestKey: flags['request-key'], route: pinned, upload: uploadOf(flags.upload) }));
-    say(answeredByWords(client.door, pinned.pins, { verbose: flags.verbose === true }));
-    return answer;
+    return sendOnce((at, route) => opWhole(at, flags.address ?? null, method, request, { requestKey: flags['request-key'], route, upload: uploadOf(flags.upload) }),
+      async (_at, pins) => pins);
   }
   if (command === 'who') {
     const now = Date.now();
