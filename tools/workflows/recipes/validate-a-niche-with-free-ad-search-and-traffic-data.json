@@ -1,2218 +1,34 @@
 {
-  "about": "workflow:validate-a-niche-with-free-ad-search-and-traffic-data: rendered from its workflow_recipes row.",
+  "about": "workflow:validate-a-niche-with-free-ad-search-and-traffic-data: the published definition is kept while the workflow engine cannot run the row-rendered version.",
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-24T02:58:28.063Z",
         "kind": "workflow-recipe",
         "id": "workflow:validate-a-niche-with-free-ad-search-and-traffic-data",
         "label": "Validate a niche with free ad and traffic data",
         "job": "Checks whether a niche is worth entering by finding who already pays for ads in it, whether demand holds across years and places, and where competitors leave gaps.",
         "produces": "A record with a go, wait or stop verdict, the evidence and the one question to answer next.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "minLength": 3,
+              "description": "What this run is for, in the person's words."
+            },
+            "known": {
+              "type": "string",
+              "description": "What is already known, decided or done, so the run starts from it instead of asking again."
+            }
+          }
+        },
         "source": {
           "from": "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc, judged and drafted 2026-11-18 from the person's own kept rows",
           "note": "Every step is the kept rows' own method in plain words; nothing names a store, a product, a person or another workflow."
         },
-        "input_schema": {
-          "properties": {
-            "about": {
-              "description": "What this run is for, in the person's words.",
-              "minLength": 3,
-              "type": "string"
-            },
-            "known": {
-              "description": "What is already known, decided or done, so the run starts from it instead of asking again.",
-              "type": "string"
-            }
-          },
-          "type": "object"
-        },
-        "definition": {
-          "edges": [
-            {
-              "from": "read-the-niche-library",
-              "kind": "always",
-              "to": "pick-a-passionate-niche#model"
-            },
-            {
-              "from": "find-who-is-spending",
-              "kind": "always",
-              "to": "size-the-demand"
-            },
-            {
-              "from": "size-the-demand",
-              "kind": "always",
-              "to": "read-the-gaps"
-            },
-            {
-              "from": "read-the-gaps",
-              "kind": "always",
-              "to": "record-the-niche-verdict#model"
-            },
-            {
-              "from": "read-the-niche-library#read",
-              "kind": "always",
-              "to": "read-the-niche-library"
-            },
-            {
-              "from": "pick-a-passionate-niche",
-              "kind": "always",
-              "to": "pick-a-passionate-niche#answer"
-            },
-            {
-              "from": "pick-a-passionate-niche#answer",
-              "kind": "always",
-              "to": "find-who-is-spending"
-            },
-            {
-              "from": "pick-a-passionate-niche#model",
-              "kind": "always",
-              "to": "pick-a-passionate-niche#parse"
-            },
-            {
-              "from": "pick-a-passionate-niche#model",
-              "kind": "on_failure",
-              "to": "pick-a-passionate-niche"
-            },
-            {
-              "from": "pick-a-passionate-niche#parse",
-              "kind": "on_failure",
-              "to": "pick-a-passionate-niche"
-            },
-            {
-              "from": "pick-a-passionate-niche#parse",
-              "kind": "always",
-              "to": "pick-a-passionate-niche#parse#checks"
-            },
-            {
-              "config": {
-                "$kind": "binding",
-                "select": {
-                  "from": "input",
-                  "path": "output.held"
-                },
-                "transform": [
-                  {
-                    "args": {
-                      "value": false
-                    },
-                    "op": "op:core.array_contains"
-                  }
-                ]
-              },
-              "from": "pick-a-passionate-niche#parse#checks",
-              "kind": "on_result",
-              "to": "pick-a-passionate-niche#parse#wrong"
-            },
-            {
-              "from": "pick-a-passionate-niche#parse#wrong",
-              "kind": "always",
-              "to": "pick-a-passionate-niche#parse#refused"
-            },
-            {
-              "config": {
-                "$kind": "binding",
-                "select": {
-                  "from": "input",
-                  "path": "output.held"
-                },
-                "transform": [
-                  {
-                    "args": {
-                      "value": false
-                    },
-                    "op": "op:core.array_contains"
-                  },
-                  {
-                    "op": "op:core.not"
-                  }
-                ]
-              },
-              "from": "pick-a-passionate-niche#parse#checks",
-              "kind": "on_result",
-              "to": "pick-a-passionate-niche#answer"
-            },
-            {
-              "from": "pick-a-passionate-niche#parse#refused",
-              "kind": "on_failure",
-              "to": "pick-a-passionate-niche"
-            },
-            {
-              "from": "record-the-niche-verdict",
-              "kind": "always",
-              "to": "record-the-niche-verdict#answer"
-            },
-            {
-              "from": "record-the-niche-verdict#model",
-              "kind": "always",
-              "to": "record-the-niche-verdict#parse"
-            },
-            {
-              "from": "record-the-niche-verdict#model",
-              "kind": "on_failure",
-              "to": "record-the-niche-verdict"
-            },
-            {
-              "from": "record-the-niche-verdict#parse",
-              "kind": "on_failure",
-              "to": "record-the-niche-verdict"
-            },
-            {
-              "from": "record-the-niche-verdict#parse",
-              "kind": "always",
-              "to": "record-the-niche-verdict#parse#checks"
-            },
-            {
-              "config": {
-                "$kind": "binding",
-                "select": {
-                  "from": "input",
-                  "path": "output.held"
-                },
-                "transform": [
-                  {
-                    "args": {
-                      "value": false
-                    },
-                    "op": "op:core.array_contains"
-                  }
-                ]
-              },
-              "from": "record-the-niche-verdict#parse#checks",
-              "kind": "on_result",
-              "to": "record-the-niche-verdict#parse#wrong"
-            },
-            {
-              "from": "record-the-niche-verdict#parse#wrong",
-              "kind": "always",
-              "to": "record-the-niche-verdict#parse#refused"
-            },
-            {
-              "config": {
-                "$kind": "binding",
-                "select": {
-                  "from": "input",
-                  "path": "output.held"
-                },
-                "transform": [
-                  {
-                    "args": {
-                      "value": false
-                    },
-                    "op": "op:core.array_contains"
-                  },
-                  {
-                    "op": "op:core.not"
-                  }
-                ]
-              },
-              "from": "record-the-niche-verdict#parse#checks",
-              "kind": "on_result",
-              "to": "record-the-niche-verdict#answer"
-            },
-            {
-              "from": "record-the-niche-verdict#parse#refused",
-              "kind": "on_failure",
-              "to": "record-the-niche-verdict"
-            }
-          ],
-          "steps": [
-            {
-              "config": {
-                "context": {
-                  "step_id": "read-the-niche-library#read"
-                },
-                "input": {
-                  "credential_name": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "literal",
-                      "value": null
-                    },
-                    "transform": [
-                      {
-                        "args": {
-                          "values": [
-                            {
-                              "$kind": "binding",
-                              "select": {
-                                "from": "literal",
-                                "value": null
-                              },
-                              "transform": [
-                                {
-                                  "args": {
-                                    "values": [
-                                      {
-                                        "$kind": "binding",
-                                        "select": {
-                                          "from": "input",
-                                          "path": "store.credential_name"
-                                        }
-                                      },
-                                      {
-                                        "$kind": "binding",
-                                        "select": {
-                                          "from": "input",
-                                          "path": "business.credential_name"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  "op": "op:core.coalesce"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        "op": "op:core.coalesce"
-                      }
-                    ]
-                  },
-                  "params": [
-                    {
-                      "$kind": "binding",
-                      "select": {
-                        "from": "input",
-                        "path": "niche_key"
-                      }
-                    },
-                    {
-                      "$kind": "binding",
-                      "select": {
-                        "from": "input",
-                        "path": "place"
-                      }
-                    }
-                  ],
-                  "sql": "SELECT id, kind, source_url FROM niche_library WHERE niche_key = $1 AND place = $2 ORDER BY kind, id"
-                },
-                "name": "tool:run-sql-in-my-database"
-              },
-              "id": "read-the-niche-library#read",
-              "kind": "ask"
-            },
-            {
-              "config": {
-                "value": {
-                  "covered": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "read-the-niche-library#read",
-                      "path": "output.row_count"
-                    },
-                    "transform": [
-                      {
-                        "args": {
-                          "value": 0
-                        },
-                        "op": "op:core.gt"
-                      }
-                    ]
-                  },
-                  "niche_key": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input",
-                      "path": "niche_key"
-                    }
-                  },
-                  "row_ids": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "read-the-niche-library#read",
-                      "path": "output.rows"
-                    },
-                    "transform": [
-                      {
-                        "args": {
-                          "item_var": "$r",
-                          "template": {
-                            "$kind": "binding",
-                            "select": {
-                              "from": "vars",
-                              "key": "$r",
-                              "path": "id"
-                            }
-                          }
-                        },
-                        "op": "op:core.map_to_nodes"
-                      }
-                    ]
-                  }
-                }
-              },
-              "id": "read-the-niche-library",
-              "kind": "return"
-            },
-            {
-              "config": {
-                "context": {
-                  "model_first_for": "pick-a-passionate-niche",
-                  "step_id": "pick-a-passionate-niche#model",
-                  "title": "Pick a niche with passionate buyers that most people ignore: asked of this computer's own model first"
-                },
-                "input": {
-                  "job": "do-a-task-step",
-                  "messages": [
-                    {
-                      "content": "Do the task. Answer with one JSON object only: an object holding the fields this JSON schema describes, never the schema itself. {\"type\":\"object\",\"required\":[\"found\",\"open\"],\"properties\":{\"open\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"what\",\"needs\"],\"properties\":{\"what\":{\"type\":\"string\"},\"needs\":{\"type\":\"string\"}}},\"description\":\"Each thing not found or done yet, with what would settle it.\"},\"found\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"what\",\"evidence\"],\"properties\":{\"what\":{\"type\":\"string\",\"minLength\":3},\"evidence\":{\"type\":\"string\",\"minLength\":3}}},\"description\":\"Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).\"}}}",
-                      "role": "system"
-                    },
-                    {
-                      "content": {
-                        "$kind": "binding",
-                        "resolve_nested_bindings": true,
-                        "select": {
-                          "from": "literal",
-                          "value": 0
-                        },
-                        "transform": [
-                          {
-                            "args": {
-                              "values": [
-                                "Choose a niche you can describe through the buyers' passion rather than the product: people who would once have had a magazine for it. Avoid markets where everyone competes on price. Say what the buyer actually wants to feel or achieve, since that is what is being sold.\n\nInput:\n",
-                                "{\"request\":",
-                                {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": true,
-                                  "select": {
-                                    "from": "literal",
-                                    "value": 0
-                                  },
-                                  "transform": [
-                                    {
-                                      "args": {
-                                        "values": [
-                                          {
-                                            "$kind": "binding",
-                                            "select": {
-                                              "from": "input"
-                                            }
-                                          },
-                                          null
-                                        ]
-                                      },
-                                      "op": "op:core.coalesce"
-                                    },
-                                    {
-                                      "args": {
-                                        "format": "json"
-                                      },
-                                      "op": "op:core.stringify"
-                                    }
-                                  ]
-                                },
-                                ",\"answer_of_read-the-niche-library\":",
-                                {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": true,
-                                  "select": {
-                                    "from": "literal",
-                                    "value": 0
-                                  },
-                                  "transform": [
-                                    {
-                                      "args": {
-                                        "values": [
-                                          {
-                                            "$kind": "binding",
-                                            "select": {
-                                              "from": "steps",
-                                              "key": "read-the-niche-library",
-                                              "path": "output"
-                                            }
-                                          },
-                                          null
-                                        ]
-                                      },
-                                      "op": "op:core.coalesce"
-                                    },
-                                    {
-                                      "args": {
-                                        "format": "json"
-                                      },
-                                      "op": "op:core.stringify"
-                                    }
-                                  ]
-                                },
-                                "}"
-                              ]
-                            },
-                            "op": "op:core.concat"
-                          }
-                        ]
-                      },
-                      "role": "user"
-                    }
-                  ]
-                },
-                "name": "tool:ask-a-model"
-              },
-              "id": "pick-a-passionate-niche#model",
-              "kind": "ask"
-            },
-            {
-              "config": {
-                "value": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "steps",
-                    "key": "pick-a-passionate-niche#model",
-                    "path": "output.choices.0.message.content"
-                  },
-                  "transform": [
-                    {
-                      "args": {
-                        "pattern": "(?s)\\{.*\\}"
-                      },
-                      "op": "op:core.regex_extract"
-                    },
-                    {
-                      "op": "op:core.first"
-                    },
-                    {
-                      "op": "op:core.json_parse"
-                    }
-                  ]
-                }
-              },
-              "id": "pick-a-passionate-niche#parse",
-              "kind": "return"
-            },
-            {
-              "config": {
-                "value": {
-                  "held": [
-                    {
-                      "$kind": "binding",
-                      "take": "all",
-                      "transform": [
-                        {
-                          "args": {
-                            "predicate": [
-                              {
-                                "args": {
-                                  "values": [
-                                    {
-                                      "$kind": "binding",
-                                      "select": {
-                                        "from": "literal",
-                                        "value": [
-                                          "found",
-                                          "open"
-                                        ]
-                                      },
-                                      "transform": [
-                                        {
-                                          "args": {
-                                            "item_var": "$field",
-                                            "where": [
-                                              {
-                                                "args": {
-                                                  "values": [
-                                                    {
-                                                      "$kind": "binding",
-                                                      "select": {
-                                                        "from": "vars",
-                                                        "key": "$item"
-                                                      },
-                                                      "transform": [
-                                                        {
-                                                          "args": {
-                                                            "path": {
-                                                              "$kind": "binding",
-                                                              "select": {
-                                                                "from": "vars",
-                                                                "key": "$field"
-                                                              }
-                                                            }
-                                                          },
-                                                          "op": "op:core.get_path"
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                },
-                                                "op": "op:core.coalesce"
-                                              },
-                                              {
-                                                "op": "op:core.is_empty"
-                                              }
-                                            ]
-                                          },
-                                          "op": "op:core.array_count_if"
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                },
-                                "op": "op:core.coalesce"
-                              },
-                              {
-                                "args": {
-                                  "value": 1
-                                },
-                                "op": "op:core.ge"
-                              }
-                            ]
-                          },
-                          "op": "op:core.filter_where"
-                        },
-                        {
-                          "args": {
-                            "count": 8
-                          },
-                          "op": "op:core.take"
-                        },
-                        {
-                          "op": "op:core.array_length"
-                        },
-                        {
-                          "args": {
-                            "value": 0
-                          },
-                          "op": "op:core.eq"
-                        }
-                      ],
-                      "values": [
-                        "steps",
-                        "pick-a-passionate-niche#parse"
-                      ]
-                    }
-                  ]
-                }
-              },
-              "id": "pick-a-passionate-niche#parse#checks",
-              "kind": "return"
-            },
-            {
-              "config": {
-                "value": {
-                  "problems": [
-                    {
-                      "held": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "steps",
-                          "key": "pick-a-passionate-niche#parse#checks",
-                          "path": "output.held.0"
-                        }
-                      },
-                      "says": "The answer has every field its shape requires",
-                      "wrong": {
-                        "$kind": "binding",
-                        "take": "all",
-                        "transform": [
-                          {
-                            "args": {
-                              "predicate": [
-                                {
-                                  "args": {
-                                    "values": [
-                                      {
-                                        "$kind": "binding",
-                                        "select": {
-                                          "from": "literal",
-                                          "value": [
-                                            "found",
-                                            "open"
-                                          ]
-                                        },
-                                        "transform": [
-                                          {
-                                            "args": {
-                                              "item_var": "$field",
-                                              "where": [
-                                                {
-                                                  "args": {
-                                                    "values": [
-                                                      {
-                                                        "$kind": "binding",
-                                                        "select": {
-                                                          "from": "vars",
-                                                          "key": "$item"
-                                                        },
-                                                        "transform": [
-                                                          {
-                                                            "args": {
-                                                              "path": {
-                                                                "$kind": "binding",
-                                                                "select": {
-                                                                  "from": "vars",
-                                                                  "key": "$field"
-                                                                }
-                                                              }
-                                                            },
-                                                            "op": "op:core.get_path"
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  "op": "op:core.coalesce"
-                                                },
-                                                {
-                                                  "op": "op:core.is_empty"
-                                                }
-                                              ]
-                                            },
-                                            "op": "op:core.array_count_if"
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  "op": "op:core.coalesce"
-                                },
-                                {
-                                  "args": {
-                                    "value": 1
-                                  },
-                                  "op": "op:core.ge"
-                                }
-                              ]
-                            },
-                            "op": "op:core.filter_where"
-                          },
-                          {
-                            "args": {
-                              "count": 8
-                            },
-                            "op": "op:core.take"
-                          },
-                          {
-                            "args": {
-                              "item_var": "$value",
-                              "template": {
-                                "$kind": "binding",
-                                "select": {
-                                  "from": "vars",
-                                  "key": "$value"
-                                },
-                                "transform": [
-                                  {
-                                    "args": {
-                                      "format": "json"
-                                    },
-                                    "op": "op:core.stringify"
-                                  }
-                                ]
-                              }
-                            },
-                            "op": "op:core.map_to_nodes"
-                          }
-                        ],
-                        "values": [
-                          "steps",
-                          "pick-a-passionate-niche#parse"
-                        ]
-                      }
-                    }
-                  ]
-                }
-              },
-              "id": "pick-a-passionate-niche#parse#wrong",
-              "kind": "return"
-            },
-            {
-              "config": {
-                "error": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "steps",
-                    "key": "pick-a-passionate-niche#parse#wrong",
-                    "path": "output.problems"
-                  },
-                  "transform": [
-                    {
-                      "args": {
-                        "predicate": [
-                          {
-                            "args": {
-                              "path": "held"
-                            },
-                            "op": "op:core.get_path"
-                          },
-                          {
-                            "op": "op:core.not"
-                          }
-                        ]
-                      },
-                      "op": "op:core.filter_where"
-                    },
-                    {
-                      "args": {
-                        "template": {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "vars",
-                            "key": "$item"
-                          },
-                          "transform": [
-                            {
-                              "args": {
-                                "values": [
-                                  {
-                                    "$kind": "binding",
-                                    "select": {
-                                      "from": "vars",
-                                      "key": "$item",
-                                      "path": "says"
-                                    }
-                                  },
-                                  " (",
-                                  {
-                                    "$kind": "binding",
-                                    "select": {
-                                      "from": "vars",
-                                      "key": "$item",
-                                      "path": "wrong"
-                                    },
-                                    "transform": [
-                                      {
-                                        "args": {
-                                          "delimiter": "; "
-                                        },
-                                        "op": "op:core.join"
-                                      }
-                                    ]
-                                  },
-                                  ")"
-                                ]
-                              },
-                              "op": "op:core.concat"
-                            }
-                          ]
-                        }
-                      },
-                      "op": "op:core.map_to_nodes"
-                    },
-                    {
-                      "args": {
-                        "delimiter": "; "
-                      },
-                      "op": "op:core.join"
-                    }
-                  ]
-                }
-              },
-              "id": "pick-a-passionate-niche#parse#refused",
-              "kind": "fail"
-            },
-            {
-              "config": {
-                "context": {
-                  "came_from": [
-                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
-                  ],
-                  "checks": [],
-                  "do": "Choose a niche you can describe through the buyers' passion rather than the product: people who would once have had a magazine for it. Avoid markets where everyone competes on price. Say what the buyer actually wants to feel or achieve, since that is what is being sold.",
-                  "done_when": "A written niche with who the buyers are, what they want, and why competition looks thin.",
-                  "flags": [
-                    "public"
-                  ],
-                  "good_answer": "'Anglers: want less waiting and more catching; sellers mostly resell the same gear'. Not: 'fishing gear'.",
-                  "handoff": "work",
-                  "if_missing": "If no niche comes to mind, list hobbies you know personally and take the one with the most passionate buyers.",
-                  "part_of": [
-                    "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
-                  ],
-                  "step_id": "pick-a-passionate-niche",
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  },
-                  "title": "Pick a niche with passionate buyers that most people ignore",
-                  "when": "A new niche or product direction is being considered.",
-                  "why": "Boring niches with passionate buyers and little real competition are where gaps hide. This is Enrique Law's method, taught in 3 videos.",
-                  "word_only": true
-                },
-                "input": {
-                  "answer_of_read-the-niche-library": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "read-the-niche-library",
-                      "path": "output"
-                    }
-                  },
-                  "checks": [],
-                  "do": "Choose a niche you can describe through the buyers' passion rather than the product: people who would once have had a magazine for it. Avoid markets where everyone competes on price. Say what the buyer actually wants to feel or achieve, since that is what is being sold.",
-                  "request": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input"
-                    }
-                  },
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "name": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "context",
-                    "path": "actor.user_id"
-                  }
-                }
-              },
-              "id": "pick-a-passionate-niche",
-              "kind": "ask"
-            },
-            {
-              "config": {
-                "context": {
-                  "came_from": [
-                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
-                  ],
-                  "checks": [],
-                  "do": "Search the niche's keywords in the public ad library of each platform where ads run and in the ad transparency listing of the search engine. List every store running ads, what they promote and how. Treat sustained ad spending as a validation signal because nobody pays for ads for long without sales. Cross-check each store on a review site and use its 'people also looked at' list to find more competitors.",
-                  "done_when": "A competitor list with each store's ads, what it sells and what the buyers say about it.",
-                  "flags": [
-                    "public"
-                  ],
-                  "good_answer": "'14 stores; 9 run ads for over 3 months; top complaint: late delivery'. Not: 'there are competitors'.",
-                  "handoff": "work",
-                  "if_missing": "If a keyword returns nothing, use the buyers' own words or a broader keyword.",
-                  "part_of": [
-                    "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
-                  ],
-                  "step_id": "find-who-is-spending",
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  },
-                  "title": "Find who is already spending money in it",
-                  "when": "The niche is picked.",
-                  "why": "Ads that keep running mean sales; the lists are free and show where the money is."
-                },
-                "input": {
-                  "checks": [],
-                  "do": "Search the niche's keywords in the public ad library of each platform where ads run and in the ad transparency listing of the search engine. List every store running ads, what they promote and how. Treat sustained ad spending as a validation signal because nobody pays for ads for long without sales. Cross-check each store on a review site and use its 'people also looked at' list to find more competitors.",
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "name": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "context",
-                    "path": "actor.user_id"
-                  }
-                }
-              },
-              "id": "find-who-is-spending",
-              "kind": "ask"
-            },
-            {
-              "config": {
-                "context": {
-                  "came_from": [
-                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
-                  ],
-                  "checks": [],
-                  "do": "Check the search trend over five years in several countries. Note the peak month in each, whether the line stays above its midpoint, and whether seasons differ by country so that peaks add up to year-round demand. Estimate monthly visits from a free traffic estimate and multiply by two or three to be conservative; apply a rough conversion rate to size revenue.",
-                  "done_when": "A trend note per country with peak month, a traffic estimate per competitor and a revenue estimate.",
-                  "flags": [
-                    "public"
-                  ],
-                  "good_answer": "'US peak June, UK August, Australia January: year-round; store A about 600,000 visits a month'. Not: 'it is popular'.",
-                  "handoff": "work",
-                  "if_missing": "If a store's traffic is not shown, say unknown and use the nearest comparable store.",
-                  "part_of": [
-                    "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
-                  ],
-                  "step_id": "size-the-demand",
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  },
-                  "title": "Check that demand is steady across years and places",
-                  "when": "Competitors are listed.",
-                  "why": "Seasonality that differs by country is one global business, not a weakness."
-                },
-                "input": {
-                  "checks": [],
-                  "do": "Check the search trend over five years in several countries. Note the peak month in each, whether the line stays above its midpoint, and whether seasons differ by country so that peaks add up to year-round demand. Estimate monthly visits from a free traffic estimate and multiply by two or three to be conservative; apply a rough conversion rate to size revenue.",
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "name": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "context",
-                    "path": "actor.user_id"
-                  }
-                }
-              },
-              "id": "size-the-demand",
-              "kind": "ask"
-            },
-            {
-              "config": {
-                "context": {
-                  "came_from": [
-                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
-                  ],
-                  "checks": [],
-                  "do": "Ask an AI helper to summarize the top three problems buyers report and the top three things they praise for each store. Note who only resells and cannot differentiate, who sells in one country only, who has no deliberate order value or bundle, and who sells the emotion rather than the object. Write the position you would take.",
-                  "done_when": "A gap list and a one-sentence position with the evidence for each gap.",
-                  "flags": [
-                    "public"
-                  ],
-                  "good_answer": "'Most sell loose items; none gives a complete starter set. Position: everything needed and nothing more.' Not: 'be better'.",
-                  "handoff": "work",
-                  "if_missing": "If the reviews are thin, read the comment sections of competitors' ads.",
-                  "part_of": [
-                    "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
-                  ],
-                  "step_id": "read-the-gaps",
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  },
-                  "title": "Read the competitors for gaps and your own position",
-                  "when": "Demand is sized.",
-                  "why": "Positioning is taken from what buyers complain about, not from guesses."
-                },
-                "input": {
-                  "checks": [],
-                  "do": "Ask an AI helper to summarize the top three problems buyers report and the top three things they praise for each store. Note who only resells and cannot differentiate, who sells in one country only, who has no deliberate order value or bundle, and who sells the emotion rather than the object. Write the position you would take.",
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "name": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "context",
-                    "path": "actor.user_id"
-                  }
-                }
-              },
-              "id": "read-the-gaps",
-              "kind": "ask"
-            },
-            {
-              "config": {
-                "context": {
-                  "model_first_for": "record-the-niche-verdict",
-                  "step_id": "record-the-niche-verdict#model",
-                  "title": "Record the verdict and what matters most next: asked of this computer's own model first"
-                },
-                "input": {
-                  "job": "do-a-task-step",
-                  "messages": [
-                    {
-                      "content": "Do the task. Answer with one JSON object only: an object holding the fields this JSON schema describes, never the schema itself. {\"type\":\"object\",\"required\":[\"found\",\"open\"],\"properties\":{\"open\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"what\",\"needs\"],\"properties\":{\"what\":{\"type\":\"string\"},\"needs\":{\"type\":\"string\"}}},\"description\":\"Each thing not found or done yet, with what would settle it.\"},\"found\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"what\",\"evidence\"],\"properties\":{\"what\":{\"type\":\"string\",\"minLength\":3},\"evidence\":{\"type\":\"string\",\"minLength\":3}}},\"description\":\"Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).\"}}}",
-                      "role": "system"
-                    },
-                    {
-                      "content": {
-                        "$kind": "binding",
-                        "resolve_nested_bindings": true,
-                        "select": {
-                          "from": "literal",
-                          "value": 0
-                        },
-                        "transform": [
-                          {
-                            "args": {
-                              "values": [
-                                "Write go, wait or stop with the evidence and the one question to answer next. Name no other process.\n\nInput:\n",
-                                "{\"request\":",
-                                {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": true,
-                                  "select": {
-                                    "from": "literal",
-                                    "value": 0
-                                  },
-                                  "transform": [
-                                    {
-                                      "args": {
-                                        "values": [
-                                          {
-                                            "$kind": "binding",
-                                            "select": {
-                                              "from": "input"
-                                            }
-                                          },
-                                          null
-                                        ]
-                                      },
-                                      "op": "op:core.coalesce"
-                                    },
-                                    {
-                                      "args": {
-                                        "format": "json"
-                                      },
-                                      "op": "op:core.stringify"
-                                    }
-                                  ]
-                                },
-                                ",\"answer_of_find-who-is-spending\":",
-                                {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": true,
-                                  "select": {
-                                    "from": "literal",
-                                    "value": 0
-                                  },
-                                  "transform": [
-                                    {
-                                      "args": {
-                                        "values": [
-                                          {
-                                            "$kind": "binding",
-                                            "select": {
-                                              "from": "steps",
-                                              "key": "find-who-is-spending",
-                                              "path": "output"
-                                            }
-                                          },
-                                          null
-                                        ]
-                                      },
-                                      "op": "op:core.coalesce"
-                                    },
-                                    {
-                                      "args": {
-                                        "format": "json"
-                                      },
-                                      "op": "op:core.stringify"
-                                    }
-                                  ]
-                                },
-                                ",\"answer_of_pick-a-passionate-niche\":",
-                                {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": true,
-                                  "select": {
-                                    "from": "literal",
-                                    "value": 0
-                                  },
-                                  "transform": [
-                                    {
-                                      "args": {
-                                        "values": [
-                                          {
-                                            "$kind": "binding",
-                                            "select": {
-                                              "from": "steps",
-                                              "key": "pick-a-passionate-niche#answer",
-                                              "path": "output"
-                                            }
-                                          },
-                                          null
-                                        ]
-                                      },
-                                      "op": "op:core.coalesce"
-                                    },
-                                    {
-                                      "args": {
-                                        "format": "json"
-                                      },
-                                      "op": "op:core.stringify"
-                                    }
-                                  ]
-                                },
-                                ",\"answer_of_read-the-gaps\":",
-                                {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": true,
-                                  "select": {
-                                    "from": "literal",
-                                    "value": 0
-                                  },
-                                  "transform": [
-                                    {
-                                      "args": {
-                                        "values": [
-                                          {
-                                            "$kind": "binding",
-                                            "select": {
-                                              "from": "steps",
-                                              "key": "read-the-gaps",
-                                              "path": "output"
-                                            }
-                                          },
-                                          null
-                                        ]
-                                      },
-                                      "op": "op:core.coalesce"
-                                    },
-                                    {
-                                      "args": {
-                                        "format": "json"
-                                      },
-                                      "op": "op:core.stringify"
-                                    }
-                                  ]
-                                },
-                                ",\"answer_of_read-the-niche-library\":",
-                                {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": true,
-                                  "select": {
-                                    "from": "literal",
-                                    "value": 0
-                                  },
-                                  "transform": [
-                                    {
-                                      "args": {
-                                        "values": [
-                                          {
-                                            "$kind": "binding",
-                                            "select": {
-                                              "from": "steps",
-                                              "key": "read-the-niche-library",
-                                              "path": "output"
-                                            }
-                                          },
-                                          null
-                                        ]
-                                      },
-                                      "op": "op:core.coalesce"
-                                    },
-                                    {
-                                      "args": {
-                                        "format": "json"
-                                      },
-                                      "op": "op:core.stringify"
-                                    }
-                                  ]
-                                },
-                                ",\"answer_of_size-the-demand\":",
-                                {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": true,
-                                  "select": {
-                                    "from": "literal",
-                                    "value": 0
-                                  },
-                                  "transform": [
-                                    {
-                                      "args": {
-                                        "values": [
-                                          {
-                                            "$kind": "binding",
-                                            "select": {
-                                              "from": "steps",
-                                              "key": "size-the-demand",
-                                              "path": "output"
-                                            }
-                                          },
-                                          null
-                                        ]
-                                      },
-                                      "op": "op:core.coalesce"
-                                    },
-                                    {
-                                      "args": {
-                                        "format": "json"
-                                      },
-                                      "op": "op:core.stringify"
-                                    }
-                                  ]
-                                },
-                                "}"
-                              ]
-                            },
-                            "op": "op:core.concat"
-                          }
-                        ]
-                      },
-                      "role": "user"
-                    }
-                  ]
-                },
-                "name": "tool:ask-a-model"
-              },
-              "id": "record-the-niche-verdict#model",
-              "kind": "ask"
-            },
-            {
-              "config": {
-                "value": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "steps",
-                    "key": "record-the-niche-verdict#model",
-                    "path": "output.choices.0.message.content"
-                  },
-                  "transform": [
-                    {
-                      "args": {
-                        "pattern": "(?s)\\{.*\\}"
-                      },
-                      "op": "op:core.regex_extract"
-                    },
-                    {
-                      "op": "op:core.first"
-                    },
-                    {
-                      "op": "op:core.json_parse"
-                    }
-                  ]
-                }
-              },
-              "id": "record-the-niche-verdict#parse",
-              "kind": "return"
-            },
-            {
-              "config": {
-                "value": {
-                  "held": [
-                    {
-                      "$kind": "binding",
-                      "take": "all",
-                      "transform": [
-                        {
-                          "args": {
-                            "predicate": [
-                              {
-                                "args": {
-                                  "values": [
-                                    {
-                                      "$kind": "binding",
-                                      "select": {
-                                        "from": "literal",
-                                        "value": [
-                                          "found",
-                                          "open"
-                                        ]
-                                      },
-                                      "transform": [
-                                        {
-                                          "args": {
-                                            "item_var": "$field",
-                                            "where": [
-                                              {
-                                                "args": {
-                                                  "values": [
-                                                    {
-                                                      "$kind": "binding",
-                                                      "select": {
-                                                        "from": "vars",
-                                                        "key": "$item"
-                                                      },
-                                                      "transform": [
-                                                        {
-                                                          "args": {
-                                                            "path": {
-                                                              "$kind": "binding",
-                                                              "select": {
-                                                                "from": "vars",
-                                                                "key": "$field"
-                                                              }
-                                                            }
-                                                          },
-                                                          "op": "op:core.get_path"
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                },
-                                                "op": "op:core.coalesce"
-                                              },
-                                              {
-                                                "op": "op:core.is_empty"
-                                              }
-                                            ]
-                                          },
-                                          "op": "op:core.array_count_if"
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                },
-                                "op": "op:core.coalesce"
-                              },
-                              {
-                                "args": {
-                                  "value": 1
-                                },
-                                "op": "op:core.ge"
-                              }
-                            ]
-                          },
-                          "op": "op:core.filter_where"
-                        },
-                        {
-                          "args": {
-                            "count": 8
-                          },
-                          "op": "op:core.take"
-                        },
-                        {
-                          "op": "op:core.array_length"
-                        },
-                        {
-                          "args": {
-                            "value": 0
-                          },
-                          "op": "op:core.eq"
-                        }
-                      ],
-                      "values": [
-                        "steps",
-                        "record-the-niche-verdict#parse"
-                      ]
-                    }
-                  ]
-                }
-              },
-              "id": "record-the-niche-verdict#parse#checks",
-              "kind": "return"
-            },
-            {
-              "config": {
-                "value": {
-                  "problems": [
-                    {
-                      "held": {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "steps",
-                          "key": "record-the-niche-verdict#parse#checks",
-                          "path": "output.held.0"
-                        }
-                      },
-                      "says": "The answer has every field its shape requires",
-                      "wrong": {
-                        "$kind": "binding",
-                        "take": "all",
-                        "transform": [
-                          {
-                            "args": {
-                              "predicate": [
-                                {
-                                  "args": {
-                                    "values": [
-                                      {
-                                        "$kind": "binding",
-                                        "select": {
-                                          "from": "literal",
-                                          "value": [
-                                            "found",
-                                            "open"
-                                          ]
-                                        },
-                                        "transform": [
-                                          {
-                                            "args": {
-                                              "item_var": "$field",
-                                              "where": [
-                                                {
-                                                  "args": {
-                                                    "values": [
-                                                      {
-                                                        "$kind": "binding",
-                                                        "select": {
-                                                          "from": "vars",
-                                                          "key": "$item"
-                                                        },
-                                                        "transform": [
-                                                          {
-                                                            "args": {
-                                                              "path": {
-                                                                "$kind": "binding",
-                                                                "select": {
-                                                                  "from": "vars",
-                                                                  "key": "$field"
-                                                                }
-                                                              }
-                                                            },
-                                                            "op": "op:core.get_path"
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  "op": "op:core.coalesce"
-                                                },
-                                                {
-                                                  "op": "op:core.is_empty"
-                                                }
-                                              ]
-                                            },
-                                            "op": "op:core.array_count_if"
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  "op": "op:core.coalesce"
-                                },
-                                {
-                                  "args": {
-                                    "value": 1
-                                  },
-                                  "op": "op:core.ge"
-                                }
-                              ]
-                            },
-                            "op": "op:core.filter_where"
-                          },
-                          {
-                            "args": {
-                              "count": 8
-                            },
-                            "op": "op:core.take"
-                          },
-                          {
-                            "args": {
-                              "item_var": "$value",
-                              "template": {
-                                "$kind": "binding",
-                                "select": {
-                                  "from": "vars",
-                                  "key": "$value"
-                                },
-                                "transform": [
-                                  {
-                                    "args": {
-                                      "format": "json"
-                                    },
-                                    "op": "op:core.stringify"
-                                  }
-                                ]
-                              }
-                            },
-                            "op": "op:core.map_to_nodes"
-                          }
-                        ],
-                        "values": [
-                          "steps",
-                          "record-the-niche-verdict#parse"
-                        ]
-                      }
-                    }
-                  ]
-                }
-              },
-              "id": "record-the-niche-verdict#parse#wrong",
-              "kind": "return"
-            },
-            {
-              "config": {
-                "error": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "steps",
-                    "key": "record-the-niche-verdict#parse#wrong",
-                    "path": "output.problems"
-                  },
-                  "transform": [
-                    {
-                      "args": {
-                        "predicate": [
-                          {
-                            "args": {
-                              "path": "held"
-                            },
-                            "op": "op:core.get_path"
-                          },
-                          {
-                            "op": "op:core.not"
-                          }
-                        ]
-                      },
-                      "op": "op:core.filter_where"
-                    },
-                    {
-                      "args": {
-                        "template": {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "vars",
-                            "key": "$item"
-                          },
-                          "transform": [
-                            {
-                              "args": {
-                                "values": [
-                                  {
-                                    "$kind": "binding",
-                                    "select": {
-                                      "from": "vars",
-                                      "key": "$item",
-                                      "path": "says"
-                                    }
-                                  },
-                                  " (",
-                                  {
-                                    "$kind": "binding",
-                                    "select": {
-                                      "from": "vars",
-                                      "key": "$item",
-                                      "path": "wrong"
-                                    },
-                                    "transform": [
-                                      {
-                                        "args": {
-                                          "delimiter": "; "
-                                        },
-                                        "op": "op:core.join"
-                                      }
-                                    ]
-                                  },
-                                  ")"
-                                ]
-                              },
-                              "op": "op:core.concat"
-                            }
-                          ]
-                        }
-                      },
-                      "op": "op:core.map_to_nodes"
-                    },
-                    {
-                      "args": {
-                        "delimiter": "; "
-                      },
-                      "op": "op:core.join"
-                    }
-                  ]
-                }
-              },
-              "id": "record-the-niche-verdict#parse#refused",
-              "kind": "fail"
-            },
-            {
-              "config": {
-                "context": {
-                  "came_from": [
-                    "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
-                  ],
-                  "checks": [],
-                  "do": "Write go, wait or stop with the evidence and the one question to answer next. Name no other process.",
-                  "done_when": "A record with verdict, evidence and one next question.",
-                  "flags": [
-                    "public"
-                  ],
-                  "good_answer": "'Go: demand steady, 3 gaps; next: find a supplier for the starter set'. Not: 'looks good'.",
-                  "handoff": "work",
-                  "if_missing": "If the verdict is wait, write which number to re-check and when.",
-                  "part_of": [
-                    "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
-                  ],
-                  "step_id": "record-the-niche-verdict",
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  },
-                  "title": "Record the verdict and what matters most next",
-                  "when": "The gaps are read.",
-                  "why": "A written verdict keeps validation separate from spending.",
-                  "word_only": true
-                },
-                "input": {
-                  "answer_of_find-who-is-spending": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "find-who-is-spending",
-                      "path": "output"
-                    }
-                  },
-                  "answer_of_pick-a-passionate-niche": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "pick-a-passionate-niche#answer",
-                      "path": "output"
-                    }
-                  },
-                  "answer_of_read-the-gaps": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "read-the-gaps",
-                      "path": "output"
-                    }
-                  },
-                  "answer_of_read-the-niche-library": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "read-the-niche-library",
-                      "path": "output"
-                    }
-                  },
-                  "answer_of_size-the-demand": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "size-the-demand",
-                      "path": "output"
-                    }
-                  },
-                  "checks": [],
-                  "do": "Write go, wait or stop with the evidence and the one question to answer next. Name no other process.",
-                  "request": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input"
-                    }
-                  },
-                  "submit": {
-                    "properties": {
-                      "found": {
-                        "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
-                        "items": {
-                          "properties": {
-                            "evidence": {
-                              "minLength": 3,
-                              "type": "string"
-                            },
-                            "what": {
-                              "minLength": 3,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "evidence"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "open": {
-                        "description": "Each thing not found or done yet, with what would settle it.",
-                        "items": {
-                          "properties": {
-                            "needs": {
-                              "type": "string"
-                            },
-                            "what": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "what",
-                            "needs"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "found",
-                      "open"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "name": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "context",
-                    "path": "actor.user_id"
-                  }
-                }
-              },
-              "id": "record-the-niche-verdict",
-              "kind": "ask"
-            },
-            {
-              "config": {
-                "value": {
-                  "$kind": "binding",
-                  "resolve_nested_bindings": true,
-                  "select": {
-                    "from": "literal",
-                    "value": 0
-                  },
-                  "transform": [
-                    {
-                      "args": {
-                        "values": [
-                          {
-                            "$kind": "binding",
-                            "select": {
-                              "from": "steps",
-                              "key": "pick-a-passionate-niche",
-                              "path": "output"
-                            }
-                          },
-                          {
-                            "$kind": "binding",
-                            "select": {
-                              "from": "steps",
-                              "key": "pick-a-passionate-niche#parse",
-                              "path": "output"
-                            }
-                          }
-                        ]
-                      },
-                      "op": "op:core.coalesce"
-                    }
-                  ]
-                }
-              },
-              "id": "pick-a-passionate-niche#answer",
-              "kind": "return"
-            },
-            {
-              "config": {
-                "value": {
-                  "$kind": "binding",
-                  "resolve_nested_bindings": true,
-                  "select": {
-                    "from": "literal",
-                    "value": 0
-                  },
-                  "transform": [
-                    {
-                      "args": {
-                        "values": [
-                          {
-                            "$kind": "binding",
-                            "select": {
-                              "from": "steps",
-                              "key": "record-the-niche-verdict",
-                              "path": "output"
-                            }
-                          },
-                          {
-                            "$kind": "binding",
-                            "select": {
-                              "from": "steps",
-                              "key": "record-the-niche-verdict#parse",
-                              "path": "output"
-                            }
-                          }
-                        ]
-                      },
-                      "op": "op:core.coalesce"
-                    }
-                  ]
-                }
-              },
-              "id": "record-the-niche-verdict#answer",
-              "kind": "return"
-            }
-          ]
-        },
         "fires_when": [
           {
+            "label": "a part asks to validate a niche with free ad and traffic data",
             "condition": {
               "fields": [
                 {
@@ -2224,13 +40,13 @@
                 }
               ],
               "tree": {
-                "combinator": "and",
                 "kind": "group",
+                "combinator": "and",
                 "negate": false,
                 "rules": [
                   {
-                    "field": "kinds",
                     "kind": "rule",
+                    "field": "kinds",
                     "operator": "has_any_of",
                     "params": {
                       "values": [
@@ -2242,9 +58,336 @@
                 ]
               }
             },
-            "label": "a part asks to validate a niche with free ad and traffic data",
             "made_by": "fires_when",
-            "state": "On"
+            "state": "On",
+            "evidence": "Written 2026-11-18 from the workflow's own job when it was drafted from the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc; the label is the condition in words."
+          }
+        ],
+        "steps": [
+          {
+            "id": "pick-a-passionate-niche",
+            "title": "Pick a niche with passionate buyers that most people ignore",
+            "do": "Choose a niche you can describe through the buyers' passion rather than the product: people who would once have had a magazine for it. Avoid markets where everyone competes on price. Say what the buyer actually wants to feel or achieve, since that is what is being sold.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "A new niche or product direction is being considered.",
+            "done_when": "A written niche with who the buyers are, what they want, and why competition looks thin.",
+            "if_missing": "If no niche comes to mind, list hobbies you know personally and take the one with the most passionate buyers.",
+            "why": "Boring niches with passionate buyers and little real competition are where gaps hide. This is Enrique Law's method, taught in 3 videos.",
+            "good_answer": "'Anglers: want less waiting and more catching; sellers mostly resell the same gear'. Not: 'fishing gear'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
+            ],
+            "part_of": [
+              "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
+            ]
+          },
+          {
+            "id": "find-who-is-spending",
+            "title": "Find who is already spending money in it",
+            "do": "Search the niche's keywords in the public ad library of each platform where ads run and in the ad transparency listing of the search engine. List every store running ads, what they promote and how. Treat sustained ad spending as a validation signal because nobody pays for ads for long without sales. Cross-check each store on a review site and use its 'people also looked at' list to find more competitors.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The niche is picked.",
+            "done_when": "A competitor list with each store's ads, what it sells and what the buyers say about it.",
+            "if_missing": "If a keyword returns nothing, use the buyers' own words or a broader keyword.",
+            "why": "Ads that keep running mean sales; the lists are free and show where the money is.",
+            "good_answer": "'14 stores; 9 run ads for over 3 months; top complaint: late delivery'. Not: 'there are competitors'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
+            ],
+            "part_of": [
+              "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
+            ]
+          },
+          {
+            "id": "size-the-demand",
+            "title": "Check that demand is steady across years and places",
+            "do": "Check the search trend over five years in several countries. Note the peak month in each, whether the line stays above its midpoint, and whether seasons differ by country so that peaks add up to year-round demand. Estimate monthly visits from a free traffic estimate and multiply by two or three to be conservative; apply a rough conversion rate to size revenue.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Competitors are listed.",
+            "done_when": "A trend note per country with peak month, a traffic estimate per competitor and a revenue estimate.",
+            "if_missing": "If a store's traffic is not shown, say unknown and use the nearest comparable store.",
+            "why": "Seasonality that differs by country is one global business, not a weakness.",
+            "good_answer": "'US peak June, UK August, Australia January: year-round; store A about 600,000 visits a month'. Not: 'it is popular'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
+            ],
+            "part_of": [
+              "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
+            ]
+          },
+          {
+            "id": "read-the-gaps",
+            "title": "Read the competitors for gaps and your own position",
+            "do": "Ask an AI helper to summarize the top three problems buyers report and the top three things they praise for each store. Note who only resells and cannot differentiate, who sells in one country only, who has no deliberate order value or bundle, and who sells the emotion rather than the object. Write the position you would take.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "Demand is sized.",
+            "done_when": "A gap list and a one-sentence position with the evidence for each gap.",
+            "if_missing": "If the reviews are thin, read the comment sections of competitors' ads.",
+            "why": "Positioning is taken from what buyers complain about, not from guesses.",
+            "good_answer": "'Most sell loose items; none gives a complete starter set. Position: everything needed and nothing more.' Not: 'be better'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
+            ],
+            "part_of": [
+              "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
+            ]
+          },
+          {
+            "id": "record-the-niche-verdict",
+            "title": "Record the verdict and what matters most next",
+            "do": "Write go, wait or stop with the evidence and the one question to answer next. Name no other process.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "found",
+                "open"
+              ],
+              "properties": {
+                "found": {
+                  "type": "array",
+                  "description": "Each thing this step asked for that was found or done: what it is, and where it came from (a quote, a number, a link, a file or who said it).",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                },
+                "open": {
+                  "type": "array",
+                  "description": "Each thing not found or done yet, with what would settle it.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when": "The gaps are read.",
+            "done_when": "A record with verdict, evidence and one next question.",
+            "if_missing": "If the verdict is wait, write which number to re-check and when.",
+            "why": "A written verdict keeps validation separate from spending.",
+            "good_answer": "'Go: demand steady, 3 gaps; next: find a supplier for the starter set'. Not: 'looks good'.",
+            "came_from": [
+              "the person's old kept store, table video_transcripts creator 'Enrique Law', 3 videos; read: https://www.youtube.com/watch?v=TT8qM7h5PWI https://www.youtube.com/watch?v=92a47yP7Vg8 https://www.youtube.com/watch?v=fBYuWv825Rc"
+            ],
+            "part_of": [
+              "workflow:validate-a-niche-with-free-ad-search-and-traffic-data"
+            ]
           }
         ],
         "wakes": [
@@ -2267,16 +410,10 @@
               "wall_ms": 900000
             },
             "input": {
-              "start_at": "read-the-niche-library#read"
+              "start_at": "pick-a-passionate-niche"
             }
           }
-        ],
-        "records": {
-          "runs": [
-            "tool:ask-a-model",
-            "tool:run-sql-in-my-database"
-          ]
-        }
+        ]
       }
     }
   ]
