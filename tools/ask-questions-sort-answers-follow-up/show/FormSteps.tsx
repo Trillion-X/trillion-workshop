@@ -140,7 +140,7 @@ export function StepPieces({ at, count, label, names = [], reached = -1, onJump 
 }
 
 // One step of a page asked one step at a time, flat on the page (invariant 4): the pieces, the place, the heading and its lead,
-// then what the step asks. `pieces` is the page's whole run of steps: where this step stands (`at`), the names, how far the
+// then what the step asks. The lead keeps the line breaks it is given (a question's help can list its examples one per line). `pieces` is the page's whole run of steps: where this step stands (`at`), the names, how far the
 // person has reached and where a pressed piece goes.
 export type Pieces = { count: number; names: StepName[]; reached: number; onJump?: (step: number) => void };
 export function Step({ at, pieces, progress, title, lead, children, mark }: { at: number; pieces: Pieces; progress?: string; title: string; lead?: string; children?: React.ReactNode; /** The data attribute a page's own check finds its step by. */ mark: string }) {
@@ -150,7 +150,7 @@ export function Step({ at, pieces, progress, title, lead, children, mark }: { at
       {progress ? <Text as="p" variant="label" color="secondary" data-form-progress>{progress}</Text> : null}
       <Container layout="vertical" gap="sm" width="full">
         <Text as="h1" variant="heading-xl" color="strong" className="leading-tight text-balance">{title}</Text>
-        {lead ? <Text as="p" variant="body" color="secondary" className="text-pretty">{lead}</Text> : null}
+        {lead ? <Text as="p" variant="body" color="secondary" className="whitespace-pre-line text-pretty">{lead}</Text> : null}
       </Container>
       {children ? <Container layout="vertical" gap="lg" width="full">{children}</Container> : null}
     </Container>

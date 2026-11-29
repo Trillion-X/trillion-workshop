@@ -24,6 +24,9 @@ test('words given by the page replace the defaults; how to go on later is drawn 
   assert.doesNotMatch(await renderAView(entry, props), /go on later/);
   const html = await renderAView(entry, { ...props, words: { welcome_title: 'Hello there', start: 'Go on', welcome_later: 'To go on later, sign in with this email.' } });
   assert.match(html, /To go on later, sign in with this email\./);
+  assert.doesNotMatch(html, /Already started\?/, 'no sign-in link unless the site gives where it goes');
+  const linked = await renderAView(entry, { ...props, continue_href: '/sign-in?next=%2Fbook' });
+  assert.match(linked, /<a[^>]*href="\/sign-in\?next=%2Fbook"[^>]*>Already started\? Sign in to continue<\/a>/);
   assert.match(html, /Hello there/);
   assert.match(html, />Go on</);
   assert.doesNotMatch(html, /Welcome to your booking/);

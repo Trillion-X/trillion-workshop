@@ -31,7 +31,8 @@
 //      booking made; a piece goes to any step reached and forward only as far as the furthest step reached. The review lists
 //      every answer held (use-optimistic-form.ts `answered`, with a resumed booking's `answered`) with Edit; its way on reads the
 //      times. The booking made says what comes next: `after_href` (the place the person finishes setting up, a page's prop)
-//      with its words, drawn only when the page gives it.
+//      with its words, drawn only when the page gives it; `continue_href` (where someone who already started signs in to go on)
+//      is a small link under the welcome, drawn only when the page gives it.
 //   5. Everything drawn is a shared part (Container, Text, Button, the Coss Input and TimeSlotPicker); no raw HTML, no inline
 //      styling. The progress is one piece per step (the shared FormSteps StepPieces, step-pieces.ts piecesOf: done solid, current half, ahead faint), never one
 //      continuous bar, and each piece carries `data-step-piece` with what it shows.
@@ -70,13 +71,15 @@ export type BookingPageProps = {
   api_base?: string;
   /** Where the person goes on after booking (their account to finish setting up); none draws no next step. */
   after_href?: string | null;
+  /** Where someone who already started signs in to go on (`words.welcome_link` under the welcome); none draws no link. */
+  continue_href?: string | null;
 };
 
 const WORDS: BookingWords = {
   failed: 'Something went wrong. Try again.',
   welcome_title: 'Welcome to your booking', welcome_lead: 'You answer {count} questions, one on each screen, then you check your answers and pick a time for your call.',
   welcome_saved: 'Each answer is saved the moment you press Next, so nothing is lost if you close this page.',
-  welcome_later: '',
+  welcome_later: '', welcome_link: 'Already started? Sign in to continue',
   start: 'Start', back: 'Back', welcome_step: 'Welcome', email_step: 'Your email', review_step: 'Your answers', time_step: 'Your time', confirm_step: 'Confirm',
   email_title: 'Start with your email', email_lead: 'Each question comes next, one at a time.', email_label: 'Your email', email_help: 'Your confirmation goes to this address.', email_placeholder: 'you@example.com', continue: 'Continue',
   question_of: 'Question {number} of {count}', answer_label: 'Your answer', next: 'Next', skip: 'Skip', pick_many: 'Select all that apply.',
@@ -123,7 +126,7 @@ function When({ slot, timezone, to }: { slot: Slot; timezone: string; to: string
   );
 }
 
-export function View({ page, title, timezone, duration_minutes, questions, words: given, api_base = '/target', after_href = null }: BookingPageProps) {
+export function View({ page, title, timezone, duration_minutes, questions, words: given, api_base = '/target', after_href = null, continue_href = null }: BookingPageProps) {
   const words = { ...WORDS, ...given };
   const [screen, setScreen] = useState<Screen>({ kind: 'welcome' });
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -304,6 +307,7 @@ export function View({ page, title, timezone, duration_minutes, questions, words
         <Container layout="vertical" gap="sm" width="full">
           <Text as="p" variant="body" color="strong" className="text-pretty">{words.welcome_saved}</Text>
           {words.welcome_later ? <Text as="p" variant="body" color="strong" className="text-pretty">{words.welcome_later}</Text> : null}
+          {continue_href ? <Container layout="horizontal"><Button variant="plain" size="sm" className="px-0 underline underline-offset-4" href={continue_href}>{words.welcome_link}</Button></Container> : null}
         </Container>
         <StepActions>
           <Button type="button" size="lg" loading={sending} disabled={sending} onClick={begin}>{words.start}</Button>

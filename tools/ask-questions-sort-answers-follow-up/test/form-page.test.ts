@@ -46,6 +46,8 @@ test('a pick-several question says so under its heading in the body size; a pick
   assert.match(many, /Alpha/);
   assert.match(many, /Beta/);
   assert.match(many, /<h1[^>]*>How long have you played\?<\/h1><p[^>]*>Pick all that fit\.<\/p>/);
+  const examples = await renderAView(entry, { screen: question({ question: { questionId: 'q1', questionTypeId: 'long-text', help: 'For example:\nOne\nTwo' } }), info });
+  assert.match(examples, /<p[^>]*whitespace-pre-line[^>]*>For example:\nOne\nTwo<\/p>/, 'a help with examples keeps its lines');
   const one = await renderAView(entry, { screen: question({ question: { questionId: 'q1', questionTypeId: 'picks', options: [{ value: 'a', label: 'Alpha' }] } }), info });
   assert.doesNotMatch(one, /Pick one\./);
 });
