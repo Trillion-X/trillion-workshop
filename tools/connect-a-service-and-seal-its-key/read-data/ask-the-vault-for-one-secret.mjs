@@ -144,16 +144,20 @@ export function credentialHome() {
   } catch (error) {
     throw new Error(`no credential home: ${file} (from ${PRODUCT_DATA_ROOT_SETTING}) could not be read: ${error.code || error.message}`);
   }
-  // The DATA route names the engine the runtime selected, as a home-relative pointer it maintains (`command_from`), never a
-  // copy of the engine pinned in an app bundle: a pinned copy answers with a stale vault layout.
-  const pointed = home?.command_from?.home_file ? join(homedir(), home.command_from.home_file) : undefined;
-  if (!(home?.command || pointed) || !home?.store) {
-    throw new Error(`no credential home: ${file} does not name a command and a store`);
+  // The DATA route names the engine the app carries and runs (`command_from.app_file`, absolute like settings.file): since
+  // app build 5 (Nov 25 2026) the Mac app runs only its bundled Contents/Helpers engine, and a copy staged under the
+  // person's home is a build input nothing keeps current. Any other key, the retired home_file among them, is refused.
+  const from = home?.command_from;
+  const fromKeys = from && typeof from === 'object' && !Array.isArray(from) ? Object.keys(from) : [];
+  if (fromKeys.length !== 1 || fromKeys[0] !== 'app_file' || typeof from.app_file !== 'string'
+      || !isAbsolute(from.app_file) || from.app_file.split('/').some((part) => part === '.' || part === '..')) {
+    throw new Error(`no credential home: ${file} command_from must name only an absolute app_file`);
   }
+  if (!home.store) throw new Error(`no credential home: ${file} does not name a store`);
   const named = home.command_setting ? process.env[home.command_setting] : undefined;
   return {
-    command: named || pointed || home.command,
-    commandFrom: named ? `the launch setting ${home.command_setting}` : pointed ? `${file} command_from` : `${file} command`,
+    command: named || from.app_file,
+    commandFrom: named ? `the launch setting ${home.command_setting}` : `${file} command_from`,
     commandSetting: home.command_setting ?? null,
     store: storeOf(home, file),
     account: accountOf(home, file),

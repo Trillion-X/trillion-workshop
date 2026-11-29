@@ -17,7 +17,7 @@ import {
 const standIn = fileURLToPath(new URL('./fixtures/stand-in-vault-command.mjs', import.meta.url));
 const ACCOUNT = 'a'.repeat(64);
 const HOME = {
-  command: standIn, command_setting: 'STAND_IN_VAULT_COMMAND', store: '/stand-in/held.sqlite',
+  command_from: { app_file: standIn }, command_setting: 'STAND_IN_VAULT_COMMAND', store: '/stand-in/held.sqlite',
   state_from: { home_file: 'App Settings/runtime.json', field: 'state' },
   account_from: { state_file: 'restore-receipt.json', pointer: '/account/ownerId' },
 };
@@ -54,12 +54,28 @@ function withStandIn(run, home = HOME) {
 
 test('the home comes from the product DATA folder, and a launch setting can name another command', () => withStandIn(({ folder }) => {
   assert.deepEqual(credentialHome(), {
-    command: standIn, commandFrom: `${join(folder, 'credential-home.json')} command`, commandSetting: 'STAND_IN_VAULT_COMMAND',
+    command: standIn, commandFrom: `${join(folder, 'credential-home.json')} command_from`, commandSetting: 'STAND_IN_VAULT_COMMAND',
     store: HOME.store, account: ACCOUNT, verb: undefined, settings: undefined,
   });
   process.env.STAND_IN_VAULT_COMMAND = '/another/build';
   assert.equal(credentialHome().command, '/another/build');
   assert.equal(credentialHome().commandFrom, 'the launch setting STAND_IN_VAULT_COMMAND');
+}));
+
+test('command_from names only an absolute app_file: the retired home_file, a relative path and a second key are refused', () => withStandIn(({ folder }) => {
+  const retired = 'Library/Application Support/Product/engine/run';
+  for (const commandFrom of [
+    { home_file: retired },
+    { app_file: standIn, home_file: retired },
+    { app_file: 'Contents/Helpers/engine' },
+    { app_file: '/Applications/Product.app/Contents/../Helpers/engine' },
+    undefined,
+  ]) {
+    writeFileSync(join(folder, 'credential-home.json'), JSON.stringify({ ...HOME, command_from: commandFrom }));
+    assert.throws(() => credentialHome(), /command_from must name only an absolute app_file/, JSON.stringify(commandFrom));
+  }
+  writeFileSync(join(folder, 'credential-home.json'), JSON.stringify({ ...HOME, command_from: undefined, command: standIn }));
+  assert.throws(() => credentialHome(), /command_from must name only an absolute app_file/);
 }));
 
 test('a bare store name is that file in the state folder the app names inside the user\'s home', () => withStandIn(async ({ operations, user, state }) => {
