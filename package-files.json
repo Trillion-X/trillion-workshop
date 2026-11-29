@@ -7573,6 +7573,15 @@
    "at": "/opt/records-door"
   }
  ],
+ "tool:check-a-commit-in-a-clean-checkout": [
+  {
+   "package": "check-a-commit-in-a-clean-checkout",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/check-a-commit-in-a-clean-checkout"
+  }
+ ],
  "tool:check-a-compiled-packaging-template-against-the-ledger": [],
  "tool:check-a-computer-from-inside": [
   {
@@ -42601,6 +42610,55 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:put-a-checked-commit-on-a-deploy-branch": [
+  {
+   "package": "put-a-checked-commit-on-a-deploy-branch",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/put-a-checked-commit-on-a-deploy-branch"
+  },
+  {
+   "package": "add-a-tool-to-a-project",
+   "paths": [
+    "read-data/git-access.ts",
+    "read-data/git-login.mjs",
+    "read-data/git-ssh.mjs",
+    "read-data/git-with-ssh.mjs"
+   ],
+   "at": "/opt/add-a-tool-to-a-project"
+  },
+  {
+   "packages": [
+    "ssh2"
+   ],
+   "at": "/opt/node_modules/ssh2"
+  },
+  {
+   "packages": [
+    "asn1"
+   ],
+   "at": "/opt/node_modules/asn1"
+  },
+  {
+   "packages": [
+    "safer-buffer"
+   ],
+   "at": "/opt/node_modules/safer-buffer"
+  },
+  {
+   "packages": [
+    "bcrypt-pbkdf"
+   ],
+   "at": "/opt/node_modules/bcrypt-pbkdf"
+  },
+  {
+   "packages": [
+    "tweetnacl"
+   ],
+   "at": "/opt/node_modules/tweetnacl"
+  }
+ ],
  "tool:put-a-picked-option-into-a-filmcraft-project": [
   {
    "package": "put-picked-options-into-a-filmcraft-project",
@@ -45080,6 +45138,23 @@
     "do-work"
    ],
    "at": "/opt/email-sending-domains"
+  }
+ ],
+ "tool:read-a-sites-deploy-on-a-rented-computer": [
+  {
+   "package": "read-a-sites-deploy-on-a-rented-computer",
+   "paths": [
+    "do-work",
+    "settings.json"
+   ],
+   "at": "/opt/read-a-sites-deploy-on-a-rented-computer"
+  },
+  {
+   "package": "administer-a-rented-host",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/administer-a-rented-host"
   }
  ],
  "tool:read-a-strip-of-published-clips": [
