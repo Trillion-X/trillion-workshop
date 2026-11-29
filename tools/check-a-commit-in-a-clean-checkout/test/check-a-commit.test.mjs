@@ -38,6 +38,16 @@ test('each step runs in a clean checkout of exactly the commit, and what it leav
   assert.ok(got.out.includes(commit.slice(0, 12)));
 });
 
+test('read_back hands back the content of the files the caller names, null when one is not there', async () => {
+  const p = project();
+  const commit = p.commit('one\n');
+  const got = await checkACommit({ repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps: [
+    { id: 'words', run: node("require('fs').writeFileSync(process.env.OUT + '/words.json', JSON.stringify({ lines: ['Start'] }))"), env: { OUT: '{out}' } }],
+    read_back: [{ name: 'words', path: '{out}/words.json', as: 'json' }, { name: 'page', path: '{checkout}/page.txt', as: 'text' }, { name: 'none', path: '{out}/none.json', as: 'json' }] });
+  assert.deepEqual(got.read, { words: { lines: ['Start'] }, page: 'one\n', none: null });
+  assert.match((await checkACommit({ repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps: [{ id: 'a', run: node('') }], read_back: [{ name: 'x', path: 'rel.json', as: 'json' }] })).refused.said, /absolute path/);
+});
+
 test('a failing step stops the rest and is named', async () => {
   const p = project();
   const commit = p.commit('one\n');

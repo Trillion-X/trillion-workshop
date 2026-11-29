@@ -11,6 +11,7 @@ Why: on Nov 29 2026, before each push of the Ethos deploy branch, the candidate 
 | Clone | One bare repository in `clone_folder`, made there when the folder is empty (a folder that holds other files is refused). The commit is fetched from `repo` when the clone does not hold it. |
 | Checkout | `git worktree add --detach <clone_folder>/checkouts/<commit> <commit>`, made fresh each run. Any older checkout this tool made is removed first (`git worktree remove --force`), so one stays. |
 | Steps | Each `{ id, run: [program, ...arguments], env?, seconds? }` runs in the checkout, in order, with the person's environment plus its `env`. A step's words may name `{checkout}`, `{commit}`, `{short}` (the first 12 characters) and `{out}`. A step past its `seconds` (1800 unless given) is stopped with its process group. The first step that ends with anything but 0 is the last step run. |
+| Read back | `read_back: [{ name, path, as: json \| text }]`: files the run itself needs (a step's own result file, a rules file), read after the steps and answered under `read.<name>`; a path may start with `{checkout}` or `{out}`; a file that is not there, or is over 4 MB, is `null`. |
 | Out | `{out}` is a new folder in `out_folder` named for the commit and the time (`<short>-<UTC time>`), for what the steps make. Every file left in it is handed back with its path and bytes. |
 
 It answers:

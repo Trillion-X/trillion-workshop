@@ -201,6 +201,14 @@
         "ollama-nomic-embed-text"
       ]
     },
+    "check-words-against-copy-rules": {
+      "_what": "Read every line a page shows against the person's copywriting rules (the whole rules file is in the ask) and answer each line that fails with the rule's own words and a better line: long input and a table out, so the large model through codex-lb.",
+      "models": [
+        "codex-lb-responses"
+      ],
+      "most_tokens": 6000,
+      "timeout_seconds": 600
+    },
     "codex-lb-answer": {
       "models": [
         "codex-lb-responses"
