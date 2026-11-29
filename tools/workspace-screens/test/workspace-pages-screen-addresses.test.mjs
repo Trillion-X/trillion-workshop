@@ -5,11 +5,13 @@
 // address under /workspace and an address that is not a plain path are given no page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { prefixPage, screenAddresses, screenPrefixes, toolScreenSurfaces } from '../web/scripts/workspace-pages.mjs';
+import { projectToolFolders } from '../web/scripts/tool-folders.mjs';
 
 test('the real addresses include the menu bar panel and the grants screen', () => {
   const addresses = screenAddresses();
@@ -60,4 +62,29 @@ test('every route_prefix the real screens name is one or two segments, so the fr
   const named = [...(program.surfaces ?? []), ...toolScreenSurfaces()].map(surface => surface.route_prefix).filter(Boolean);
   assert.ok(named.includes('/file/') && named.includes('/record/about/'), 'the real list includes the file screen and a two-segment prefix');
   assert.deepEqual(named.filter(prefix => !screenPrefixes().includes(prefix)), [], 'a prefix the front door cannot answer is a finding, not a silent gap');
+});
+
+test('a project offers recorded screen modules and omits screens left out of partial dependency copies', async t => {
+  const project = mkdtempSync(join(tmpdir(), 'project-screen-offers-'));
+  t.after(() => rmSync(project, { recursive: true, force: true }));
+  execFileSync('git', ['init', '-q', project]);
+  const receipt = { tools: {} };
+  for (const name of ['copied', 'partial', 'unrecorded']) {
+    const at = `installed/${name}`;
+    const folder = join(project, at);
+    const entry = 'mount.mjs';
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'part.json'), JSON.stringify({ offers: [{
+      id: `tool:${name}`,
+      screen: { kind: 'module', module: { package: name, entry }, surface: { route_paths: [`/${name}`] } },
+    }] }));
+    if (name !== 'partial') writeFileSync(join(folder, entry), 'export function mount() {}\n');
+    if (name !== 'unrecorded') receipt.tools[name] = { at, files: { [name === 'partial' ? 'part.json' : entry]: 'digest' } };
+  }
+  writeFileSync(join(project, 'installed/where-each-tool-comes-from.json'), JSON.stringify(receipt));
+  const installed = await projectToolFolders(project);
+  assert.deepEqual(installed.offered.map(row => row.id), ['tool:copied']);
+  assert.deepEqual(screenAddresses({}, installed.offered.map(row => row.screen.surface)), ['/copied']);
+  rmSync(join(project, 'installed/copied/mount.mjs'));
+  await assert.rejects(projectToolFolders(project), /mount\.mjs/);
 });

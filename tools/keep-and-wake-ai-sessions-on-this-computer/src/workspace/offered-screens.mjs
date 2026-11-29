@@ -20,7 +20,7 @@
 //   2. An id is offered once: a row repeating a screen's id, or two tools offering the same id, is refused, never shadowed.
 //   3. Node reads the Workshop folder this file sits in (tools/*/part.json); the page bundle never imports this file.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import screens, { SCREEN_TOOL_ROWS, surfaceOfScreenTool } from './screens.mjs';
 
@@ -34,28 +34,36 @@ const WORKSHOP = fileURLToPath(new URL('../../../../', import.meta.url));
 /** The tool rows every tool folder of the Workshop at `root` offers in its part.json, each with the tool that offers it. */
 export function offeredRows(root = WORKSHOP) {
   const tools = join(root, 'tools');
+  const folders = readdirSync(tools, { withFileTypes: true }).filter(entry => entry.isDirectory())
+    .sort((a, b) => a.name.localeCompare(b.name)).map(entry => [entry.name, join(tools, entry.name)]);
+  return offeredRowsIn(folders, root);
+}
+
+/** Read the same offers from an explicit set of tool folders, such as the copies recorded in a project. */
+export function offeredRowsIn(folders, root) {
   const rows = [];
-  for (const entry of readdirSync(tools, { withFileTypes: true }).filter(one => one.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-    const file = join(tools, entry.name, 'part.json');
+  for (const [name, folder] of folders) {
+    const file = join(folder, 'part.json');
     if (!existsSync(file)) continue;
+    const where = relative(root, file);
     const offers = JSON.parse(readFileSync(file, 'utf8')).offers;
     if (offers === undefined) continue;
-    if (!Array.isArray(offers)) throw new Error(`tools/${entry.name}/part.json offers must be a list of screen rows.`);
+    if (!Array.isArray(offers)) throw new Error(`${where} offers must be a list of screen rows.`);
     for (const row of offers) {
-      if (!row || typeof row.id !== 'string') throw new Error(`tools/${entry.name}/part.json offers a row with no id.`);
+      if (!row || typeof row.id !== 'string') throw new Error(`${where} offers a row with no id.`);
       const screen = row.screen;
-      if (!screen || (!(OWN_CODE.has(screen.kind) && declaresParts(screen)) && !declaresProjectPage(screen))) throw new Error(`${row.id} (tools/${entry.name}/part.json) offers a ${screen?.kind ?? 'missing'} screen${screen?.kind === 'parts' ? ' with no spec of its own' : ''}; a tool offers its own code (module), an existing screen (app-entry), a screen it declares in shared parts (parts, with its spec), or a same-origin project page (web-address with project-pane), never one drawn from its description or inputs.`);
-      rows.push({ ...row, offeredBy: entry.name });
+      if (!screen || (!(OWN_CODE.has(screen.kind) && declaresParts(screen)) && !declaresProjectPage(screen))) throw new Error(`${row.id} (${where}) offers a ${screen?.kind ?? 'missing'} screen${screen?.kind === 'parts' ? ' with no spec of its own' : ''}; a tool offers its own code (module), an existing screen (app-entry), a screen it declares in shared parts (parts, with its spec), or a same-origin project page (web-address with project-pane), never one drawn from its description or inputs.`);
+      rows.push({ ...row, offeredBy: name });
     }
   }
   return rows;
 }
 
 /** The workspace's screens and settings with every offered screen added. */
-export function offeredScreens(root = WORKSHOP) {
+export function offeredScreens(root = WORKSHOP, rows = offeredRows(root)) {
   const held = new Set(SCREEN_TOOL_ROWS.map(row => row.id));
-  const offered = offeredRows(root).filter(row => row.screen?.surface && typeof row.screen.surface === 'object').map(({ offeredBy, ...row }) => {
-    if (held.has(row.id)) throw new Error(`${row.id} is offered by tools/${offeredBy}/part.json and is already a screen row.`);
+  const offered = rows.filter(row => row.screen?.surface && typeof row.screen.surface === 'object').map(({ offeredBy, ...row }) => {
+    if (held.has(row.id)) throw new Error(`${row.id} is offered by ${offeredBy} and is already a screen row.`);
     held.add(row.id);
     return row;
   });

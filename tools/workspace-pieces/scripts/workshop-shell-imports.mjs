@@ -53,7 +53,7 @@ export function workshopShellHomes(root, { fs = disk, modules = join(root, 'node
 }
 
 // A declared source integration supplies the same read-only methods; ordinary builds keep the native filesystem.
-export function workshopShellImportsPlugin(root, { fs = disk, modules = join(root, 'node_modules'), workshop = join(modules, WORKSHOP) } = {}) {
+export function workshopShellImportsPlugin(root, { fs = disk, modules = join(root, 'node_modules'), workshop = join(modules, WORKSHOP), projectOwns = () => false } = {}) {
   const { existsSync, readdirSync, readFileSync, statSync } = fs;
   const fileAt = path => EXTENSIONS.map(ext => path + ext).find(candidate => existsSync(candidate) && statSync(candidate).isFile());
   const tools = join(workshop, 'tools');
@@ -123,7 +123,7 @@ export function workshopShellImportsPlugin(root, { fs = disk, modules = join(roo
         return shell ? { path: shell } : undefined;
       });
       build.onResolve({ filter: /^#/ }, args => {
-        if (!logicalImporter(args.importer)) return undefined;
+        if (!logicalImporter(args.importer) && !projectOwns(args.importer)) return undefined;
         const path = named(args.path);
         const home = path && (fileAt(path) ?? removedAppHome(path));
         return home ? { path: home } : undefined;
