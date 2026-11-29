@@ -11,6 +11,7 @@ import {candidates as hostedCandidates, ask as askHosted} from '../do-work/ask-a
 import {classifiersFrom, providersIn, whoCanBeAsked} from '../do-work/who-can-be-asked.mjs'
 import {VerdictRefused} from '../do-work/ask-for-a-verdict.mjs'
 import {candidates as localCandidates, ask as askLocal} from '../do-work/ask-a-locally-served-model.mjs'
+import {candidates as sharedHostedCandidates} from '../../shared-code/packages/ask-a-small-model-for-a-verdict/do-work/ask-a-hosted-classifier.mjs'
 
 const keyFile = contents => {
   const path = join(tempFolder(join(tmpdir(), 'key-')), 'key.txt')
@@ -25,6 +26,11 @@ test('a hosted classifier offers nothing without an endpoint, a model and a key 
   assert.deepEqual(await hostedCandidates({key_file: keyFile('k'), endpoint: 'https://x'}), [])
   assert.deepEqual(await hostedCandidates({...row, key_file: '/nonexistent/key.txt'}), [])
   assert.deepEqual(await hostedCandidates({...row, key_file: keyFile('  \n')}), [])
+})
+
+test('the shared hosted classifier reads no vault: a row naming secret_name is refused with the key_descriptor road', async () => {
+  await assert.rejects(sharedHostedCandidates({...row, secret_name: 'a-held-key'}), /secret_name is refused: this adapter reads no vault\. Hand the key on key_descriptor/)
+  assert.deepEqual(await sharedHostedCandidates({...row, needs_no_key: true}).then(found => found.map(one => one.reach.credential)), ['not-needed'])
 })
 
 // The key arrives on a descriptor a real parent process holds open, so no file holds it.

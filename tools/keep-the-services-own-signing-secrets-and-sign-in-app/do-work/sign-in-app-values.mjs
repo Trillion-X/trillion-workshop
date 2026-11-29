@@ -5,8 +5,8 @@
 //
 // Ported from the retired repository src/service-values.mjs (tag before-worker-retire, b6ae0ebf81). Its Worker imports are
 // not ported: the box, the plain-fact store, the Connections address and the fresh-sign-in address come in as arguments.
-// The box is any `{ exists(name), write(name, value), reveal(name), remove(name) }`; the account's real box is the native
-// vault (tools/connect-a-service-and-seal-its-key/do-work/put-one-secret-in-the-vault.mjs and read-data/ask-the-vault-for-one-secret.mjs).
+// The box is any `{ exists(name), write(name, value), reveal(name), remove(name) }`; the account's real box is the engine's
+// vault, which the caller that runs these functions holds (this file reads no vault).
 // The box name of an account's own sign-in app is `own-sign-in-app:<tool id>:<need>` (the colon names the same way plainFactName does),
 // not the old boxName hex, so this tool does not import another tool's file.
 //

@@ -40,27 +40,6 @@ const endpoint = () => process.env.CLASSIFIER_ENDPOINT || 'https://api.typesafe.
 const key = () => process.env.CLASSIFIER_API_KEY || null
 const model = () => process.env.CLASSIFIER_MODEL || 'jev-latest'
 
-/**
- * Ask the vault for a secret by the name DATA gave, and keep it in memory only.
- * This is the road that matters: DATA says WHICH credential, the vault holds
- * the value, and nothing on the way writes it down.
- */
-export async function useVaultSecret(secretName) {
-  if (!secretName) return false
-  try {
-    const {heldByTheVault} = await import('../../../../connect-a-service-and-seal-its-key/read-data/ask-the-vault-for-one-secret.mjs')
-    const held = await heldByTheVault(secretName)
-    const value = typeof held === 'string' ? held : held?.api_key ?? held?.value ?? null
-    if (!value) return false
-    process.env.CLASSIFIER_API_KEY = String(value).trim()
-    return true
-  } catch {
-    // The vault not answering is not a credential being absent, and the two
-    // must never be reported the same way. The caller simply gets no candidate.
-    return false
-  }
-}
-
 /** Point the adapter at a classifier. Settings are DATA, never a branch. */
 export function configure(settings = {}) {
   if (settings.endpoint) process.env.CLASSIFIER_ENDPOINT = settings.endpoint
@@ -97,8 +76,11 @@ const MOST_LEVELS = 10
  * about a fragment.
  */
 export async function candidates(settings = {}) {
-  // A named secret is resolved from the vault at ask time, never held in DATA.
-  if (settings.secret_name) await useVaultSecret(settings.secret_name)
+  // This adapter reads no vault: a row naming a vault secret is refused with the road that does hand the key over.
+  if (settings.secret_name !== undefined) {
+    throw new Error('secret_name is refused: this adapter reads no vault. Hand the key on key_descriptor through '
+      + 'tools/ask-a-small-model-for-a-verdict/do-work/ask-a-hosted-classifier.mjs, read by the caller from its computer\'s vault')
+  }
   const credential = settings.needs_no_key ? 'not-needed' : key()
   if (!credential) return []
   // Every candidate carries WHERE IT LIVES. Settings used to sit in module
