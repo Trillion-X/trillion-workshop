@@ -12,7 +12,7 @@ Logic has three states, and only a true answer keeps a row. A value that is unkn
 
 | File | Purpose |
 |------|---------|
-| `crates/formula-engine/` | The engine: `src/rules.rs` (rule tree to binding), `src/guards.rs` (the limits), `src/requests.rs` (each request and its refusals), `src/classify.rs` (first rule that holds), `src/grammar/` (the text formula grammar: lexer, parser and expression), `src/text.rs` (a text formula to a binding), `src/lib.rs` (evaluation), `src/host.rs` (the wasm-bindgen exports), `src/main.rs` (the WASI command) |
+| `../trillion-rust/tools/formula-engine/crates/formula-engine/` | The engine: `src/rules.rs` (rule tree to binding), `src/guards.rs` (the limits), `src/requests.rs` (each request and its refusals), `src/classify.rs` (first rule that holds), `src/grammar/` (the text formula grammar: lexer, parser and expression), `src/text.rs` (a text formula to a binding), `src/lib.rs` (evaluation), `src/host.rs` (the wasm-bindgen exports), `src/main.rs` (the WASI command) |
 | `built-stored-bytes/formula-engine/` | `formula_engine.js` and `formula_engine_bg.wasm`: the crate for a JavaScript host (wasm-bindgen `web` target). Pages and Node tools import these and call the engine directly |
 | `built-stored-bytes/component/formula-engine.wasm` | The crate's command built for wasm32-wasip2: the one component the engine runs for this folder's tool rows on any computer (trillion-rust `src/tool_runs/tools/component.rs`) |
 | `rules/rule-operators.json` | Every comparison and group combinator as DATA |
@@ -22,7 +22,7 @@ Logic has three states, and only a true answer keeps a row. A value that is unkn
 | `test/*.test.mjs` | Three-state logic, comparisons, errors and path safety (binding), rule trees (rules), the classifier (classify), the guards, the shipped module and the stored-formula contracts, and every row's sample run through the component (rows) |
 | `part.json` | The files other code may import |
 
-Rebuild both built forms with `node tools/build-engine-modules-for-web-hosts/build/build-formula-evaluator.mjs` (then commit the three files); `cargo test -p formula-engine` in `crates/` runs the crate's own tests.
+Rebuild both built forms with `node tools/build-engine-modules-for-web-hosts/build/build-formula-evaluator.mjs` (then commit the three files); `cargo test -p formula-engine` in `../trillion-rust/tools/formula-engine/crates/` runs the crate's own tests.
 
 ## Key Types / Functions
 
@@ -45,6 +45,6 @@ The component takes the same requests by name: `component <formula-engine.wasm> 
 
 ## Dependencies
 
-**Depends on:** `tools/shared-code/crates/composition-ast` and `ops-core` (every operator's meaning), built by `tools/build-engine-modules-for-web-hosts`.
+**Depends on:** `../trillion-rust/tools/shared-code/crates/composition-ast` and `ops-core` (every operator's meaning), built by `tools/build-engine-modules-for-web-hosts`.
 
 **Depended on by:** every tool that filters or decides by rules (the workflow chooser `tools/workflows/read-data/choose-the-workflows-that-fire.mjs` among them), the workspace pages' record filters and computed columns, and its own tool rows.

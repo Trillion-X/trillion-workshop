@@ -13,8 +13,8 @@ name = "wf"
 path = "src/main.rs"
 
 [dependencies]
-workflow-core = { path = "../workflows/crates/workflow-core", default-features = false }
-workflow-engine = { path = "../workflows/crates/workflow-engine" }
+workflow-core = { path = "../../../trillion-rust/tools/workflows/crates/workflow-core", default-features = false }
+workflow-engine = { path = "../../../trillion-rust/tools/workflows/crates/workflow-engine" }
 async-trait = "0.1"
 regex = "1"
 serde_json = "1"

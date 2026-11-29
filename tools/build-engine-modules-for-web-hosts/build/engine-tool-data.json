@@ -1,0 +1,9 @@
+{
+  "tools/formula-engine/rules/evaluation-guards.json": "tools/formula-engine/rules/evaluation-guards.json",
+  "tools/formula-engine/rules/rule-operators.json": "tools/formula-engine/rules/rule-operators.json",
+  "tools/formula-engine/rules/text-formulas.json": "tools/formula-engine/rules/text-formulas.json",
+  "tools/run-work-later-or-on-a-repeat/do-work/quiet-hours.json": "tools/run-work-later-or-on-a-repeat/do-work/quiet-hours.json",
+  "tools/workflows/ask-rights.json": "tools/workflows/crates/workflow-component/data/ask-rights.json",
+  "tools/workflows/ask-words.json": "tools/workflows/crates/workflow-component/data/ask-words.json",
+  "tools/workflows/run-end.json": "tools/workflows/crates/workflow-component/data/run-end.json"
+}

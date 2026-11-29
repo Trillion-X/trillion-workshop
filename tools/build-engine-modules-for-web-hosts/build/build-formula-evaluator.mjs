@@ -1,7 +1,7 @@
 // build/build-formula-evaluator.mjs
 //
 // Purpose: rebuild the formula engine that trillion-workshop tools/formula-engine ships (built-stored-bytes/formula-engine/)
-// and built-stored-bytes/component/ from its one crate (tools/formula-engine/crates/formula-engine), in this Workshop
+// and built-stored-bytes/component/ from its crate in ../trillion-rust/tools/formula-engine/crates/formula-engine, into this Workshop
 // checkout (--into <folder> puts all three files in another), two ways:
 // - formula_engine.js and formula_engine_bg.wasm: the crate's library compiled for wasm32-unknown-unknown and bound with
 //   wasm-bindgen's `web` target, whose `initSync({ module })` loads the same way in a page, a Worker and Node; every

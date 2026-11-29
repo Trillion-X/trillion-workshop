@@ -1,5 +1,6 @@
 // Explicit release acceptance: no installed-account reads or processes run in the ordinary test suite.
 // Set WORKFLOW_ACCEPTANCE_RELEASE_TREE and WORKFLOW_ACCEPTANCE_COMPONENT_BLAKE3 to test those exact bytes.
+// Set WORKFLOW_ACCEPTANCE_SOURCE_TREE to the matching trillion-rust source checkout for relocated releases.
 // Effects are inspected, never delivered. Native journals, settlement and kept-value injection need their native fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -116,10 +117,12 @@ test('current released workflow component acceptance', {
   assert.ok(tree, 'give WORKFLOW_ACCEPTANCE_RELEASE_TREE; there is no checkout fallback');
   assert.match(expected ?? '', /^[0-9a-f]{64}$/, 'give the exact WORKFLOW_ACCEPTANCE_COMPONENT_BLAKE3');
   const root = resolve(tree);
+  const sourceRoot = resolve(process.env.WORKFLOW_ACCEPTANCE_SOURCE_TREE || root);
   const fingerprint = path => hash(readFileSync(join(root, path)));
   const identity = {
     tree: root, component_blake3: fingerprint(COMPONENT), component_bytes: readFileSync(join(root, COMPONENT)).length,
-    component_source_blake3: fingerprint(SOURCE), rows_blake3: fingerprint(ROWS),
+    source_tree: sourceRoot, component_source_blake3: hash(readFileSync(join(sourceRoot, SOURCE))),
+    rows_blake3: fingerprint(ROWS),
     formula_blake3: fingerprint(`${FORMULA}/formula_engine_bg.wasm`), chooser_blake3: fingerprint(CHOOSER),
   };
   assert.equal(identity.component_blake3, expected, 'the requested target must match before any component executes');

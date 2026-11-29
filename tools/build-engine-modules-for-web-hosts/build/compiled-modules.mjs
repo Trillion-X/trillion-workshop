@@ -36,7 +36,7 @@ export const PAGE_COMPILED_MODULES = [
   { crate: 'composition-engine', folder: 'composition-engine' },
 ];
 // Run by the engine as a tool on any computer: a row naming a `target` built as a WASI component with no bindings, which a
-// tool row lays out from here and names as its component (tools/workflows/what-this-tool-does-and-how-to-run-it.json `tool:run-workflow-definition`,
+// tool row lays out from here and names as its component (tools/workflows/tool-rows.json `tool:run-workflow-definition`,
 // argv ["component", ...]; the engine's src/tool_runs/tools/component.rs).
 export const ENGINE_COMPONENTS = [
   { crate: 'workflow-component', target: 'wasm32-wasip2', folder: 'workflow-component' },
@@ -142,6 +142,7 @@ export async function crateSourceFingerprint(crateDirs, sourceFiles = [], worksp
   // Compiler options and path remapping are source inputs too. A changed build
   // owner must invalidate its existing bytes even when no Rust source changed.
   for (const name of ['shared-cargo-target', 'build-crate-for-a-web-host', 'compiled-modules', 'build-compiled-modules']) files.push(relative(WORKSHOP, join(BUILD_TOOL, 'build', `${name}.mjs`)));
+  for (const name of ['engine-tool-data.json', 'verify-engine-tool-data.mjs']) files.push(relative(WORKSHOP, join(BUILD_TOOL, 'build', name)));
   // Each workspace's manifest and lock: the one beside every crate (a crate is a child of its workspace).
   // They are measured by what a build of these crates reads from them (workspaceManifestMeasure, lockClosureMeasure): a
   // crate added to a workspace, or the engine binary's own dependencies, leave the modules current.
@@ -254,12 +255,13 @@ const readableFingerprint = built => crateSourceFingerprint(built.crate_dirs, bu
  *  be read here (no engine checkout beside this Workshop holding the recorded commit), the modules are admitted by their own bytes instead: each
  *  file's BLAKE3 must be the one the build recorded where both repositories were, when it matched them to their sources.
  *  A byte that differs, or a record with no file identities, is refused. */
-async function currentCommittedModules(expectedCrateDirs = null, expectedSourceFiles = null) {
+async function currentCommittedModules(expectedCrateDirs = null, expectedSourceFiles = null, expectedFingerprint = null) {
   const { readFileSync, statSync } = await import('node:fs');
   let built;
   try { built = JSON.parse(readFileSync(`${BUILT_CRATES_FOLDER}/fingerprint.json`, 'utf8')); }
   catch { return null; }
   if (!Array.isArray(built.crate_dirs) || !built.crate_dirs.every(dir => typeof dir === 'string') || typeof built.fingerprint !== 'string') return null;
+  if (expectedFingerprint !== null && expectedFingerprint !== built.fingerprint) return null;
   if (expectedCrateDirs && JSON.stringify([...built.crate_dirs].sort()) !== JSON.stringify([...expectedCrateDirs].sort())) return null;
   const sourceFiles = Object.hasOwn(built, 'source_files') ? built.source_files : [];
   if (!Array.isArray(sourceFiles) || sourceFiles.some(file => typeof file !== 'string') || new Set(sourceFiles).size !== sourceFiles.length ||
@@ -279,8 +281,8 @@ async function currentCommittedModules(expectedCrateDirs = null, expectedSourceF
 }
 
 /** Boolean preflight; byte consumers use withCommittedModules for their complete read. */
-export async function committedModulesCurrent(expectedCrateDirs = null, expectedSourceFiles = null) {
-  return (await currentCommittedModules(expectedCrateDirs, expectedSourceFiles)) !== null;
+export async function committedModulesCurrent(expectedCrateDirs = null, expectedSourceFiles = null, expectedFingerprint = null) {
+  return (await currentCommittedModules(expectedCrateDirs, expectedSourceFiles, expectedFingerprint)) !== null;
 }
 
 /**

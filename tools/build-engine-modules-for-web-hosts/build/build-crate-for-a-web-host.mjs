@@ -29,12 +29,18 @@ import { cargoEnv, withSharedCargoTarget } from './shared-cargo-target.mjs';
 const buildTool = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The Workshop's tools/ folder: every crate is named by its folder below it. */
 export const TOOLS = dirname(buildTool);
+export const ENGINE_REPOSITORY = resolve(TOOLS, '..', '..', 'trillion-rust');
+const engineToolWorkspaces = ['formula-engine', 'run-work-later-or-on-a-repeat', 'shared-code', 'workflows'];
 const cargoJson = (args, cwd) => JSON.parse(execFileSync('cargo', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }));
 
 let workspaces = null;
 /** Each tool's own Cargo workspace: its `crates/` folder, when it keeps crates. */
 export function toolCrateWorkspaces() {
-  return readdirSync(TOOLS).sort().map(tool => join(TOOLS, tool, 'crates')).filter(folder => existsSync(join(folder, 'Cargo.toml')));
+  const workshopWorkspaces = readdirSync(TOOLS).sort()
+    .filter(tool => !engineToolWorkspaces.includes(tool))
+    .map(tool => join(TOOLS, tool, 'crates'));
+  const engineWorkspaces = engineToolWorkspaces.map(tool => join(ENGINE_REPOSITORY, 'tools', tool, 'crates'));
+  return [...workshopWorkspaces, ...engineWorkspaces].filter(folder => existsSync(join(folder, 'Cargo.toml')));
 }
 /**
  * Every Cargo workspace this builds crates from: the `crates/` of each tool that keeps crates, then the workspace of each
@@ -45,7 +51,7 @@ export function crateWorkspaces() {
   if (workspaces) return workspaces;
   const found = toolCrateWorkspaces();
   for (const seed of [...found]) {
-    for (const item of cargoJson(['metadata', '--format-version', '1'], seed).packages) {
+    for (const item of cargoJson(['metadata', '--locked', '--format-version', '1'], seed).packages) {
       if (item.source || found.some(root => item.manifest_path.startsWith(root + sep))) continue;
       const located = execFileSync('cargo', ['locate-project', '--workspace', '--message-format', 'plain', '--manifest-path', item.manifest_path], { encoding: 'utf8' }).trim();
       if (!found.includes(dirname(located))) found.push(dirname(located));
@@ -118,7 +124,7 @@ export async function withCrateBuilds(work) {
       webHost: async options => { current(); return buildWebHostInTarget(options, folder); },
       target: ({ crate, target, cargoArgs = [] }) => {
         current();
-        execFileSync('cargo', ['build', '--release', '-p', crate, '--target', target, ...cargoArgs],
+        execFileSync('cargo', ['build', '--locked', '--release', '-p', crate, '--target', target, ...cargoArgs],
           { cwd: workspaceOf(crate), env: cargoEnv(folder), stdio: 'inherit' });
         return { wasmPath: join(folder, target, 'release', `${crate.replaceAll('-', '_')}.wasm`) };
       },
@@ -134,7 +140,7 @@ async function buildWebHostInTarget({ crate, cargoArgs = [], bindgenTarget = 'ex
   const libName = crate.replaceAll('-', '_');
   const moduleName = outName ?? libName;
   const outDir = join(buildTool, 'target', 'web-host-bindings', ...(bindgenTarget === 'experimental-nodejs-module' ? [] : [bindgenTarget]), crate);
-  execFileSync('cargo', ['build', '-p', crate, '--lib', '--release', '--target', 'wasm32-unknown-unknown', ...cargoArgs],
+  execFileSync('cargo', ['build', '--locked', '-p', crate, '--lib', '--release', '--target', 'wasm32-unknown-unknown', ...cargoArgs],
     { cwd: workspace, env: cargoEnv(folder), stdio: ['ignore', 'ignore', 'inherit'] });
   execFileSync(command,
     ['--target', bindgenTarget, '--out-dir', outDir, '--out-name', moduleName, ...(typescript ? [] : ['--no-typescript']), join(folder, 'wasm32-unknown-unknown', 'release', `${libName}.wasm`)],

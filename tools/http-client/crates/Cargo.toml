@@ -13,14 +13,14 @@ async-trait = "0.1"
 base64 = "0.22"
 bytes = "1"
 content-crypto = { path = "../../../../trillion-rust/crates/content-crypto" }
-execution-types = { path = "../../shared-code/crates/execution-types" }
+execution-types = { path = "../../../../trillion-rust/tools/shared-code/crates/execution-types" }
 hex = "0.4"
 hmac = "0.12"
 js-sys = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-slot-protocol = { path = "../../shared-code/crates/slot-protocol" }
+slot-protocol = { path = "../../../../trillion-rust/tools/shared-code/crates/slot-protocol" }
 ssrf-policy = { path = "../../refuse-requests-to-private-addresses/crates/ssrf-policy" }
 thiserror = "1"
 tokio = { version = "1", features = ["sync", "macros"] }

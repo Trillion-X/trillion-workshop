@@ -12,7 +12,7 @@
 //   each named by its folder below the Workshop's tools/. Their source files and every involved workspace's Cargo.toml
 //   and Cargo.lock change the fingerprint.
 // - fingerprint.json records the head commit for each crate workspace outside the Workshop (the engine's), anchored at
-//   that checkout's crates/ and named from tools/.
+//   that checkout's declared optional tool workspaces or root crates/, and named from tools/.
 // - Needs cargo, the wasm32-unknown-unknown target (and each row's own `target`, such as wasm32-wasip1) and the
 //   wasm-bindgen CLI each crate workspace's Cargo.lock pins. Cargo builds in the computer's one shared target folder
 //   (shared-cargo-target.mjs); each module is copied out while that folder is held.
@@ -20,9 +20,10 @@
 //   (compiled-modules.mjs withPublishedModules), taken inside the target ownership, so readers wait only for the swap.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { crateWorkspaces, withCrateBuilds, workspaceOf } from './build-crate-for-a-web-host.mjs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { ENGINE_REPOSITORY, withCrateBuilds, workspaceOf } from './build-crate-for-a-web-host.mjs';
 import { BUILT_CRATES_FOLDER, COMPILED_MODULES, ENGINE_COMPONENTS, PAGE_COMPILED_MODULES, TOOLS, WORKSHOP, committedModulesCurrent, compiledFileIdentities, crateSourceFingerprint, recoverCompiledModulePublication, withPublishedModules } from './compiled-modules.mjs';
+import { verifyEngineToolData } from './verify-engine-tool-data.mjs';
 
 // One existing target ownership scope covers source validation, every crate and
 // publication. A caller that waited for an identical build rechecks only after
@@ -38,7 +39,7 @@ await withCrateBuilds(async builds => {
   const appRoot = WORKSHOP;
   for (const { crate } of crateRows) {
     const workspace = workspaceOf(crate);
-    if (!metadataOf.has(workspace)) metadataOf.set(workspace, JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], { cwd: workspace, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })));
+    if (!metadataOf.has(workspace)) metadataOf.set(workspace, JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--format-version', '1'], { cwd: workspace, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })));
     const metadata = metadataOf.get(workspace);
     const nodes = new Map(metadata.resolve.nodes.map(node => [node.id, node]));
     const closure = new Set();
@@ -71,21 +72,31 @@ await withCrateBuilds(async builds => {
   }
   const crateDirs = [...crateDirSet].sort();
   const sourceFiles = [...sourceFileSet].sort();
-  if (await committedModulesCurrent(crateDirs, sourceFiles)) {
-    process.stdout.write('compiled modules already match current source; reused completed output\n');
-    return;
-  }
+  const git = (workspace, args) => execFileSync('git', args, { cwd: workspace, encoding: 'utf8' }).trim();
+  const engineCommit = git(ENGINE_REPOSITORY, ['rev-parse', 'HEAD']);
+  verifyEngineToolData(engineCommit);
   // The commit of each workspace outside the Workshop the crates came from (the engine's), by its path from tools/. The
   // fingerprint reads those crates at this commit, so the commit names exactly the sources it covers, and a release can put
   // that exact checkout beside the Workshop.
-  const git = (workspace, args) => execFileSync('git', args, { cwd: workspace, encoding: 'utf8' }).trim();
-  const workspace_commits = Object.fromEntries(crateWorkspaces().filter(workspace => !workspace.startsWith(TOOLS + sep)).map(workspace => {
-    if (realpathSync(git(workspace, ['rev-parse', '--show-toplevel'])) !== realpathSync(dirname(workspace))) {
-      throw new Error(`${workspace} is not the crates/ folder at the top of its own git checkout, so no commit names its crates`);
+  const externalWorkspaces = new Set(crateDirs.map(dir => dirname(dir)).filter(dir => dir.startsWith('../')));
+  const workspace_commits = Object.fromEntries([...externalWorkspaces].map(workspace => {
+    const folder = join(TOOLS, workspace);
+    const engineRoot = realpathSync(ENGINE_REPOSITORY);
+    const workspacePath = relative(engineRoot, realpathSync(folder));
+    if (realpathSync(git(folder, ['rev-parse', '--show-toplevel'])) !== engineRoot ||
+        !(workspacePath === 'crates' || /^tools\/[^/]+\/crates$/.test(workspacePath))) {
+      throw new Error(`${folder} is outside the engine's declared crate layout`);
     }
-    return [relative(TOOLS, workspace), git(workspace, ['log', '-1', '--format=%H', '--', '.'])];
+    if (git(folder, ['status', '--porcelain', '--untracked-files=normal', '--', '.'])) {
+      throw new Error(`${folder} has uncommitted source. Build from the exact engine commit.`);
+    }
+    return [workspace, engineCommit];
   }));
   const fingerprint = await crateSourceFingerprint(crateDirs, sourceFiles, workspace_commits);
+  if (await committedModulesCurrent(crateDirs, sourceFiles, fingerprint)) {
+    process.stdout.write('compiled modules already match current source; reused completed output\n');
+    return;
+  }
   const stageParent = dirname(resolve(BUILT_CRATES_FOLDER));
   mkdirSync(stageParent, { recursive: true });
   const stage = mkdtempSync(join(stageParent, '.compiled-modules-'));

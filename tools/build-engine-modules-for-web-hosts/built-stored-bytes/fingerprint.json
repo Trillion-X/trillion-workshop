@@ -1,44 +1,42 @@
 {
   "crate_dirs": [
     "../../trillion-rust/crates/content-crypto",
+    "../../trillion-rust/tools/shared-code/crates/composition-ast",
+    "../../trillion-rust/tools/shared-code/crates/execution-types",
+    "../../trillion-rust/tools/shared-code/crates/graph",
+    "../../trillion-rust/tools/shared-code/crates/json-canonicalization",
+    "../../trillion-rust/tools/shared-code/crates/ops-core",
+    "../../trillion-rust/tools/shared-code/crates/resilience",
+    "../../trillion-rust/tools/shared-code/crates/shared-slot-batches",
+    "../../trillion-rust/tools/shared-code/crates/slot-protocol",
+    "../../trillion-rust/tools/workflows/crates/journal-ast",
+    "../../trillion-rust/tools/workflows/crates/workflow-component",
+    "../../trillion-rust/tools/workflows/crates/workflow-core",
+    "../../trillion-rust/tools/workflows/crates/workflow-engine",
     "composition-scene-renderer/crates/composition-engine",
     "composition-scene-renderer/crates/composition-engine-core",
     "composition-scene-renderer/crates/state-graph",
     "http-client/crates/http-client",
     "refuse-requests-to-private-addresses/crates/ssrf-policy",
-    "screen-arrangement/crates/screen-arrangement",
-    "shared-code/crates/composition-ast",
-    "shared-code/crates/execution-types",
-    "shared-code/crates/graph",
-    "shared-code/crates/json-canonicalization",
-    "shared-code/crates/ops-core",
-    "shared-code/crates/resilience",
-    "shared-code/crates/shared-slot-batches",
-    "shared-code/crates/slot-protocol",
-    "workflows/crates/journal-ast",
-    "workflows/crates/workflow-component",
-    "workflows/crates/workflow-core",
-    "workflows/crates/workflow-engine"
+    "screen-arrangement/crates/screen-arrangement"
   ],
-  "source_files": [
-    "tools/workflows/ask-rights.json",
-    "tools/workflows/ask-words.json",
-    "tools/workflows/run-end.json"
-  ],
-  "fingerprint": "c567c48361c3feb74ea24e30c5efab6daf31549f9615a03f57c7f3b1c0334c5c",
+  "source_files": [],
+  "fingerprint": "ace3ed5c6c672d82c6bcbbd14206cc992b2e85711ddb79aa02724113763d7957",
   "workspace_commits": {
-    "../../trillion-rust/crates": "90f192712e761b8570fdb84bda3187c3db4fe1f1"
+    "../../trillion-rust/crates": "ffd02f1380ffd827e75ed7ce8370ebfa80276a38",
+    "../../trillion-rust/tools/shared-code/crates": "ffd02f1380ffd827e75ed7ce8370ebfa80276a38",
+    "../../trillion-rust/tools/workflows/crates": "ffd02f1380ffd827e75ed7ce8370ebfa80276a38"
   },
   "files": {
     "held-values/http_client.js": "b943aae9882afe502dc46d8c135ccddb649512a49e6af0849e3428b8184ecb83",
-    "held-values/http_client_bg.wasm": "63fd454fe42491ef87d71eeb7df8446c3441c0dcc11b90cc78e410a2739f733f",
+    "held-values/http_client_bg.wasm": "b4d78f7aa05cbd858a489bc0e08709a204e9a854cad35864ddbb631360500de6",
     "workflow-engine/workflow_engine.js": "7b3ee353ca0e3a4ff1d636bfacc25e92bb0e2d69c16010b0e76a1affe5fe311b",
-    "workflow-engine/workflow_engine_bg.wasm": "8c94b858bca5e7dfb9d22f44d657c61cb9bd730f0150f593252ce1e50ba9bf8c",
+    "workflow-engine/workflow_engine_bg.wasm": "1ce57dd5b6e1398b0a2c2aa2f3d81c5e0f9bb6933fddc50593b44ede9629dc70",
     "screen-arrangement/screen_arrangement.js": "fdba8dd41246d911f133d038775ae1a564d22dac551e6ba54db757bdc3e1e573",
     "screen-arrangement/screen_arrangement_bg.wasm": "fe021c7de8ab0c6db1c8c9256b92e921f1cff8a9a7c261cdae6c0a6c09835ead",
-    "composition-engine/composition_engine.wasm": "8c7bc6408edfceb7498929d5685729f958f024d05bdf4ce5355fb9b53ebaef03",
+    "composition-engine/composition_engine.wasm": "06c2df32386e48d40c1a4bd7dbac0e593f9dbb63d0943172256ae36e4af82d80",
     "composition-engine/composition_engine.js": "e77c96be89e4b4c3286febf0c83952300200a89b103b953153c773ae41c462f4",
-    "composition-engine/composition_engine_bg.wasm": "6c1d6871088563ffdb9422e336256397597265dbfa9f323f2e48b1ee41fa7ce9",
-    "workflow-component/workflow_component.wasm": "63f2c22fedacab1899ab03b3452a27343143fb94ecae6e8aedcc9b6acda26193"
+    "composition-engine/composition_engine_bg.wasm": "cb2ff0383dc781fdec0a0b282283d6107cdec31cb33cb5db4e4e46c47a343c64",
+    "workflow-component/workflow_component.wasm": "9be01dd0780f532a6eba785c055cdeda278699c2ed0862078bf22aec48633fd3"
   }
 }
