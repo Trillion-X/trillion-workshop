@@ -55,3 +55,9 @@ test('a list row still covers its frame', async () => {
   const html = await renderAView(entry, { tabs, entries });
   assert.match(html, /<img src="\/e2\.jpg"[^>]*style="object-fit:cover"/);
 });
+
+// The large preview fills its 16:9 box (cover): a 16:9 video or a still with baked-in bands is never letterboxed.
+test('the large preview covers its frame', async () => {
+  const html = await renderAView(entry, { tabs, entries, selectedId: 'e2' });
+  assert.match(html, /<img src="\/e2\.jpg" alt="Forehand breakdown"[^>]*style="object-fit:cover"/);
+});

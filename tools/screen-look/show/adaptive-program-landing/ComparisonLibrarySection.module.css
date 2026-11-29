@@ -162,14 +162,16 @@
   margin-left: auto;
 }
 
+/* The large preview takes the video's own 16:9 shape, so a video is never letterboxed; the side list is as tall as the preview
+   (its own rows never make the body taller: contain size) and scrolls. */
 .browserBody {
   display: grid;
   grid-template-columns: minmax(0, 1.75fr) minmax(250px, 0.85fr);
-  height: clamp(360px, 39vw, 540px);
   min-height: 0;
 }
 
 .mainPreview {
+  aspect-ratio: 16 / 9;
   background: #111815;
   display: grid;
   min-height: 0;
@@ -180,7 +182,6 @@
 
 .previewMedia {
   height: 100%;
-  object-fit: contain;
   width: 100%;
 }
 
@@ -227,6 +228,7 @@
 
 .libraryList {
   background: rgba(250, 250, 249, 0.97);
+  contain: size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -345,12 +347,12 @@
   }
 
   .mainPreview {
-    aspect-ratio: 16 / 9;
     min-height: 0;
   }
 
   .libraryList {
     border-top: 1px solid rgba(15, 23, 42, 0.09);
+    contain: none;
     height: auto;
     max-height: 310px;
   }

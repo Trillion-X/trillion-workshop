@@ -80,8 +80,8 @@ export function View({ intro, introHighlight, tabs, entries, selectedTab, select
         </Text>
         <Text as="div" className={styles.browserBody}>
           <Text as="div" className={styles.mainPreview} data-library-preview={chosen?.id}>
-            {chosen?.video ? <MediaFrame url={chosen.video} mediaType="video/mp4" label={chosen.title} className={styles.previewMedia} fill autoPlay muted loop playsInline poster={chosen.still} />
-              : chosen?.still ? <MediaFrame url={chosen.large ?? chosen.still} mediaType="image/jpeg" label={chosen.title} className={styles.previewMedia} fill /> : null}
+            {chosen?.video ? <MediaFrame url={chosen.video} mediaType="video/mp4" label={chosen.title} className={styles.previewMedia} fill transform={{ keepAspectRatio: false }} autoPlay muted loop playsInline poster={chosen.still} />
+              : chosen?.still ? <MediaFrame url={chosen.large ?? chosen.still} mediaType="image/jpeg" label={chosen.title} className={styles.previewMedia} fill transform={{ keepAspectRatio: false }} /> : null}
             {chosen ? <Text as="div" aria-hidden="true" className={styles.previewShade} /> : null}
             {chosen ? (
               <Text as="div" className={styles.previewCopy}>
