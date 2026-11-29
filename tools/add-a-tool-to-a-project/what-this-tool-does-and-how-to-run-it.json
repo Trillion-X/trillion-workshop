@@ -172,7 +172,8 @@
                       "old-card-name",
                       "fetch-refused",
                       "bad-place",
-                      "import-reaches-no-copy"
+                      "import-reaches-no-copy",
+                      "import-target-missing"
                     ]
                   },
                   "said": {
@@ -184,6 +185,11 @@
                   "missing_tool": {
                     "type": "string",
                     "description": "For import-reaches-no-copy: the tool a copied file imports that the project has no copy of"
+                  },
+                  "missing_files": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "For import-target-missing: each path a copied file imports that its tool's copy does not hold"
                   }
                 }
               }

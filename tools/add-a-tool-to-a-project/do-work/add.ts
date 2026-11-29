@@ -43,7 +43,9 @@
 //  10. Every copied file is written as it belongs in the project (read-data/project-files.ts projectModule): a request of
 //      another tool is written by its import name, so a copy works wherever each copy is placed. A copy whose file reaches a
 //      tool with no record line (in the record or in this add) is refused (import-reaches-no-copy, naming missing_tool) and
-//      nothing is written. A rewritten file's digest is kept in projected_files, so a fresh copy is never an edited one.
+//      nothing is written. A request that names a file the reached tool's copy does not hold (found as a bundler finds it)
+//      is refused (import-target-missing, naming each missing file), never a crash. A rewritten file's digest is kept in
+//      projected_files, so a fresh copy is never an edited one.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
@@ -57,15 +59,16 @@ import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-da
 import { BadCard, OldCardName, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RecordChanged, importMapOf, placeOf, readProjectRecord, recordPlace, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
-import { foldersReached, projectCopy } from '../read-data/project-files.ts';
+import { foldersReached, missingTargets, projectCopy } from '../read-data/project-files.ts';
 
 export type Direct = { repo: string; path: string; commit: string };
 export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; prepare?: boolean; clones?: string[] };
 export type Why = 'edited-copy' | 'other-version-present' | 'name-clash' | 'not-in-registry' | 'tool-not-found-at-commit'
   | 'identity-mismatch' | 'record-changed-meanwhile' | 'bad-from' | 'bad-card' | 'old-card-name' | 'fetch-refused' | 'bad-place'
-  | 'import-reaches-no-copy';
-/** missing_tool: for import-reaches-no-copy, the tool a copied file imports that the project has no copy of. */
-export type Refusal = { tool: string; why: Why; said: string; diff?: string; missing_tool?: string };
+  | 'import-reaches-no-copy' | 'import-target-missing';
+/** missing_tool: for import-reaches-no-copy, the tool a copied file imports that the project has no copy of.
+ *  missing_files: for import-target-missing, each path a copied file imports that its tool's copy does not hold. */
+export type Refusal = { tool: string; why: Why; said: string; diff?: string; missing_tool?: string; missing_files?: string[] };
 export type Added = { tool: string; commit: string; files: number; files_blake3: Hex64; closure_blake3: Hex64 };
 export type AddOutput = { added: Added[]; already: string[]; refused: Refusal[]; prepared: string[]; not_prepared: Array<{ tool: string; said: string }>;
   /** When nothing was refused: the TypeScript paths entries for every recorded copy (read-data/record.ts importMapOf). */
@@ -329,9 +332,22 @@ export async function add(input: AddInput): Promise<AddOutput> {
       return source ? [[name, { at: line.at, source }] as const] : [];
     }));
     for (const member of members.values()) known.set(member.folder, member);
+    // The files each copy holds, by its source repository and folder: what a request of another tool must name.
+    const holds = new Map<string, ReadonlySet<string>>();
+    for (const [name, item] of known) {
+      const member = members.get(name);
+      const files = member?.fetched ? Object.keys(member.fetched.digests) : Object.keys(record.tools[name]?.files ?? {});
+      holds.set(`${item.source.repo}\n${item.source.path}`, new Set(files));
+    }
     for (const member of fresh) {
       const places = [...known].filter(([, item]) => item.source.repo === member.source.repo)
         .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
+      const missing = missingTargets(member.fetched!.files, member.source.path, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null);
+      if (missing.length) {
+        refused.push({ tool: member.folder, why: 'import-target-missing', missing_files: missing.map(one => one.target),
+          said: `${missing.length === 1 ? '1 request' : `${missing.length} requests`} of ${member.folder} name a file its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}, which is ${missing[0].target}); nothing was written.` });
+        continue;
+      }
       const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at }, places);
       if (copy.unplaced.length) {
         for (const missing of [...new Set(copy.unplaced.map(one => one.missing_tool))].sort()) {

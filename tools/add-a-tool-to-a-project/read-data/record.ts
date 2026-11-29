@@ -85,15 +85,9 @@ export function recordPlace(project: string): string | null {
   return recordPlaceIn([...new Set(done.stdout.toString('utf8').split('\0').filter(Boolean))]);
 }
 
-/** The import name every copy is reached by: IMPORT_ROOT + its record line + the path inside it (read-data/project-files.ts). */
-export const IMPORT_ROOT = 'trillion-workshop/tools/';
-
-/** The paths entries a project's TypeScript settings give so IMPORT_ROOT imports reach each copy: the copy's folder itself
- *  (a request of its index) and every path inside it. */
-export function importMapOf(record: RecordFile): Record<string, string[]> {
-  return Object.fromEntries(Object.entries(record.tools).sort(([a], [b]) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
-    .flatMap(([name, line]) => [[`${IMPORT_ROOT}${name}`, [`./${line.at || '.'}`]], [`${IMPORT_ROOT}${name}/*`, [`./${line.at ? `${line.at}/` : ''}*`]]]));
-}
+// The import names every copy is reached by, and the paths entries that reach them, are import-names.ts's (it imports
+// nothing, so the Node resolve hook that applies them carries no other file).
+export { IMPORT_ROOT, importMapOf } from './import-names.ts';
 
 const ABSENT = 'absent';
 const identityOfText = (text: string | null): string => text === null ? ABSENT : fileDigest(new TextEncoder().encode(text));

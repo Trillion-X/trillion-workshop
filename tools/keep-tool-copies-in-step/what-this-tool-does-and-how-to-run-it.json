@@ -181,7 +181,8 @@
                       "local-edit",
                       "needs-not-settled",
                       "bad-place",
-                      "import-reaches-no-copy"
+                      "import-reaches-no-copy",
+                      "import-target-missing"
                     ]
                   },
                   "said": {
@@ -266,7 +267,8 @@
                       "local-edit",
                       "needs-not-settled",
                       "bad-place",
-                      "import-reaches-no-copy"
+                      "import-reaches-no-copy",
+                      "import-target-missing"
                     ]
                   }
                 }
@@ -300,7 +302,8 @@
                       "local-edit",
                       "needs-not-settled",
                       "bad-place",
-                      "import-reaches-no-copy"
+                      "import-reaches-no-copy",
+                      "import-target-missing"
                     ]
                   },
                   "said": {

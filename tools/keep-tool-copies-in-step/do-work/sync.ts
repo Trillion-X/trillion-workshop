@@ -61,12 +61,12 @@ import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/rea
 import { isCode, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
-import { projectCopy, projectModule, type CopyPlace } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
+import { missingTargets, projectCopy, projectModule, type CopyPlace } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
 
 export type ToolState = ToolVerdict | 'forked' | 'skipped' | 'refused' | 'local-edit';
 export type Why = 'made-here' | 'not-in-registry' | 'bad-from' | 'fetch-refused' | 'identity-mismatch' | 'no-base'
   | 'record-changed-meanwhile' | 'changed-since-plan' | 'push-refused' | 'ref-refused' | 'local-edit' | 'needs-not-settled' | 'bad-place'
-  | 'import-reaches-no-copy';
+  | 'import-reaches-no-copy' | 'import-target-missing';
 export type PlannedTool = { state: ToolState; files: Record<string, Verdict>; upstream_commit: string | null; renames?: Rename[]; why?: Why; said?: string;
   closure?: { recorded: Hex64; upstream: Hex64 } };
 export type PlanResult = { record_blake3: string; project_tip?: string; because?: { where?: string; place?: string; key?: string }; tools: Record<string, PlannedTool> };
@@ -274,6 +274,12 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
     });
     const own = { at: line.at, source: upstream.path };
     const placed = projectCopy(fetched, own, copies);
+    const holds = new Map(copies.map(copy => [copy.source, new Set(Object.keys(record.tools[copy.name]?.files ?? {}))]));
+    const missing = missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null);
+    if (missing.length) {
+      computed.push(refused('import-target-missing', `${upstream.path} at ${upstream.commit} names ${missing.map(one => one.target).join(', ')}, which its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}); nothing is brought for ${name}.`));
+      continue;
+    }
     if (placed.unplaced.length) {
       const missing = [...new Set(placed.unplaced.map(one => one.missing_tool))].sort();
       computed.push(refused('import-reaches-no-copy', `${upstream.path} at ${upstream.commit} reaches ${missing.join(', ')}, which the project has no copy of (first: ${placed.unplaced[0].file} imports ${placed.unplaced[0].request}); nothing is brought for ${name} until the project copies ${missing.length === 1 ? 'it' : 'them'}.`));

@@ -25,9 +25,9 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
-import { isCode, isRelative, replaceRequests, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
+import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
 import type { Fetched, FileMap } from './fetch-folder.ts';
-import { IMPORT_ROOT } from './record.ts';
+import { IMPORT_ROOT } from './import-names.ts';
 
 /** One copy the project records: its record line's name, its place (`at`) and its folder in the source repository. */
 export type CopyPlace = { name: string; at: string; source: string };
@@ -71,6 +71,30 @@ export function foldersReached(files: Fetched['files'], source: string): string[
   const reached = new Set<string>();
   for (const [path, bytes] of files) for (const one of crossRequests(path, bytes, source)?.requests ?? []) reached.add(one.folder);
   return [...reached].sort();
+}
+
+/** A request of another tool whose file that tool's copy does not hold: the file, the request, and the path it names. */
+export type MissingTarget = { file: string; request: string; target: string };
+
+/** Every request in `files` (a tool at `source`) of another tool's file that the copy of that tool will not hold, found the
+ *  way a bundler finds it (the endings and index files the shared parser's resolveRequest tries; a `new URL` path may name a
+ *  folder). `held(folder)` is the set of paths inside that tool's folder its copy holds, or null when there is no copy
+ *  (that is a missing tool, not a missing file). */
+export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null): MissingTarget[] {
+  const missing: MissingTarget[] = [];
+  for (const [file, bytes] of files) {
+    for (const { request, path, folder } of crossRequests(file, bytes, source)?.requests ?? []) {
+      const inside = held(folder);
+      if (inside === null) continue;
+      const exists = (candidate: string) => candidate.startsWith(`${folder}/`) && inside.has(candidate.slice(folder.length + 1));
+      const target = posix.normalize(posix.join(posix.dirname(posix.join(source, file)), path));
+      const found = request.how === 'url'
+        ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
+        : resolveRequest(posix.join(source, file), path, exists) !== null;
+      if (!found) missing.push({ file, request: request.specifier, target });
+    }
+  }
+  return missing;
 }
 
 /** The one copy of a source folder: the line named as the folder, else the only line copied from it; null for none or two. */

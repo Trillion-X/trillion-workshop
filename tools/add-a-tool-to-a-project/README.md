@@ -82,9 +82,12 @@ A record line (keyed by the folder's name):
    `"trillion-workshop/tools/<folder>": ["./<at>"]` and `"trillion-workshop/tools/<folder>/*": ["./<at>/*"]`
    (`read-data/record.ts` `importMapOf`). A bundler (Next.js,
    tsc) resolves a copy anywhere through them. Node itself resolves a bare import only through a package's `exports`,
-   whose targets must stay inside that package's folder (`ERR_INVALID_PACKAGE_TARGET` otherwise), so a project whose
-   copies Node loads natively from more than one folder resolves the names with a resolve hook that reads the same
-   record lines (each `at`).
+   whose targets must stay inside that package's folder (`ERR_INVALID_PACKAGE_TARGET` otherwise), so Node takes the same
+   map through this tool's resolve hook: `read-data/resolve-hook.mjs` applies `importMapOf` (`read-data/import-names.ts`,
+   which imports nothing) to the project's record, found from the hook copy's own place, and passes every other request
+   on unchanged. A project copies those three files (`import-names.ts`, `resolve-hook.mjs`, `register-resolve-hook.mjs`,
+   a pointer with those `paths`) like any tool and starts Node with `--import <its at>/read-data/register-resolve-hook.mjs`
+   (or NODE_OPTIONS) before it loads its copies natively.
 
 The card is `what-this-tool-does-and-how-to-run-it.json` and nothing else; its top-level `prepare` is the one fact read. A folder whose card still has the old name `tool-rows.json` is refused (`old-card-name`), naming the
 folder.
@@ -119,7 +122,9 @@ reason; `edited-copy` also carries `diff`.
 | `do-work/add.ts` | `add(input)`, the CLI `node do-work/add.ts add GRANTED-FOLDER < input.json` |
 | `read-data/registry.ts` | `readRegistry(from, clones)`, `checkPointer`: the pointer shape; `addressOf`, `isReachableAddress`: the address a record keeps |
 | `read-data/fetch-folder.ts` | `FetchedCommit`: one commit per (repo, commit), borrowed from a local clone that holds it or fetched; `folder(path, paths)`; `objectsHolding(clone, commit)` |
-| `read-data/record.ts` | `readProjectRecord`, `writeProjectRecord` (lock, compare-and-set, rename); `recordPlace`, `recordPlaceIn` (the project's one record); `placeOf` (a place inside the project); `importMapOf` |
+| `read-data/record.ts` | `readProjectRecord`, `writeProjectRecord` (lock, compare-and-set, rename); `recordPlace`, `recordPlaceIn` (the project's one record); `placeOf` (a place inside the project) |
+| `read-data/import-names.ts` | `IMPORT_ROOT`, `importMapOf`: the one rule for the copies' import names (tsconfig paths and the Node hook) |
+| `read-data/resolve-hook.mjs`, `read-data/register-resolve-hook.mjs` | the Node resolve hook a project copies and starts Node with |
 | `read-data/card.ts` | `cardFacts`: `prepare` from the card |
 | `read-data/diff-text.ts` | `unifiedDiff` for the edited-copy refusal |
 | `test/*.test.ts` | `node --import ./test-helpers/own-tmpdir.mjs --test tools/add-a-tool-to-a-project/test/*.test.ts` |

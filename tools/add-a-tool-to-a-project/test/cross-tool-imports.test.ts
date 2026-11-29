@@ -38,8 +38,12 @@ const sources: Record<string, string> = {
   'tools/booking/README.md': "Reads ../../ui/show/button/Button.tsx.\n",
 };
 
+/** The ui files the requests above name, each where a bundler finds it (an ending, an index file, a folder of a URL). */
+const uiFiles: Record<string, string> = Object.fromEntries(['show/button/Button.tsx', 'read-data/look.ts', 'show/text/index.ts',
+  'show/cn/index.ts', 'show/later.tsx', 'show/lazy.ts', 'index.ts', 'built/look.wasm'].map(path => [`tools/ui/${path}`, 'export {};\n']));
+
 test('requests of another tool are written by import name; the rest stay; adding again is already', async () => {
-  const { repo, commit } = makeRepo({ ...standInTool('ui'), ...standInTool('booking'), ...sources });
+  const { repo, commit } = makeRepo({ ...standInTool('ui'), ...uiFiles, ...standInTool('booking'), ...sources });
   const registry = makeRegistry(repo, commit, ['ui', 'booking']);
   const project = emptyProject();
   const ui = await add({ project, tool: 'ui', from: registry, into: 'src/components', prepare: false });
@@ -79,6 +83,19 @@ test('requests of another tool are written by import name; the rest stay; adding
   const again = await add({ project, tool: 'booking', clones: [registry], prepare: false });
   assert.deepEqual(again.refused, [], 'a fresh copy is never reported as edited');
   assert.deepEqual(again.already.sort(), ['booking', 'ui']);
+});
+
+test('a request of a file the reached tool does not hold is refused, naming the file, and nothing is written', async () => {
+  const { repo, commit } = makeRepo({ ...standInTool('ui'), 'tools/ui/show/Button.tsx': 'export const Button = 1;\n', ...standInTool('booking'),
+    'tools/booking/show/Page.tsx': "import { Button } from '../../ui/show/Button';\nimport { Gone } from '../../ui/show/Gone.tsx';\nexport const p = [Button, Gone];\n" });
+  const registry = makeRegistry(repo, commit, ['ui', 'booking']);
+  const project = emptyProject();
+  const output = await add({ project, tool: 'booking', from: registry, prepare: false });
+  assert.deepEqual(output.added, []);
+  assert.deepEqual(output.refused.map(one => [one.tool, one.why, one.missing_files]), [['booking', 'import-target-missing', ['tools/ui/show/Gone.tsx']]]);
+  assert.match(output.refused[0].said, /show\/Page\.tsx imports \.\.\/\.\.\/ui\/show\/Gone\.tsx/);
+  assert.equal(existsSync(join(project, RECORD_FILE)), false);
+  assert.equal(existsSync(join(project, 'ui')), false);
 });
 
 test('a tool the files import that the registry holds no pointer for is refused, naming it, and nothing is written', async () => {
