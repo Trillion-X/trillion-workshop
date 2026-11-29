@@ -588,9 +588,13 @@ export async function apply(input: ProjectInput & { plan: PlanResult; clones?: s
   });
 }
 
-/** Offer explicitly selected project edits back to the verified source for review. */
 function specialPaths(dir: string, commit: string, folder: string): string[] {
   const prefix = folder + '/';
+  const parts = folder.split('/');
+  const ancestors = parts.slice(1).map((_, index) => parts.slice(0, index + 1).join('/'));
+  if (ancestors.length && git(dir, ['ls-tree', '-z', commit, '--', ...ancestors]).split('\0').some(line => /^(?:120000|160000) /u.test(line))) {
+    return [''];
+  }
   return git(dir, ['ls-tree', '-r', '-z', commit, '--', folder]).split('\0').flatMap(line => {
     const tab = line.indexOf('\t');
     if (tab < 0 || /^100(?:644|755) /u.test(line)) return [];
@@ -615,6 +619,7 @@ function rebasedFile(local: ProjectFile | undefined, base: ProjectFile | undefin
   return merged.ok ? { bytes: Buffer.from(merged.bytes), executable } : false;
 }
 
+/** Offer explicitly selected project edits back to the verified source for review. */
 export async function propose(input: ProposalInput, io: Io = realIo(input.clones)): Promise<ProposalResult> {
   const { tool, source_repo: repo, source_branch: branch, paths } = input;
   if (typeof tool !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(tool) ||

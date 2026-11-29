@@ -1,6 +1,5 @@
-// 7. Adding a tool also adds the sibling folders it needs, each as its own record line, so its `../../<folder>/` imports
-// resolve under the project's trillion/: hash-content-with-blake3 brings content-identity, and the copied entry hashes
-// "abc" to the published BLAKE3 vector. The stand-in repo holds the two folders exactly as this Workshop commits them.
+// Adding a tool also adds the sibling folders it needs. The caller's native Node package exports the recorded import
+// names, so hash-content-with-blake3 can reach content-identity and hash "abc" to the published BLAKE3 vector.
 // content-identity's own tests import tools/workflows, which this project does not copy, so its pointer takes only the
 // files it runs (`paths`), as a registry pointer does; the whole folder is refused (import-reaches-no-copy).
 import { test } from 'node:test';
@@ -41,6 +40,9 @@ test('a tool\'s needs come with it and its sibling imports resolve', async () =>
   assert.notEqual(record.tools['hash-content-with-blake3'].closure_blake3, record.tools['content-identity'].closure_blake3);
   // The project's own packages: this checkout's, as a project's workspace install would give them.
   symlinkSync(join(workshop, 'node_modules'), join(project, 'node_modules'));
+  const exports = Object.fromEntries(Object.entries(output.import_map!).map(([specifier, [target]]) =>
+    [specifier.replace(/^trillion-workshop\//u, './'), target]));
+  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'trillion-workshop', private: true, exports }));
   const answer = JSON.parse(execFileSync('node', [join(project, 'hash-content-with-blake3', 'do-work', 'hash-content.mjs'), project],
     { input: '{"text":"abc"}', encoding: 'utf8' }));
   assert.equal(answer.result.blake3, '6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85');
