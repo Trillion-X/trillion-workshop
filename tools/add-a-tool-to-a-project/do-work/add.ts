@@ -51,7 +51,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 import { BadFrom, TOOL_NAME, addressOf, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
@@ -430,8 +430,16 @@ async function main(): Promise<void> {
   const [verb, granted] = process.argv.slice(2);
   if (verb !== 'add' || !granted) throw new Error('Usage: node do-work/add.ts add GRANTED-FOLDER < input.json');
   const input = JSON.parse(readFileSync(0, 'utf8')) as AddInput;
-  // A registry named by a folder or file path is read from the granted folder, as the project is.
-  const from = typeof input.from === 'string' && !input.from.startsWith('https://') ? resolve(realpathSync(granted), input.from) : input.from;
+  // Git addresses keep their transport. File URLs and local paths still have to stay inside the same grant.
+  let from = input.from;
+  if (typeof from === 'string' && !isReachableAddress(from)) {
+    if (from.startsWith('file://')) {
+      from = pathToFileURL(projectInGrant(granted, fileURLToPath(from))).href;
+    } else {
+      const at = resolve(realpathSync(granted), from);
+      from = existsSync(at) ? projectInGrant(granted, at) : at;
+    }
+  }
   // A local clone is read only from inside the granted folder, as the project is.
   const clones = Array.isArray(input.clones) ? input.clones.map(clone => projectInGrant(granted, clone)) : input.clones;
   const output = await add({ ...input, from, ...(clones === undefined ? {} : { clones }), project: projectInGrant(granted, input.project ?? '.') });

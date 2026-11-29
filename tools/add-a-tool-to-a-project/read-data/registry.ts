@@ -23,6 +23,7 @@ import { gitEnv, runGit } from './git-access.ts';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const REGISTRY_FILE = 'tools-in-this-registry.json';
 export const TOOL_NAME = /^[a-z0-9][a-z0-9-]*$/;
@@ -123,9 +124,9 @@ function registryFromGit(address: string): string {
  *  file itself (read here, recorded as the folder's origin address), a git repository address (its default branch), or
  *  an https address of the file. */
 async function registryText(from: string, clones: string[]): Promise<{ address: string; text: string }> {
-  // An address one of the named local clones has as its origin is read from that clone, as a folder given directly is.
-  const local = isReachableAddress(from) ? clones.find(clone => originOf(clone) === from && existsSync(join(clone, REGISTRY_FILE))) : undefined;
-  if (local !== undefined) return { address: from, text: readFileSync(join(local, REGISTRY_FILE), 'utf8') };
+  if (from.startsWith('file://')) {
+    return { address: addressOf(fileURLToPath(from)), text: registryFromGit(from) };
+  }
   if (!isReachableAddress(from)) {
     const at = resolve(from);
     if (!existsSync(at)) throw new BadFrom(`There is no registry at ${at}.`);
@@ -134,10 +135,22 @@ async function registryText(from: string, clones: string[]): Promise<{ address: 
     return { address: addressOf(at), text: readFileSync(file, 'utf8') };
   }
   const address = addressOf(from);
+  // An address one of the named local clones has as its origin is read from that clone, as a folder given directly is.
+  const local = clones.find(clone => originOf(clone) === address && existsSync(join(clone, REGISTRY_FILE)));
+  if (local !== undefined) return { address, text: readFileSync(join(local, REGISTRY_FILE), 'utf8') };
   if (isGitAddress(address)) return { address, text: registryFromGit(address) };
-  const answer = await fetch(address);
-  if (!answer.ok) throw new BadFrom(`The registry at ${address} answered ${answer.status}.`);
-  return { address, text: await answer.text() };
+  if (new URL(address).pathname.endsWith('.json')) {
+    const answer = await fetch(address);
+    if (!answer.ok) throw new BadFrom(`The registry at ${address} answered ${answer.status}.`);
+    return { address, text: await answer.text() };
+  }
+  // HTTPS can serve either a JSON document or a git repository without a .git suffix.
+  const answer = await fetch(address).catch(() => null);
+  if (answer?.ok) {
+    const text = await answer.text();
+    if (text.trimStart().startsWith('{') || answer.headers.get('content-type')?.includes('application/json')) return { address, text };
+  }
+  return { address, text: registryFromGit(address) };
 }
 
 /** Reads and checks a whole registry. */
