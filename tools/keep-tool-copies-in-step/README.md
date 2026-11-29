@@ -82,8 +82,8 @@ registry read and no fetch is made for it, it is never used as the version a cop
 - A branch's line advances to exactly the upstream version it was compared with (`copied_at_commit`,
   `copied_at_files_blake3`, `files`; `from.commit` too for a direct line), and `closure_blake3` is made again for every line
   that reaches it. A tool with a conflict gets no branch.
-- Project changes stay in the project during `apply` (`project_only`). The separate `propose` operation offers
-  selected edits to the original source for review.
+- Project changes stay in the project by default (`project_only`). With `share`, `apply` uses the same proposal
+  operation to offer only the selected edits to the original source for review.
 - Fetch, hash and record code is the add tool's (`../add-a-tool-to-a-project/read-data/`), imported, never copied. A local
   clone named in `clones` (inside the state folder) that holds a commit is read instead of the network, as the add tool
   reads it; the bytes and identities are the same either way. The record names a registry only by its address (the add
@@ -116,6 +116,10 @@ source owner can accept it and publish a new registry pin. Existing copy sync th
 
 The proposal uses Git refs and can work with a local Git repository or a remote the runner has permission to use.
 A hosting-service change notification can start the same check. Its callers can also start it from a timer.
+
+To offer approved edits on each check, set `share` in the workflow input. Each entry takes `tool`, `source_repo`,
+`source_branch` and exact tool-relative `paths`. Only changes to those files on the pinned project revision
+can appear in a source review. The answer records source reviews separately in `proposals`.
 
 ## Private Git repositories
 
