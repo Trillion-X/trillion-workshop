@@ -43,15 +43,25 @@ test('an article draws its words, sources, related and course; markup and unsafe
 // The opening tag of the link to `href`, with its classes.
 const linkTo = (html: string, href: string) => html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>`))?.[0] ?? '';
 
-test('every title link wraps inside its button, so no title makes a phone page wider than the screen', () => {
+// A title names content, so it is never a Button: the list, the articles to read next and the course are link cards (the
+// shared Card drawn as a link) with the title as a heading, held inside their column; a link in the words and a source's
+// address wrap inside their column.
+test('every title is a link card with its title as a heading, never a button, and no link makes a phone page wider than the screen', () => {
   const html = draw('article', { article });
   const list = draw('list', { heading: 'All articles', articles: [{ slug: 'x', title: 'A title much longer than a phone screen is wide', description: 'D', category: '', published_at: null }] });
-  for (const [where, tag] of [['related', linkTo(html, '/articles/b')], ['course', linkTo(html, '/courses/c')], ['list', linkTo(list, '/articles/x')],
-    ['words', linkTo(html, 'https://example.com')], ['source', linkTo(html, 'https://example.com/s')]]) {
+  for (const [where, page, href, title] of [['related', html, '/articles/b', 'Next'], ['course', html, '/courses/c', 'See the course'], ['list', list, '/articles/x', 'A title much longer than a phone screen is wide']] as const) {
+    const tag = linkTo(page, href);
+    assert.ok(tag, `${where} link drawn`);
+    assert.doesNotMatch(tag, /data-button-face/, `${where} title is not a button`);
+    assert.match(tag, /\bglass-surface\b/, `${where} is a card`);
+    assert.match(tag, /\bmax-w-full\b/, `${where} card is never wider than its column`);
+    assert.match(tag, /focus-visible:outline-solid/, `${where} card shows the focus ring`);
+    assert.match(page, new RegExp(`href="${href}"[^>]*>\\s*<h[23][^>]*>${title}</h[23]>`), `${where} title is a heading inside the link`);
+  }
+  for (const [where, tag] of [['words', linkTo(html, 'https://example.com')], ['source', linkTo(html, 'https://example.com/s')]]) {
     assert.ok(tag, `${where} link drawn`);
     assert.match(tag, /\bwhitespace-normal\b/, `${where} label may wrap`);
-    assert.match(tag, /\bmax-w-full\b/, `${where} button is never wider than its column`);
-    assert.doesNotMatch(tag, /\bwhitespace-nowrap\b/, `${where} keeps no one-line rule`);
+    assert.match(tag, /\bmax-w-full\b/, `${where} link is never wider than its column`);
   }
   assert.match(linkTo(html, 'https://example.com/s'), /overflow-wrap:anywhere/, 'an address may break anywhere');
 });

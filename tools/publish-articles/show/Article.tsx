@@ -2,15 +2,19 @@
 //
 // One published article: category, title, description, picture, its sections in order, the short version, the sources, the
 // articles to read next and the course it points to. Its props are the answer of tool:read-a-published-article. Pure:
-// nothing is fetched, no window is read, and every word is drawn as text, never as markup. The links to the next articles and
-// the course, a source's address and every link in the words (Inline.tsx) are Buttons given `wrap`: their labels are titles,
-// sentences and addresses, which on a phone are wider than the screen, so the label wraps inside the button instead of making
-// the page wider than the screen (an address, which has no spaces, may break anywhere).
+// nothing is fetched, no window is read, and every word is drawn as text, never as markup. A title names content, so it is
+// never a Button: the articles to read next are the list's link cards (ArticleList.tsx ArticleCards) and the course is one
+// link card with its title as a heading. A source's address and every link in the words (Inline.tsx) are the Button's plain
+// face given `wrap`, so a sentence or an address wraps instead of making the page wider than the screen (an address, which
+// has no spaces, may break anywhere).
 import React from 'react';
 import { SectionShell, StatementText, Text, TextColumn } from '../../ui/show/marketing-page/MarketingPagePrimitives.tsx';
 import { Button } from '../../ui/show/button/Button.tsx';
 import type { ArticleAnswer } from '../do-work/articles.ts';
 import { Inline } from './Inline.tsx';
+import { ArticleCards } from './ArticleList.tsx';
+import { Card } from '../../ui/show/card/Card.tsx';
+import { Text as Words } from '../../ui/show/text/Text.tsx';
 
 export type ArticleProps = ArticleAnswer & { base_path?: string; course_path?: string; not_found?: string };
 
@@ -60,9 +64,7 @@ export function View({ article, base_path = '/articles', course_path = '/courses
         <SectionShell paddingY="compact" size="narrow">
           <Text as="nav" aria-label="Other articles">
             <Text as="h2">Read next</Text>
-            <Text as="ul">{article.related.map(other => (
-              <Text as="li" key={other.slug}><Button href={`${base_path}/${encodeURIComponent(other.slug)}`} variant="secondary" size="lg" wrap>{other.title}</Button><Text color="muted">{other.description}</Text></Text>
-            ))}</Text>
+            <ArticleCards articles={article.related} base_path={base_path} label="Other articles" level="h3" />
           </Text>
         </SectionShell>
       ) : null}
@@ -70,7 +72,9 @@ export function View({ article, base_path = '/articles', course_path = '/courses
         <SectionShell paddingY="default" size="narrow">
           <TextColumn align="center">
             {article.course_cta ? <Text color="muted">{article.course_cta}</Text> : null}
-            <Button href={`${course_path}/${encodeURIComponent(article.course.slug)}`} size="lg" variant="primary" wrap>{article.course.title}</Button>
+            <Card href={`${course_path}/${encodeURIComponent(article.course.slug)}`} variant="surface" padding="lg" layout="stack" minWidth="0" interactive className="gap-2 no-underline">
+              <Words as="h2" variant="heading-lg">{article.course.title}</Words>
+            </Card>
           </TextColumn>
         </SectionShell>
       ) : null}

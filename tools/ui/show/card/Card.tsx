@@ -103,7 +103,9 @@ const cardVariants = cva('', {
       '0': 'min-w-0 w-full max-w-full',
     },
     interactive: {
-      true: 'cursor-pointer transition-colors hover:bg-[var(--glass-bg-subtle)]',
+      /** A card that is pressed or followed: a hover tint and the look's keyboard focus ring 2px outside its edge, as a Button
+       *  draws it (a card given an address, `href`, needs no focus style of its own). */
+      true: 'cursor-pointer transition-colors hover:bg-[var(--glass-bg-subtle)] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]',
       false: '',
     },
     borderless: {
@@ -149,6 +151,8 @@ interface CardProps
   extends React.HTMLAttributes<HTMLElement>,
     VariantProps<typeof cardVariants> {
   as?: React.ElementType;
+  /** A card that goes somewhere is a link wearing the card's face: given an address, the Card is drawn as an anchor. */
+  href?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -172,15 +176,17 @@ interface CardProps
  * ```
  */
 const Card = React.forwardRef<HTMLElement, CardProps>(
-  ({ as: Component = 'div', className, variant, padding, layout, flex, minHeight, minWidth, interactive, borderless, selected, height, radius, ...props }, ref) => {
+  ({ as, href, className, variant, padding, layout, flex, minHeight, minWidth, interactive, borderless, selected, height, radius, ...props }, ref) => {
     // Filter out layout-control props that are not valid DOM attributes.
     // These are CVA variant props — they've already been consumed to build the className.
     // Spreading them onto the DOM element causes React warnings about non-standard HTML attributes.
     const { alignItems, justifyContent, gap, padding: _padding, ...domProps } = props as any;
 
+    const Component: React.ElementType = href != null ? 'a' : as ?? 'div';
     return (
       <Component
         ref={ref}
+        href={href}
         className={cn(cardVariants({ variant, padding, layout, flex, minHeight, minWidth, interactive, borderless, selected, height, radius }), className)}
         {...domProps}
       />
