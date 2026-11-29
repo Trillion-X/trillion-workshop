@@ -16,7 +16,8 @@
 // - The rows of one process are read once. A later read names every row with the md5 of its text and reads again only a row
 //   whose md5 differs from the one kept, so a kept row is never older than the row.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileFromRow } from '../../render-a-workflow-file-from-its-row/read-data/render.mjs';
@@ -91,9 +92,15 @@ export function workflowRows({ run = execFileSync, setting = liveSetting(), cach
     rows[recipe] = { mark: entry.mark ?? mark, row: entry.row };
   }
   if (stale.length) {
-    mkdirSync(cacheDir, { recursive: true });
-    writeFileSync(`${cache}.part`, JSON.stringify({ rows }));
-    renameSync(`${cache}.part`, cache);
+    mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
+    // Separate temporary files let two readers refresh safely at the same time.
+    const next = `${cache}.${randomUUID()}.part`;
+    try {
+      writeFileSync(next, JSON.stringify({ rows }), { flag: 'wx', mode: 0o600 });
+      renameSync(next, cache);
+    } finally {
+      if (existsSync(next)) unlinkSync(next);
+    }
   }
   const answer = marks.map(({ recipe }) => rows[recipe].row);
   if (run === execFileSync) held.set(source, answer);

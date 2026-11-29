@@ -2,7 +2,7 @@
 // reads every row in batches. The tool runner is replaced by a stub; no database is reached.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NoRowsReachable, workflowRows, rowRecipes, recipesAndRows } from '../read-data/workflow-rows.mjs';
@@ -71,6 +71,8 @@ test('every row is read in batches of the setting, a second read reads only the 
   const dir = cacheDir();
   assert.deepEqual(workflowRows({ run: stub(rows, calls), setting, cacheDir: dir }).map(r => r.recipe), ['workflow:a', 'workflow:b', 'workflow:c']);
   assert.equal(calls.filter(sql => sql.includes('= any($1)')).length, 2);
+  assert.equal(statSync(join(dir, `${setting.database}.${setting.table}.json`)).mode & 0o777, 0o600,
+    'cached workflow definitions are readable only by the owning user');
   const again = [];
   assert.equal(workflowRows({ run: stub(rows, again), setting, cacheDir: dir }).length, 3);
   assert.deepEqual(again.filter(sql => sql.includes('= any($1)')), [], 'no mark changed, so no row was read again');
