@@ -18,8 +18,9 @@
 //      every call to `<api_base>/book.start|answer|slots|slot|confirm` is made from an effect or a press.
 //   2. Props are plain JSON: `page` (the page's name), `title`, `timezone`, `duration_minutes`, `questions`
 //      ([{position, prompt, required}]), `words` (any of the words below, replacing the plain defaults) and `api_base`.
-//   3. A time that is refused (taken since the times were read) takes the visitor back to the times, without it, with the tool's
-//      words. A refusal the routes make on purpose carries its own words as `error`, and when the step tool refused in its own words
+//   3. A time that is refused, when it is chosen or when it is booked, takes the visitor back to the times read again from the
+//      server (./hold-slot.ts), with the tool's words; the page never takes a time off the list on its own. "Another time" is drawn at
+//      once with no call: the next time chosen replaces the one chosen before, on the server, every time. A refusal the routes make on purpose carries its own words as `error`, and when the step tool refused in its own words
 //      `why` too: the error line shows `why` when it is there and `error` when it is not; any other failure shows `words.failed`.
 //   4. A question is a form question: its type picks its control through ./FormSteps (shared with the form page), and the server
 //      checks the answer the same way. Times are drawn in the page's time zone.
@@ -28,6 +29,9 @@
 //      continuous bar, and each piece carries `data-step-piece` with what it shows.
 //   6. A step drawn after another opens at the top of the page (step-pieces.ts useStepOpensAtTop); the first step stays where the
 //      page put it.
+//   7. A booking the same email already has in progress, which the routes' start answers as `resumable` ({ attemptId, next, slot }),
+//      is offered first: resume it, drawn at its own step with its progress, or start a new one. A start that answers no
+//      `resumable` goes straight on, as before.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React, { useEffect, useRef, useState } from 'react';
@@ -43,7 +47,7 @@ import { controlFor } from '../../ask-questions-sort-answers-follow-up/read-data
 import { callStep as call } from '../../ask-questions-sort-answers-follow-up/show/call-step.ts';
 import type { Definition } from '../../ask-questions-sort-answers-follow-up/show/optimistic-run.ts';
 import { useOptimisticForm } from '../../ask-questions-sort-answers-follow-up/show/use-optimistic-form.ts';
-import { holdSlot, withoutSlot, type Slot } from './hold-slot.ts';
+import { holdSlot, openTimesAfterRefusal, type Slot } from './hold-slot.ts';
 import { useStepOpensAtTop } from '../../ask-questions-sort-answers-follow-up/show/step-pieces.ts';
 
 export type BookingWords = Record<string, string>;
@@ -63,13 +67,17 @@ const WORDS: BookingWords = {
   email_title: 'Start with your email', email_lead: 'Each question comes next, one at a time. Your answers are saved as you go.', email_label: 'Your email', email_help: 'Your confirmation goes to this address.', email_placeholder: 'you@example.com', continue: 'Continue',
   question_of: 'Question {number} of {count}', answer_label: 'Your answer', next: 'Next', skip: 'Skip', pick_one: 'Pick one.', pick_many: 'Pick every one that fits.', optional: 'You can leave this one empty.',
   time_title: 'Pick a time', time_lead: 'Times are in {zone}. Each session is {minutes} minutes.', open_times: 'Open times', nothing_open: 'Nothing is open in the coming days. Try again later.',
+  resume_title: 'Pick up where you left off', resume_lead: 'You have a booking in progress: {done} of {count} steps done.', resume: 'Resume', start_new: 'Start a new booking',
   confirm_title: 'Confirm your time', confirm_lead: '{title}, {minutes} minutes, with a video call.', book: 'Book this time', another: 'Another time', to: 'to',
   booked_title: 'You are booked', booked_lead: '{title}. A confirmation with the video call is sent to your email.', join: 'Join the video call', add_to_calendar: 'Add to calendar', calendar_details: 'Video call: link in your confirmation.',
 };
 
 type Next = AskedNext & { kind: 'email' | 'question' | 'slot' | 'confirm' };
+type Resumable = { attemptId: string; next: Next; slot?: Slot | null };
+type Started = { attemptId?: string; next?: Next; form?: Definition; resumable?: Resumable };
 type Screen =
   | { kind: 'email' }
+  | { kind: 'resume'; email: string; found: Resumable }
   | { kind: 'question'; next: Next }
   | { kind: 'time' }
   | { kind: 'confirm'; slot: Slot }
@@ -130,10 +138,16 @@ export function View({ page, title, timezone, duration_minutes, questions, words
     setSending(true);
     try { await work(); } catch (caught) { setError(caught instanceof Error ? caught.message : words.failed); } finally { setSending(false); }
   };
+  const readTimes = async () => (await call<{ slots: Slot[] }>(api_base, 'book.slots', words.failed, { attemptId: attempt.current })).slots;
   const loadDays = async () => {
-    const found = await call<{ slots: Slot[] }>(api_base, 'book.slots', words.failed, { attemptId: attempt.current });
-    setSlots(found.slots);
+    setSlots(await readTimes());
     setScreen({ kind: 'time' });
+  };
+  // A refusal of a time: back to the times, read again from the server, with the tool's words.
+  const backToTimes = async (message: string, before: Slot[]) => {
+    setScreen({ kind: 'time' });
+    setError(message);
+    setSlots(await openTimesAfterRefusal(readTimes, before));
   };
   // The questions are asked without waiting on the network; the times are read once the last answer is kept.
   const asking = useOptimisticForm({
@@ -148,12 +162,25 @@ export function View({ page, title, timezone, duration_minutes, questions, words
       after: async next => { if (next?.kind === 'slot') await loadDays(); },
     },
   });
-  const startWith = async (email: string) => {
-    const started = await call<{ attemptId: string; next: Next; form?: Definition }>(api_base, 'book.start', words.failed, { page, email });
-    attempt.current = started.attemptId;
+  const startWith = async (email: string, fresh = false) => {
+    const started = await call<Started>(api_base, 'book.start', words.failed, fresh ? { page, email, fresh: true } : { page, email });
+    if (started.resumable) {
+      setScreen({ kind: 'resume', email, found: started.resumable });
+      return;
+    }
+    attempt.current = started.attemptId ?? '';
     asking.begin(started.form);
-    await asking.goTo(started.next);
+    await asking.goTo(started.next ?? null);
   };
+  // The booking in progress taken up at its own step: the time it chose, or the step it is waiting at.
+  const resume = async (found: Resumable) => {
+    attempt.current = found.attemptId;
+    asking.begin(null);
+    if (found.next.kind === 'confirm' && found.slot) setScreen({ kind: 'confirm', slot: found.slot });
+    else await asking.goTo(found.next);
+  };
+  // The step a screen stands at, by the steps' order: the email, each question, the time, the confirm.
+  const placeOf = (next: Next) => next.kind === 'question' ? 1 + Math.max(0, questions.findIndex(item => item.position === next.position)) : next.kind === 'slot' ? 1 + questions.length : next.kind === 'confirm' ? count - 1 : 0;
 
   // An email the visitor already gave starts the booking at its first question; a refused one is filled in with the refusal beside it.
   useEffect(() => {
@@ -179,10 +206,22 @@ export function View({ page, title, timezone, duration_minutes, questions, words
     const held = await holdSlot(() => call(api_base, 'book.slot', words.failed, { attemptId: attempt.current, value: slot.startIso }), words.failed);
     setHolding(false);
     if (held.held) return;
-    setSlots(open => withoutSlot(open, slot));
-    setScreen({ kind: 'time' });
-    setError(held.message);
+    await backToTimes(held.message, slots);
   };
+  // The booking is made, or refused: a time no longer open goes back to the times read again; any other refusal stays here.
+  const book = (slot: Slot) => run(async () => {
+    try {
+      const booked = await call<{ meetingLink: string | null }>(api_base, 'book.confirm', words.failed, { attemptId: attempt.current });
+      setScreen({ kind: 'booked', meetingLink: booked.meetingLink, slot });
+    } catch (caught) {
+      const message = caught instanceof Error && caught.message ? caught.message : words.failed;
+      const open = await openTimesAfterRefusal(readTimes, slots);
+      if (open.some(item => item.startIso === slot.startIso)) throw caught;
+      setSlots(open);
+      setScreen({ kind: 'time' });
+      throw new Error(message);
+    }
+  });
   const alert = error ? <Text as="p" role="alert" variant="body" className="text-destructive-foreground">{error}</Text> : null;
 
   let body: React.ReactNode = null;
@@ -195,6 +234,19 @@ export function View({ page, title, timezone, duration_minutes, questions, words
           </Labelled>
           <Button type="submit" size="lg" loading={sending} disabled={sending}>{words.continue}</Button>
         </Form>
+      </Step>
+    );
+  } else if (screen.kind === 'resume') {
+    const { email, found } = screen;
+    const at = placeOf(found.next);
+    body = (
+      <Step at={at} count={count} title={words.resume_title} lead={fill(words.resume_lead, { done: at, count })}>
+        {found.next.kind === 'confirm' && found.slot ? <When slot={found.slot} timezone={timezone} to={words.to} /> : null}
+        <Container layout="horizontal" gap="sm" className="flex-wrap">
+          <Button type="button" size="lg" loading={sending} disabled={sending} onClick={() => void run(() => resume(found))}>{words.resume}</Button>
+          <Button type="button" size="lg" variant="outline" disabled={sending} onClick={() => void run(() => startWith(email, true))}>{words.start_new}</Button>
+        </Container>
+        {alert}
       </Step>
     );
   } else if (screen.kind === 'question') {
@@ -239,11 +291,8 @@ export function View({ page, title, timezone, duration_minutes, questions, words
       <Step at={count - 1} count={count} title={words.confirm_title} lead={fill(words.confirm_lead, { title, minutes: duration_minutes })}>
         <When slot={slot} timezone={timezone} to={words.to} />
         <Container layout="horizontal" gap="sm" className="flex-wrap">
-          <Button type="button" size="lg" loading={holding || sending} disabled={holding || sending} onClick={() => void run(async () => {
-            const booked = await call<{ meetingLink: string | null }>(api_base, 'book.confirm', words.failed, { attemptId: attempt.current });
-            setScreen({ kind: 'booked', meetingLink: booked.meetingLink, slot });
-          })}>{words.book}</Button>
-          <Button type="button" size="lg" variant="outline" disabled={sending || holding} onClick={() => setScreen({ kind: 'time' })}>{words.another}</Button>
+          <Button type="button" size="lg" loading={holding || sending} disabled={holding || sending} onClick={() => void book(slot)}>{words.book}</Button>
+          <Button type="button" size="lg" variant="outline" disabled={sending || holding} onClick={() => { setError(''); setScreen({ kind: 'time' }); if (slots.length === 0) void run(loadDays); }}>{words.another}</Button>
         </Container>
         {alert}
       </Step>

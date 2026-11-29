@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { answerBookingQuestion, chooseSlot, readOpenTimes, startBooking } from '../steps/booking-steps.ts';
-import { holdSlot, withoutSlot } from '../show/hold-slot.ts';
+import { holdSlot, openTimesAfterRefusal } from '../show/hold-slot.ts';
 import { sqlStore, type Store } from '../../ask-questions-sort-answers-follow-up/steps/store.ts';
 
 const DDL = `
@@ -65,23 +65,27 @@ test('answers that name their question are kept in order; sent again they are ke
   assert.deepEqual(kept, ['goal', 'hours']);
 });
 
-test('a time taken since the times were read is refused with the tool\'s words, kept as chosen by no one, and offered no more', async () => {
+test('a time taken since the times were read is refused with the tool\'s words, kept as chosen by no one, and the times are read again', async () => {
   const { db, store, clock } = await freshDb();
   const { attemptId } = await startBooking(store, { slug: SLUG, email: EMAIL }, clock);
   await answerBookingQuestion(store, { attemptId, answers: [{ questionId: 'goal', value: 'Win my league.' }, { questionId: 'hours', value: '' }] }, clock);
   const open = (await readOpenTimes(store, { attemptId, busy_read: read([]) }, clock)).slots;
   assert.ok(open.some(slot => slot.startIso === TEN_AM));
-  const taken = open.find(slot => slot.startIso === TEN_AM)!;
-  const refused = await holdSlot(() => chooseSlot(store, { attemptId, value: TEN_AM, busy_read: read([{ start: TEN_AM, end: '2026-11-23T16:30:00Z' }]) }, clock), 'Something went wrong.');
-  assert.deepEqual(refused, { held: false, message: 'That time is not open.' });
+  const busy = read([{ start: TEN_AM, end: '2026-11-23T16:30:00Z' }]);
+  const refused = await holdSlot(() => chooseSlot(store, { attemptId, value: TEN_AM, busy_read: busy }, clock), 'Something went wrong.');
+  assert.deepEqual(refused, { held: false, message: 'That time is no longer open. Someone may have just booked it. Pick another time.' });
   assert.equal((await sittingValue(db, attemptId)).steps.slot, undefined);
-  const left = withoutSlot(open, taken);
-  assert.equal(left.length, open.length - 1);
+  // The times offered next are the server's, read again: the taken one is gone because the calendar says so.
+  const left = await openTimesAfterRefusal(async () => (await readOpenTimes(store, { attemptId, busy_read: busy }, clock)).slots, open);
   assert.deepEqual(left, open.filter(slot => slot.startIso !== TEN_AM));
-  // Another time still open is held.
-  const another = left[0]!;
+  // When the times cannot be read again, the times offered before are offered unchanged; no time is dropped on a guess.
+  assert.deepEqual(await openTimesAfterRefusal(async () => { throw new Error('down'); }, open), open);
+  // Another time still open is kept, and another after it replaces it.
+  const [another, third] = [left[0]!, left[1]!];
   assert.deepEqual(await holdSlot(() => chooseSlot(store, { attemptId, value: another.startIso, busy_read: read([]) }, clock), 'Something went wrong.'), { held: true });
   assert.equal((await sittingValue(db, attemptId)).steps.slot, another.startIso);
+  assert.deepEqual(await holdSlot(() => chooseSlot(store, { attemptId, value: third.startIso, busy_read: read([]) }, clock), 'Something went wrong.'), { held: true });
+  assert.equal((await sittingValue(db, attemptId)).steps.slot, third.startIso);
 });
 
 test('a failure with no words of its own is told in the page\'s failed words', async () => {

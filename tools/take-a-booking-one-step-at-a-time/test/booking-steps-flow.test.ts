@@ -107,14 +107,30 @@ test('the open times are the windows minus the busy times given; a missing read 
 test('a time is chosen only from the open starts; a made-up or taken time is refused and nothing is kept', async () => {
   const { db, store, clock } = await freshDb();
   const attemptId = await toTheSlotStep(store, clock);
-  await assert.rejects(chooseSlot(store, { attemptId, value: '2026-11-23T16:07:00.000Z', busy_read: read([]) }, clock), said(/not open/, 409));
+  await assert.rejects(chooseSlot(store, { attemptId, value: '2026-11-23T16:07:00.000Z', busy_read: read([]) }, clock), said(/no longer open/, 409));
   await assert.rejects(chooseSlot(store, { attemptId, value: 'ten', busy_read: read([]) }, clock), (error: Error & { status?: number }) => error.status === 400);
-  await assert.rejects(chooseSlot(store, { attemptId, value: TEN_AM, busy_read: read([{ start: TEN_AM, end: '2026-11-23T16:30:00Z' }]) }, clock), said(/not open/, 409));
+  await assert.rejects(chooseSlot(store, { attemptId, value: TEN_AM, busy_read: read([{ start: TEN_AM, end: '2026-11-23T16:30:00Z' }]) }, clock), said(/no longer open/, 409));
   assert.equal((await sittingValue(db, attemptId)).steps.slot, undefined);
   const chosen = await chooseSlot(store, { attemptId, value: TEN_AM, busy_read: read([]) }, clock);
-  await assert.rejects(chooseSlot(store, { attemptId, value: TEN_AM, busy_read: read([]) }, clock), said(/not waiting for a time/, 409));
   assert.deepEqual([chosen.next?.key, chosen.slot.startIso, chosen.slot.endIso], ['confirm', TEN_AM, '2026-11-23T16:30:00.000Z']);
   assert.equal((await sittingValue(db, attemptId)).steps.slot, TEN_AM);
+});
+
+test('another time replaces the chosen one, every time, and the same time can be chosen again (Nov 29 2026: the second pick was refused)', async () => {
+  const { db, store, clock } = await freshDb();
+  const attemptId = await toTheSlotStep(store, clock);
+  const open = (await readOpenTimes(store, { attemptId, busy_read: read([]) }, clock)).slots.map(slot => slot.startIso);
+  const picks = [open[0], open[1], open[2], open[3], open[0]];
+  for (const pick of picks) {
+    const chosen = await chooseSlot(store, { attemptId, value: pick, busy_read: read([]) }, clock);
+    assert.deepEqual([chosen.next?.key, chosen.slot.startIso], ['confirm', pick]);
+    assert.equal((await sittingValue(db, attemptId)).steps.slot, pick);
+  }
+  // A time taken since is refused in plain words, and the time chosen before stays chosen.
+  await assert.rejects(chooseSlot(store, { attemptId, value: open[1], busy_read: read([{ start: open[1], end: new Date(Date.parse(open[1]) + 1800000).toISOString() }]) }, clock), said(/no longer open/, 409));
+  assert.equal((await sittingValue(db, attemptId)).steps.slot, open[0]);
+  const ready = await checkBookingReady(store, { attemptId, busy_read: read([]) }, clock);
+  assert.equal(ready.startIso, open[0]);
 });
 
 test('ready answers the event to make, in the zone\'s own clock, and writes nothing; a time taken since is refused', async () => {
@@ -125,7 +141,7 @@ test('ready answers the event to make, in the zone\'s own clock, and writes noth
   const ready = await checkBookingReady(store, { attemptId, busy_read: read([]) }, clock);
   assert.deepEqual(ready.event, { title: 'A call', start_local: '2026-11-23T10:00:00', end_local: '2026-11-23T10:30:00', timezone: 'America/Chicago', attendees: [EMAIL], video_call_request_id: ready.event.video_call_request_id });
   assert.ok(ready.event.video_call_request_id);
-  await assert.rejects(checkBookingReady(store, { attemptId, busy_read: read([{ start: TEN_AM, end: '2026-11-23T16:30:00Z' }]) }, clock), said(/was taken/, 409));
+  await assert.rejects(checkBookingReady(store, { attemptId, busy_read: read([{ start: TEN_AM, end: '2026-11-23T16:30:00Z' }]) }, clock), said(/no longer open/, 409));
   assert.equal(((await db.query('SELECT count(*)::int n FROM bookings')).rows[0] as { n: number }).n, 0);
 });
 

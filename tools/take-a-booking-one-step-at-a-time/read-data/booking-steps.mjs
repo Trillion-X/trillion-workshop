@@ -116,6 +116,19 @@ export function askedStep(page, step, progress) {
   return { ...step, prompt: label, about };
 }
 
+// Whether the booking takes an answer for the step named `key` now: the step it is waiting at, or any step before it, so a value
+// already given (a time chosen before the person asked for another) is replaced by the new one. A step after the one it is waiting
+// at is not reached yet and takes nothing. The booking is never stuck at a later step for a value it already holds: replacing it
+// is the same write as giving it the first time.
+export function takesAnswerAt(page, progress, key) {
+  const steps = stepsOf(page);
+  const at = steps.findIndex(step => step.key === key);
+  if (at < 0) return false;
+  const next = nextStepOf(page, progress);
+  const waitingAt = next ? steps.findIndex(step => step.key === next.key) : steps.length;
+  return at <= waitingAt;
+}
+
 // The step a booking reached last: the latest step it has an answer for, in the page's order. null when nothing is answered yet.
 export function lastStepReachedOf(page, progress) {
   const steps = stepsOf(page);

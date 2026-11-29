@@ -19,7 +19,7 @@
 //   4. No page, form, question or word is named here: they are rows.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import { stepsOf, nextStepOf, checkAnswer, EMAIL_STEP, SLOT_STEP, CONFIRM_STEP } from '../read-data/booking-steps.mjs';
+import { stepsOf, nextStepOf, takesAnswerAt, checkAnswer, EMAIL_STEP, SLOT_STEP, CONFIRM_STEP } from '../read-data/booking-steps.mjs';
 import { deriveOpenSlots } from '../../book-time/read-data/derive-open-slots.ts';
 import { SITTING_KIND, answerQuestions, definitionOf, formOf, progressOf, questionsOf, refusal, sittingId, sittingOf, stepView, type Page } from '../../ask-questions-sort-answers-follow-up/steps/sitting.ts';
 import type { Store } from '../../ask-questions-sort-answers-follow-up/steps/store.ts';
@@ -129,14 +129,17 @@ export async function readOpenTimes(store: Store, { attemptId, busy_read }: { at
 }
 
 // The slot step: the start must be one of the open starts worked out now, so a time the client made up or one that was taken is refused.
+// A time chosen before is replaced by the new one (the person asked for another time), so the booking is never stuck at its confirm
+// step for a time it no longer wants; nothing holds a time for anyone until the booking is made.
+export const TIME_NOT_OPEN = 'That time is no longer open. Someone may have just booked it. Pick another time.';
 export async function chooseSlot(store: Store, { attemptId, value, busy_read }: { attemptId: string; value: unknown; busy_read: unknown }, { nowMs = () => Date.now() }: Clock = {}) {
   const { sitting, page } = await pageOfStarted(store, attemptId);
   const progress = await progressOf(store, page, sitting);
-  if (nextStepOf(page, progress)?.key !== SLOT_STEP) throw refusal('The booking is not waiting for a time.', 409);
+  if (!takesAnswerAt(page, progress, SLOT_STEP)) throw refusal('The booking is not waiting for a time.', 409);
   const checked = checkAnswer({ kind: 'slot' }, value);
   if (!checked.ok) throw refusal(checked.reason, 400);
   const slot = openSlots(page, { busy: busyOf(busy_read), nowMs: nowMs() }).find(open => new Date(open.startMs).toISOString() === checked.value);
-  if (!slot) throw refusal('That time is not open.', 409);
+  if (!slot) throw refusal(TIME_NOT_OPEN, 409);
   await store.apply([{ kind: 'merge', id: sittingId(sitting.submissionId), changes: { lastStep: SLOT_STEP, steps: { ...sitting.steps, slot: checked.value } } }]);
   const later = { ...progress, slot: checked.value };
   return { next: stepView(page, nextStepOf(page, later), later), slot: { startIso: checked.value, endIso: new Date(slot.endMs).toISOString() } };
@@ -150,7 +153,7 @@ export async function checkBookingReady(store: Store, { attemptId, busy_read }: 
   if (nextStepOf(page, progress)?.key !== CONFIRM_STEP) throw refusal('The booking is not ready to confirm.', 409);
   const startMs = Date.parse(progress.slot as string);
   const endMs = startMs + page.duration_minutes * 60000;
-  if (!openSlots(page, { busy: busyOf(busy_read), nowMs: nowMs() }).some(open => open.startMs === startMs)) throw refusal('That time was taken. Choose another time.', 409);
+  if (!openSlots(page, { busy: busyOf(busy_read), nowMs: nowMs() }).some(open => open.startMs === startMs)) throw refusal(TIME_NOT_OPEN, 409);
   const startIso = new Date(startMs).toISOString();
   const endIso = new Date(endMs).toISOString();
   return {
