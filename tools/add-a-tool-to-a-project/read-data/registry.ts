@@ -18,8 +18,7 @@
 //      only where this run read it.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import { spawnSync } from 'node:child_process';
-import { gitEnv } from './git-access.ts';
+import { gitEnv, runGit } from './git-access.ts';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -82,7 +81,7 @@ const isGitAddress = (address: string): boolean => /^(ssh|git):\/\//.test(addres
 
 /** A folder's git origin address, or null when it is not a git folder or has none. */
 function originOf(folder: string): string | null {
-  const origin = spawnSync('git', ['-C', folder, 'remote', 'get-url', 'origin'], { env: gitEnv(), encoding: 'utf8' });
+  const origin = runGit(['-C', folder, 'remote', 'get-url', 'origin'], { env: gitEnv(), encoding: 'utf8' });
   return origin.error || origin.status !== 0 || !origin.stdout.trim() ? null : origin.stdout.trim();
 }
 
@@ -111,7 +110,7 @@ function registryFromGit(address: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'registry-'));
   try {
     const git = (...args: string[]) => {
-      const done = spawnSync('git', ['-C', dir, ...args], { env: gitEnv(), maxBuffer: 1 << 26 });
+      const done = runGit(['-C', dir, ...args], { env: gitEnv(), maxBuffer: 1 << 26 });
       if (done.error || done.status !== 0) throw new BadFrom(`The registry at ${address} could not be read: ${done.stderr?.toString('utf8').trim() || done.error}.`);
       return done.stdout.toString('utf8');
     };

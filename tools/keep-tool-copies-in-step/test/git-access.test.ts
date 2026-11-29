@@ -1,50 +1,88 @@
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { createServer as createProxy } from 'node:http';
 import { createServer } from 'node:https';
+import { connect } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
+import ssh2 from 'ssh2';
 import { gitEnv, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
 import { scratch } from '../../add-a-tool-to-a-project/test/fixtures.ts';
+import { makeUpstream, toolFiles } from './fixtures.ts';
 
-test('SSH access uses a separate agent for each exact repository and cleans both up', async () => {
+test('Git reads through the SSH proxy with the exact vault key and verifies its host', async () => {
   const folder = scratch('git-ssh');
-  const socketLog = join(folder, 'agent-sockets');
-  writeFileSync(join(folder, 'ssh'), [
-    '#!/bin/sh',
-    'for arg do case "$arg" in IdentityAgent=*) socket=${arg#IdentityAgent=};; esac; done',
-    'printf "%s\\n" "$socket" >> "$SOCKET_LOG"',
-    'SSH_AUTH_SOCK="$socket" ssh-add -l >&2',
-    'exit 1',
-  ].join('\n') + '\n', { mode: 0o700 });
-  const root = 'https://example.test/owner';
-  const login = (name: string) => {
-    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-    return {
-      repo: `${root}/${name}.git`,
-      ssh: {
-        endpoint: `ssh://git@example.test:2222/owner/${name}.git`,
-        private_key: privateKey.export({ format: 'pem', type: 'pkcs1' }),
-        host_key: 'ssh-ed25519 ' + publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
-      },
-    };
-  };
-  const repos = [login('project'), login('registry')];
-  await withGitAccess(JSON.stringify(repos), async () => {
-    const env = gitEnv({ PATH: `${folder}:${process.env.PATH}`, SOCKET_LOG: socketLog });
-    assert.ok(Object.values(env).every(value => !value?.includes(String(repos[0].ssh.private_key))));
-    const inspect = (repo: string) => promisify(execFile)('git', ['ls-remote', repo], { env });
-    for (const { repo } of repos) {
-      await assert.rejects(inspect(repo), (error: Error & { stderr?: string }) => /2048 SHA256:.* \(RSA\)/u.test(error.stderr ?? ''));
-    }
-    await assert.rejects(inspect(`${repos[0].repo}/other.git`), /No Git SSH key is configured/u);
+  const host = join(folder, 'host');
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', host]);
+  const hostKey = readFileSync(host + '.pub', 'utf8').split(' ').slice(0, 2).join(' ');
+  const fixture = makeUpstream(toolFiles('test-tool'));
+  const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ format: 'pem', type: 'pkcs1' });
+  const key = ssh2.utils.parseKey(pem);
+  assert.ok(!(key instanceof Error) && !Array.isArray(key));
+  let authenticated = 0;
+  const server = new ssh2.Server({ hostKeys: [readFileSync(host)] }, connection => {
+    connection.on('error', () => {});
+    connection.on('authentication', attempt => {
+      if (attempt.method !== 'publickey' || !key.getPublicSSH().equals(attempt.key.data) ||
+          (attempt.signature && key.verify(attempt.blob, attempt.signature, attempt.hashAlgo) !== true)) {
+        attempt.reject();
+        return;
+      }
+      if (attempt.signature) authenticated++;
+      attempt.accept();
+    });
+    connection.on('session', accept => {
+      accept().on('exec', (accepted, reject, { command }) => {
+        if (command !== "git-upload-pack '/owner/project.git'") { reject(); return; }
+        const stream = accepted();
+        const git = spawn('git', ['upload-pack', fixture.bare]);
+        stream.pipe(git.stdin);
+        git.stdout.pipe(stream, { end: false });
+        git.once('close', code => { stream.exit(code ?? 1); stream.end(); });
+      });
+    });
   });
-  const sockets = readFileSync(socketLog, 'utf8').trim().split('\n');
-  assert.equal(sockets.length, 2);
-  assert.notEqual(sockets[0], sockets[1]);
-  assert.ok(sockets.every(socket => !existsSync(socket)));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const serverAddress = server.address();
+  assert.ok(serverAddress && typeof serverAddress !== 'string');
+  const attempts: string[] = [];
+  const proxy = createProxy();
+  proxy.on('connect', (request, client, head) => {
+    attempts.push(request.url ?? '');
+    const socket = connect(serverAddress.port, '127.0.0.1', () => {
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      if (head.length) socket.write(head);
+      client.pipe(socket).pipe(client);
+    });
+  });
+  await new Promise<void>(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  try {
+    const proxyAddress = proxy.address();
+    assert.ok(proxyAddress && typeof proxyAddress !== 'string');
+    const repo = 'https://example.test/owner/project.git';
+    const module = new URL('../../add-a-tool-to-a-project/read-data/git-access.ts', import.meta.url).href;
+    const program = `import {readFileSync} from 'node:fs'; import {gitEnv,runGit,withGitAccess} from ${JSON.stringify(module)}; const result = withGitAccess(readFileSync(0,'utf8'), () => runGit(['ls-remote',process.argv[1]],{env:gitEnv(),encoding:'utf8'})); process.stdout.write(result.stdout); process.stderr.write(result.stderr); process.exitCode = result.status ?? 1;`;
+    const inspect = (remote: string, pin: string) => new Promise<string>((resolve, reject) => {
+      const child = execFile(process.execPath, ['--input-type=module', '-e', program, remote], {
+        env: { ...process.env, HTTPS_PROXY: `http://127.0.0.1:${proxyAddress.port}` },
+      }, (error, stdout) => error ? reject(error) : resolve(stdout));
+      child.stdin!.end(JSON.stringify([{ repo, ssh: {
+        endpoint: 'ssh://git@example.test:2222/owner/project.git', private_key: pem, host_key: pin,
+      } }]));
+    });
+    assert.match(await inspect(repo, hostKey), /refs\/heads\/main/);
+    await assert.rejects(inspect(`${repo}/other.git`, hostKey), /No Git SSH key is configured/u);
+    const wrong = 'ssh-ed25519 ' + Buffer.alloc(51, 1).toString('base64');
+    await assert.rejects(inspect(repo, wrong), /verification failed/i);
+    assert.deepEqual(attempts, ['example.test:2222', 'example.test:2222']);
+    assert.equal(authenticated, 1);
+  } finally {
+    proxy.close();
+    server.close();
+  }
 });
 
 test('Git can read a private HTTPS ref and never sends the credential to a sibling or redirect', async () => {

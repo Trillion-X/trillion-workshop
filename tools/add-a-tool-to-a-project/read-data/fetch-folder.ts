@@ -22,12 +22,11 @@
 //      used only for a commit no named clone holds, or when the clone lacks some contents the folder needs.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tarFiles, fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { isInsidePath, type Hex64 } from './registry.ts';
-import { gitEnv } from './git-access.ts';
+import { gitEnv, runGit } from './git-access.ts';
 
 export type FileMap = Record<string, Hex64>;
 export type Fetched = { files: Array<[string, Buffer, boolean]>; digests: FileMap; files_blake3: Hex64 };
@@ -37,7 +36,7 @@ export class NotAtCommit extends Error {}
 
 /** One git call in `dir`; its output, or an error carrying what git said. */
 const run = (dir: string, args: string[]): Buffer => {
-  const done = spawnSync('git', ['-C', dir, ...args], { env: gitEnv(), maxBuffer: 1 << 30 });
+  const done = runGit(['-C', dir, ...args], { env: gitEnv(), maxBuffer: 1 << 30 });
   if (done.error) throw done.error;
   if (done.status !== 0) throw new GitRefused(`git ${args[0]} refused: ${done.stderr.toString('utf8').trim()}`);
   return done.stdout;
@@ -48,7 +47,7 @@ export class GitRefused extends Error {}
 
 /** The absolute objects folder of `clone` when it holds `commit`; null when it does not, or is not a git folder. */
 export function objectsHolding(clone: string, commit: string): string | null {
-  const ask = (args: string[]) => spawnSync('git', ['-C', clone, ...args], { env: gitEnv({ GIT_NO_LAZY_FETCH: '1' }), maxBuffer: 1 << 20 });
+  const ask = (args: string[]) => runGit(['-C', clone, ...args], { env: gitEnv({ GIT_NO_LAZY_FETCH: '1' }), maxBuffer: 1 << 20 });
   const held = ask(['cat-file', '-e', `${commit}^{commit}`]);
   if (held.error || held.status !== 0) return null;
   const objects = ask(['rev-parse', '--path-format=absolute', '--git-path', 'objects']);

@@ -377,8 +377,70 @@
             }
           },
           "kept_folder": true,
+          "packages": {
+            "ssh2": {
+              "version": "1.17.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/ssh2/-/ssh2-1.17.0.tgz",
+                  "blake3": "2ba17c207796a550735db2f6ba97e4b5c22f1e5e0665dcd366111fc0ad2fe0a3",
+                  "checked_against": "https://registry.npmjs.org/ssh2/1.17.0"
+                }
+              }
+            },
+            "asn1": {
+              "version": "0.2.6",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/asn1/-/asn1-0.2.6.tgz",
+                  "blake3": "bf6658bd1308566ad90de5052aa23bab921327da18925d266787b58012409631",
+                  "checked_against": "https://registry.npmjs.org/asn1/0.2.6"
+                }
+              }
+            },
+            "safer-buffer": {
+              "version": "2.1.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
+                  "blake3": "9a48faf0230607125a4ad9946abe870cfbf969cf472cdcecb5f05b32d40129d0",
+                  "checked_against": "https://registry.npmjs.org/safer-buffer/2.1.2"
+                }
+              }
+            },
+            "bcrypt-pbkdf": {
+              "version": "1.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/bcrypt-pbkdf/-/bcrypt-pbkdf-1.0.2.tgz",
+                  "blake3": "2969bdf6cca4adb960fd6fff1f475b766aef0d25c841aa98e499e3247b58c997",
+                  "checked_against": "https://registry.npmjs.org/bcrypt-pbkdf/1.0.2"
+                }
+              }
+            },
+            "tweetnacl": {
+              "version": "0.14.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/tweetnacl/-/tweetnacl-0.14.5.tgz",
+                  "blake3": "65b74adca1e9a49a8f6e9f2abbbac2ad3c5150404d695468ec677bae9a49f453",
+                  "checked_against": "https://registry.npmjs.org/tweetnacl/0.14.5"
+                }
+              }
+            }
+          },
           "files": {
             "package_files": [
+              { "packages": ["ssh2"], "at": "/opt/node_modules/ssh2" },
+              { "packages": ["asn1"], "at": "/opt/node_modules/asn1" },
+              { "packages": ["safer-buffer"], "at": "/opt/node_modules/safer-buffer" },
+              { "packages": ["bcrypt-pbkdf"], "at": "/opt/node_modules/bcrypt-pbkdf" },
+              { "packages": ["tweetnacl"], "at": "/opt/node_modules/tweetnacl" },
               {
                 "package": "keep-tool-copies-in-step",
                 "paths": [
