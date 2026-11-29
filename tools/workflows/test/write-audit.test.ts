@@ -7,14 +7,14 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
 const stack = readFileSync(new URL('../sql/write-audit.sql', import.meta.url), 'utf8');
-const rowChanges = readFileSync(new URL('../sql/consent-stack.sql', import.meta.url), 'utf8').split('-- Consent stack')[0];
+const consentStack = readFileSync(new URL('../sql/consent-stack.sql', import.meta.url), 'utf8');
 const SECRET = 'value-never-in-the-audit-7f3c';
 
 type Line = { table_name: string; row_id: Record<string, unknown> | null; row_id_before: Record<string, unknown> | null; op: string; login: string; application_name: string | null; txid: string };
 
 async function store(): Promise<PGlite> {
   const db = new PGlite();
-  await db.exec(rowChanges);
+  await db.exec(consentStack);
   await db.exec(stack);
   await db.exec(`
     CREATE TABLE form_rows (id text PRIMARY KEY, value jsonb NOT NULL);

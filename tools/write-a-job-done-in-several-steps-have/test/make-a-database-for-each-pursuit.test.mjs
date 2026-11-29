@@ -1,58 +1,131 @@
-// Making a pursuit its own database: its connection is kept in the vault first (made on the caller's computer, never in a
-// step), then the operator's login runs the own-database recipe with it, then the pursuit's own login turns on pgvector and
-// reads back who and where it is. Made-up values only.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { workflowEngine } from '../read-data/run-a-workflow.mjs';
 import { makeWorkflowDefinitionRunner } from '../../run-a-workflow-definition-on-the-workflow-engine-in-one-call/src/workflow-definition-runner.mjs';
 
-const { _what: definitionText, definitions } = JSON.parse(await readFile(new URL('../../workflows/definitions/make-a-database-for-each-pursuit.json', import.meta.url), 'utf8'));
-const input = { operator_credential_name: 'made-up-operator-connection', credential_name: 'made-up-pursuit-connection', hosts: 'db.example.com' };
-const run = answers => makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition(
-  { definitions, workflow_id: 'workflow:make-a-database-for-each-pursuit', input, answers });
-const kept = { name: 'made-up-pursuit-connection', accepted: true, hosts: ['db.example.com'] };
-const made = { columns: ['role', 'recipe', 'action', 'valid_until'], rows: [{ role: 'p_made_up', recipe: 'own-database', action: 'create', valid_until: 'infinity' }], row_count: 1 };
+const { definitions } = JSON.parse(await readFile(new URL('../../workflows/definitions/make-a-database-for-each-pursuit.json', import.meta.url), 'utf8'));
+const recipe = definitions[0];
+const input = {
+  store: 'made-up-account-home-connection',
+  operator_credential_name: 'made-up-operator-connection',
+  credential_name: 'made-up-pursuit-connection',
+  account_label: 'fixture',
+  account: 'fixture-account',
+  pursuit: 'fixture-pursuit',
+  database: 'fixture_pursuit',
+  host: 'db.example.com',
+  pins: ['fixture-computer'],
+  always_on: true,
+};
+const keepLogin = { name: input.credential_name, accepted: true, hosts: [input.host] };
+const makeStore = { rows: [{ role: input.database, recipe: 'own-database', action: 'create' }], row_count: 1 };
+const run = (answers, given = input) => makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition(
+  { definitions, workflow_id: recipe.id, input: given, answers });
 
-test('the pursuit\'s connection is kept first, by name and hosts only', async () => {
+test('the pursuit login is kept on the named computers before an operator opens the database', async () => {
   const result = await run({});
   assert.equal(result.status, 'paused');
   const [asked] = result.waiting;
-  assert.equal(asked.asks, 'tool:keep-a-secret-by-name');
-  assert.deepEqual(asked.input, { arguments: ['made-up-pursuit-connection', '--hosts', 'db.example.com'] });
+  assert.equal(asked.asks, 'tool:make-a-login-on-every-computer');
+  assert.deepEqual(asked.input, {
+    always_on: input.always_on,
+    database: input.database,
+    host: input.host,
+    login: input.database,
+    make_role: false,
+    pins: input.pins,
+  });
+
+  const [operator] = (await run({ 'keep-the-login': keepLogin })).waiting;
+  assert.equal(operator.asks, 'tool:run-sql-in-my-database');
+  assert.equal(operator.input.credential_name, input.operator_credential_name);
+  assert.equal(operator.input.role_credential_name, input.credential_name);
+  assert.deepEqual(operator.input.recipe, { name: 'own-database', action: 'create' });
 });
 
-test('then the operator\'s login makes the login and the database it owns with the own-database recipe', async () => {
-  const [asked] = (await run({ 'keep-the-login': kept })).waiting;
-  assert.equal(asked.asks, 'tool:run-sql-in-my-database');
-  assert.deepEqual(asked.input, { credential_name: 'made-up-operator-connection', role_credential_name: 'made-up-pursuit-connection', recipe: { name: 'own-database', action: 'create' } });
-});
-
-test('limits given to the run reach the recipe as the pursuit login\'s own, and no number is chosen in the workflow', async () => {
+test('optional per-login limits are bound into the owner recipe only when given', async () => {
   const limits = { connection_limit: 20, statement_timeout_ms: 30000 };
-  const result = await makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition(
-    { definitions, workflow_id: 'workflow:make-a-database-for-each-pursuit', input: { ...input, limits }, answers: { 'keep-the-login': kept } });
-  assert.deepEqual(result.waiting[0].input.recipe.limits, limits);
-  assert.doesNotMatch(JSON.stringify(definitions[0].steps), /connection_limit|statement_timeout/);
+  const [operator] = (await run({ 'keep-the-login': keepLogin }, { ...input, limits })).waiting;
+  assert.deepEqual(operator.input.recipe.limits, limits);
 });
 
-test('then the pursuit\'s own login turns on search by meaning, and reads back who and where it is', async () => {
-  const [vector] = (await run({ 'keep-the-login': kept, 'make-the-database': made })).waiting;
-  assert.equal(vector.asks, 'tool:run-sql-in-my-database');
-  assert.deepEqual(vector.input, { credential_name: 'made-up-pursuit-connection', sql: 'CREATE EXTENSION IF NOT EXISTS vector' });
-  const [back] = (await run({ 'keep-the-login': kept, 'make-the-database': made, 'search-by-meaning': { row_count: 0 }, 'consent-stack': { row_count: 0 }, 'piece-gate': { row_count: 0 } })).waiting;
-  assert.equal(back.input.credential_name, 'made-up-pursuit-connection');
-  assert.match(back.input.sql, /current_user .* current_database\(\) .* extname = 'vector'/);
-  const done = await run({ 'keep-the-login': kept, 'make-the-database': made, 'search-by-meaning': { row_count: 0 }, 'consent-stack': { row_count: 0 }, 'piece-gate': { row_count: 0 }, 'read-it-back': { rows: [{ login: 'p_made_up', database: 'p_made_up', vector: '0.8.0' }] } });
-  assert.equal(done.status, 'completed');
+test('provisioning keeps the live workflow path and carries the consent stack and retention index', async () => {
+  const ownerGrants = [{ id: 'fixture-owner-grant', subject: 'fixture-owner' }];
+  const path = [
+    ['keep-the-login', keepLogin],
+    ['make-the-database', makeStore],
+    ['search-by-meaning', { row_count: 0 }],
+    ['consent-stack', { row_count: 0 }],
+    ['read-owner-grants', { rows: ownerGrants, row_count: 1 }],
+    ['write-owner-grants', { row_count: 1 }],
+    ['piece-gate-tables', { row_count: 0 }],
+    ['piece-gate', { row_count: 0 }],
+    ['read-it-back', { rows: [{ login: input.database, database: input.database, vector: '0.8.0' }], row_count: 1 }],
+    ['pair-the-stores', { row_count: 1 }],
+  ];
+
+  const answers = {};
+  for (const [id, answer] of path) {
+    const waiting = await run(answers);
+    assert.equal(waiting.status, 'paused');
+    const [step] = waiting.waiting;
+    assert.equal(step.step_id ?? step.id, id);
+    switch (id) {
+      case 'search-by-meaning':
+        assert.equal(step.input.credential_name, input.credential_name);
+        assert.equal(step.input.sql, 'CREATE EXTENSION IF NOT EXISTS vector');
+        break;
+      case 'consent-stack':
+        assert.equal(step.input.credential_name, input.credential_name);
+        assert.match(step.input.sql, /^DO \$pursuit_setup\$/);
+        assert.match(step.input.sql, /CREATE INDEX row_changes_txid_position_idx ON public\.row_changes \(txid, position\)/);
+        assert.match(step.input.sql, /CREATE OR REPLACE FUNCTION public\.prune_row_changes\(expected_waiters jsonb\)/);
+        break;
+      case 'read-owner-grants':
+      case 'pair-the-stores':
+        assert.equal(step.input.credential_name, input.store);
+        break;
+      case 'write-owner-grants':
+        assert.deepEqual(step.input.params, [JSON.stringify(ownerGrants), input.pursuit]);
+        break;
+      case 'piece-gate-tables':
+        assert.match(step.input.sql, /^DO \$pursuit_setup\$/);
+        break;
+      case 'read-it-back':
+        assert.equal(step.input.credential_name, input.credential_name);
+        assert.match(step.input.sql, /current_user .* current_database\(\) .* extname = 'vector'/);
+        break;
+    }
+    answers[id] = answer;
+  }
+  assert.equal((await run(answers)).status, 'completed');
 });
 
-test('making a database makes no change table, trigger or telling step: telling is the person\'s own run of tell-me-when-something-changes', () => {
-  assert.deepEqual(definitions[0].steps.map(step => step.id), ['keep-the-login', 'make-the-database', 'search-by-meaning', 'consent-stack', 'piece-gate', 'read-it-back']);
-  assert.match(definitionText, /workflow:tell-me-when-something-changes when they want their changes told/);
-  assert.doesNotMatch(JSON.stringify(definitions[0]), /row_changes|record_row_change|record-each-change|keep-changes/);
+test('no provision step embeds a database connection string or password', () => {
+  assert.doesNotMatch(JSON.stringify(recipe.steps), /postgres(ql)?:\/\/|password/i);
 });
 
-test('no step\'s input holds a connection string or a password', () => {
-  assert.doesNotMatch(JSON.stringify(definitions[0].steps), /postgres(ql)?:\/\/|password/i);
+
+test('the daily workflow binds the complete owner inventory into the Postgres pruning call', async () => {
+  const { records } = JSON.parse(await readFile(new URL('../../workflows/recipes/prune-old-row-changes.json', import.meta.url), 'utf8'));
+  const { definition, wakes } = records[0].payload;
+  const [wake] = wakes;
+  const [schedule] = wake.on.fact.watch.schedules;
+  assert.equal(schedule.cadence.unit, 'day');
+  assert.equal(wake.on.fact.match.schedule_id, schedule.schedule_id);
+  assert.ok(wake.needs_input.includes('target.expected_waiters'));
+  const target = {
+    credential_name: input.credential_name,
+    expected_waiters: [{ kept_as: 'fixture-wake', where: input.credential_name }],
+  };
+  const result = await makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition({
+    definitions: [definition], workflow_id: definition.id, input: { target },
+  });
+  assert.equal(result.status, 'paused');
+  const [{ asks, input: call }] = result.waiting;
+  assert.equal(asks, 'tool:run-sql-in-my-database');
+  assert.equal(call.credential_name, input.credential_name);
+  assert.equal(call.sql, 'SELECT * FROM public.prune_row_changes($1::jsonb)');
+  assert.deepEqual(call.params, [JSON.stringify(target.expected_waiters)]);
 });

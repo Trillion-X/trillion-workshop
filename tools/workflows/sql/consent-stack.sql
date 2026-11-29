@@ -1,3 +1,5 @@
+DO $pursuit_setup$
+BEGIN
 -- Row-change stack for one pursuit database (unqualified names: the function writes row_changes through the search path): every table with a tell_row_change trigger writes its rows here.
 CREATE SEQUENCE IF NOT EXISTS row_changes_position_seq;
 CREATE TABLE IF NOT EXISTS row_changes (
@@ -9,6 +11,182 @@ CREATE TABLE IF NOT EXISTS row_changes (
   before jsonb,
   after jsonb,
   changed_by text DEFAULT CURRENT_USER);
+-- Reuse any complete B-tree whose first two keys have the same direction.
+-- A backward scan reverses both directions. The cursor excludes null keys.
+IF NOT EXISTS (
+  SELECT 1
+  FROM pg_catalog.pg_index AS idx
+  JOIN pg_catalog.pg_class AS relation ON relation.oid = idx.indexrelid
+  JOIN pg_catalog.pg_am AS access ON access.oid = relation.relam
+  JOIN pg_catalog.pg_attribute AS tx
+    ON tx.attrelid = idx.indrelid AND tx.attname = 'txid' AND NOT tx.attisdropped
+  JOIN pg_catalog.pg_attribute AS pos
+    ON pos.attrelid = idx.indrelid AND pos.attname = 'position' AND NOT pos.attisdropped
+  JOIN pg_catalog.pg_opclass AS tx_ops
+    ON tx_ops.oid = idx.indclass[0] AND tx_ops.opcdefault AND tx_ops.opcintype = tx.atttypid
+  JOIN pg_catalog.pg_opclass AS pos_ops
+    ON pos_ops.oid = idx.indclass[1] AND pos_ops.opcdefault AND pos_ops.opcintype = pos.atttypid
+  WHERE idx.indrelid = 'public.row_changes'::regclass
+    AND access.amname = 'btree'
+    AND idx.indislive AND idx.indisready AND idx.indisvalid
+    AND idx.indpred IS NULL
+    AND idx.indnkeyatts >= 2
+    AND idx.indkey[0] = tx.attnum AND idx.indkey[1] = pos.attnum
+    AND (idx.indoption[0]::int & 1) = (idx.indoption[1]::int & 1)
+) THEN
+  CREATE INDEX row_changes_txid_position_idx ON public.row_changes (txid, position);
+END IF;
+
+-- The expected list is the pursuit owner's complete inventory of places for this log.
+-- Only a confirmed empty list allows pruning with no readers. Each declared
+-- place (including an inheritable fallback) must belong to this database.
+CREATE OR REPLACE FUNCTION public.prune_row_changes(expected_waiters jsonb)
+RETURNS TABLE (deleted bigint, blocked text)
+LANGUAGE plpgsql
+SET search_path TO pg_catalog, public, pg_temp
+AS $prune_row_changes$
+DECLARE
+  waiter record;
+  settings jsonb;
+  after_txid xid8;
+  after_position bigint;
+  least_after_txid xid8;
+  least_after_position bigint;
+  before_txid xid8;
+  before_position bigint;
+  first_replay_txid xid8;
+  first_replay_position bigint;
+  replay_at timestamptz;
+  replay_place text;
+  horizon xid8;
+BEGIN
+  IF jsonb_typeof(expected_waiters) IS DISTINCT FROM 'array' THEN
+    RETURN QUERY SELECT 0::bigint, 'a complete waiter inventory is required'::text;
+    RETURN;
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(expected_waiters) AS policy(value)
+    WHERE jsonb_typeof(value) IS DISTINCT FROM 'object'
+      OR jsonb_typeof(value->'kept_as') IS DISTINCT FROM 'string'
+      OR coalesce(value->>'kept_as', '') = ''
+      OR jsonb_typeof(value->'where') IS DISTINCT FROM 'string'
+      OR coalesce(value->>'where', '') = ''
+      OR (value ? 'from_the_start' AND jsonb_typeof(value->'from_the_start') IS DISTINCT FROM 'boolean')
+  ) OR EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(expected_waiters) AS policy(value)
+    GROUP BY value->>'kept_as' HAVING count(*) > 1
+  ) THEN
+    RETURN QUERY SELECT 0::bigint, 'the waiter inventory is malformed or repeats a key'::text;
+    RETURN;
+  END IF;
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RETURN QUERY SELECT 0::bigint, 'pruning needs read committed to see places kept while it waited'::text;
+    RETURN;
+  END IF;
+
+  IF jsonb_array_length(expected_waiters) > 0 THEN
+    IF to_regclass('public.kept_waiter_places') IS NULL THEN
+      RETURN QUERY SELECT 0::bigint, 'the declared places are not held in this database'::text;
+      RETURN;
+    END IF;
+    -- A replay registers its hold in the same keeper before reading history.
+    -- This lock serializes pruning with those writes and with other pruners,
+    -- while ordinary row-change SELECT and source writes stay available.
+    LOCK TABLE public.kept_waiter_places IN SHARE ROW EXCLUSIVE MODE;
+  END IF;
+  -- The cluster-wide xmin is a conservative lower bound on the reader's
+  -- per-database horizon. It protects rows around any open transaction.
+  horizon := pg_snapshot_xmin(pg_current_snapshot());
+
+  IF jsonb_array_length(expected_waiters) > 0 THEN
+    FOR waiter IN
+      SELECT policy.value AS policy, keeper.place AS held
+      FROM jsonb_array_elements(expected_waiters) AS policy(value)
+      LEFT JOIN public.kept_waiter_places AS keeper
+        ON keeper.tool = 'tool:notice-when-something-shows-up'
+        AND keeper.kept_as = policy.value->>'kept_as'
+    LOOP
+      IF waiter.held #>> '{payload,where}' IS DISTINCT FROM waiter.policy->>'where'
+        OR coalesce(waiter.held #>> '{state,after,txid}', '') !~ '^[0-9]+$'
+        OR coalesce(waiter.held #>> '{state,after,position}', '') !~ '^[0-9]+$'
+      THEN
+        RETURN QUERY SELECT 0::bigint, format('no usable place for %s', waiter.policy->>'kept_as');
+        RETURN;
+      END IF;
+      after_txid := (waiter.held #>> '{state,after,txid}')::xid8;
+      after_position := (waiter.held #>> '{state,after,position}')::bigint;
+      IF least_after_txid IS NULL OR (after_txid, after_position) < (least_after_txid, least_after_position) THEN
+        least_after_txid := after_txid;
+        least_after_position := after_position;
+      END IF;
+
+      -- A declared replay is protected before it begins. Its keeper can also
+      -- register an in-flight replay under the same lock as place writes.
+      FOR settings IN
+        SELECT rule.value
+        FROM (VALUES (waiter.policy), (waiter.held #> '{state,retention}')) AS rule(value)
+        WHERE rule.value IS NOT NULL AND rule.value <> 'null'::jsonb
+      LOOP
+        IF jsonb_typeof(settings) <> 'object'
+          OR coalesce(jsonb_typeof(settings->'replay_from'), 'null') NOT IN ('null', 'string')
+          OR coalesce(jsonb_typeof(settings->'replay_after'), 'null') NOT IN ('null', 'string')
+        THEN
+          RETURN QUERY SELECT 0::bigint, format('malformed replay for %s', waiter.policy->>'kept_as');
+          RETURN;
+        END IF;
+
+        replay_place := settings->>'replay_after';
+        IF replay_place IS NOT NULL THEN
+          IF replay_place !~ '^[0-9]+:[0-9]+$' THEN
+            RETURN QUERY SELECT 0::bigint, format('malformed replay place for %s', waiter.policy->>'kept_as');
+            RETURN;
+          END IF;
+          after_txid := split_part(replay_place, ':', 1)::xid8;
+          after_position := split_part(replay_place, ':', 2)::bigint;
+          IF (after_txid, after_position) < (least_after_txid, least_after_position) THEN
+            least_after_txid := after_txid;
+            least_after_position := after_position;
+          END IF;
+        END IF;
+
+        replay_at := (settings->>'replay_from')::timestamptz;
+        IF replay_at IS NOT NULL THEN
+          IF NOT isfinite(replay_at) THEN
+            RETURN QUERY SELECT 0::bigint, format('non-finite replay time for %s', waiter.policy->>'kept_as');
+            RETURN;
+          END IF;
+          -- The reader takes the suffix starting at the first matching
+          -- position. Later positions can have an earlier wall time.
+          SELECT c.txid, c.position INTO before_txid, before_position
+          FROM public.row_changes AS c
+          WHERE c.txid < horizon AND c.at >= replay_at
+          ORDER BY c.txid, c.position LIMIT 1;
+          IF FOUND AND (first_replay_txid IS NULL
+            OR (before_txid, before_position) < (first_replay_txid, first_replay_position)) THEN
+            first_replay_txid := before_txid;
+            first_replay_position := before_position;
+          END IF;
+        END IF;
+      END LOOP;
+    END LOOP;
+  END IF;
+
+  DELETE FROM public.row_changes AS c
+  WHERE c.at < statement_timestamp() - interval '7 days'
+    AND c.txid < horizon
+    AND (least_after_txid IS NULL OR (c.txid, c.position) <= (least_after_txid, least_after_position))
+    AND (first_replay_txid IS NULL OR (c.txid, c.position) < (first_replay_txid, first_replay_position));
+  GET DIAGNOSTICS deleted = ROW_COUNT;
+  blocked := NULL;
+  RETURN NEXT;
+EXCEPTION
+  WHEN invalid_text_representation OR invalid_datetime_format OR datetime_field_overflow OR numeric_value_out_of_range THEN
+    RETURN QUERY SELECT 0::bigint, 'a waiter cursor or replay setting is invalid'::text;
+END
+$prune_row_changes$;
+
 CREATE OR REPLACE FUNCTION public.record_row_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -326,8 +504,8 @@ BEGIN
   RETURN NEW;
 END $function$;
 
-CREATE TRIGGER tell_row_change AFTER INSERT OR DELETE OR UPDATE ON public.material_subjects FOR EACH ROW EXECUTE FUNCTION record_row_change()
-CREATE TRIGGER material_subjects_known_prefix BEFORE INSERT OR UPDATE OF material ON public.material_subjects FOR EACH ROW EXECUTE FUNCTION material_must_have_a_known_prefix()
+CREATE OR REPLACE TRIGGER tell_row_change AFTER INSERT OR DELETE OR UPDATE ON public.material_subjects FOR EACH ROW EXECUTE FUNCTION record_row_change();
+CREATE OR REPLACE TRIGGER material_subjects_known_prefix BEFORE INSERT OR UPDATE OF material ON public.material_subjects FOR EACH ROW EXECUTE FUNCTION material_must_have_a_known_prefix();
 
 INSERT INTO public.material_prefix_rules (prefix, shape, why) VALUES
  ('clip/', '^clip/.+', 'a clip in Files, by its Files name or identity'),
@@ -657,3 +835,5 @@ CREATE TABLE IF NOT EXISTS public.piece_reference_picks (
   run text
 );
 CREATE INDEX IF NOT EXISTS piece_reference_picks_by_identity ON public.piece_reference_picks (file_identity);
+END
+$pursuit_setup$;
