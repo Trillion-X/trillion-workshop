@@ -79,6 +79,24 @@ test('a run with no use is the owner\'s own work: the pursuit\'s purpose_when_un
   assert.deepEqual(read.rows, [{ purpose: 'manage', surface: '' }]);
 });
 
+test('provisioning a use reader keeps the binding schema private to its granted roles', async () => {
+  const assertAccess = async () => {
+    const { rows } = await runSql({ connection: owner, input: {
+      sql: "SELECT has_schema_privilege($1, 'use_binding', 'USAGE') AS reader, has_schema_privilege($2, 'use_binding', 'USAGE') AS other",
+      params: [READER, MAKER],
+    } });
+    assert.deepEqual(rows, [{ reader: true, other: false }]);
+    await assert.rejects(runSql({ connection: maker, input: { sql: 'SELECT use_binding.run_purpose()' } }),
+      /permission denied for schema use_binding/);
+  };
+  await assertAccess();
+  await runSql({ connection: owner, heldValue: KEY, input: {
+    recipe: { name: 'may-read-under-row-rules', action: 'create', role: READER },
+  } });
+  await assertAccess();
+  assert.deepEqual(ids(await under(coach, 'SELECT id FROM clip ORDER BY id')), ['owner-alone', 'paid-private']);
+});
+
 test('a run cannot SET its purpose and be believed: the row rules read only the claimed ticket', async () => {
   const said = await under(publish, "SELECT set_config('run_use.purpose', 'coach/review', true) AS set, use_binding.run_purpose() AS believed, (SELECT count(*)::int FROM clip) AS rows");
   assert.deepEqual(said.rows, [{ set: 'coach/review', believed: 'publish', rows: 1 }]);
