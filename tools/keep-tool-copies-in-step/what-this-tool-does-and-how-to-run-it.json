@@ -65,6 +65,11 @@
             "project_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "The exact project revision whose edits were selected." },
             "source_repo": { "type": "string", "minLength": 1, "description": "The source repository allowed to receive selected edits." },
             "source_branch": { "type": "string", "minLength": 1, "description": "The source branch whose tip is used as the proposal parent." },
+            "git_credential_name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Name of a vault entry holding an HTTPS Git login for each private repository this run reads or writes."
+            },
             "paths": {
               "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 },
               "description": "Exact recorded file paths, relative to the selected tool folder."
@@ -91,6 +96,7 @@
             "paths": { "type": "array", "items": { "type": "string" } },
             "created": { "type": "boolean" },
             "said": { "type": "string" },
+            "project_tip": { "type": "string", "description": "The exact Git revision used for the plan." },
             "record_blake3": {
               "type": "string"
             },
@@ -347,6 +353,13 @@
           ],
           "workdir": "/opt/keep-tool-copies-in-step",
           "may_reach": [],
+          "key": [
+            {
+              "secret_name_from_input": "git_credential_name",
+              "fd": 3,
+              "only_when": { "input": "git_credential_name", "present": true }
+            }
+          ],
           "stdout": "json",
           "run": [
             "node",

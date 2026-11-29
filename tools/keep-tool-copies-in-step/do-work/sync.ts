@@ -56,6 +56,7 @@ import { BadFrom, isInsidePath, isReachableAddress, readRegistry, type Hex64, ty
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched, type FileMap } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
 import { BadPlace, IMPORT_ROOT, RECORD_FILE, placeOf, readProjectRecord, recordPlaceIn, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
+import { gitEnv, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
 import { isCode, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
@@ -67,7 +68,7 @@ export type Why = 'made-here' | 'not-in-registry' | 'bad-from' | 'fetch-refused'
   | 'import-reaches-no-copy';
 export type PlannedTool = { state: ToolState; files: Record<string, Verdict>; upstream_commit: string | null; renames?: Rename[]; why?: Why; said?: string;
   closure?: { recorded: Hex64; upstream: Hex64 } };
-export type PlanResult = { record_blake3: string; because?: { where?: string; place?: string; key?: string }; tools: Record<string, PlannedTool> };
+export type PlanResult = { record_blake3: string; project_tip?: string; because?: { where?: string; place?: string; key?: string }; tools: Record<string, PlannedTool> };
 /** Where the project is: its repository address, the branch read (main when not named), and the tool's state folder. */
 export type ProjectInput = { state: string; repo: string; branch?: string };
 export type PlanInput = ProjectInput & { only?: string[]; fact?: unknown; clones?: string[] };
@@ -105,13 +106,12 @@ export type Io = {
   remoteHead: (repo: string) => string;
 };
 
-const ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1' };
 const COMMIT = /^[0-9a-f]{40}$/;
 const SIGNER = { GIT_AUTHOR_NAME: 'tool:keep-tool-copies-in-step', GIT_AUTHOR_EMAIL: 'keep-tool-copies-in-step@example.com',
   GIT_COMMITTER_NAME: 'tool:keep-tool-copies-in-step', GIT_COMMITTER_EMAIL: 'keep-tool-copies-in-step@example.com' };
 
 /** One git call; its stdout, or GitRefused carrying what git said. */
-function git(dir: string | null, args: string[], { env = ENV, input }: { env?: NodeJS.ProcessEnv; input?: Uint8Array } = {}): string {
+function git(dir: string | null, args: string[], { env = gitEnv(), input }: { env?: NodeJS.ProcessEnv; input?: Uint8Array } = {}): string {
   const done = spawnSync('git', dir === null ? args : ['-C', dir, ...args], { env, input, maxBuffer: 1 << 30 });
   if (done.error) throw done.error;
   if (done.status !== 0) throw new GitRefused(`git ${args.find(a => !a.startsWith('-')) ?? args[0]} refused: ${done.stderr.toString('utf8').trim()}`);
@@ -144,7 +144,7 @@ type Computed = PlannedTool & {
   commitDir?: string;
   copies?: CopyPlace[];
   project: Map<string, ProjectFile>;
-  merged: Map<string, Uint8Array>;
+  merged: Map<string, ProjectFile>;
   diffs: Map<string, string>;
 };
 
@@ -160,7 +160,7 @@ function projectFiles(project: string, place: string): Map<string, ProjectFile> 
     const stat = lstatSync(file);
     if (stat.isFile()) files.set(relativePath, { bytes: readFileSync(file), executable: (stat.mode & 0o111) !== 0 });
   };
-  const inGit = spawnSync('git', ['-C', project, 'rev-parse', '--is-inside-work-tree'], { env: ENV });
+  const inGit = spawnSync('git', ['-C', project, 'rev-parse', '--is-inside-work-tree'], { env: gitEnv() });
   if (inGit.status === 0 && inGit.stdout.toString('utf8').trim() === 'true') {
     const listed = git(project, ['ls-files', '-z', '-c', '-o', '--exclude-standard', '--', `${place}/`]);
     const prefix = `${place}/`;
@@ -178,7 +178,10 @@ function projectFiles(project: string, place: string): Map<string, ProjectFile> 
   return files;
 }
 
-const digestsOf = (files: Map<string, ProjectFile>): FileMap => Object.fromEntries([...files].map(([path, file]) => [path, fileDigest(file.bytes)]));
+const withMode = (digest: string, executable: boolean): Hex64 =>
+  executable ? fileDigest(Buffer.from(`executable:${digest}`)) : digest;
+const digestsOf = (files: Map<string, ProjectFile>): FileMap =>
+  Object.fromEntries([...files].map(([path, file]) => [path, withMode(fileDigest(file.bytes), file.executable)]));
 const fileMapOf = (files: Fetched['files']): Map<string, ProjectFile> => new Map(files.map(([path, bytes, executable]) => [path, { bytes, executable }]));
 
 /** Compares every tool the record names (only those in `only`, when given). Shared by plan and apply. */
@@ -270,38 +273,54 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
       computed.push(refused('import-reaches-no-copy', `${upstream.path} at ${upstream.commit} reaches ${missing.join(', ')}, which the project has no copy of (first: ${placed.unplaced[0].file} imports ${placed.unplaced[0].request}); nothing is brought for ${name} until the project copies ${missing.length === 1 ? 'it' : 'them'}.`));
       continue;
     }
-    const base = { ...line.files, ...line.projected_files };
+    const baseContent = { ...line.files, ...line.projected_files };
+    const originalSource = line.source ?? upstream;
+    let executable = line.executable_files;
+    if (executable === undefined) {
+      try {
+        const original = fetchAt(originalSource.repo, line.copied_at_commit);
+        const prefix = originalSource.path + '/';
+        executable = git(original.dir, ['ls-tree', '-r', '-z', line.copied_at_commit, '--', prefix])
+          .split('\0').filter(entry => entry.startsWith('100755 '))
+          .map(entry => entry.slice(entry.indexOf('\t') + 1 + prefix.length));
+      } catch (error) {
+        if (!(error instanceof GitRefused || error instanceof NotAtCommit)) throw error;
+        computed.push(refused('no-base', `The source modes at ${line.copied_at_commit} could not be read.`));
+        continue;
+      }
+    }
+    const baseModes = new Set(executable);
+    const base = Object.fromEntries(Object.entries(baseContent).map(([path, digest]) => [path, withMode(digest, baseModes.has(path))]));
     const projectNow = projectFiles(project, line.at);
     const projectMap = digestsOf(projectNow);
     const upstreamNow = fileMapOf(placed.files);
-    const upstreamMap = { ...fetched.digests, ...placed.projected };
+    const upstreamMap = digestsOf(upstreamNow);
     // First pass with no merges: which files are three-way different (or differently absent) and need the base bytes.
     const first = classifyTool(base, projectMap, upstreamMap);
     const needBase = Object.entries(first.files).filter(([path, verdict]) => verdict === 'both-conflict' && base[path] !== undefined).map(([path]) => path);
     const baseBytes = new Map<string, Buffer>();
     if (needBase.length) {
       try {
-        const source = line.source ?? upstream;
-        const old = fetchAt(source.repo, line.copied_at_commit).folder(source.path, needBase);
+        const old = fetchAt(originalSource.repo, line.copied_at_commit).folder(originalSource.path, needBase);
         // A base whose bytes are not what the record names is no base: those files stay conflicts.
-        for (const [path, raw] of old.files) {
-          if (fileDigest(raw) !== line.files[path]) continue;
+        for (const [path, raw, mode] of old.files) {
+          if (fileDigest(raw) !== line.files[path] || mode !== baseModes.has(path)) continue;
           const bytes = line.projected_files?.[path] ?
-            projectModule(path, raw, { source: source.path, at: line.at }, copies).bytes : raw;
-          if (fileDigest(bytes) === base[path]) baseBytes.set(path, bytes);
+            projectModule(path, raw, { source: originalSource.path, at: line.at }, copies).bytes : raw;
+          if (fileDigest(bytes) === baseContent[path]) baseBytes.set(path, bytes);
         }
       } catch (error) {
         if (!(error instanceof GitRefused || error instanceof NotAtCommit)) throw error;
       }
     }
-    const merged = new Map<string, Uint8Array>();
+    const merged = new Map<string, ProjectFile>();
     const diffs = new Map<string, string>();
     for (const path of needBase) {
-      const [b, l, u] = [baseBytes.get(path), projectNow.get(path)?.bytes, upstreamNow.get(path)?.bytes];
+      const [b, l, u] = [baseBytes.get(path), projectNow.get(path), upstreamNow.get(path)];
       if (b && l && u) {
-        const merge = mergeText(l, b, u, path);
-        if (merge.ok) { merged.set(path, merge.bytes); continue; }
-        diffs.set(path, merge.diff);
+        const merge = rebasedFile(l, { bytes: b, executable: baseModes.has(path) }, u, path);
+        if (merge) { merged.set(path, merge); continue; }
+        diffs.set(path, threeWayDiff(path, b, l.bytes, u.bytes));
       }
     }
     const settled = classifyTool(base, projectMap, upstreamMap, path => merged.has(path));
@@ -355,11 +374,11 @@ function withScratch<T>(state: string, work: (scratch: string) => Promise<T>): P
 /** What each tool's state is, with every file's verdict. Writes nothing to the project (it fetches into its own clone). */
 export async function plan(input: PlanInput, io: Io = realIo(input.clones)): Promise<PlanResult> {
   return withScratch(input.state, async scratch => {
-    const { dir, recordAt } = openProject(input, scratch);
+    const { dir, recordAt, tip } = openProject(input, scratch);
     const { expected, record } = readProjectRecord(join(dir, recordAt));
     const computed = await compareAll(dir, record, input.only, io, scratch);
     const because = becauseOf(input.fact);
-    return { record_blake3: expected, ...(because ? { because } : {}), tools: Object.fromEntries(computed.map(one => [one.name, plannedOf(one)])) };
+    return { record_blake3: expected, project_tip: tip, ...(because ? { because } : {}), tools: Object.fromEntries(computed.map(one => [one.name, plannedOf(one)])) };
   });
 }
 
@@ -374,8 +393,7 @@ function movesOf(one: Computed): { into: Map<string, Change>; projectChanged: bo
   let projectChanged = false;
   const upstreamNow = fileMapOf(one.placed!);
   for (const [path, verdict] of Object.entries(one.files)) {
-    const mine = one.project.get(path) ?? null;
-    if (verdict === 'both-clean') into.set(path, { bytes: one.merged.get(path)!, executable: mine?.executable ?? false });
+    if (verdict === 'both-clean') into.set(path, one.merged.get(path)!);
     else if (UPSTREAM_SIDE.has(verdict)) {
       const theirs = upstreamNow.get(path) ?? null;
       into.set(path, { bytes: theirs?.bytes ?? null, executable: theirs?.executable ?? false });
@@ -411,7 +429,7 @@ export const syncRef = (line: string, upstreamCommit: string): string => `refs/h
 export function pushSyncBranch(dir: string, repo: string, commit: string, ref: string): { created: boolean } {
   if (!SYNC_REF.test(ref) || ref.includes('..')) throw new RefRefused(`refusing to push ${ref}: only refs/heads/sync/upstream/<record line>/<upstream commit> is pushed.`);
   if (!COMMIT.test(commit)) throw new RefRefused(`refusing to push ${commit}: not a full commit id.`);
-  const done = spawnSync('git', ['-C', dir, 'push', '--porcelain', '--no-verify', repo, `${commit}:${ref}`], { env: ENV, maxBuffer: 1 << 24 });
+  const done = spawnSync('git', ['-C', dir, 'push', '--porcelain', '--no-verify', repo, `${commit}:${ref}`], { env: gitEnv(), maxBuffer: 1 << 24 });
   if (done.error) throw done.error;
   const said = `${done.stdout.toString('utf8')}${done.stderr.toString('utf8')}`;
   const line = done.stdout.toString('utf8').split('\n').find(row => row.split('\t')[1] === `${commit}:${ref}`);
@@ -467,7 +485,7 @@ type Waiting = ApplyResult['waiting'][number];
 /** One commit on the project's tip holding `tools`' upstream changes and their advanced record lines (invariant 4). */
 function projectCommit(dir: string, tip: string, scratch: string, recordAt: string, record: RecordFile, tools: Computed[]): string {
   const inTop = (place: string, path: string) => (place ? `${place}/${path}` : path);
-  const env = { ...ENV, GIT_INDEX_FILE: join(scratch, `index-${tools[0].name}`) };
+  const env = { ...gitEnv(), GIT_INDEX_FILE: join(scratch, `index-${tools[0].name}`) };
   git(dir, ['read-tree', tip], { env });
   const lines = { ...record.tools };
   for (const one of tools) {
@@ -481,6 +499,7 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
     const { repo, path, commit } = one.upstream!;
     lines[one.name] = { ...previous, copied_at_commit: commit, copied_at_files_blake3: one.fetched!.files_blake3,
       files: one.fetched!.digests, ...(isReachableAddress(repo) ? { source: { repo, path } } : {}),
+      executable_files: one.fetched!.files.filter(([, , executable]) => executable).map(([path]) => path).sort(),
       ...(Object.keys(one.projected!).length ? { projected_files: one.projected } : {}),
       ...(typeof one.line.from === 'object' && 'repo' in one.line.from ? { from: { ...one.line.from, commit } } : {}) };
   }
@@ -497,7 +516,7 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
   const when = git(dir, ['log', '-1', '--format=%cI', tip]);
   const sources = [...new Set(tools.map(one => one.upstream!.repo))].join(', ');
   const message = `${tools.map(one => one.name).join(', ')} from upstream, by tool:keep-tool-copies-in-step\n\nUpstream: ${sources}.\n`;
-  return git(dir, ['commit-tree', tree, '-p', tip, '-F', '-'], { env: { ...ENV, ...SIGNER, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when }, input: Buffer.from(message) });
+  return git(dir, ['commit-tree', tree, '-p', tip, '-F', '-'], { env: { ...gitEnv(), ...SIGNER, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when }, input: Buffer.from(message) });
 }
 
 const NO_KEY = 'No GitHub key bound to api.github.com is held in the vault, so the pull request each created branch would open is not opened (would_open).';
@@ -512,6 +531,10 @@ export async function apply(input: ProjectInput & { plan: PlanResult; clones?: s
     const { expected, record } = readProjectRecord(join(dir, recordAt));
     if (expected !== input.plan.record_blake3) {
       for (const tool of Object.keys(planned)) result.refused.push({ tool, why: 'record-changed-meanwhile', said: `${RECORD_FILE} at ${tip} is not the one plan read.` });
+      return result;
+    }
+    if (input.plan.project_tip !== undefined && input.plan.project_tip !== tip) {
+      for (const tool of Object.keys(planned)) result.refused.push({ tool, why: 'changed-since-plan', said: 'The project branch changed after planning. Run plan again.' });
       return result;
     }
     const computed = await compareAll(dir, record, Object.keys(planned), io, scratch);
@@ -566,6 +589,32 @@ export async function apply(input: ProjectInput & { plan: PlanResult; clones?: s
 }
 
 /** Offer explicitly selected project edits back to the verified source for review. */
+function specialPaths(dir: string, commit: string, folder: string): string[] {
+  const prefix = folder + '/';
+  return git(dir, ['ls-tree', '-r', '-z', commit, '--', folder]).split('\0').flatMap(line => {
+    const tab = line.indexOf('\t');
+    if (tab < 0 || /^100(?:644|755) /u.test(line)) return [];
+    const path = line.slice(tab + 1);
+    return path === folder ? [''] : path.startsWith(prefix) ? [path.slice(prefix.length)] : [];
+  });
+}
+
+const sameFile = (a: ProjectFile | undefined, b: ProjectFile | undefined): boolean =>
+  a === b || Boolean(a && b && a.executable === b.executable && a.bytes.equals(b.bytes));
+
+/** Merge existence and the executable bit independently of edits to the file contents. */
+function rebasedFile(local: ProjectFile | undefined, base: ProjectFile | undefined, current: ProjectFile | undefined,
+  path: string): ProjectFile | undefined | false {
+  if (sameFile(local, current) || sameFile(local, base)) return current;
+  if (sameFile(current, base)) return local;
+  if (!local || !base || !current) return false;
+  const executable = local.executable === base.executable ? current.executable : local.executable;
+  if (local.bytes.equals(base.bytes)) return { bytes: current.bytes, executable };
+  if (current.bytes.equals(base.bytes) || current.bytes.equals(local.bytes)) return { bytes: local.bytes, executable };
+  const merged = mergeText(local.bytes, base.bytes, current.bytes, path);
+  return merged.ok ? { bytes: Buffer.from(merged.bytes), executable } : false;
+}
+
 export async function propose(input: ProposalInput, io: Io = realIo(input.clones)): Promise<ProposalResult> {
   const { tool, source_repo: repo, source_branch: branch, paths } = input;
   if (typeof tool !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(tool) ||
@@ -590,57 +639,62 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     if (origin.repo !== repo || upstream.repo !== repo || origin.path !== upstream.path) {
       return { state: 'refused', said: 'The recorded source differs from the requested source. Review the source mapping.' };
     }
-    if (selected.some(path => !Object.hasOwn(baseDigests, path) || !Object.hasOwn(one.fetched!.digests, path))) {
-      return { state: 'refused', said: 'Every proposed path must belong to the recorded copy and current source selection.' };
+    if (upstream.paths && selected.some(path => !upstream.paths!.includes(path))) {
+      return { state: 'refused', said: 'Every proposed path must belong to the current source selection.' };
     }
-    const edits = selected.filter(path => {
-      const local = one.project.get(path);
-      return !local || fileDigest(local.bytes) !== (line.projected_files?.[path] ?? baseDigests[path]);
-    });
-    if (!edits.length) return { state: 'unchanged' };
     const proposalScratch = mkdtempSync(join(scratch, 'source-'));
-    const original = fileMapOf(io.fetchCommit(proposalScratch, repo, line.copied_at_commit!, 0).folder(origin.path, edits).files);
+    const basePaths = selected.filter(path => Object.hasOwn(baseDigests, path));
+    const recordedSource = io.fetchCommit(proposalScratch, repo, line.copied_at_commit!, 0);
+    const original = basePaths.length ? fileMapOf(recordedSource.folder(origin.path, basePaths).files) : new Map<string, ProjectFile>();
     const ref = `refs/heads/${branch}`;
     git(null, ['check-ref-format', ref]);
     const [parent, found] = git(null, ['ls-remote', '--exit-code', '--refs', '--', repo, ref]).split('\t');
     if (found !== ref || !COMMIT.test(parent)) throw new GitRefused(`The source branch ${branch} did not resolve to one commit.`);
     const source = io.fetchCommit(proposalScratch, repo, parent, 1);
     const current = fileMapOf(source.folder(origin.path).files);
-    const changes = new Map<string, { bytes: Uint8Array; executable: boolean }>();
+    const changes = new Map<string, ProjectFile | undefined>();
     const conflicts: string[] = [];
     const own = { source: origin.path, at: line.at };
-    for (const path of edits) {
-      const raw = original.get(path)!;
+    const unsupported = [...specialPaths(dir, tip, line.at), ...specialPaths(source.dir, parent, origin.path),
+      ...specialPaths(recordedSource.dir, line.copied_at_commit!, origin.path)];
+    for (const path of selected) {
+      if (unsupported.some(other => !other || other === path || path.startsWith(other + '/') || other.startsWith(path + '/'))) {
+        conflicts.push(path);
+        continue;
+      }
+      const raw = original.get(path);
       const local = one.project.get(path);
       const head = current.get(path);
-      const expected = line.projected_files?.[path] ?? baseDigests[path];
-      const projected = line.projected_files?.[path] ? projectModule(path, raw.bytes, own, one.copies!).bytes : raw.bytes;
-      if (fileDigest(raw.bytes) !== baseDigests[path] || fileDigest(projected) !== expected ||
-        (head && head.executable !== raw.executable) || (local && local.executable !== raw.executable)) {
+      if (raw && fileDigest(raw.bytes) !== baseDigests[path]) {
         conflicts.push(path);
         continue;
       }
-      if (!local || !head) { conflicts.push(path); continue; }
-      // Strip the installed version's import adjustments before rebasing the edit on today's source.
-      const adjusted = !raw.bytes.equals(projected);
-      const sourceEdit = adjusted ? mergeText(local.bytes, projected, raw.bytes, path) : { ok: true as const, bytes: local.bytes };
-      if (!sourceEdit.ok) { conflicts.push(path); continue; }
-      const bytes = Buffer.from(sourceEdit.bytes);
-      if (adjusted && !projectModule(path, bytes, own, one.copies!).bytes.equals(local.bytes)) {
-        conflicts.push(path);
-        continue;
+      let intent = local;
+      if (raw && line.projected_files?.[path]) {
+        const projected = projectModule(path, raw.bytes, own, one.copies!).bytes;
+        if (fileDigest(projected) !== line.projected_files[path]) { conflicts.push(path); continue; }
+        if (local) {
+          const stripped = local.bytes.equals(projected) ? { ok: true as const, bytes: raw.bytes }
+            : mergeText(local.bytes, projected, raw.bytes, path);
+          if (!stripped.ok) { conflicts.push(path); continue; }
+          const bytes = Buffer.from(stripped.bytes);
+          if (!projectModule(path, bytes, own, one.copies!).bytes.equals(local.bytes)) { conflicts.push(path); continue; }
+          intent = { bytes, executable: local.executable };
+        }
       }
-      if (isCode(path) && bytes.includes(IMPORT_ROOT)) {
-        const sourceImports = new Set(requestsIn(raw.bytes.toString('utf8')).map(request => request.specifier));
-        if (requestsIn(bytes.toString('utf8')).some(request => request.specifier.startsWith(IMPORT_ROOT) && !sourceImports.has(request.specifier))) {
+      if (intent && isCode(path) && intent.bytes.includes(IMPORT_ROOT)) {
+        const sourceImports = new Set((raw ? requestsIn(raw.bytes.toString('utf8')) : []).map(request => request.specifier));
+        if (requestsIn(intent.bytes.toString('utf8')).some(request => request.specifier.startsWith(IMPORT_ROOT) && !sourceImports.has(request.specifier))) {
           conflicts.push(path);
           continue;
         }
       }
-      if (head.bytes.equals(bytes) || bytes.equals(raw.bytes)) continue;
-      const merged = head.bytes.equals(raw.bytes) ? { ok: true as const, bytes } : mergeText(bytes, raw.bytes, head.bytes, path);
-      if (!merged.ok) { conflicts.push(path); continue; }
-      if (!head.bytes.equals(merged.bytes)) changes.set(path, { bytes: merged.bytes, executable: head.executable });
+      const proposed = rebasedFile(intent, raw, head, path);
+      if (proposed === false) {
+        conflicts.push(path);
+        continue;
+      }
+      if (!sameFile(proposed, head)) changes.set(path, proposed);
     }
     if (conflicts.length) return { state: 'conflict', paths: conflicts };
     if (!changes.size) return { state: 'unchanged' };
@@ -649,11 +703,12 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
 }
 
 function publishProposal(dir: string, repo: string, folder: string, parent: string,
-  changes: Map<string, { bytes: Uint8Array; executable: boolean }>, scratch: string): ProposalResult {
-  const env = { ...ENV, GIT_INDEX_FILE: join(scratch, 'proposal-index') };
+  changes: Map<string, ProjectFile | undefined>, scratch: string): ProposalResult {
+  const env = { ...gitEnv(), GIT_INDEX_FILE: join(scratch, 'proposal-index') };
   git(dir, ['read-tree', parent], { env });
   for (const [path, change] of changes) {
     const file = `${folder}/${path}`;
+    if (!change) { git(dir, ['update-index', '--force-remove', '--', file], { env }); continue; }
     const blob = git(dir, ['hash-object', '-w', '--stdin'], { input: change.bytes });
     git(dir, ['update-index', '--add', '--cacheinfo', `${change.executable ? '100755' : '100644'},${blob},${file}`], { env });
   }
@@ -687,17 +742,24 @@ function publishProposal(dir: string, repo: string, folder: string, parent: stri
 async function main(): Promise<void> {
   const [state] = process.argv.slice(2);
   if (!state) throw new Error('Usage: node do-work/sync.ts STATE-FOLDER < input.json');
-  const input = JSON.parse(readFileSync(0, 'utf8')) as Partial<ProposalInput> & { op?: string; only?: string[]; fact?: unknown; plan?: PlanResult };
+  const input = JSON.parse(readFileSync(0, 'utf8')) as Partial<ProposalInput> & { op?: string; only?: string[]; fact?: unknown; plan?: PlanResult; git_credential_name?: string };
   // A local clone is read only from inside the state folder.
   if (input.clones !== undefined && (!Array.isArray(input.clones) || !input.clones.every(c => typeof c === 'string' && c.length > 0))) throw new Error('clones is a list of folder paths.');
   const clones = (input.clones as string[] | undefined ?? []).map(clone => projectInGrant(state, clone));
   const where = { state, repo: input.repo as string, ...(input.branch !== undefined ? { branch: input.branch } : {}) };
-  let output: unknown;
-  if (input.op === 'plan') output = await plan({ ...where, only: input.only, fact: input.fact, clones });
-  else if (input.op === 'apply') output = await apply({ ...where, plan: input.plan as PlanResult, clones });
-  else if (input.op === 'propose') output = await propose({ ...where, tool: input.tool!, project_commit: input.project_commit!,
-    source_repo: input.source_repo!, source_branch: input.source_branch!, paths: input.paths!, clones });
-  else throw new Error('op is plan, apply or propose.');
+  const perform = () => {
+    if (input.op === 'plan') return plan({ ...where, only: input.only, fact: input.fact, clones });
+    if (input.op === 'apply') return apply({ ...where, plan: input.plan as PlanResult, clones });
+    if (input.op === 'propose') return propose({ ...where, tool: input.tool!, project_commit: input.project_commit!,
+      source_repo: input.source_repo!, source_branch: input.source_branch!, paths: input.paths!, clones });
+    throw new Error('op is plan, apply or propose.');
+  };
+  let credential: string | undefined;
+  if (input.git_credential_name) {
+    try { credential = readFileSync(3, 'utf8'); }
+    catch { throw new Error('The engine did not mount the named Git credential.'); }
+  }
+  const output = await (credential === undefined ? perform() : withGitAccess(credential, perform));
   process.stdout.write(`${JSON.stringify(output)}\n`);
 }
 

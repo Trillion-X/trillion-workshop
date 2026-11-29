@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { add } from '../../add-a-tool-to-a-project/do-work/add.ts';
@@ -18,6 +18,10 @@ test('a selected project edit goes back to its source and a published pin flows 
   const registry = join(state, 'registry');
   mkdirSync(registry);
   writeRegistry(registry, upstream, ['display', 'labels']);
+  const registryFile = join(registry, 'tools-in-this-registry.json');
+  const selectedRegistry = JSON.parse(readFileSync(registryFile, 'utf8'));
+  selectedRegistry.tools.display.paths = ['what-this-tool-does-and-how-to-run-it.json', file];
+  writeFileSync(registryFile, JSON.stringify(selectedRegistry));
   withOrigin(registry);
 
   async function copyProject(into: string) {
@@ -95,4 +99,64 @@ test('a selected project edit goes back to its source and a published pin flows 
   assert.deepEqual(await propose({ ...input, project_commit: git(project, 'rev-parse', 'HEAD') }),
     { state: 'conflict', paths: [file] });
   assert.deepEqual(refsOf(upstream.bare), beforeConflict);
+});
+
+test('explicit source proposals add and remove files and merge a mode change with a source edit', async () => {
+  const tool = 'script';
+  const script = 'do-work/run.mjs';
+  const modeOnly = 'helper.sh';
+  const old = 'notes.txt';
+  const top = 'tools/script';
+  const upstream = makeUpstream({
+    ...toolFiles(tool, 'export const label = "old";\n'),
+    [`${top}/${old}`]: 'Retired notes.\n',
+    [`${top}/${modeOnly}`]: '#!/bin/sh\nexit 0\n',
+  });
+  const registry = scratch('file-changes-registry');
+  writeRegistry(registry, upstream, [tool]);
+  withOrigin(registry);
+  const project = emptyProject();
+  assert.deepEqual((await add({ project, tool, from: registry, into: 'src/features', prepare: false })).refused, []);
+  const copy = join(project, 'src/features', tool);
+  git(project, 'add', '-A');
+  git(project, '-c', 'user.name=Reader', '-c', 'user.email=reader@example.com', 'commit', '-qm', 'Copy tools');
+  const remote = remoteOf(project);
+  const subscriber = emptyProject();
+  assert.deepEqual((await add({ project: subscriber, tool, from: registry, into: 'packages/tasks', prepare: false })).refused, []);
+  git(subscriber, 'add', '-A');
+  git(subscriber, '-c', 'user.name=Reader', '-c', 'user.email=reader@example.com', 'commit', '-qm', 'Copy tool');
+  const subscriberRemote = remoteOf(subscriber);
+  chmodSync(join(copy, script), 0o755);
+  chmodSync(join(copy, modeOnly), 0o755);
+  git(project, 'update-index', '--chmod=+x', `src/features/${tool}/${script}`);
+  git(project, 'update-index', '--chmod=+x', `src/features/${tool}/${modeOnly}`);
+  unlinkSync(join(copy, old));
+  writeFileSync(join(copy, 'new.txt'), 'New notes.\n');
+  writeFileSync(join(copy, 'private.txt'), 'Keep local.\n');
+  publish(project);
+  const tip = commitUpstream(upstream, { [`${top}/${script}`]: 'export const label = "source edit";\n' });
+  const result = await propose({ ...remote, tool, source_repo: upstream.bare, source_branch: 'main',
+    project_commit: git(project, 'rev-parse', 'HEAD'), paths: [script, modeOnly, old, 'new.txt'], clones: [registry] });
+  assert.equal(result.state, 'proposed', JSON.stringify(result));
+  if (result.state !== 'proposed') return;
+  assert.equal(result.base, tip);
+  assert.match(git(upstream.bare, 'ls-tree', result.commit, `${top}/${script}`), /^100755 /u);
+  assert.match(git(upstream.bare, 'show', `${result.commit}:${top}/${script}`), /source edit/u);
+  assert.equal(git(upstream.bare, 'show', `${result.commit}:${top}/new.txt`), 'New notes.');
+  assert.equal(git(upstream.bare, 'ls-tree', result.commit, `${top}/${old}`), '');
+  assert.equal(git(upstream.bare, 'ls-tree', result.commit, `${top}/private.txt`), '');
+  git(upstream.work, 'fetch', 'upstream', `refs/heads/${result.branch}`);
+  git(upstream.work, 'merge', '--ff-only', 'FETCH_HEAD');
+  git(upstream.work, 'push', 'upstream', 'main');
+  writeRegistry(registry, upstream, [tool], result.commit);
+  const sync = { ...subscriberRemote, only: [tool], clones: [registry] };
+  const receipt = await apply({ ...sync, plan: await plan(sync) });
+  assert.deepEqual(receipt.refused, []);
+  assert.equal(receipt.waiting.length, 1);
+  const update = receipt.waiting[0].commit;
+  const installed = `packages/tasks/${tool}`;
+  assert.match(git(subscriberRemote.repo, 'ls-tree', update, `${installed}/${script}`), /^100755 /u);
+  assert.match(git(subscriberRemote.repo, 'ls-tree', update, `${installed}/${modeOnly}`), /^100755 /u);
+  assert.equal(git(subscriberRemote.repo, 'ls-tree', update, `${installed}/${old}`), '');
+  assert.equal(git(subscriberRemote.repo, 'show', `${update}:${installed}/new.txt`), 'New notes.');
 });

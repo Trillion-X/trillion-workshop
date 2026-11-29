@@ -37,6 +37,7 @@ A record line (keyed by the folder's name):
 | `needs_tools` | the folders this folder needs, each found at its own line's `at` |
 | `closure_blake3` | the manifest identity of `{folder: copied_at_files_blake3}` over this folder and every folder it reaches through `needs_tools` |
 | `files` | path (relative to the folder) to BLAKE3 hex, for every file that came from the pointer |
+| `executable_files` | names of files executable in the source version, kept alongside the content fingerprints |
 | `source` | the reachable source repository and folder: which copy a relative request between source folders reaches |
 | `projected_files` | BLAKE3 of files as written in the project, for each file whose requests of another tool were rewritten |
 

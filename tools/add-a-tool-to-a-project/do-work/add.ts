@@ -81,7 +81,10 @@ const sameFrom = (a: FromWhere | undefined, b: FromWhere): boolean => a !== unde
 function unedited(folder: string, line: ToolRecord): boolean {
   return Object.entries(line.files ?? {}).every(([path, digest]) => {
     const at = join(folder, path);
-    return existsSync(at) && lstatSync(at).isFile() && fileDigest(readFileSync(at)) === (line.projected_files?.[path] ?? digest);
+    if (!existsSync(at)) return false;
+    const stat = lstatSync(at);
+    return stat.isFile() && (line.executable_files === undefined || Boolean(stat.mode & 0o111) === line.executable_files.includes(path)) &&
+      fileDigest(readFileSync(at)) === (line.projected_files?.[path] ?? digest);
   });
 }
 
@@ -320,6 +323,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
       lines[member.folder] = { at: member.at, from: member.from, synced: true, copied_at_commit: member.commit, copied_at_files_blake3: member.files_blake3,
         closure_blake3: closureOf(member.folder), needs_tools: member.needs, files: member.fetched!.digests,
         ...(isReachableAddress(member.source.repo) ? { source: member.source } : {}),
+        executable_files: copy.files.filter(([, , executable]) => executable).map(([path]) => path).sort(),
         ...(Object.keys(copy.projected).length ? { projected_files: copy.projected } : {}) };
     }
     if (refused.length) return refusedOnly(refused, already);

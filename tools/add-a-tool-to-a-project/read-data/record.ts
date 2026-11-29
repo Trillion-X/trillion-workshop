@@ -45,6 +45,8 @@ export type ToolRecord = {
   source?: { repo: string; path: string };
   /** Digests of the files whose requests of other tools were written by import name (read-data/project-files.ts). */
   projected_files?: FileMap;
+  /** Files executable in the source version. An empty list records that all files were non-executable. */
+  executable_files?: string[];
 };
 export type RecordFile = { _what: string; registry?: string; tools: Record<string, ToolRecord>; [other: string]: unknown };
 export type ReadRecord = { expected: string; record: RecordFile };

@@ -102,8 +102,10 @@ node do-work/sync.ts STATE-FOLDER < {"op":"apply","repo":"https://github.com/OWN
 
 Call `propose` with the project's `repo` and `branch`, the exact `project_commit`, the copied `tool` name,
 the expected `source_repo` and `source_branch`, and the exact tool-relative `paths` to share. The paths must
-be files the copy started with that its current pointer still includes. The operation currently shares edits to
-regular files; additions, removals and mode changes require a direct change in the source.
+be inside the selected tool folder. A pointer with a file selection limits which paths can be shared. A whole-folder
+pointer can also receive explicitly selected additions. Sync carries regular-file edits, additions, removals, and
+changes to the executable bit through the two review branches. The source owner updates any explicit selection when
+publishing the new pointer.
 
 The tool verifies the recorded base, takes out any copy-time import rewrites, and merges the selected edits onto
 the named source branch's current commit. If a selected edit overlaps an import rewrite or a source change the
@@ -113,6 +115,14 @@ source owner can accept it and publish a new registry pin. Existing copy sync th
 
 The proposal uses Git refs and can work with a local Git repository or a remote the runner has permission to use.
 A hosting-service change notification can start the same check. Its callers can also start it from a timer.
+
+## Private Git repositories
+
+The runner can receive `git_credential_name` from workflow settings. The vault entry supplies a JSON list
+with `repo`, `username`, and `password` per login. Each `repo` is the exact HTTPS Git address, ending in
+`.git`, without embedded credentials. Use credentials scoped to the necessary repositories and bind the entry
+to their hosts. The tool reads it from the engine's private descriptor. The Git credential helper responds only
+to an exact repository address, and the run disables HTTP redirects and Git tracing when using the entry.
 
 Each run makes its own clone in the tool's state folder and cleans it up when the run ends. Overlapping runs never share a checkout or Git index.
 The run needs that folder read and written, the system's git, and the network to the project's and the sources' git
