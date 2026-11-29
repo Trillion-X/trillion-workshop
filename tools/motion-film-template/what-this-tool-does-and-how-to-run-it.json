@@ -204,22 +204,24 @@
       },
       "cue_sheet_file": {
        "type": "string",
-       "description": "A path to the cue sheet instead (on the computer that runs it)."
+       "format": "namespace-file",
+       "description": "In place of cue_sheet: the film's cue sheet (audio/cues.json) kept in the person's Files, by its identity; the engine places it in the run's folder and the plan reads it there."
       },
       "film_folder": {
        "type": "string",
-       "description": "The film's folder, {film} in the path templates."
+       "description": "The film's folder, {film} in the path templates: a name only, written into the commands; the plan reads nothing there."
       },
       "sound_folder": {
        "type": "string",
-       "description": "The folder holding music/ and palette/, {sound} in the path templates."
+       "description": "The folder holding music/ and palette/, {sound} in the path templates: a name only, written into the commands; the plan reads nothing there."
       },
       "settings_record": {
        "type": [
         "string",
         "object"
        ],
-       "description": "The film's settings row in list:settings, handed in as the record itself (as records:read gives it) or the path of a JSON file of it."
+       "format": "namespace-file",
+       "description": "The film's settings row in list:settings, handed in as the record itself (as records:read gives it), or a JSON file of it kept in the person's Files, by its identity (the engine places it in the run's folder)."
       },
       "settings": {
        "type": "object",
@@ -227,7 +229,7 @@
       },
       "run": {
        "type": "boolean",
-       "description": "true runs ffmpeg and writes the soundtrack; false (default) answers the commands only."
+       "description": "false (default) answers the commands only. Making the soundtrack reads the film's recordings on the person's own computer: that is tool:premix-a-motion-films-soundtrack, run there."
       }
      }
     },

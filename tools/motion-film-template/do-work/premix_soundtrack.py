@@ -5,11 +5,12 @@ picture event it belongs to, then the loudness pass the film's settings name. On
 answer as the last line printed.
 
 Request:
-  cue_sheet        the film's cue sheet (an object), or cue_sheet_file (a path to one). Accepted shapes:
+  cue_sheet        the film's cue sheet (an object), or cue_sheet_file (a path to one: in a contained run, the copy the
+                   engine placed in the run's folder from the person's Files). Accepted shapes:
                    {DUR, VO?, voiced? | VOICED?, cues: [[t, sound, gain_db], ...]} or a plain list of
                    {t, sound, gain_db}; settings.duration gives DUR when the sheet has none.
-  film_folder      the film's folder ({film} in the settings' path templates)
-  sound_folder     the folder holding music/ and palette/ ({sound} in the settings' path templates)
+  film_folder      the film's folder ({film} in the settings' path templates); the plan only names it
+  sound_folder     the folder holding music/ and palette/ ({sound} in the settings' path templates); the plan only names it
   settings_record  the film's row of list:settings (record:setting:motion-film-template~film~<film>): the record
                    itself (as records:read gives it), its value, or the path of a JSON file of either
   settings         settings laid over the row's (an object)
