@@ -86,12 +86,14 @@ export function answered(value: Answer): boolean {
 
 const PIECE_LOOK: Record<Piece, string> = { done: 'bg-foreground', current: 'bg-foreground/45', ahead: 'bg-foreground/12' };
 
-// The progress of a page asked one step at a time: one piece per step across the full width, the steps done solid, the
-// current one half, the rest faint (./step-pieces.ts piecesOf). Each piece says what it shows in `data-step-piece`.
+// The progress of a page asked one step at a time: one piece per step across the full width (past 30 steps, one piece per
+// equal run of steps), the steps done solid, the current one half, the rest faint (./step-pieces.ts piecesOf). Each piece says
+// what it shows in `data-step-piece`. The row and each piece may shrink to nothing (min-w-0), so it never sets the page wider
+// than the screen.
 export function StepPieces({ at, count, label }: { at: number; count: number; label: string }) {
   return (
-    <Container layout="horizontal" gap="xs" width="full" role="progressbar" aria-valuemin={0} aria-valuemax={count} aria-valuenow={Math.min(at, count)} aria-label={label}>
-      {piecesOf(at, count).map((piece, index) => <Container key={index} as="span" gap="none" data-step-piece={piece} className={`h-1 flex-1 rounded-full ${PIECE_LOOK[piece]}`} />)}
+    <Container layout="horizontal" gap="xs" width="full" className="min-w-0" role="progressbar" aria-valuemin={0} aria-valuemax={count} aria-valuenow={Math.min(at, count)} aria-label={label}>
+      {piecesOf(at, count).map((piece, index) => <Container key={index} as="span" gap="none" data-step-piece={piece} className={`h-1 min-w-0 flex-1 rounded-full ${PIECE_LOOK[piece]}`} />)}
     </Container>
   );
 }

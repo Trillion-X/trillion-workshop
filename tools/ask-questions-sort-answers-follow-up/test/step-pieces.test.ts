@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderAView } from '../../compare-two-movements-side-by-side/tests/render-a-view.ts';
-import { opensAtTop, piecesOf } from '../show/step-pieces.ts';
+import { MAX_PIECES, opensAtTop, piecesOf } from '../show/step-pieces.ts';
 
 const piecesIn = (html: string) => [...html.matchAll(/data-step-piece="(\w+)"/g)].map(match => match[1][0]).join('');
 
@@ -15,6 +15,42 @@ test('one piece per step: the steps before are done, the step in view is current
   assert.deepEqual(piecesOf(9, 4), ['done', 'done', 'done', 'done']);
   assert.deepEqual(piecesOf(-1, 3), ['current', 'ahead', 'ahead']);
   assert.deepEqual(piecesOf(0, 0), [], 'a page with no steps draws no pieces');
+});
+
+const letters = (pieces: string[]) => pieces.map(piece => piece[0]).join('');
+
+test('a long form draws at most 30 pieces, and a 25-step form still draws 25', () => {
+  assert.equal(MAX_PIECES, 30);
+  assert.equal(piecesOf(0, 124).length, 30);
+  assert.equal(piecesOf(60, 124).length, 30);
+  assert.equal(piecesOf(124, 124).length, 30);
+  assert.equal(piecesOf(0, 31).length, 30);
+  assert.equal(piecesOf(0, 30).length, 30);
+  assert.equal(piecesOf(10, 25).length, 25);
+  assert.equal(piecesOf(0, 1000).length, 30);
+});
+
+test('past 30 steps a piece is done when every step in its run is done, current when its run holds the current step', () => {
+  // 60 steps: each piece is a run of exactly 2 steps (0-1, 2-3, ...).
+  assert.equal(letters(piecesOf(0, 60)), 'c' + 'a'.repeat(29));
+  assert.equal(letters(piecesOf(1, 60)), 'c' + 'a'.repeat(29), 'the second step of a run is still inside that run');
+  assert.equal(letters(piecesOf(2, 60)), 'dc' + 'a'.repeat(28), 'the run before is done once the current step leaves it');
+  assert.equal(letters(piecesOf(59, 60)), 'd'.repeat(29) + 'c');
+  assert.equal(letters(piecesOf(60, 60)), 'd'.repeat(30), 'at the end every piece is done');
+  assert.equal(letters(piecesOf(500, 60)), 'd'.repeat(30));
+  assert.equal(letters(piecesOf(-4, 60)), 'c' + 'a'.repeat(29));
+  // 124 steps (the assessment): runs of 4 or 5 steps that tile the steps once each.
+  const runs = Array.from({ length: 30 }, (_, piece) => Math.floor(((piece + 1) * 124) / 30) - Math.floor((piece * 124) / 30));
+  assert.equal(runs.reduce((sum, run) => sum + run, 0), 124);
+  assert.ok(runs.every(run => run === 4 || run === 5));
+  for (let at = 0; at < 124; at += 1) {
+    const pieces = piecesOf(at, 124);
+    assert.equal(pieces.filter(piece => piece === 'current').length, 1, `exactly one current piece at ${at}`);
+    const current = pieces.indexOf('current');
+    assert.ok(pieces.slice(0, current).every(piece => piece === 'done') && pieces.slice(current + 1).every(piece => piece === 'ahead'), `done, current, ahead in order at ${at}`);
+  }
+  assert.equal(piecesOf(123, 124)[29], 'current');
+  assert.equal(piecesOf(0, 124)[0], 'current');
 });
 
 test('a new step opens at the top of the page; the first step and the same step again do not move it', () => {

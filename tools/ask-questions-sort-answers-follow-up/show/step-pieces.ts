@@ -10,8 +10,12 @@
 //   stays where the page put it.
 //
 // NON-NEGOTIABLE INVARIANTS
-//   1. `piecesOf(at, count)` gives exactly `count` pieces. Before the end, the pieces before `at` are done, the piece at `at` is
-//      current and the rest are ahead; at or past the end every piece is done.
+//   1. `piecesOf(at, count)` gives one piece per step while there are `MAX_PIECES` steps or fewer. Before the end, the pieces
+//      before `at` are done, the piece at `at` is current and the rest are ahead; at or past the end every piece is done.
+//   1b. Past `MAX_PIECES` steps there are exactly `MAX_PIECES` pieces and each stands for an equal run of steps (the runs differ
+//      by at most one step). A piece is done when every step in its run is done, current when its run holds the current step
+//      and ahead otherwise; at or past the end every piece is done. A long form (122 questions) never draws a row of pieces
+//      wider than a phone.
 //   2. `opensAtTop(before, now)` is true only when a step was drawn before and the step now drawn is another one.
 //   3. `useStepOpensAtTop(stepKey)` is the one place a page's host takes the page to the top: after it is mounted, in an effect,
 //      never while it renders.
@@ -22,9 +26,21 @@ import { progressState, segmentFills } from '../../ui/show/step-progress/step-pr
 
 export type Piece = 'done' | 'current' | 'ahead';
 
-/** One piece per step: done, current or ahead (see invariant 1). */
+/** The most pieces the progress draws; more steps than this share pieces (see invariant 1b). */
+export const MAX_PIECES = 30;
+
+/** One piece per step, or one per equal run of steps past `MAX_PIECES`: done, current or ahead (see invariants 1 and 1b). */
 export function piecesOf(at: number, count: number): Piece[] {
   if (count <= 0) return [];
+  if (count > MAX_PIECES) {
+    const current = Math.min(Math.max(at, 0), count - 1);
+    return Array.from({ length: MAX_PIECES }, (_, piece) => {
+      const first = Math.floor((piece * count) / MAX_PIECES);
+      const end = Math.floor(((piece + 1) * count) / MAX_PIECES);
+      if (at >= count || end <= current) return 'done';
+      return first <= current ? 'current' : 'ahead';
+    });
+  }
   const state = progressState(Math.min(Math.max(at, 0), count - 1), count);
   return segmentFills(state).map((filled, index) => (at >= count || (filled && index < state.index) ? 'done' : index === state.index ? 'current' : 'ahead'));
 }
