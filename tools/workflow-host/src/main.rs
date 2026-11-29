@@ -1582,6 +1582,105 @@ fn json_arg(given: &str) -> String {
 // A new run's folder, made whole with its first files. It is made only once the input is complete (see the start arm), so a
 // start that is refused writes no folder. create_dir, so two starts can never take one folder: the second it started, then a
 // part no other start shares (this process and the nanosecond).
+// wf runs: reads back the runs that are kept (each a wf_runs row, written by wf and by the engine's workflow component alike)
+// and runs nothing. FIELD=VALUE keeps the rows whose field is VALUE, FIELD~TEXT those whose field holds TEXT in any case;
+// every column of the row is a field and none is named here. started_by is this chat unless given; --anyone drops it (a
+// word, not *, which a shell would expand).
+// A bare RUN reads that one run's folder: what wf show tells, without wf show running its steps again (Nov 29 2026, 2:09 PM
+// CST: a chat whose start output was cut found its own two runs only by reading every folder's started_by.json).
+type RunFilter = (String, char, String);
+
+fn run_filters(args: &[String], me: &str) -> Result<(Vec<RunFilter>, u64, bool), String> {
+    let (mut filters, mut limit, mut as_json, mut anyone) = (Vec::new(), 20u64, false, false);
+    let mut given = args.iter();
+    while let Some(arg) = given.next() {
+        if arg == "--json" { as_json = true; continue; }
+        if arg == "--anyone" { anyone = true; continue; }
+        if arg == "--limit" { limit = given.next().and_then(|n| n.parse().ok()).ok_or("--limit takes a number")?; continue; }
+        let Some(at) = arg.find(['=', '~']) else { return Err(format!("{arg} is neither FIELD=VALUE nor FIELD~TEXT")) };
+        if at == 0 { return Err(format!("{arg} names no field")); }
+        filters.push((arg[..at].to_string(), arg[at..].chars().next().unwrap(), arg[at + 1..].to_string()));
+    }
+    if !anyone && !me.is_empty() && !filters.iter().any(|(field, _, _)| field == "started_by") { filters.push(("started_by".into(), '=', me.to_string())); }
+    Ok((filters, limit, as_json))
+}
+
+/// The same test the SQL makes, for the run folders read when the rows cannot be: a field's text is its string, or its JSON.
+fn run_matches(row: &Value, filters: &[RunFilter]) -> bool {
+    filters.iter().all(|(field, op, value)| {
+        let have = match &row[field] { Value::String(s) => s.clone(), Value::Null => String::new(), other => other.to_string() };
+        if *op == '=' { have == *value } else { have.to_lowercase().contains(&value.to_lowercase()) }
+    })
+}
+
+/// This computer's run folders as rows of the same shape, newest first: the answer when the runs table cannot be read.
+fn folder_runs(filters: &[RunFilter], limit: u64) -> Vec<Value> {
+    let mut names: Vec<String> = std::fs::read_dir(runs_dir()).into_iter().flatten().flatten()
+        .filter(|entry| entry.path().is_dir()).map(|entry| entry.file_name().to_string_lossy().to_string()).collect();
+    names.sort_unstable_by(|a, b| b.cmp(a));
+    names.into_iter().filter_map(|name| {
+        let run = format!("{}/{name}", runs_dir());
+        let last = read(&format!("{run}/last.json"));
+        let steps = |list: &Value| Value::Array(list.as_array().into_iter().flatten().filter_map(|x| x["step"].as_str().map(|s| json!(s))).collect());
+        // A cancelled run waits for nothing, whatever its last walk said.
+        let cancelled = !read(&format!("{run}/cancelled.json")).is_null();
+        let status = if cancelled { "cancelled".to_string() } else { last["status"].as_str().unwrap_or("started").to_string() };
+        let row = json!({ "run_id": name, "workflow": name.splitn(3, '-').nth(2).unwrap_or("").replacen('_', ":", 1),
+            "request": read(&format!("{run}/input.json"))["request"], "started_by": read(&format!("{run}/started_by.json")),
+            "status": status, "waiting": if cancelled { json!([]) } else { steps(&last["waiting"]) }, "failed": steps(&last["failed"]),
+            "started": name.split('-').next().and_then(|s| s.parse::<u64>().ok()) });
+        run_matches(&row, filters).then_some(row)
+    }).take(limit as usize).collect()
+}
+
+/// A time in seconds since 1970, as this computer's own clock shows it (never UTC to a person).
+fn local_time(seconds: u64) -> String {
+    const FORMAT: &str = "+%b %-d %-I:%M:%S %p %Z";
+    [vec!["-r".to_string(), seconds.to_string(), FORMAT.into()], vec!["-d".to_string(), format!("@{seconds}"), FORMAT.into()]].iter()
+        .find_map(|args| Command::new("date").args(args).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()))
+        .unwrap_or_else(|| seconds.to_string())
+}
+
+/// Seconds as a row gives them: a number, or text (the database reader returns a bigint as text).
+fn seconds_of(value: &Value) -> Option<u64> { value.as_u64().or_else(|| value.as_f64().map(|f| f as u64)).or_else(|| value.as_str()?.parse().ok()) }
+
+fn list_runs(args: &[String]) {
+    // One bare word that is not a filter is a run: its folder, read as it is kept.
+    if let [one] = args { if !one.starts_with("--") && !one.contains(['=', '~']) {
+        let run = run_of(one);
+        let last = read(&format!("{run}/last.json"));
+        let started = run.rsplit('/').next().and_then(|n| n.split('-').next()).and_then(|s| s.parse().ok()).map(local_time);
+        println!("{}", serde_json::to_string_pretty(&json!({ "run": run, "workflow": read(&format!("{run}/definition.json"))["id"],
+            "request": read(&format!("{run}/input.json"))["request"], "started_by": read(&format!("{run}/started_by.json")), "started": started,
+            "status": if read(&format!("{run}/cancelled.json")).is_null() { last["status"].clone() } else { json!("cancelled") },
+            "waiting": if read(&format!("{run}/cancelled.json")).is_null() { last["waiting"].clone() } else { json!([]) }, "failed": last["failed"], "answered": read(&format!("{run}/answered_at.json")),
+            "cancelled": read(&format!("{run}/cancelled.json")) })).unwrap());
+        return;
+    } }
+    let me = actor();
+    let (filters, limit, as_json) = match run_filters(args, &me) { Ok(f) => f, Err(e) => { eprintln!("{e}"); std::process::exit(1); } };
+    let sent: Vec<Value> = filters.iter().map(|(k, op, v)| json!({ "k": k, "op": op.to_string(), "v": v })).collect();
+    const SQL: &str = "select run_id, workflow, request, started_by, status, waiting, failed, computer, extract(epoch from started_at)::bigint as started \
+        from wf_runs r where (select coalesce(bool_and(case when f.op = '=' then coalesce(to_jsonb(r)->>f.k, '') = f.v \
+        else strpos(lower(coalesce(to_jsonb(r)->>f.k, '')), lower(f.v)) > 0 end), true) from jsonb_to_recordset($1::jsonb) as f(k text, op text, v text)) \
+        order by started_at desc nulls last limit $2::int";
+    let (rows, from) = match sql_read(&setting("runs_database"), SQL, json!([Value::Array(sent).to_string(), limit])) {
+        Ok(rows) => (rows, format!("the wf_runs rows in {}", setting("runs_database"))),
+        Err(why) => { eprintln!("the runs table could not be read ({why}); reading this computer's run folders instead"); (folder_runs(&filters, limit), runs_dir()) }
+    };
+    if as_json { println!("{}", serde_json::to_string_pretty(&rows).unwrap()); return; }
+    let whose = filters.iter().find(|(k, _, _)| k == "started_by").map(|(_, _, v)| if *v == me { "this chat's".to_string() } else { format!("{v}'s") }).unwrap_or_else(|| "everyone's".into());
+    println!("{} of {whose} runs, newest first, from {from}{}:", rows.len(),
+        filters.iter().filter(|(k, _, _)| k != "started_by").map(|(k, op, v)| format!(" {k}{op}{v}")).collect::<String>());
+    for row in &rows {
+        let list = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+        let waits = list(&row["waiting"]);
+        println!("  {}  {}{}  {}\n      {}", seconds_of(&row["started"]).map(local_time).unwrap_or_default(), row["status"].as_str().unwrap_or(""),
+            if waits.is_empty() { String::new() } else { format!(" (waits: {waits})") }, row["run_id"].as_str().unwrap_or(""),
+            row["request"].as_str().unwrap_or(""));
+    }
+}
+
 fn make_run(id: &str, def: &Value, input: &str) -> String {
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
     std::fs::create_dir_all(runs_dir()).unwrap();
@@ -1680,6 +1779,7 @@ async fn main() {
     match a.get(1).map(String::as_str) {
         Some("find") => find(&a[2..]),
         Some("kinds") => list_kinds(&a[2..]),
+        Some("runs") => list_runs(&a[2..]),
         Some("start") if a.len() > 2 => {
             let id = &a[2];
             // A definition file (a path ending .json) runs as it is: how wf's own checks run without a row.
@@ -1739,6 +1839,9 @@ async fn main() {
             }
             let run_input = if filled.is_empty() { input.clone() } else { given.to_string() };
             let run = make_run(id, &def, &run_input);
+            // Said the moment the folder exists, on stderr (stdout stays the one JSON answer other commands read), so a caller
+            // that keeps only the end of the output still has it; wf runs finds it again either way.
+            eprintln!("run {run}");
             if !filled.is_empty() { std::fs::write(format!("{run}/filled_from.json"), serde_json::to_vec_pretty(&filled).unwrap()).unwrap(); }
             std::fs::write(format!("{run}/started_at.json"), serde_json::to_vec(&now_utc()).unwrap()).unwrap();
             keep_pick(json!({ "command": "start", "workflow": id, "run": run, "by": actor() }));
@@ -1845,7 +1948,7 @@ async fn main() {
             keep_run_row(&run, &id, &started, &json!({ "status": "cancelled" }));
             println!("{}", serde_json::to_string_pretty(&json!({ "run": run, "status": "cancelled" })).unwrap());
         }
-        _ => eprintln!("wf find WORDS [--kinds K1,K2] | wf kinds [WORDS] | wf start WORKFLOW_ID [INPUT_JSON|-|@FILE] | wf answer RUN STEP ANSWER_JSON|-|@FILE | wf show RUN | wf cancel RUN | wf record RUN [--keep]"),
+        _ => eprintln!("wf find WORDS [--kinds K1,K2] | wf kinds [WORDS] | wf start WORKFLOW_ID [INPUT_JSON|-|@FILE] | wf answer RUN STEP ANSWER_JSON|-|@FILE | wf show RUN | wf cancel RUN | wf record RUN [--keep] | wf runs [FIELD=VALUE|FIELD~TEXT ...] [--limit N] [--json] [--anyone] (this chat's runs unless started_by= or --anyone) | wf runs RUN (one run as kept, nothing run) | wf audit [--hours N] [--keep]"),
     }
 }
 
@@ -1862,6 +1965,43 @@ mod tests {
         let scores = word_scores(&index, &words_of("tour student"));
         assert!(scores["workflow:send-a-tour"] > 0.0);
         assert!(!scores.contains_key("workflow:file-taxes"));
+    }
+
+    #[test]
+    fn wf_runs_filters_any_field_and_defaults_to_this_chat() {
+        let words = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let (filters, limit, json) = run_filters(&words(&["status=paused", "request~Garden", "--limit", "5", "--json"]), "chat-1").unwrap();
+        assert_eq!(filters, vec![("status".into(), '=', "paused".into()), ("request".into(), '~', "Garden".into()), ("started_by".into(), '=', "chat-1".into())]);
+        assert_eq!((limit, json), (5, true));
+        // A field never named in code is a filter like any other; a value may hold = and ~ itself.
+        let (filters, _, _) = run_filters(&words(&["a_field_from_2031=x=y~z"]), "chat-1").unwrap();
+        assert_eq!(filters[0], ("a_field_from_2031".into(), '=', "x=y~z".into()));
+        // --anyone is anyone's; another chat's id is that chat's; no chat id adds no default.
+        assert!(run_filters(&words(&["--anyone"]), "chat-1").unwrap().0.is_empty());
+        assert_eq!(run_filters(&words(&["started_by=chat-2"]), "chat-1").unwrap().0, vec![("started_by".into(), '=', "chat-2".into())]);
+        assert!(run_filters(&[], "").unwrap().0.is_empty());
+        for bad in [&["=x"][..], &["status"], &["--limit"], &["--limit", "many"]] { assert!(run_filters(&words(bad), "c").is_err(), "{bad:?}"); }
+    }
+
+    #[test]
+    fn a_kept_run_matches_as_the_runs_table_does() {
+        let row = json!({ "status": "paused", "request": "Water the garden beds", "waiting": ["check-it"], "started_by": "chat-1", "lane": null });
+        let f = |k: &str, op: char, v: &str| vec![(k.to_string(), op, v.to_string())];
+        assert!(run_matches(&row, &f("status", '=', "paused")));
+        assert!(!run_matches(&row, &f("status", '=', "Paused")));
+        assert!(run_matches(&row, &f("request", '~', "garden")));
+        assert!(run_matches(&row, &f("waiting", '~', "check-it")));
+        assert!(run_matches(&row, &f("lane", '=', "")));
+        assert!(!run_matches(&row, &f("no_such_field", '=', "x")));
+        assert!(run_matches(&row, &[]));
+    }
+
+    #[test]
+    fn a_rows_seconds_are_read_as_a_number_or_as_text() {
+        assert_eq!(seconds_of(&json!(1795982948u64)), Some(1795982948));
+        assert_eq!(seconds_of(&json!("1795982948")), Some(1795982948));
+        assert_eq!(seconds_of(&json!(1795982948.0)), Some(1795982948));
+        assert_eq!(seconds_of(&Value::Null), None);
     }
 
     #[test]
