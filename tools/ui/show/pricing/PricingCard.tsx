@@ -16,8 +16,12 @@
 //      A plan whose buyer may pay more than its price gives `more` (plain words and amounts, below): the card says what the
 //      price starts at, and a button opens the amounts to pick from; the one picked replaces the price shown, the `{price}` in
 //      the button's words and the form's `field` (the amount the post carries), and the post carries nothing else new.
+//      An offer sold at more than one price (each month, or once for life) gives `plans`: a choice at the top of the card
+//      (the shared SegmentedControl), one choice per price. The chosen plan's price, cadence, note, button words, posted
+//      fields and `more` are the card's while it is chosen; the card's own are used when there are no plans. Changing the
+//      plan clears an amount picked for the plan before.
 //   3. A feature's pictures are the shared ShowcaseStrip's; a feature with none draws its line alone.
-//   4. Built from shared parts (Text, Container, Button, ShowcaseStrip); no raw HTML, no inline styling.
+//   4. Built from shared parts (Text, Container, Button, SegmentedControl, ShowcaseStrip); no raw HTML, no inline styling.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React, { useState } from 'react';
@@ -26,6 +30,7 @@ import { Button } from '../button/Button.tsx';
 import { Input } from '../coss/ui/input.tsx';
 import { Container } from '../container/index.ts';
 import { Form } from '../form/Form.tsx';
+import { SegmentedControl } from '../segmented-control/SegmentedControl.tsx';
 import { ShowcaseStrip, Text } from '../marketing-page/MarketingPagePrimitives.tsx';
 import { CARD_CADENCE, CARD_FEATURE, CARD_FIELD_BOX, CARD_FIELD_TEXT, CARD_FRAME, CARD_HEAD, CARD_LINE, CARD_NAME, CARD_NOTE, CARD_PRICE, centsOf } from './card-type.ts';
 
@@ -53,6 +58,23 @@ export type PricingMore = {
 
 const moneyOf = (cents: number, currency = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(cents / 100);
 
+/** One price of the offer the buyer may choose (see invariant 2): the words of its choice, and what the card shows and posts
+ *  while it is chosen. A field the plan leaves out is not drawn (the button's words fall back to the card's `cta`). */
+export type PricingPlan = {
+  id: string;
+  /** The words of its choice, such as "Monthly" or "Lifetime". */
+  label: string;
+  price: string;
+  cadence?: string;
+  note?: string;
+  cta?: { label: string; href?: string };
+  hiddenFields?: Readonly<Record<string, string>>;
+  more?: PricingMore;
+};
+
+/** The prices a buyer chooses between, the first chosen at the start; `label` names the choice for a screen reader. */
+export type PricingPlans = { label: string; options: readonly PricingPlan[] };
+
 /** A post that names one checkout attempt: the form carries an id and the time the buyer pressed Checkout, made when it is
  *  submitted (a new pair for every press), in these fields, and, when `origin_field` is named, this page's origin. */
 export type PricingAttempt = { id_field: string; started_field: string; /** The field that carries this page's origin (location.origin) when the receiving page asks for where to send the buyer back. */ origin_field?: string };
@@ -64,6 +86,8 @@ export type PricingCardProps = {
   attempt?: PricingAttempt;
   /** The amounts a buyer may pay instead of the price shown (see invariant 1). */
   more?: PricingMore;
+  /** The prices the buyer chooses between (see invariant 2); none draws the card's one price. */
+  plans?: PricingPlans;
   id: string;
   name: string;
   /** The price as written, such as "$99"; none draws no price (a card that books a call). */
@@ -99,10 +123,15 @@ function Cta({ cta, onCheckout, pending, posts }: Pick<PricingCardProps, 'cta' |
 }
 
 export function View(props: PricingCardProps) {
-  const { id, name, price: given, cadence, note, amounts, features = [], cta: ctaGiven, onCheckout, action, hiddenFields: fields, pending, error, footnote, more, attempt, framed, repeatCta = features.length > 2 } = props;
+  const { id, name, amounts, features = [], onCheckout, action, pending, error, footnote, attempt, framed, plans, repeatCta = features.length > 2 } = props;
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<{ cents: number; label: string } | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
+  const [planId, setPlanId] = useState(plans?.options[0]?.id ?? null);
+  const plan = plans?.options.find(option => option.id === planId) ?? null;
+  const { price: given, cadence, note, hiddenFields: fields, more } = plan ?? props;
+  const ctaGiven = plan?.cta ?? props.cta;
+  const choosePlan = (value: string) => { setPlanId(value); setOpen(false); setPicked(null); setTyped(null); };
   const typedCents = typed === null ? null : centsOf(typed);
   const tooLow = typed !== null && typed.trim() !== '' && more?.custom !== undefined && (typedCents === null || typedCents < more.custom.min_cents);
   const posts = action !== undefined;
@@ -126,6 +155,9 @@ export function View(props: PricingCardProps) {
     <>
       <Text as="div" className={CARD_HEAD}>
         <Text as="h3" style={CARD_NAME}>{name}</Text>
+        {plans && plan ? (
+          <SegmentedControl ariaLabel={plans.label} value={plan.id} onValueChange={choosePlan} className="justify-self-start" items={plans.options.map(option => ({ id: option.id, label: option.label }))} />
+        ) : null}
         {price ? (
           <Text as="p" style={CARD_PRICE}>
             {price}

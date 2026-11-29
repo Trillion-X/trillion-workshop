@@ -113,3 +113,26 @@ test('the checkout and the contact button wear the face the row names', async ()
   const sent = await renderAView(contact, { title: 'Book a call', fields: [], button: 'Send', buttonVariant: 'secondary' });
   assert.match(sent, /data-button-face="secondary"/);
 });
+
+const plans = {
+  label: 'How you pay',
+  options: [
+    { id: 'monthly', label: 'Monthly', price: '$199', cadence: '/month', note: 'Cancel anytime.', cta: { label: 'Checkout - $199/month' }, hiddenFields: { offerId: 'bundle', priceOptionId: 'bundle:monthly' } },
+    { id: 'lifetime', label: 'Lifetime', price: '$1,499', cadence: 'once', note: 'Pay once, keep it for life.', cta: { label: 'Checkout - $1,499 once' }, hiddenFields: { offerId: 'bundle', priceOptionId: 'bundle:lifetime' } },
+  ],
+};
+
+test('a card with plans draws one choice per plan and the first plan as the card, never the card\'s own price', async () => {
+  const html = await renderAView(card, { ...offer, plans, action: '/buy', hiddenFields: { offerId: 'other', customerSelectedAmountCents: '9900' } });
+  assert.match(html, /role="radiogroup"[^>]*aria-label="How you pay"|aria-label="How you pay"[^>]*role="radiogroup"/);
+  assert.equal((html.match(/role="radio"/g) ?? []).length, 2);
+  for (const word of ['$199', '/month', 'Cancel anytime.', 'Checkout - $199/month']) assert.ok(html.includes(word), word);
+  for (const word of ['$99<', 'Pay what you want.', 'Checkout - $1,499 once', 'customerSelectedAmountCents', 'value="other"']) assert.ok(!html.includes(word), word);
+  assert.match(html, /name="priceOptionId"[^>]*value="bundle:monthly"|value="bundle:monthly"[^>]*name="priceOptionId"/);
+});
+
+test('a plan with no button words of its own uses the card\'s', async () => {
+  const html = await renderAView(card, { ...offer, plans: { label: 'Pay', options: [{ id: 'once', label: 'Once', price: '$5' }] } });
+  assert.ok(html.includes('Checkout - $99/month'));
+  assert.ok(html.includes('$5'));
+});
