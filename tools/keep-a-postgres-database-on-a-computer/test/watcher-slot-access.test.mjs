@@ -157,6 +157,30 @@ test('a plain watcher can repeat and confirm only the offered commits of its own
     assert.deepEqual(completedPositions(await read(competitor)), [last]);
     assert.equal(await confirm(last), last);
 
+    // Only the neighbouring database writes. The idle reader should offer a
+    // heartbeat without advancing its slot ahead of the consumer's checkpoint.
+    for (let i = 0; i < 2; i += 1) {
+      await other.query("SELECT pg_logical_emit_message(true, 'other-feed.v1', 'not yours')");
+      await other.query('SELECT pg_switch_wal()');
+    }
+    const { rows: [lagged] } = await owner.query(`SELECT
+      pg_wal_lsn_diff(pg_current_wal_flush_lsn(), confirmed_flush_lsn) >= 16777216 AS behind
+      FROM pg_replication_slots WHERE slot_name = 'owner_feed'`);
+    assert.equal(lagged.behind, true);
+    assert.deepEqual(await read(competitor), []);
+    assert.equal((await competitor.query('SELECT confirmed_at FROM watcher_replication.slot_status()')).rows[0].confirmed_at, last);
+
+    await owner.query("SELECT pg_logical_emit_message(true, 'row-change.v1', 'after-heartbeat')");
+    const idleThenChange = await read(competitor, 256);
+    const messages = idleThenChange.filter(row => row.data[0] === 77).map(row => row.data);
+    assert.equal(messages.length, 2);
+    assert.ok(messages[0].includes(Buffer.from('row-change.heartbeat.v1\0')));
+    assert.ok(messages[1].includes(Buffer.from('after-heartbeat')));
+    const [heartbeat, afterHeartbeat] = completedPositions(idleThenChange);
+    assert.equal(await confirm(heartbeat), heartbeat);
+    assert.deepEqual(completedPositions(await read(competitor)), [afterHeartbeat]);
+    assert.equal(await confirm(afterHeartbeat), afterHeartbeat);
+
     await owner.query('SET ROLE feed_owner; ALTER PUBLICATION row_change_messages ADD TABLE public.business_data; RESET ROLE');
     await assert.rejects(read(competitor), /no longer empty/);
     assert.equal((await admin.query("SELECT count(*)::int AS n FROM pg_replication_slots WHERE slot_name='other_feed'")).rows[0].n, 1);

@@ -4,7 +4,7 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { BUILD_SCRIPT_FILES } from '../build/compiled-modules.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -61,9 +61,10 @@ const names=${JSON.stringify(crateNames)}, args=process.argv.slice(2);
 if(args[0]==='locate-project') console.log(join(dirname(dirname(args[args.indexOf('--manifest-path')+1])),'Cargo.toml'));
 else if(args[0]==='metadata') { if(process.env.FAKE_METADATA_FAIL)process.exit(92);
  const file=join(process.cwd(),'../../../fixture-metadata.json'),metadata=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{};
- const local=names.map(name=>({id:name,name,source:null,metadata:metadata[name]??{},manifest_path:join(process.cwd(),name,'Cargo.toml')}));
- const packages=local;
- console.log(JSON.stringify({packages,resolve:{nodes:names.map(id=>({id,deps:[]}))}})); }
+ const workspaces=process.env.FAKE_WORKSPACES?JSON.parse(process.env.FAKE_WORKSPACES):{[process.cwd()]:names};
+ const packages=Object.entries(workspaces).flatMap(([workspace,members])=>members.map(name=>({id:name,name,source:null,metadata:metadata[name]??{},manifest_path:join(workspace,name,'Cargo.toml')})));
+ const selected=args.includes('--no-deps')?packages.filter(item=>dirname(item.manifest_path)===join(process.cwd(),item.name)):packages;
+ console.log(JSON.stringify({packages:selected,resolve:{nodes:packages.map(({id})=>({id,deps:[]}))}})); }
 else { const crate=args[args.indexOf('-p')+1], target=args[args.indexOf('--target')+1];
  appendFileSync(process.env.FAKE_LOG,JSON.stringify({crate,target,generation:process.env.FAKE_GENERATION})+'\\n');
  if(process.env.FAKE_FAIL===crate) process.exit(17);
@@ -127,6 +128,161 @@ async function waitFor(check, message) {
     await delay(10);
   }
 }
+
+test('primary build qualification checks the dependency closure, not unrelated native peers', async () => {
+  const f = fixture();
+  const engine = join(f.sandbox, 'trillion-rust'), needed = join(engine, 'crates/needed');
+  const git = (...args) => execFileSync('git', ['-C', engine, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  try {
+    mkdirSync(join(needed, 'src'), { recursive: true });
+    mkdirSync(join(engine, 'crates/native/src'), { recursive: true });
+    mkdirSync(join(engine, '.cargo'));
+    writeFileSync(join(needed, 'Cargo.toml'), '[package]\nname = "needed"\nversion = "0.1.0"\n');
+    writeFileSync(join(needed, 'src/lib.rs'), '// dependency bytes\n');
+    writeFileSync(join(needed, '.gitignore'), 'ignored-input.rs\n');
+    writeFileSync(join(engine, 'crates/native/src/lib.rs'), '// unrelated native bytes\n');
+    writeFileSync(join(engine, 'crates/Cargo.toml'), '[workspace]\nmembers = ["needed", "native"]\n');
+    writeFileSync(join(engine, 'crates/Cargo.lock'), 'version = 4\n\n[[package]]\nname = "needed"\nversion = "0.1.0"\n');
+    writeFileSync(join(engine, '.cargo/config.toml'), '[build]\njobs = 2\n');
+    git('init', '-b', 'main');
+    git('config', 'user.name', 'Module fixture'); git('config', 'user.email', 'module@example.invalid');
+    git('add', '.'); git('commit', '-m', 'synthetic module source closure');
+    const commit = git('rev-parse', 'HEAD');
+    const fingerprint = async (strict = true) => {
+      const code = `import{crateSourceFingerprint}from'./${BUILD}/compiled-modules.mjs';console.log(await crateSourceFingerprint(
+        ['../../trillion-rust/crates/needed'],[],{'../../trillion-rust/crates':${JSON.stringify(commit)}},{verifyWorkingTree:${strict}}));`;
+      return f.run(['--input-type=module', '-e', code]).ended;
+    };
+    const clean = await fingerprint(); assert.equal(clean.code, 0, clean.output);
+    writeFileSync(join(engine, 'crates/native/src/lib.rs'), '// live native peer, outside this dependency closure\n');
+    writeFileSync(join(engine, 'crates/.DS_Store'), 'unrelated metadata');
+    const outside = await fingerprint(); assert.equal(outside.code, 0, outside.output); assert.equal(outside.output, clean.output);
+
+    writeFileSync(join(needed, 'src/lib.rs'), '// unqualified dependency bytes\n');
+    // A committed-source identity alone still matches: it is insufficient to qualify what Cargo actually reads.
+    const projection = await fingerprint(false); assert.equal(projection.code, 0, projection.output); assert.equal(projection.output, clean.output);
+    const changed = await fingerprint(); assert.notEqual(changed.code, 0); assert.match(changed.output, /input differs from recorded commit/);
+    writeFileSync(join(needed, 'src/lib.rs'), '// dependency bytes\n');
+
+    for (const name of ['untracked.rs', 'ignored-input.rs']) {
+      const file = join(needed, name); writeFileSync(file, '// extra input\n');
+      const added = await fingerprint(); assert.notEqual(added.code, 0); assert.match(added.output, /input file set differs/);
+      rmSync(file);
+    }
+    for (const [file, bytes] of [
+      [join(engine, 'crates/Cargo.toml'), '[workspace]\nmembers = ["needed", "native"]\n# changed workspace input\n'],
+      [join(engine, 'crates/Cargo.lock'), 'version = 4\n# changed lock input\n'],
+      [join(engine, '.cargo/config.toml'), '[build]\nrustflags = ["--cfg", "different"]\n'],
+    ]) {
+      const prior = readFileSync(file); writeFileSync(file, bytes);
+      const refused = await fingerprint(); assert.notEqual(refused.code, 0); assert.match(refused.output, /differs from recorded commit/);
+      writeFileSync(file, prior);
+    }
+    const config = join(engine, 'crates/rust-toolchain.toml'); writeFileSync(config, '[toolchain]\nchannel = "different"\n');
+    const newConfiguration = await fingerprint(); assert.notEqual(newConfiguration.code, 0); assert.match(newConfiguration.output, /Uncommitted compiled-module configuration/);
+    rmSync(config);
+    const restored = await fingerprint(); assert.equal(restored.code, 0, restored.output); assert.equal(restored.output, clean.output);
+    assert.equal(f.log().length, 0, 'source qualification never dispatches a compiler or creates module output');
+    assert.equal(existsSync(f.built), false);
+  } finally { await f.done(); }
+});
+
+test('revision-only engine projection refresh records every workspace and preserves the complete generation on failure', async () => {
+  const f = fixture();
+  const engine = join(f.sandbox, 'trillion-rust');
+  const git = (...args) => execFileSync('git', ['-C', engine, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const put = (root, path, bytes) => { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), bytes); };
+  const snapshot = () => {
+    const files = {};
+    const visit = folder => { for (const entry of readdirSync(join(f.built, folder), { withFileTypes: true })) {
+      const file = join(folder, entry.name);
+      if (entry.isDirectory()) visit(file); else files[file] = readFileSync(join(f.built, file)).toString('hex');
+    } };
+    visit(''); return files;
+  };
+  try {
+    const members = {
+      crates: ['http-client'],
+      'tools/shared-code/crates': ['screen-arrangement', 'composition-engine'],
+      'tools/workflows/crates': ['workflow-engine', 'workflow-component'],
+    };
+    f.env.FAKE_WORKSPACES = JSON.stringify(Object.fromEntries(Object.entries(members).map(([path, names]) => [join(engine, path), names])));
+    for (const [path, names] of Object.entries(members)) {
+      for (const name of names) {
+        put(engine, `${path}/${name}/Cargo.toml`, `[package]\nname = "${name}"\nversion = "0.1.0"\n`);
+        put(engine, `${path}/${name}/src/lib.rs`, `// unchanged ${name}\n`);
+      }
+      put(engine, `${path}/Cargo.toml`, `[workspace]\nmembers = ${JSON.stringify(names)}\n`);
+      put(engine, `${path}/Cargo.lock`, '[[package]]\nname = "wasm-bindgen"\nversion = "0.2.120"\n');
+    }
+    put(engine, '.cargo/config.toml', '[build]\njobs = 2\n');
+    const projection = 'tools/fixture-projection';
+    put(engine, 'tools/published-tools.json', JSON.stringify({ projection: 'tools/project-fixture/project.mjs', tools: [{ folder: projection }] }));
+    // A synthetic projection owner checks real source/destination bytes; the production verifier runs unchanged.
+    put(engine, 'tools/project-fixture/project.mjs', `import assert from 'node:assert/strict';import{readFileSync}from'node:fs';import{join}from'node:path';
+const [mode,destination,,source]=process.argv.slice(2);assert.equal(mode,'--check');assert.deepEqual(readFileSync(join(destination,'data.json')),readFileSync(join(source,'data.json')));console.log('1 Workshop files match the source projection.');\n`);
+    const toolData = JSON.parse(readFileSync(join(f.home, BUILD, 'engine-tool-data.json'), 'utf8'));
+    for (const [output, input] of Object.entries(toolData)) { put(engine, input, '{}\n'); put(f.home, output, '{}\n'); }
+    put(engine, `${projection}/data.json`, '{"revision":"A"}\n');
+    put(f.home, `${projection}/data.json`, '{"revision":"A"}\n');
+    git('init', '-b', 'main');
+    git('config', 'user.name', 'Module fixture'); git('config', 'user.email', 'module@example.invalid');
+    git('add', '.'); git('commit', '-m', 'synthetic engine generation A');
+    const a = git('rev-parse', 'HEAD');
+    const expectedCommits = revision => Object.fromEntries(Object.keys(members).map(path => [`../../trillion-rust/${path}`, revision]));
+    const initial = await f.run().ended;
+    assert.equal(initial.code, 0, initial.output);
+    assert.equal(f.log().length, perBuild);
+    const receiptA = JSON.parse(readFileSync(join(f.built, 'fingerprint.json'), 'utf8'));
+    assert.deepEqual(receiptA.workspace_commits, expectedCommits(a));
+    const generationA = snapshot();
+    const expectedOutputs = Object.fromEntries([
+      ['held-values/http_client.js', 'export function initSync() { return "A"; }\n'],
+      ['held-values/http_client_bg.wasm', wasm],
+      ['workflow-engine/workflow_engine.js', 'export function initSync() { return "A"; }\n'],
+      ['workflow-engine/workflow_engine_bg.wasm', wasm],
+      ['screen-arrangement/screen_arrangement.js', 'export function initSync() { return "A"; }\n'],
+      ['screen-arrangement/screen_arrangement_bg.wasm', wasm],
+      ['composition-engine/composition_engine.js', 'export function initSync() { return "A"; }\n'],
+      ['composition-engine/composition_engine.wasm', wasm],
+      ['composition-engine/composition_engine_bg.wasm', wasm],
+      ['workflow-component/workflow_component.wasm', wasm],
+    ].map(([file, bytes]) => [file, Buffer.from(bytes).toString('hex')]));
+    const outputBytes = generation => Object.fromEntries(Object.entries(generation).filter(([file]) => file !== 'fingerprint.json'));
+    assert.deepEqual(outputBytes(generationA), expectedOutputs, 'all ten fake outputs have their complete expected bytes');
+
+    // These two changed inputs belong to projection/data, outside every selected crate and compiler configuration.
+    const data = 'tools/formula-engine/rules/evaluation-guards.json';
+    for (const root of [engine, f.home]) {
+      put(root, `${projection}/data.json`, '{"revision":"B"}\n');
+      put(root, data, '{"revision":"B"}\n');
+    }
+    git('add', '.'); git('commit', '-m', 'synthetic projection and data revision B');
+    const b = git('rev-parse', 'HEAD');
+    assert.notEqual(b, a);
+    assert.equal(git('diff', a, b, '--', ...Object.keys(members), '.cargo'), '', 'all selected crate, manifest, lock and configuration bytes remain identical');
+    const failed = await f.run(undefined, { FAKE_FAIL: 'workflow-engine' }).ended;
+    assert.notEqual(failed.code, 0, failed.output);
+    assert.deepEqual(snapshot(), generationA, 'failed revision refresh keeps every original output and the entire A receipt');
+    const afterFailure = f.log().length;
+    assert.ok(afterFailure > perBuild, 'the stale A receipt cannot bypass the failed refresh compiler');
+    const refreshed = await f.run().ended;
+    assert.equal(refreshed.code, 0, refreshed.output);
+    assert.equal(f.log().length, afterFailure + perBuild);
+    const receiptB = JSON.parse(readFileSync(join(f.built, 'fingerprint.json'), 'utf8'));
+    assert.equal(receiptB.fingerprint, receiptA.fingerprint, 'the revision-only change has no compiled source fingerprint change');
+    assert.deepEqual(receiptB.workspace_commits, expectedCommits(b), 'all three external workspace references move to B together');
+    assert.deepEqual(receiptB.files, receiptA.files);
+    const generationB = snapshot();
+    assert.deepEqual(outputBytes(generationB), expectedOutputs);
+    const beforeRepeat = f.log().length;
+    const repeated = await f.run().ended;
+    assert.equal(repeated.code, 0, repeated.output);
+    assert.match(repeated.output, /reused completed output/);
+    assert.equal(f.log().length, beforeRepeat, 'same revision B is a real no-op with no additional fake compiler calls');
+    assert.deepEqual(snapshot(), generationB);
+  } finally { await f.done(); }
+});
 
 test('ordinary prepare holds one published generation while a producer waits to replace it', async () => {
   const f = fixture();

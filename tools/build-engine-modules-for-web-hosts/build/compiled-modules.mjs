@@ -3,8 +3,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, lstatSync, realpathSync, openSync, fstatSync, closeSync, constants } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // This tool's folder, the Workshop's tools/ folder every crate directory is named from (a tool's crate is
@@ -68,53 +68,54 @@ export const withPublishedModules = work => withFolderLock(publishedModulesLock(
 export const BUILD_SCRIPT_FILES = ['shared-cargo-target.mjs', 'build-crate-for-a-web-host.mjs', 'compiled-modules.mjs', 'build-compiled-modules.mjs',
   'engine-tool-data.json', 'verify-engine-tool-data.mjs'];
 
-export async function crateSourceFingerprint(crateDirs, sourceFiles = [], workspaceCommits = {}) {
+const stable = ['dev', 'ino', 'mode', 'uid', 'gid', 'size', 'mtimeNs', 'ctimeNs', 'nlink'];
+const canonicalRelative = value => {
+  if (typeof value !== 'string' || !value || isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.includes('\\') || value.includes('\0')) return false;
+  for (const part of value.split('/')) {
+    if (!part || part === '.') return false;
+    if (part === '..') return false;
+  }
+  return true;
+};
+export const readCanonicalSourceFile = (folder, file, label) => {
+  if (!canonicalRelative(file)) throw new Error(`Compiled-module source path is not canonical: ${label}`);
+  if (realpathSync(folder) !== folder) throw new Error(`Compiled-module source base directory is aliased: ${label}`);
+  const path = join(folder, file);
+  const named = () => {
+    let parent = folder;
+    for (const [index, part] of file.split('/').entries()) {
+      if (!readdirSync(parent).includes(part)) throw new Error(`Compiled-module source path is missing or aliased: ${label}`);
+      parent = join(parent, part);
+      if (index < file.split('/').length - 1) {
+        const directory = lstatSync(parent);
+        if (!directory.isDirectory() || directory.isSymbolicLink()) throw new Error(`Compiled-module source path has an alias or non-directory parent: ${label}`);
+      }
+    }
+    const info = lstatSync(path, { bigint: true });
+    if (!info.isFile() || info.nlink !== 1n) throw new Error(`Compiled-module source is not an unaliased regular file: ${label}`);
+    return info;
+  };
+  named();
+  if (!Number.isInteger(constants.O_NOFOLLOW) || !Number.isInteger(constants.O_NONBLOCK)) throw new Error('Compiled-module sources require no-follow, nonblocking file reads');
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let bytes;
+  try {
+    const before = fstatSync(fd, { bigint: true });
+    if (!before.isFile() || before.nlink !== 1n) throw new Error(`Compiled-module source is not an unaliased regular file: ${label}`);
+    bytes = readFileSync(fd);
+    const after = fstatSync(fd, { bigint: true }), current = named();
+    if (BigInt(bytes.length) !== before.size || stable.some(key => before[key] !== after[key] || before[key] !== current[key]))
+      throw new Error(`Compiled-module source changed while reading: ${label}`);
+  } finally { closeSync(fd); }
+  return bytes;
+};
+
+export async function crateSourceFingerprint(crateDirs, sourceFiles = [], workspaceCommits = {}, { verifyWorkingTree = false } = {}) {
   const { readdirSync, readFileSync, statSync, lstatSync, realpathSync, openSync, fstatSync, closeSync, constants } = await import('node:fs');
   const { basename, dirname, join, relative, resolve, isAbsolute } = await import('node:path');
   const { blake3 } = await import('@noble/hashes/blake3.js');
   const { bytesToHex } = await import('@noble/hashes/utils.js');
   const files = [], suppliedAppFiles = new Map(), root = realpathSync(WORKSHOP);
-  const stable = ['dev', 'ino', 'mode', 'uid', 'gid', 'size', 'mtimeNs', 'ctimeNs', 'nlink'];
-  const canonicalRelative = value => {
-    if (typeof value !== 'string' || !value || isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.includes('\\') || value.includes('\0')) return false;
-    for (const part of value.split('/')) {
-      if (!part || part === '.') return false;
-      if (part === '..') return false;
-    }
-    return true;
-  };
-  const readCanonicalFile = (folder, file, label) => {
-    if (!canonicalRelative(file)) throw new Error(`Compiled-module source path is not canonical: ${label}`);
-    if (realpathSync(folder) !== folder) throw new Error(`Compiled-module source base directory is aliased: ${label}`);
-    const path = join(folder, file);
-    const named = () => {
-      let parent = folder;
-      for (const [index, part] of file.split('/').entries()) {
-        if (!readdirSync(parent).includes(part)) throw new Error(`Compiled-module source path is missing or aliased: ${label}`);
-        parent = join(parent, part);
-        if (index < file.split('/').length - 1) {
-          const directory = lstatSync(parent);
-          if (!directory.isDirectory() || directory.isSymbolicLink()) throw new Error(`Compiled-module source path has an alias or non-directory parent: ${label}`);
-        }
-      }
-      const info = lstatSync(path, { bigint: true });
-      if (!info.isFile() || info.nlink !== 1n) throw new Error(`Compiled-module source is not an unaliased regular file: ${label}`);
-      return info;
-    };
-    named();
-    if (!Number.isInteger(constants.O_NOFOLLOW) || !Number.isInteger(constants.O_NONBLOCK)) throw new Error('Compiled-module sources require no-follow, nonblocking file reads');
-    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-    let bytes;
-    try {
-      const before = fstatSync(fd, { bigint: true });
-      if (!before.isFile() || before.nlink !== 1n) throw new Error(`Compiled-module source is not an unaliased regular file: ${label}`);
-      bytes = readFileSync(fd);
-      const after = fstatSync(fd, { bigint: true }), current = named();
-      if (BigInt(bytes.length) !== before.size || stable.some(key => before[key] !== after[key] || before[key] !== current[key]))
-        throw new Error(`Compiled-module source changed while reading: ${label}`);
-    } finally { closeSync(fd); }
-    return bytes;
-  };
   const walk = folder => {
     for (const name of readdirSync(folder)) {
       if (name === 'target' || name === '.DS_Store') continue;
@@ -128,7 +129,11 @@ export async function crateSourceFingerprint(crateDirs, sourceFiles = [], worksp
   const atCommit = (workspace, file) => {
     const commit = workspaceCommits[workspace];
     if (!commit) throw new Error(`${workspace} has no recorded commit; its crates are read at a commit, not from its working files`);
-    return execFileSync('git', ['-C', join(TOOLS, workspace), 'show', `${commit}:./${file}`], { maxBuffer: 1 << 30 });
+    const bytes = execFileSync('git', ['-C', join(TOOLS, workspace), 'show', `${commit}:./${file}`], { maxBuffer: 1 << 30 });
+    if (verifyWorkingTree && !readCanonicalSourceFile(join(TOOLS, workspace), file, `${workspace}/${file}`).equals(bytes)) {
+      throw new Error(`Compiled-module input differs from recorded commit: ${workspace}/${file}`);
+    }
+    return bytes;
   };
   const textOf = (workspace, file) => workspace.startsWith('../') ? atCommit(workspace, file).toString('utf8') : readFileSync(join(TOOLS, workspace, file), 'utf8');
   for (const dir of crateDirs) {
@@ -136,8 +141,23 @@ export async function crateSourceFingerprint(crateDirs, sourceFiles = [], worksp
     const workspace = dirname(dir), commit = workspaceCommits[workspace];
     if (!commit) throw new Error(`${workspace} has no recorded commit; its crates are read at a commit, not from its working files`);
     const listed = execFileSync('git', ['-C', join(TOOLS, workspace), 'ls-tree', '-r', '--name-only', commit, '--', basename(dir)], { encoding: 'utf8' });
-    for (const file of listed.split('\n').filter(Boolean)) {
-      if (file.split('/').some(part => part === 'target' || part === '.DS_Store')) continue;
+    const declared = listed.split('\n').filter(file => file && !file.split('/').some(part => part === 'target' || part === '.DS_Store'));
+    if (verifyWorkingTree) {
+      const actual = [];
+      const visit = folder => {
+        for (const name of readdirSync(folder)) {
+          if (name === 'target' || name === '.DS_Store') continue;
+          const path = join(folder, name), info = lstatSync(path);
+          if (info.isDirectory() && !info.isSymbolicLink()) visit(path);
+          else actual.push(relative(join(TOOLS, workspace), path));
+        }
+      };
+      visit(join(TOOLS, dir));
+      if (JSON.stringify(actual.sort()) !== JSON.stringify([...declared].sort())) {
+        throw new Error(`Compiled-module input file set differs from recorded commit: ${dir}`);
+      }
+    }
+    for (const file of declared) {
       const path = relative(WORKSHOP, join(TOOLS, workspace, file));
       files.push(path);
       siblingBytes.set(path, atCommit(workspace, file));
@@ -158,12 +178,47 @@ export async function crateSourceFingerprint(crateDirs, sourceFiles = [], worksp
       const text = textOf(workspace, file);
       measured.set(path, Buffer.from(file === 'Cargo.toml' ? workspaceManifestMeasure(text) : lockClosureMeasure(text, crateNames)));
     }
+    // Cargo/rustup read configuration from the workspace's ancestors too. These are inputs even when the crate's
+    // Rust files are unchanged. Reach only this source owner's root, never the person's home or credential files.
+    const external = workspace.startsWith('../'), folder = join(TOOLS, workspace);
+    const owner = external
+      ? realpathSync(execFileSync('git', ['-C', folder, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim())
+      : root;
+    let ancestor = folder;
+    while (true) {
+      for (const name of ['.cargo/config', '.cargo/config.toml', 'rust-toolchain', 'rust-toolchain.toml']) {
+        const input = join(ancestor, name), path = relative(WORKSHOP, input);
+        if (external) {
+          const commit = workspaceCommits[workspace];
+          // Use the repository root for ancestor inputs: the canonical file reader refuses '..' paths.
+          const at = relative(owner, input);
+          const listed = execFileSync('git', ['-C', owner, 'ls-tree', '--name-only', '-z', commit, '--', at]);
+          if (!listed.length) {
+            if (verifyWorkingTree && existsSync(input)) throw new Error(`Uncommitted compiled-module configuration: ${at}`);
+            continue;
+          }
+          const expected = execFileSync('git', ['-C', owner, 'show', `${commit}:${at}`]);
+          if (verifyWorkingTree && !readCanonicalSourceFile(owner, at, at).equals(expected)) {
+            throw new Error(`Compiled-module configuration differs from recorded commit: ${at}`);
+          }
+          siblingBytes.set(path, expected);
+        } else {
+          if (!existsSync(input)) continue;
+          suppliedAppFiles.set(path, readCanonicalSourceFile(owner, relative(owner, input), path));
+        }
+        if (!files.includes(path)) files.push(path);
+      }
+      if (ancestor === owner) break;
+      const parent = dirname(ancestor);
+      if (parent === ancestor || !ancestor.startsWith(owner + '/')) throw new Error(`Compiled-module workspace is outside its source owner: ${workspace}`);
+      ancestor = parent;
+    }
   }
   if (!Array.isArray(sourceFiles) || sourceFiles.some(file => typeof file !== 'string') || new Set(sourceFiles).size !== sourceFiles.length)
     throw new Error('Compiled-module source_files must be a list of distinct Workshop files');
   for (const file of sourceFiles) {
     if (!canonicalRelative(file) || relative(root, resolve(root, file)) !== file) throw new Error('Compiled-module source_files must name canonical files inside the Workshop');
-    suppliedAppFiles.set(file, readCanonicalFile(root, file, file));
+    suppliedAppFiles.set(file, readCanonicalSourceFile(root, file, file));
     if (!files.includes(file)) files.push(file);
   }
   const hasher = blake3.create();

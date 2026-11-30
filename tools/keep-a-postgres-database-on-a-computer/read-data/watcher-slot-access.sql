@@ -167,6 +167,16 @@ BEGIN
       data := frame.data;
       RETURN NEXT;
     END LOOP;
+    -- An idle pursuit must still confirm WAL written by other databases. A
+    -- transactional heartbeat goes through the normal delivery checkpoint so
+    -- a concurrent event keeps its place in commit order.
+    IF NOT FOUND AND EXISTS (
+      SELECT FROM pg_replication_slots
+      WHERE slot_name = own.slot_name
+        AND pg_wal_lsn_diff(pg_current_wal_flush_lsn(), confirmed_flush_lsn) >= 16777216
+    ) THEN
+      PERFORM pg_logical_emit_message(true, 'row-change.heartbeat.v1', '{}'::text);
+    END IF;
     UPDATE watcher_replication.feed SET offered_commits = complete WHERE offered_commits IS DISTINCT FROM complete;
   END;
   $peek$;
