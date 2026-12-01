@@ -25,6 +25,13 @@
 //   save_triggers optional: true also saves each stored row again as a new row, inside a savepoint every call rolls back, so
 //                 each database's own save-time triggers say what they would refuse (check-save-triggers.mjs). A row they
 //                 refuse fails under the label "the database save triggers", with the database's words. Needs computers.
+//   answer_paths  optional: true also judges every read of a step's answer (a binding {from: "steps", key, path:
+//                 "output...."}) against the output_schema of the card of the tool that step asks, read from each judge_with
+//                 commit's own cards (check-answer-paths.mjs). A read the card does not hold fails under the label "the step
+//                 answer paths" (with " at LABEL" when judge_with names more than one).
+//   switch_inputs optional: true also reads, on each computer, the definitions switched-on wakes carry in their switch input
+//                 (wake:list {inputs: true}), and judges them as rows of the place `switch:PIN`, named `TOOL WAKE`. Needs
+//                 computers.
 //   width         optional: how many component starts run at once (default 6).
 //   only_failing  optional: answer `failing` and the count `passing`, not every row (a workflow step's answer stays small).
 //   roads_kept_hours  optional: read only the road of each place that held rows at the last full listing (kept in
@@ -46,7 +53,8 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { componentBytes, eachAtMost, judgeRow, programPath, readyComponent } from './check-with-the-engine.mjs';
-import { definitionsOf, listPlaces } from './read-stored-rows.mjs';
+import { definitionsOf, listPlaces, switchDefinitions } from './read-stored-rows.mjs';
+import { PATHS_LABEL, answerShapes, pathRefusals } from './check-answer-paths.mjs';
 import { SAVE_LABEL, refusalKey, saveRefusals } from './check-save-triggers.mjs';
 
 const parsed = text => { try { return JSON.parse(text); } catch { return text; } };
@@ -95,7 +103,7 @@ export async function checkStoredRows(input) {
     const ready = readyComponent({ bytes: componentBytes({ repo, commit }), keep, wasmtime });
     if (!components.has(ready.identity)) components.set(ready.identity, { ...ready, labels: [] });
     components.get(ready.identity).labels.push(label);
-    return { label, commit, component_blake3: ready.identity };
+    return { label, commit, component_blake3: ready.identity, repo };
   });
 
   let places = [];
@@ -104,6 +112,7 @@ export async function checkStoredRows(input) {
   const rows = [];
   if (Array.isArray(input.rows)) {
     if (input.save_triggers) throw new Error('save_triggers saves the rows a database holds; it takes no rows');
+    if (input.switch_inputs) throw new Error('switch_inputs reads the wakes of computers; it takes no rows');
     for (const row of input.rows) rows.push({ place: row.place ?? 'given', recipe: row.recipe, md5: null, definition: row.definition });
   } else {
     if (!Array.isArray(input.command) || !input.command.length) throw new Error('command names the program that runs op');
@@ -117,6 +126,11 @@ export async function checkStoredRows(input) {
       for (const row of await definitionsOf({ command, place, keep })) {
         rows.push({ place: place.place, recipe: row.recipe, md5: row.md5, definition: parsed(row.text) });
       }
+    }
+    if (input.switch_inputs) {
+      const switched = await switchDefinitions({ command, computers: input.computers });
+      rows.push(...switched.rows);
+      unread.push(...switched.unread);
     }
   }
 
@@ -143,13 +157,33 @@ export async function checkStoredRows(input) {
       (answer.fails ??= {})[SAVE_LABEL] = [{ workflow: answer.recipe, said }];
     }
   }
+  if (input.answer_paths) {
+    const commits = new Map();
+    // A computer whose placed commit is unknown has no cards to judge by; it is already named in judged_by.
+    const judged = judgedBy.filter(entry => entry.commit);
+    for (const { label, commit, repo } of judged) {
+      if (!commits.has(commit)) commits.set(commit, { shapes: answerShapes({ repo, commit }), labels: [] });
+      commits.get(commit).labels.push(judged.length > 1 ? `${PATHS_LABEL} at ${label}` : PATHS_LABEL);
+    }
+    for (const { shapes, labels } of commits.values()) {
+      rows.forEach((row, index) => {
+        const refusals = pathRefusals({ recipe: row.recipe, definition: row.definition, shapes });
+        if (!refusals.length) return;
+        const answer = answers[index];
+        answer.pass = false;
+        answer.fails ??= {};
+        for (const label of labels) answer.fails[label] = refusals;
+      });
+    }
+  }
   const failing = answers.filter(answer => !answer.pass);
   return {
-    judged_by: judgedBy,
+    judged_by: judgedBy.map(({ repo, ...judged }) => judged),
     places: places.map(place => ({ place: place.place, database: place.database, roads: place.roads, rows: place.rows?.length ?? 0,
       failing: failing.filter(answer => answer.place === place.place).length, ...(place.no_rows ? { no_rows: place.no_rows } : {}),
       ...(saved ? { save_triggers: saved.places.get(place.place) ?? { judged: 0, refused: 0, unjudged: [] } } : {}) })),
     unread,
+    ...(input.switch_inputs ? { switch_inputs: rows.filter(row => String(row.place).startsWith('switch:')).length } : {}),
     ...(input.only_failing ? {} : { rows: answers }),
     passing: answers.length - failing.length,
     failing,

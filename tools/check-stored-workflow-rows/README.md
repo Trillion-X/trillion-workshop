@@ -33,6 +33,24 @@ A database keeps rules for `workflow_recipes` as BEFORE INSERT / UPDATE triggers
 - A road whose login may not insert judges nothing; the place's next road is tried, and a place no road may insert into answers `not_judged` with each road's words, never a pass. A copy refused for its own unique key is listed under `unjudged`, not as a refusal.
 - The census of the Rust workflow compiler (`examples/scan_stored_definitions.rs`, trillion-rust branch engine-backlog-census 8c9814bb8) judges rows with the same compile this tool's component runs; it is not copied here. It also lists `edge_not_boolean` (an on_result/on_failure binding that ends in no comparison), which fails only when a run reaches the edge; the component's start does not walk that far, so this tool does not report it.
 
+## The step answer paths (`answer_paths: true`) and the definitions wakes carry (`switch_inputs: true`)
+
+A definition can compile and still fail on every run. Its step reads another step's answer at a path that answer never holds. The engine checks this only when a run reaches the step: `binding-missing: steps.choose found nothing at output.result.chosen`.
+
+The case behind this check (Nov 30 2026): trillion-rust 890cb9598 (Nov 25 2026) made each step's answer the tool's `result_selector` pick, so the old `{result}` wrapper went away. Elestio's wake `tool:run-a-workflow a-thing-showed-up/rows-elestio` had kept its own copy of `workflow:route-each-row-change-from-rows` in its switch input since Nov 25. That copy read `steps.choose.output.result.chosen`, but `tool:choose-the-workflows-that-fire`'s card puts `chosen` at the top level. So the wake failed about 2.6 times a minute, and no row check could see it. On the same day, 82 such reads sat in 37 row and switch copies, 54 of them on `output.result.*`.
+
+With `answer_paths`:
+- Each binding `{from: "steps", key: K, path: "output.<path>"}` is walked through the `output_schema` of the tool that step K asks. Steps are found in the whole definition and its uses, so a used workflow that reads its caller's step is judged too.
+- The tools' cards are read from the same commit as each component (`git ls-tree` and one `git cat-file --batch`). A candidate commit is judged by its own cards; nothing here decides what a tool answers.
+- A path fails at the first segment that an object schema neither lists nor admits through `additionalProperties`. It fails under the label `the step answer paths` (with ` at LABEL` when `judge_with` names more than one component). The words name the step that reads, the step and tool it reads, the path and the missing segment.
+- Left alone, never failed: a binding with `omit_if_missing: true`, a step whose asked name is chosen at run time, a tool with no card or no `output_schema` at that commit, and a schema that branches (`oneOf`, `anyOf`, `allOf`, `$ref`).
+
+With `switch_inputs`:
+- Each computer's switched-on wakes are read with `wake:list {inputs: true}`, one page at a time.
+- Each definition a wake carries (its `definition`, else the first of its `definitions`) is judged, as it runs, by every judge, as a row of the place `switch:PIN` named `TOOL WAKE`.
+- A computer whose wakes cannot be read is listed in `unread`, never read as holding none.
+- The answer says how many were read (`switch_inputs`).
+
 ## Reach
 
 It runs as the person (`use-this-computer-as-you`):
@@ -67,6 +85,8 @@ They use Node's own `child_process` and BLAKE3 from `content-identity`.
 - a call with no pin;
 - a component that gives no judgement;
 - `save_triggers`: the database's words for a refused row with the copy's name put back, a copy refused for its own unique key, a place no road may insert into, and every call ending in a rollback; and `save_triggers` with given rows is refused.
+- `answer_paths`: a read the card does not hold fails, and these pass: the card's own path, an item path, `omit_if_missing`, and a tool with no card. A used workflow reading its caller's step is judged, and two components label by name.
+- `switch_inputs`: inline definitions are read from every computer, page by page; switched-off wakes and wakes that read their row are left out; a computer that cannot be read is named; and `switch_inputs` with given rows is refused.
 
 Run `node --test tools/check-stored-workflow-rows/test/check-stored-workflow-rows.test.mjs` (it needs `git` and `wasmtime`).
 

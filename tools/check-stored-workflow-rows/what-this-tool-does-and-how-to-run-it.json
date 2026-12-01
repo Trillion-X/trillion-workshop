@@ -156,6 +156,14 @@
             "save_triggers": {
               "type": "boolean",
               "description": "Also save each stored row again as a new row, in a savepoint the call always rolls back, so each database's own save-time triggers say what they would refuse. A row they refuse fails under the label 'the database save triggers' with the database's words. Never commits. Needs computers, not rows."
+            },
+            "answer_paths": {
+              "type": "boolean",
+              "description": "Also judge every read of a step's answer (a binding from steps, key K, path output....) against the output_schema of the card of the tool step K asks, read from each judged commit's own cards. A path the card does not hold fails under the label 'the step answer paths' (' at LABEL' when judge_with names more than one), naming the step, the tool and the first missing segment. A binding with omit_if_missing, a tool with no card or no output_schema, and a schema that branches are left alone."
+            },
+            "switch_inputs": {
+              "type": "boolean",
+              "description": "Also read, on each computer, the workflow definitions switched-on wakes carry in their switch input (wake:list with inputs true, page by page), and judge them as rows of the place switch:PIN named 'TOOL WAKE'. Such a copy never reads its row. Needs computers, not rows."
             }
           }
         },
@@ -206,6 +214,10 @@
                   }
                 }
               }
+            },
+            "switch_inputs": {
+              "type": "integer",
+              "description": "With switch_inputs: how many switched-on wake definitions were read and judged."
             },
             "seconds": {
               "type": "number"

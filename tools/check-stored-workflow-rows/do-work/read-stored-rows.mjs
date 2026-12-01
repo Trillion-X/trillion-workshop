@@ -146,3 +146,29 @@ export async function definitionsOf({ command, place, keep }) {
 
   function keepText(row) { writeFileSync(`${path(row.md5)}.part`, row.body); renameSync(`${path(row.md5)}.part`, path(row.md5)); }
 }
+
+/** Each workflow definition a switched-on wake carries in its switch input (its `definition`, else the first of its
+ *  `definitions`), on each computer, read with the owner's `wake:list {inputs: true}` one page at a time: {rows: [{place:
+ *  `switch:PIN`, recipe: `TOOL WAKE`, md5: null, definition}], unread: [{pin, said}]}. Such a copy never reads its row, so a
+ *  fix to the row never reaches it (Elestio's a-thing-showed-up/rows-elestio, Nov 25-30 2026); it is judged as it runs. */
+export async function switchDefinitions({ command, computers }) {
+  const rows = [];
+  const unread = [];
+  for (const { pin } of computers) {
+    let after = null;
+    try {
+      for (let page = 0; page < 100; page += 1) {
+        const answer = await operation({ command, pin, method: 'wake:list', input: after ? { inputs: true, after } : { inputs: true } });
+        if (!Array.isArray(answer.wakes)) throw new Error(String(answer.error ?? answer.said ?? 'wake:list answered no wakes').slice(0, 400));
+        for (const wake of answer.wakes) {
+          const given = wake.input;
+          const definition = given?.definition ?? (Array.isArray(given?.definitions) ? given.definitions[0] : undefined);
+          if (wake.switched_on && definition && typeof definition === 'object') rows.push({ place: `switch:${pin}`, recipe: `${wake.tool} ${wake.id}`, md5: null, definition });
+        }
+        if (typeof answer.next !== 'string' || !answer.next) break;
+        after = answer.next;
+      }
+    } catch (error) { unread.push({ pin, said: `switch inputs: ${error.message}` }); }
+  }
+  return { rows, unread };
+}

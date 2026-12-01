@@ -203,6 +203,72 @@ test('save_triggers takes the rows a database holds, not given rows', async () =
 const judgeSaving = () => checkStoredRows({ judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: keep, save_triggers: true,
   rows: [{ recipe: 'workflow:fixed', definition: V17 }] });
 
+// The third judge: every read of a step's answer against the output_schema of the card of the tool that step asks, read
+// from the judged commit's own cards. tool:choose-the-workflows-that-fire's card (0c993e81f) puts `chosen` at the top.
+const CHOOSE = 'tool:choose-the-workflows-that-fire';
+const reads = (path, extra = {}) => ({ $kind: 'binding', select: { from: 'steps', key: 'choose', path }, ...extra });
+const router = (path, extra) => ({
+  steps: [{ id: 'choose', kind: 'ask', config: { name: CHOOSE, input: {} } },
+    { id: 'start-each', kind: 'loop', config: { definition_id: 'workflow:r#one', item_var: 'chosen', source: reads(path, extra) } }],
+  edges: [edge('choose', 'start-each')],
+  uses: [{ id: 'workflow:r#one', kind: 'workflow', name: 'one', steps: [step('tell')] }],
+});
+
+test('step answer paths: a read the asked tool\'s card does not hold fails, naming the step, the tool and the segment', async () => {
+  const answer = await checkStoredRows({ judge_with: [{ label: 'now', repo, commit: full(NOW) }], keep_folder: keep, answer_paths: true, rows: [
+    { place: 'old-shape', recipe: 'workflow:r', definition: router('output.result.chosen') },
+    { place: 'card-shape', recipe: 'workflow:r', definition: router('output.chosen') },
+    { place: 'item', recipe: 'workflow:r', definition: router('output.chosen.0.workflow') },
+    { place: 'expected-absent', recipe: 'workflow:r', definition: router('output.result.chosen', { omit_if_missing: true }) },
+    { place: 'no-card', recipe: 'workflow:r', definition: { ...router('output.result.chosen'), steps: [{ id: 'choose', kind: 'ask', config: { name: 'tool:no-such-tool' } }, router('x').steps[1]] } },
+  ] });
+  const byPlace = Object.fromEntries(answer.rows.map(row => [row.place, row]));
+  assert.deepEqual(answer.failing.map(row => row.place), ['old-shape']);
+  assert.deepEqual(byPlace['old-shape'].fails, { 'the step answer paths': [{ workflow: 'workflow:r',
+    said: `step 'start-each' reads steps.choose.output.result.chosen, and ${CHOOSE}'s card has no 'result' there (its output_schema)` }] });
+  for (const place of ['card-shape', 'item', 'expected-absent', 'no-card']) assert.equal(byPlace[place].pass, true, place);
+});
+
+test('step answer paths: a used workflow reading its caller\'s step is judged, and two components label by name', async () => {
+  const inner = router('output.chosen');
+  inner.uses[0].steps = [{ id: 'tell', kind: 'return', config: { value: reads('output.result.chosen') } }];
+  const answer = await checkStoredRows({ judge_with: [{ label: 'now', repo, commit: full(NOW) }, { label: 'placed', repo, commit: full(BEFORE_LOCALS) }],
+    keep_folder: keep, answer_paths: true, rows: [{ recipe: 'workflow:r', definition: inner }] });
+  const fails = answer.rows[0].fails;
+  assert.deepEqual(Object.keys(fails).sort(), ['the step answer paths at now', 'the step answer paths at placed']);
+  assert.equal(fails['the step answer paths at now'][0].workflow, 'workflow:r#one');
+});
+
+test('switch inputs: each switched-on wake\'s inline definition is read on every computer, page by page, and judged as it runs', async () => {
+  const world = join(keep, 'switch-world.json');
+  const log = join(keep, 'switch-calls.jsonl');
+  const wake = (id, on, definition) => ({ tool: 'tool:run-a-workflow', id, switched_on: on, input: definition === undefined ? { recipe: 'workflow:x' } : { definition } });
+  writeFileSync(world, JSON.stringify({
+    computers: { box: [], mac: [] }, roads: {}, databases: {},
+    switches: {
+      box: [wake('reads-a-row', true), wake('a-thing-showed-up/rows-elestio', true, router('output.result.chosen')), wake('was-on', false, router('output.result.chosen')),
+        wake('fixed', true, router('output.chosen'))],
+      mac: [wake('an-app-asked/rows', true, router('output.chosen'))],
+    },
+  }));
+  process.env.FAKE_OP_WORLD = world;
+  process.env.FAKE_OP_LOG = log;
+  const answer = await checkStoredRows({ command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'box' }, { pin: 'mac' }, { pin: 'gone' }],
+    judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: join(keep, 'switch-read'), switch_inputs: true, answer_paths: true });
+  assert.equal(answer.switch_inputs, 3);
+  assert.deepEqual(answer.failing.map(row => [row.place, row.recipe]), [['switch:box', 'tool:run-a-workflow a-thing-showed-up/rows-elestio']]);
+  assert.deepEqual(Object.keys(answer.failing[0].fails), ['the step answer paths']);
+  // A computer whose wakes could not be read is named, never read as holding none.
+  assert.ok(answer.unread.some(entry => entry.pin === 'gone' && /switch inputs/.test(entry.said)));
+  const lists = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(call => call.method === 'wake:list');
+  assert.deepEqual(lists.filter(call => call.pin === 'box').map(call => call.input.after ?? null), [null, '2']);
+});
+
+test('switch_inputs reads the wakes of computers, not given rows', async () => {
+  await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: keep, switch_inputs: true,
+    rows: [{ recipe: 'workflow:fixed', definition: V17 }] }), /takes no rows/);
+});
+
 test('judge_with reads a placed copy\'s HEAD when it runs, and records a computer it cannot read as unknown', async () => {
   const place = mkdtempSync(join(tmpdir(), 'place-'));
   execFileSync('git', ['init', '-q', place]);

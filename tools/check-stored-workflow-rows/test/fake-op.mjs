@@ -6,6 +6,8 @@
 //    {rows: [{recipe, text, then_text?}]} | {no_table: true} | {refused: "words"}}, limited: ["PIN/NAME" whose login may not
 //    read the table], no_insert: ["PIN/NAME" whose login may read the table but not insert into it]}; a database may hold
 //    save_refuses: {recipe: words} (what its save-time triggers say to that row saved as a new one, named save-check/ + recipe)
+//    switches: {PIN: [wake]} answers wake:list {inputs: true, after?} two wakes a page, `next` the index after the page
+//    (an input that does not ask for inputs is refused); a database
 //    and keeps nothing of an insert (every call ends in a rollback); a row's then_text is what it holds once it has been listed (a row changed while it is read)
 // Each SQL statement is recognised by its first words, as read-stored-rows.mjs sends them; every call is appended to the log
 // file FAKE_OP_LOG as one JSON line, so a test can count what was fetched.
@@ -19,7 +21,14 @@ appendFileSync(process.env.FAKE_OP_LOG, `${JSON.stringify({ pin, method, input }
 const md5 = text => createHash('md5').update(text).digest('hex');
 const say = value => process.stdout.write(`${JSON.stringify(value)}\n`);
 
-if (method === 'secrets:names') {
+if (method === 'wake:list') {
+  const wakes = (world.switches ?? {})[pin];
+  if (!wakes || input.inputs !== true) say({ error: 'original_input_refused' });
+  else {
+    const from = Number(input.after ?? 0);
+    say({ computer: pin, wakes: wakes.slice(from, from + 2), next: from + 2 < wakes.length ? String(from + 2) : null });
+  }
+} else if (method === 'secrets:names') {
   say({ computer: pin, names: [...(world.computers[pin] ?? []), 'some-api-key'] });
 } else {
   const name = input.input.credential_name;
