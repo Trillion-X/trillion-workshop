@@ -5,6 +5,7 @@ PostgreSQL's own files for a computer row: the server unit, its access file, and
 ## What is here
 
 - `serve-postgres.service`: the server unit (a row's unit `template`).
+- `prepare-a-pool-unit.mjs` and `pool-drop-in.conf`: a connection pool (PgBouncer) in front of the server; see "A connection pool".
 - `prepare-a-database-unit.mjs`: the unit's `prepare`. It turns the unit's `reach` into the listen line, the access file, and the ports they open, and a unit's `grants` into the SQL file that gives a login its rights.
 - `scripts/set-up-postgres-role.sh`, `scripts/back-up-postgres.sh`, `scripts/restore-a-postgres-backup.sh`, `scripts/copy-backups-to-a-second-place.sh`, `scripts/restore-a-backup-on-a-spare-computer.sh`, `scripts/copy-a-database.sh`, `scripts/remove-from-the-store.sh`, `scripts/dump-a-schema-to-the-backup-store.sh`: a `run-a-script` unit's `script`. The last one keeps one schema before it is dropped. It runs pg_dump in custom format on `DATABASE` and `SCHEMA`, and `wal-g st put` puts the dump at `STORE_PATH` in the backup store. Then `wal-g st get` reads it back, and the run fails unless the copy is as large as the dump. Its last journal line gives the bytes kept and the tables `pg_restore --list` finds.
 - `do-work/pause-a-databases-writers.mjs`: the apply request that pauses, or resumes, a moving database's writers on its old server, from the move's pointers row.
@@ -39,6 +40,24 @@ The order of a move with nothing dropped: copy (`copy-a-database.sh`), compare, 
 ## Pausing the writers of a moving database
 
 A move's pointers row holds, before anything runs, the statements that stop its database's writers on the old server and the ones that give their rights back, in the server's own SQL: `check_result.pause` is `{computer, unit, run, reverse}` (the old server's computer row, its PostgreSQL unit, and two lists of single statements: for example `REVOKE CONNECT ON DATABASE d FROM writer`, then `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'd' AND usename <> 'postgres'`; and `GRANT CONNECT ON DATABASE d TO writer`). `do-work/pause-a-databases-writers.mjs pause|resume RUNS_JSON POINTER_JSON WORKSHOP_COMMIT` reads that row and the old server's `runs` as they are now and prints the apply request: `pause` adds a file beside the unit's access file, `writes-paused-<pointer>.sql`, holding `run`, which the unit runs once with psql as the server's own account (a `then`, so PostgreSQL keeps running); `resume` writes `reverse` over it, and the change runs it. Each run writes one journal line tagged `pause-a-databases-writers` (`journalctl -t pause-a-databases-writers`), the moment the statements ran. It refuses a psql command (a line starting with a backslash) and two statements in one. Nothing is typed on the server, and the statements that ran are the ones on the pointers row.
+
+## A connection pool
+
+A unit named `pgbouncer.service` with `prepare: tools/keep-a-postgres-database-on-a-computer/prepare-a-pool-unit.mjs` runs the PgBouncer package's own unit. The row's `machine.packages` names `pgbouncer`. A drop-in (`pool-drop-in.conf`) runs the unit as its own `user` with the settings the prepare writes in `pool.folder`.
+
+The unit gives:
+- `pool.listen`, the addresses it listens on, and `pool.port`.
+- `pool.server` (`host` and `port`), where the server admits logins with scram-sha-256.
+- `pool.auth` (`login`, `database`, `socket`): the login the pool asks for a client's SCRAM verifier as. It must be the unit's `user`, because the server's `local ... peer` line maps that account to that login, so the pool has no password of its own.
+- `pool.sizes` (`max_client_conn`, `default_pool_size`).
+- `reach`, who may connect, as the same hba rows a database unit's reach takes. PgBouncer checks it itself.
+- `files_read_at_start`, the computer's certificate and key. Client TLS is TLS 1.3, and it is required by every `hostssl` line.
+
+The pool runs in session mode only, and `server_reset_query` is DISCARD ALL. A client holds one server connection while it is connected, and the next client gets that connection reset. Transaction mode is refused, because tool:run-sql-in-my-database sets its time limits and the workflow cause for the whole session. In transaction mode, one actor's settings would reach another actor's statements.
+
+`verifier-lookup.sql` makes the pool's login and one SECURITY DEFINER function. The function answers a login's verifier only for logins that may log in and are neither superusers nor replication logins. The server's superuser runs the file over the socket each time it changes. A changed settings, access or user file is read at a reload.
+
+Why (Dec 1 2026): each pursuits server took about 134k new logins a day from short processes, and each login forked a backend that read the catalogs again. The rendered files were run against PostgreSQL 18 and PgBouncer 1.26.1 in a container: a login through the pool, one backend reused by two client logins, DISCARD ALL clearing a session setting, a superuser refused, and TLS required by a hostssl line. Tests: test/a-pool-unit.test.mjs.
 
 ## A row that uses it
 

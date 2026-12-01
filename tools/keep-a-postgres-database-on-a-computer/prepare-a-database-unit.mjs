@@ -27,7 +27,7 @@ const POSTGRES_WORD = /^[A-Za-z0-9_.:/,@+-]+$/;
 
 /** One `pg_hba.conf` line from a reach entry's `hba` row, in the server's own words: type, database, user, address (none
  * for a local socket) and method. Each word is one token with no space, so a row cannot add a line. */
-const hbaLine = (row, where) => {
+export const hbaLine = (row, where) => {
   const words = [row?.type, row?.database, row?.user, ...(row?.address === undefined ? [] : [row.address]), row?.method];
   if (!words.every(word => typeof word === 'string' && POSTGRES_WORD.test(word))) throw new Error(`${where} hba rows need type, database, user, method and, for a host line, address, each one word`);
   return words.join(' ');
