@@ -14,6 +14,8 @@ const input = {
   account: 'fixture-account',
   pursuit: 'fixture-pursuit',
   database: 'fixture_pursuit',
+  uses_database: 'fixture_pursuit_uses',
+  uses_credential_name: 'made-up-pursuit-uses-connection',
   host: 'db.example.com',
   pins: ['fixture-computer'],
   always_on: true,
@@ -50,7 +52,7 @@ test('optional per-login limits are bound into the owner recipe only when given'
   assert.deepEqual(operator.input.recipe.limits, limits);
 });
 
-test('provisioning keeps the live workflow path and carries the consent stack and retention index', async () => {
+test('one run makes both stores of a pursuit, the runs store with its consent stack and the uses store, then pairs them; provisioning keeps the live workflow path and carries the consent stack and retention index', async () => {
   const ownerGrants = [{ id: 'fixture-owner-grant', subject: 'fixture-owner' }];
   const path = [
     ['keep-the-login', keepLogin],
@@ -62,6 +64,10 @@ test('provisioning keeps the live workflow path and carries the consent stack an
     ['piece-gate-tables', { row_count: 0 }],
     ['piece-gate', { row_count: 0 }],
     ['read-it-back', { rows: [{ login: input.database, database: input.database, vector: '0.8.0' }], row_count: 1 }],
+    ['keep-the-uses-login', { name: input.uses_credential_name, accepted: true, hosts: [input.host] }],
+    ['make-the-uses-database', { rows: [{ role: input.uses_database, recipe: 'own-database', action: 'create' }], row_count: 1 }],
+    ['uses-search-by-meaning', { row_count: 0 }],
+    ['read-the-uses-store-back', { rows: [{ login: input.uses_database, database: input.uses_database, vector: '0.8.0' }], row_count: 1 }],
     ['pair-the-stores', { row_count: 1 }],
   ];
 
@@ -83,8 +89,27 @@ test('provisioning keeps the live workflow path and carries the consent stack an
         assert.match(step.input.sql, /CREATE OR REPLACE FUNCTION public\.prune_row_changes\(expected_waiters jsonb\)/);
         break;
       case 'read-owner-grants':
+        assert.equal(step.input.credential_name, input.store);
+        break;
       case 'pair-the-stores':
         assert.equal(step.input.credential_name, input.store);
+        assert.deepEqual(step.input.params, [input.account_label, input.pursuit, input.account, input.credential_name, input.uses_credential_name]);
+        assert.match(step.input.sql, /'uses_store', jsonb_build_object\('credential_name', \$5::text\)/);
+        break;
+      case 'keep-the-uses-login':
+        assert.deepEqual(step.input, { always_on: input.always_on, database: input.uses_database, host: input.host, login: input.uses_database, make_role: false, pins: input.pins });
+        break;
+      case 'make-the-uses-database':
+        assert.equal(step.input.credential_name, input.operator_credential_name);
+        assert.equal(step.input.role_credential_name, input.uses_credential_name);
+        assert.deepEqual(step.input.recipe, { name: 'own-database', action: 'create' });
+        break;
+      case 'uses-search-by-meaning':
+        assert.equal(step.input.credential_name, input.uses_credential_name);
+        assert.equal(step.input.sql, 'CREATE EXTENSION IF NOT EXISTS vector');
+        break;
+      case 'read-the-uses-store-back':
+        assert.equal(step.input.credential_name, input.uses_credential_name);
         break;
       case 'write-owner-grants':
         assert.deepEqual(step.input.params, [JSON.stringify(ownerGrants), input.pursuit]);

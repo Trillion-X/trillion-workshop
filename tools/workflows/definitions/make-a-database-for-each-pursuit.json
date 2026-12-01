@@ -1,5 +1,5 @@
 {
-  "_what": "Make one pursuit its own Postgres database through its owner. Keep its login by vault name on the computers it uses, then create the database, enable search by meaning, install the consent and change-note schema, and pair the pursuit's stores. The owner applies the change-note index concurrently on databases already in use.",
+  "_what": "Make one pursuit its two Postgres databases through their owner, one run for both: the store for who runs it and the store for who uses it, whether the person who runs the pursuit is also its only user or it has many. Keep each login by vault name on the computers it uses, create each database and enable search by meaning; install the consent and change-note schema in the runs store; then pair the pursuit's stores. The owner applies the change-note index concurrently on databases already in use.",
   "definitions": [
     {
       "edges": [
@@ -17,11 +17,6 @@
           "from": "search-by-meaning",
           "kind": "always",
           "to": "consent-stack"
-        },
-        {
-          "from": "read-it-back",
-          "kind": "always",
-          "to": "pair-the-stores"
         },
         {
           "from": "piece-gate",
@@ -47,6 +42,31 @@
           "from": "piece-gate-tables",
           "kind": "always",
           "to": "piece-gate"
+        },
+        {
+          "from": "read-it-back",
+          "kind": "always",
+          "to": "keep-the-uses-login"
+        },
+        {
+          "from": "keep-the-uses-login",
+          "kind": "always",
+          "to": "make-the-uses-database"
+        },
+        {
+          "from": "make-the-uses-database",
+          "kind": "always",
+          "to": "uses-search-by-meaning"
+        },
+        {
+          "from": "uses-search-by-meaning",
+          "kind": "always",
+          "to": "read-the-uses-store-back"
+        },
+        {
+          "from": "read-the-uses-store-back",
+          "kind": "always",
+          "to": "pair-the-stores"
         }
       ],
       "id": "workflow:make-a-database-for-each-pursuit",
@@ -324,9 +344,140 @@
         {
           "config": {
             "context": {
+              "step_id": "keep-the-uses-login",
+              "title": "Keep the login of the store for who uses the pursuit"
+            },
+            "input": {
+              "always_on": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "always_on"
+                }
+              },
+              "database": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "uses_database"
+                }
+              },
+              "host": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "host"
+                }
+              },
+              "login": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "uses_database"
+                }
+              },
+              "make_role": false,
+              "pins": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "pins"
+                }
+              }
+            },
+            "name": "tool:make-a-login-on-every-computer"
+          },
+          "id": "keep-the-uses-login",
+          "kind": "ask"
+        },
+        {
+          "config": {
+            "_why": "statement_timeout_ms is this step's declared bound, not a caller's: run-sql's database ends any statement or open transaction past it (tools/run-sql-in-my-database read-data/time-limits.json; the row's own ceiling, invoke.max_run_ms, is 600000). Measured on Postgres 18.7 on a throwaway database made and dropped by this recipe: the own-database create took 4.5 s, CREATE EXTENSION vector 3.2 s and the read-back 5.3 s, each counted from the call through the tool's container start to its answer. 60000 is 13 times the slowest, room for a busy server copying template1, and it still ends a stuck CREATE DATABASE well before the run's ceiling. No step here needs more than run-sql's own default (120000).",
+            "context": {
+              "step_id": "make-the-uses-database"
+            },
+            "input": {
+              "credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "operator_credential_name"
+                }
+              },
+              "recipe": {
+                "action": "create",
+                "limits": {
+                  "$kind": "binding",
+                  "omit_if_missing": true,
+                  "values": [
+                    "input",
+                    "limits"
+                  ]
+                },
+                "name": "own-database"
+              },
+              "role_credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "uses_credential_name"
+                }
+              },
+              "statement_timeout_ms": 60000
+            },
+            "name": "tool:run-sql-in-my-database"
+          },
+          "id": "make-the-uses-database",
+          "kind": "ask"
+        },
+        {
+          "config": {
+            "_why": "statement_timeout_ms is this step's declared bound, not a caller's: run-sql's database ends any statement or open transaction past it (tools/run-sql-in-my-database read-data/time-limits.json; the row's own ceiling, invoke.max_run_ms, is 600000). Measured on Postgres 18.7 on a throwaway database made and dropped by this recipe: the own-database create took 4.5 s, CREATE EXTENSION vector 3.2 s and the read-back 5.3 s, each counted from the call through the tool's container start to its answer. 60000 is 13 times the slowest, room for a busy server copying template1, and it still ends a stuck CREATE DATABASE well before the run's ceiling. No step here needs more than run-sql's own default (120000).",
+            "context": {
+              "step_id": "uses-search-by-meaning"
+            },
+            "input": {
+              "credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "uses_credential_name"
+                }
+              },
+              "sql": "CREATE EXTENSION IF NOT EXISTS vector",
+              "statement_timeout_ms": 60000
+            },
+            "name": "tool:run-sql-in-my-database"
+          },
+          "id": "uses-search-by-meaning",
+          "kind": "ask"
+        },
+        {
+          "config": {
+            "context": {
+              "step_id": "read-the-uses-store-back"
+            },
+            "input": {
+              "credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "uses_credential_name"
+                }
+              },
+              "sql": "SELECT current_user AS login, current_database() AS database, (SELECT extversion FROM pg_extension WHERE extname = 'vector') AS vector"
+            },
+            "name": "tool:run-sql-in-my-database"
+          },
+          "id": "read-the-uses-store-back",
+          "kind": "ask"
+        },
+        {
+          "config": {
+            "context": {
               "step_id": "pair-the-stores",
               "title": "Pair the pursuit stores to the sign-in account",
-              "why": "The start of any run for this pursuit fills its stores from the account_stores row that holds the runs store, so the pairing row is written when the stores are made."
+              "why": "The start of any run for this pursuit fills its stores from the account_stores row that holds the runs store, so the pairing row is written when both stores are made, naming the uses store this run made."
             },
             "input": {
               "credential_name": {
@@ -364,9 +515,16 @@
                     "from": "input",
                     "path": "credential_name"
                   }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "uses_credential_name"
+                  }
                 }
               ],
-              "sql": "INSERT INTO account_stores (id, account, pursuit, is_default, fills, set_by, set_at) VALUES ('record:account-store:' || $1::text || ':' || $2::text, $3::text, $2::text, false, jsonb_build_object('store', jsonb_build_object('credential_name', $4::text), 'uses_store', jsonb_build_object('credential_name', $2::text || '_for_who_uses_it-connection')), 'workflow:make-a-database-for-each-pursuit', now()) ON CONFLICT (id) DO UPDATE SET account = EXCLUDED.account, pursuit = EXCLUDED.pursuit, fills = EXCLUDED.fills, set_by = EXCLUDED.set_by, set_at = EXCLUDED.set_at"
+              "sql": "INSERT INTO account_stores (id, account, pursuit, is_default, fills, set_by, set_at) VALUES ('record:account-store:' || $1::text || ':' || $2::text, $3::text, $2::text, false, jsonb_build_object('store', jsonb_build_object('credential_name', $4::text), 'uses_store', jsonb_build_object('credential_name', $5::text)), 'workflow:make-a-database-for-each-pursuit', now()) ON CONFLICT (id) DO UPDATE SET account = EXCLUDED.account, pursuit = EXCLUDED.pursuit, fills = EXCLUDED.fills, set_by = EXCLUDED.set_by, set_at = EXCLUDED.set_at"
             },
             "name": "tool:run-sql-in-my-database"
           },
