@@ -69,7 +69,7 @@ pub mod settings;
 pub mod source_reads;
 pub mod tidy;
 pub mod usage;
-pub(crate) mod words;
+mod words;
 mod write;
 
 use self::objects::{MOST_SHARE_SECONDS, ObjectError, Objects, Origin, S3Objects, Secrets};
@@ -671,30 +671,6 @@ impl AccountFiles {
         Ok(listed)
     }
 
-    /// A page of file paths across a whole folder, without visiting its individual child folders.
-    fn list_files_recursively(
-        &self, folder: Option<&str>, after: Option<&str>, limit: Option<usize>, device: Option<&str>,
-    ) -> Answer<Value> {
-        let folder = folder_name(folder.unwrap_or("/"));
-        let page = self.store.names_under(&folder, after.unwrap_or(""), limit.unwrap_or(DEFAULT_LIST_LIMIT), &[])?;
-        let mut names = self.name_rows(&page.items)?;
-        self.mark_kept(device, &mut names)?;
-        Ok(json!({"collection": folder, "names": names, "next_after": page.next}))
-    }
-
-    /// A page of live paths under a folder that hold every asked word in any order.
-    fn search_files(&self, folder: Option<&str>, question: &str, after: Option<&str>, limit: Option<u64>) -> Answer<Value> {
-        let folder = folder_name(folder.unwrap_or("/"));
-        let (question, terms, limit) = Self::file_search_input(account_routes::AccountFilesDoor::shipped().ok_or(crate::cause!(Error::Unavailable))?.file_search(), question, limit)?;
-        let (results, next) = if terms.is_empty() {
-            (Vec::new(), None)
-        } else {
-            let page = self.store.names_under(&folder, after.unwrap_or(""), limit, &terms)?;
-            (self.name_rows(&page.items)?, page.next)
-        };
-        Ok(json!({"collection": folder, "question": question, "terms": terms, "results": results, "next_after": next}))
-    }
-
     /// One page of a folder's names in `tree`, and on the first page its child folders.
     fn list_tree(
         &self,
@@ -824,7 +800,19 @@ impl AccountFiles {
     pub fn search(&self, question: &str, limit: Option<u64>) -> Answer<Value> {
         let door = account_routes::AccountFilesDoor::shipped().ok_or(crate::cause!(Error::Unavailable))?;
         let asked = door.file_search();
-        let (question, terms, limit) = Self::file_search_input(asked, question, limit)?;
+        let limit = match limit {
+            None => asked.limit,
+            Some(limit) => usize::try_from(limit)
+                .ok()
+                .filter(|limit| (1..=asked.most).contains(limit))
+                .ok_or(AccountFilesError::Invalid(
+                    "limit is a whole number from 1 to the search's most",
+                 crate::cause!()))?,
+        };
+        if question.trim().is_empty() {
+            return Err(AccountFilesError::Invalid("question is required", crate::cause!()));
+        }
+        let (question, terms) = words::terms(question, asked.question_chars, asked.min_word_length);
         let mut held: BTreeMap<String, Record> = BTreeMap::new();
         let mut results = Vec::new();
         if !terms.is_empty() {
@@ -844,12 +832,8 @@ impl AccountFiles {
                     .and_then(Value::as_array)
                     .cloned()
                     .unwrap_or_default();
-                let Some(path) = names.iter().filter_map(Value::as_str).find(|name| {
-                    words::holds_every(
-                        name.rsplit('/').next().unwrap_or_default(),
-                        &terms,
-                    )
-                }) else {
+                // A path is read whole: the folders a file sits in are words a person asks by ("voice" for /Voice/x.wav).
+                let Some(path) = names.iter().filter_map(Value::as_str).find(|name| words::holds_every(name, &terms)) else {
                     continue;
                 };
                 let name = path.rsplit('/').next().unwrap_or(path);
@@ -875,23 +859,6 @@ impl AccountFiles {
         Ok(
             json!({"question": question, "terms": terms, "results": results, "unavailable": [], "pending": []}),
         )
-    }
-
-    fn file_search_input(asked: &account_routes::FileSearch, question: &str, limit: Option<u64>) -> Answer<(String, Vec<String>, usize)> {
-        let limit = match limit {
-            None => asked.limit,
-            Some(limit) => usize::try_from(limit)
-                .ok()
-                .filter(|limit| (1..=asked.most).contains(limit))
-                .ok_or(AccountFilesError::Invalid(
-                    "limit is a whole number from 1 to the search's most",
-                 crate::cause!()))?,
-        };
-        if question.trim().is_empty() {
-            return Err(AccountFilesError::Invalid("question is required", crate::cause!()));
-        }
-        let (question, terms) = words::terms(question, asked.question_chars, asked.min_word_length);
-        Ok((question, terms, limit))
     }
 
     /// `files_summary`: the account files' totals, one read of the account's declared totals.
@@ -2192,12 +2159,6 @@ impl AccountFiles {
                 .ok_or(AccountFilesError::Invalid("name_or_identity is required", crate::cause!()))
         };
         Some(match tool {
-            "list_files" if input["recursive"] == true => self.list_files_recursively(
-                field("folder"),
-                field("after"),
-                number("limit").map(|limit| limit as usize),
-                field("device"),
-            ),
             "list_files" => self.list_files(
                 field("folder"),
                 field("after"),
@@ -2239,9 +2200,6 @@ impl AccountFiles {
             "search" => field("question")
                 .ok_or(AccountFilesError::Invalid("question is required", crate::cause!()))
                 .and_then(|question| self.search(question, number("limit"))),
-            "search_files" => field("question")
-                .ok_or(AccountFilesError::Invalid("question is required", crate::cause!()))
-                .and_then(|question| self.search_files(field("folder"), question, field("after"), number("limit"))),
             "show_file" => asked().and_then(|asked| self.show_file(asked)),
             "file_objects" => asked().and_then(|asked| self.file_objects(asked)),
             "stop_share" => field("id")

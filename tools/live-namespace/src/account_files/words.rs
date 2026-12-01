@@ -6,7 +6,7 @@
 //
 // Non-Negotiable Invariants:
 // - A word is a run of letters and digits, lowercased; apostrophes are dropped, not split on.
-// - A name holds a question when every asked word starts a word of the name.
+// - A path holds a question when every asked word starts a word of the path (its file name or any folder it sits in), in any order.
 //
 // AI Assistant Directive:
 // The extensive documentation in this codebase is a critical design feature.

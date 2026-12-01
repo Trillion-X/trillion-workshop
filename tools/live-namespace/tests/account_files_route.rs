@@ -251,7 +251,7 @@ fn find_file_resolves_names_identities_and_aliases() {
 }
 
 /// One question over the file names (old trillion src/search.mjs:1364 `words-in-names`): every asked word must start
-/// a word of the last part of a name; a folder's word alone finds nothing; a file written later is found at once,
+/// a word of the file's path (its own name or a folder it sits in), in any order and any case; a file written later is found at once,
 /// and each hit answers the `find_file` call that opens it.
 #[test]
 fn search_finds_files_by_the_words_of_their_names_and_answers_the_call_that_opens_them() {
@@ -279,10 +279,10 @@ fn search_finds_files_by_the_words_of_their_names_and_answers_the_call_that_open
         )
         .unwrap();
     assert_eq!(opened["identity"], results[0]["identity"]);
-    // A word only a folder holds is not a name's word; a word nothing holds finds nothing.
+    // A word only a folder holds finds the files in it; a word nothing holds finds nothing.
     assert_eq!(
-        account_files.search("recordings", None).unwrap()["results"],
-        json!([])
+        account_files.search("recordings", None).unwrap()["results"][0]["path"],
+        "/Recordings/club/player/day/C6637.MP4"
     );
     assert_eq!(
         account_files.search("c6637 wav", None).unwrap()["results"],
@@ -303,6 +303,23 @@ fn search_finds_files_by_the_words_of_their_names_and_answers_the_call_that_open
         invoice["results"][0]["path"], "/Downloads/Invoice March 2026.pdf",
         "{invoice}"
     );
+    // The words of a path's folders and of its file's name find it together, in any order and any case.
+    account_files
+        .write_file(
+            "/Voice/Nora on the SM7B.wav",
+            b"a voice",
+            "audio/wav",
+            &origins,
+        )
+        .unwrap();
+    for question in ["SM7B voice", "voice sm7b", "VOICE nora"] {
+        let voice = account_files.search(question, None).unwrap();
+        assert_eq!(
+            voice["results"][0]["path"], "/Voice/Nora on the SM7B.wav",
+            "{question}: {voice}"
+        );
+        assert_eq!(voice["results"][0]["name"], "Nora on the SM7B.wav");
+    }
     // The question is required and the limit bounded.
     assert!(account_files.search(" ", None).is_err());
     assert!(account_files.search("invoice", Some(0)).is_err());
@@ -1951,39 +1968,4 @@ fn a_200_kb_file_read_through_the_doors_message_bound_comes_back_whole_by_next_o
     assert!(reads <= 5, "200 KB took {reads} reads");
     assert_eq!(rebuilt.len(), bytes.len());
     assert_eq!(blake3::hash(&rebuilt), blake3::hash(&bytes));
-}
-
-#[test]
-fn recursive_list_and_name_search_read_the_subtree() {
-    let (mut files, ..) = kept();
-    let first = files.call("list_files", &json!({
-        "folder": "/Recordings/", "recursive": true, "limit": 1
-    })).unwrap().unwrap();
-    let path = "/Recordings/club/player/day/C6637.MP4";
-    assert_eq!(first["names"][0]["name"], path);
-    assert_eq!(first["names"][0]["media_type"], "application/octet-stream");
-    assert!(first["next_after"].is_null());
-
-    let found = files.call("search_files", &json!({
-        "folder": "/Recordings/club", "question": "c663 day club"
-    })).unwrap().unwrap();
-    assert_eq!(found["results"][0]["name"], path);
-    let sibling = files.call("search_files", &json!({
-        "folder": "/Recording", "question": "c663 day club"
-    })).unwrap().unwrap();
-    assert_eq!(sibling["results"], json!([]));
-    let missing = files.call("search_files", &json!({
-        "folder": "/Recordings", "question": "6637"
-    })).unwrap().unwrap();
-    assert_eq!(missing["results"], json!([]), "match starts of words");
-
-    let first = files.call("search_files", &json!({
-        "folder": "/Notes", "question": "txt notes", "limit": 1
-    })).unwrap().unwrap();
-    assert_eq!(first["results"][0]["name"], "/Notes/a.txt");
-    let second = files.call("search_files", &json!({
-        "folder": "/Notes", "question": "notes txt", "after": first["next_after"], "limit": 1
-    })).unwrap().unwrap();
-    assert_eq!(second["results"][0]["name"], "/Notes/b.txt");
-    assert!(second["next_after"].is_null());
 }
