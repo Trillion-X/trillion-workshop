@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { startStore } from '../../better-auth-official/test-fixtures/embedded-store.mjs';
+import { definitionsOf } from '../read-data/workflow-rows.mjs';
 import { PLACES_SETUP_SQL } from '../../notice-when-something-shows-up/do-work/kept-places.mjs';
 
 const requirePg = createRequire(new URL('../../better-auth-official/package.json', import.meta.url));
 const { Client } = requirePg('pg');
-const owner = JSON.parse(readFileSync(new URL('../definitions/make-a-database-for-each-pursuit.json', import.meta.url), 'utf8')).definitions[0];
+const owner = definitionsOf('workflow:make-a-database-for-each-pursuit')[0];
 const setup = (id) => owner.steps.find((step) => step.id === id).config.input.sql;
 let store;
 before(async () => { store = await startStore(); });

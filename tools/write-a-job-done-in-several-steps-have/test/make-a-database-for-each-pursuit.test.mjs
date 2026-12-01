@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { definitionsOf } from '../../workflows/read-data/workflow-rows.mjs';
 import { workflowEngine } from '../read-data/run-a-workflow.mjs';
 import { makeWorkflowDefinitionRunner } from '../../run-a-workflow-definition-on-the-workflow-engine-in-one-call/src/workflow-definition-runner.mjs';
 
-const { definitions } = JSON.parse(await readFile(new URL('../../workflows/definitions/make-a-database-for-each-pursuit.json', import.meta.url), 'utf8'));
+const definitions = definitionsOf('workflow:make-a-database-for-each-pursuit');
 const recipe = definitions[0];
 const input = {
   store: 'made-up-account-home-connection',

@@ -1,13 +1,13 @@
 // A saved setup list is one row of choices, and one workflow runs the workflow each choice names. Changing a choice
 // changes which workflow runs, with nothing else changed. Made-up values only.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { definitionsOf } from '../../workflows/read-data/workflow-rows.mjs';
 import { workflowEngine } from '../read-data/run-a-workflow.mjs';
 import { makeWorkflowDefinitionRunner } from '../../run-a-workflow-definition-on-the-workflow-engine-in-one-call/src/workflow-definition-runner.mjs';
 import { RUN_ACTOR } from '../read-data/workflows.mjs';
 
-const { definitions } = JSON.parse(await readFile(new URL('../../workflows/definitions/set-up-from-a-saved-list.json', import.meta.url), 'utf8'));
+const definitions = definitionsOf('workflow:set-up-from-a-saved-list');
 // Example key shapes a caller keeps as its own rows; the workflow names none of them.
 const exampleShapes = [
   { says: 'payment key', pattern: 'sk_(live|test)_[A-Za-z0-9]{20,}' },

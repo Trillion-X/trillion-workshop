@@ -1,13 +1,13 @@
 // Making a signing key in the vault: the run asks the door's secrets:generate with the name, and is done once the vault
 // answers. Made-up values only.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { definitionsOf } from '../../workflows/read-data/workflow-rows.mjs';
 import { workflowEngine } from '../read-data/run-a-workflow.mjs';
 import { makeWorkflowDefinitionRunner } from '../../run-a-workflow-definition-on-the-workflow-engine-in-one-call/src/workflow-definition-runner.mjs';
 import calls from '../../tell-ais-how-to-act/door-calls.json' with { type: 'json' };
 
-const { definitions } = JSON.parse(await readFile(new URL('../../workflows/definitions/make-a-signing-key-in-the-vault.json', import.meta.url), 'utf8'));
+const definitions = definitionsOf('workflow:make-a-signing-key-in-the-vault');
 const run = answers => makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition(
   { definitions, workflow_id: 'workflow:make-a-signing-key-in-the-vault', input: { name: 'made-up-signing-key' }, answers });
 

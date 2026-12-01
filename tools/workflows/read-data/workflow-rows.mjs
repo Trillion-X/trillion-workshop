@@ -102,3 +102,12 @@ export function recipesAndRows(files = publicRecipes(), rows = workflowRows()) {
   for (const payload of rowRecipes(rows)) byId.set(payload.id, payload);
   return [...byId.values()];
 }
+
+// The definitions a test hands the workflow engine for one workflow: the row's definition, then the one-step definitions its
+// `uses` names, read from the row (the original).
+export function definitionsOf(recipeId, rows = workflowRows()) {
+  const row = rows.find(candidate => candidate.recipe === recipeId);
+  if (!row) throw new NoRowsReachable(`${SETTING.database}.${SETTING.table} holds no row ${recipeId}`);
+  const { uses = [], ...definition } = typeof row.definition === 'string' ? JSON.parse(row.definition) : row.definition;
+  return [definition, ...uses];
+}
