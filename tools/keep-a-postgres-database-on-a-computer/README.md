@@ -51,13 +51,21 @@ The unit gives:
 - `pool.auth` (`login`, `database`, `socket`): the login the pool asks for a client's SCRAM verifier as. It must be the unit's `user`, because the server's `local ... peer` line maps that account to that login, so the pool has no password of its own.
 - `pool.sizes` (`max_client_conn`, `default_pool_size`).
 - `reach`, who may connect, as the same hba rows a database unit's reach takes. PgBouncer checks it itself.
-- `files_read_at_start`, the computer's certificate and key. Client TLS is TLS 1.3, and it is required by every `hostssl` line.
+- `pool.tls.folder`, where a copy job keeps copies of the computer's certificate and key for the pool's account. Client TLS is TLS 1.3, and it is required by every `hostssl` line.
 
 The pool runs in session mode only, and `server_reset_query` is DISCARD ALL. A client holds one server connection while it is connected, and the next client gets that connection reset. Transaction mode is refused, because tool:run-sql-in-my-database sets its time limits and the workflow cause for the whole session. In transaction mode, one actor's settings would reach another actor's statements.
 
 `verifier-lookup.sql` makes the pool's login and one SECURITY DEFINER function. The function answers a login's verifier only for logins that may log in and are neither superusers nor replication logins. The server's superuser runs the file over the socket each time it changes. A changed settings, access or user file is read at a reload.
 
 Why (Dec 1 2026): each pursuits server took about 134k new logins a day from short processes, and each login forked a backend that read the catalogs again. The rendered files were run against PostgreSQL 18 and PgBouncer 1.26.1 in a container: a login through the pool, one backend reused by two client logins, DISCARD ALL clearing a session setting, a superuser refused, and TLS required by a hostssl line. Tests: test/a-pool-unit.test.mjs.
+
+## A renewed certificate without a restart
+
+A server that reads the computer's certificate (kept by the front door) reads copies of it. A `run-a-script-with-its-credentials` job runs `scripts/copy-files-for-a-reader-then-reload.sh` as root. It copies each `FROM:TO` pair of `COPIES` to where `OWNER` may read it, with `MODE`. When a copy changed and `RELOAD` is running, it reloads `RELOAD`. PostgreSQL (`ssl_cert_file`, `ssl_key_file`) and PgBouncer (`client_tls_*`) read their TLS files again at a reload, so open connections stay up.
+
+A `watch-a-file` path unit on the certificate starts the job. The server's drop-in `reads-copies-first.conf` (its `reads_copies_from` names the job) starts the job before the server, so the copies are there at its first start.
+
+Why (Dec 1 2026): the server read the certificate only at start (systemd LoadCredential), so every renewal of a short-lived certificate restarted PostgreSQL and dropped its connections. Proved in a container with PostgreSQL 18 and PgBouncer 1.26.1: after a renewal and the job, a new TLS connection to each got the new certificate, and a session opened before the renewal ran to its end. The postmaster started once.
 
 ## A row that uses it
 

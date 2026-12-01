@@ -29,7 +29,7 @@ export function prepare(given) {
   const where = `unit ${given.unit}`;
   const { pool, reach, ...unit } = given;
   if (pool === null || typeof pool !== 'object') throw new Error(`${where} needs pool: { folder, listen, port, server, auth, sizes }`);
-  const { folder, listen, port, server, auth, sizes = {}, mode = 'session' } = pool;
+  const { folder, listen, port, server, auth, sizes = {}, mode = 'session', tls } = pool;
   if (mode !== 'session') throw new Error(`${where} pool mode ${JSON.stringify(mode)}: only session pools are kept, because a client's session settings (its time limits, its workflow cause) must never reach another client`);
   if (typeof folder !== 'string' || !folder.startsWith('/') || !WORD.test(folder)) throw new Error(`${where} pool.folder is the absolute folder its files are written in`);
   if (!Array.isArray(listen) || !listen.length || !listen.every(address => typeof address === 'string' && WORD.test(address))) throw new Error(`${where} pool.listen is the list of addresses it listens on`);
@@ -42,7 +42,7 @@ export function prepare(given) {
   if (!Array.isArray(reach) || !reach.length) throw new Error(`${where} reach is a list of entries: who may connect to the pool`);
   const numbers = { max_client_conn: 500, default_pool_size: 20, ...sizes };
   if (!Object.values(numbers).every(Number.isInteger)) throw new Error(`${where} pool.sizes are numbers`);
-  const tls = Object.fromEntries((unit.files_read_at_start ?? []).map(({ name }) => [name, `/run/credentials/${unit.unit}/${name}`]));
+  if (tls !== undefined && (typeof tls?.folder !== 'string' || !tls.folder.startsWith('/') || !WORD.test(tls.folder))) throw new Error(`${where} pool.tls is { folder }: where the copies of the computer's certificate (tls.crt) and key (tls.key) are kept for the pool's account`);
   const hba = reach.flatMap((entry, at) => (entry.hba ?? []).map(row => hbaLine(row, `${where} reach ${at}`)));
   const fn = `${auth.login}.verifier_of`;
   const settings = [
@@ -65,7 +65,9 @@ export function prepare(given) {
     `auth_query = SELECT login, verifier FROM ${fn}($1)`,
     ...Object.entries(numbers).map(([name, value]) => `${name} = ${value}`),
     'ignore_startup_parameters = extra_float_digits',
-    ...(tls['tls.crt'] && tls['tls.key'] ? ['client_tls_sslmode = allow', `client_tls_cert_file = ${tls['tls.crt']}`, `client_tls_key_file = ${tls['tls.key']}`, 'client_tls_protocols = tlsv1.3'] : []),
+    // The certificate is a copy the pool's account may read, kept current by a copy job that reloads the pool (PgBouncer reads its
+    // TLS files again at a reload), so a renewal keeps every open connection.
+    ...(tls ? ['client_tls_sslmode = allow', `client_tls_cert_file = ${tls.folder}/tls.crt`, `client_tls_key_file = ${tls.folder}/tls.key`, 'client_tls_protocols = tlsv1.3'] : []),
     'server_tls_sslmode = disable',
     // One journal line per login would be about 134k lines a day.
     'log_connections = 0',
@@ -94,7 +96,6 @@ export function prepare(given) {
       ...unit,
       drop_ins: [...(unit.drop_ins ?? []), DROP_IN],
       settings_path: `${folder}/pgbouncer.ini`,
-      load_lines: (unit.files_read_at_start ?? []).map(({ name, file }) => `LoadCredential=${name}:${file}`).join('\n'),
       files: [
         ...(unit.files ?? []),
         { path: `${folder}/pgbouncer.ini`, text: `${settings.join('\n')}\n`, then: reload },
