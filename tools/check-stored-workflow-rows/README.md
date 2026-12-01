@@ -69,3 +69,7 @@ They use Node's own `child_process` and BLAKE3 from `content-identity`.
 - `save_triggers`: the database's words for a refused row with the copy's name put back, a copy refused for its own unique key, a place no road may insert into, and every call ending in a rollback; and `save_triggers` with given rows is refused.
 
 Run `node --test tools/check-stored-workflow-rows/test/check-stored-workflow-rows.test.mjs` (it needs `git` and `wasmtime`).
+
+## Naming a computer's placed component (`judge_with`)
+
+`{label, repo, place_folder}` reads the HEAD of a computer's placed copy of the Workshop each time the check runs, so the daily row stores no commit that goes stale when a pin moves. `{label, unknown: words}` is a computer whose placed commit cannot be read (Elestio, until its engine reports it): it judges nothing and `judged_by` answers `placed_on: "unknown (words)"`.

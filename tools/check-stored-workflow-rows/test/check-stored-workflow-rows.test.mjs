@@ -202,3 +202,15 @@ test('save_triggers takes the rows a database holds, not given rows', async () =
 });
 const judgeSaving = () => checkStoredRows({ judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: keep, save_triggers: true,
   rows: [{ recipe: 'workflow:fixed', definition: V17 }] });
+
+test('judge_with reads a placed copy\'s HEAD when it runs, and records a computer it cannot read as unknown', async () => {
+  const place = mkdtempSync(join(tmpdir(), 'place-'));
+  execFileSync('git', ['init', '-q', place]);
+  writeFileSync(join(place, '.git', 'objects', 'info', 'alternates'), `${join(repo, '.git', 'objects')}\n`);
+  execFileSync('git', ['-C', place, 'update-ref', 'HEAD', full(NOW)]);
+  const answer = await checkStoredRows({ judge_with: [{ label: 'mac', repo, place_folder: place }, { label: 'box', unknown: 'no readback' }],
+    keep_folder: keep, rows: [{ recipe: 'workflow:fixed', definition: V17 }] });
+  assert.equal(answer.judged_by[0].commit, full(NOW));
+  assert.deepEqual(answer.judged_by[1], { label: 'box', placed_on: 'unknown (no readback)' });
+  assert.equal(answer.passing, 1);
+});

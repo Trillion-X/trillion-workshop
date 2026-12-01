@@ -12,9 +12,11 @@
 //   command       the person's own command that runs `op` (its first word the program, then its leading words): it holds the
 //                 sign-in, so nothing here holds a key.
 //   computers     [{pin}]: each computer whose held connections are read, met by its pin.
-//   judge_with    [{label, repo, commit | ref}]: each component judged by: the Workshop repository and the full commit (or
+//   judge_with    [{label, repo, commit | ref | place_folder} | {label, unknown}]: each component judged by: the Workshop repository and the full commit (or
 //                 a ref such as origin/main, read as the repository holds it now, never fetched) whose built workflow
-//                 component is read (a git object; no checkout). Two labels naming one component's bytes are judged once.
+//                 component is read (a git object; no checkout). place_folder is a computer's placed copy of the repository
+//                 (a git folder): its HEAD is read when the check runs, so no commit is stored. {label, unknown: words} is a
+//                 computer whose placed commit cannot be read: it is answered in judged_by as {label, placed_on: words}, judges nothing. Two labels naming one component's bytes are judged once.
 //   keep_folder   an absolute folder for the rows (by md5) and the judgements (by component and md5) kept between runs.
 //   wasmtime      the program and leading words that run a WebAssembly component (default ["wasmtime"]).
 //   connections   optional: only these connection names are read.
@@ -50,7 +52,9 @@ import { SAVE_LABEL, refusalKey, saveRefusals } from './check-save-triggers.mjs'
 const parsed = text => { try { return JSON.parse(text); } catch { return text; } };
 
 /** The full commit a ref names in the repository as it is now (`origin/main` as last fetched): read, never fetched. */
-const commitOf = ({ repo, ref }) => {
+const placeHead = folder => execFileSync('git', ['-C', folder, 'rev-parse', '--verify', 'HEAD^{commit}'], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+const commitOf = ({ repo, ref, place_folder: placeFolder }) => {
+  if (placeFolder) return placeHead(placeFolder);
   if (typeof ref !== 'string' || !ref) throw new Error('a component is named by its commit or a ref');
   return execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `${ref}^{commit}`], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 };
@@ -85,8 +89,9 @@ export async function checkStoredRows(input) {
   if (!Array.isArray(input.judge_with) || input.judge_with.length === 0) throw new Error('judge_with names at least one component: [{label, repo, commit}]');
 
   const components = new Map();
-  const judgedBy = input.judge_with.map(({ label, repo, commit: named, ref }) => {
-    const commit = named ?? commitOf({ repo, ref });
+  const judgedBy = input.judge_with.map(({ label, repo, commit: named, ref, place_folder: placeFolder, unknown }) => {
+    if (unknown) return { label, placed_on: `unknown (${unknown})` };
+    const commit = named ?? commitOf({ repo, ref, place_folder: placeFolder });
     const ready = readyComponent({ bytes: componentBytes({ repo, commit }), keep, wasmtime });
     if (!components.has(ready.identity)) components.set(ready.identity, { ...ready, labels: [] });
     components.get(ready.identity).labels.push(label);
