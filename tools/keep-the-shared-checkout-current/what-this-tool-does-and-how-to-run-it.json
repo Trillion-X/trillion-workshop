@@ -20,7 +20,7 @@
           "type": "object",
           "required": ["outcome", "at"],
           "properties": {
-            "outcome": { "enum": ["ran", "refused", "stopped", "error"] },
+            "outcome": { "enum": ["ran", "current", "refused", "stopped", "error"] },
             "at": { "type": "string" },
             "why": { "type": ["string", "null"] },
             "branch": { "type": ["string", "null"] },
