@@ -285,6 +285,53 @@ test('a user the row says is absent is a difference while the computer has it, a
   assert.ok(commands.includes('sshd -t && systemctl reload ssh'));
 });
 
+// A container a session left on a computer that serves (a paused build holding swap) is named absent in the row, and goes.
+test('a container the row says is absent is a difference while Docker holds it, and the apply removes it whatever its state', async () => {
+  const gone = { health_listen: '127.0.0.1:7199', units: [], unmanaged: [], machine: { firewall_allow: null }, absent_containers: ['old-build', 'never-made'] };
+  const commands = [];
+  const held = new Set(['old-build']);
+  const run = async (_machine, command) => {
+    commands.push(command);
+    const inspected = command.match(/^docker inspect --type container -f '\{\{\.State\.Status\}\}' '([^']+)'/)?.[1];
+    if (inspected !== undefined && !held.has(inspected)) throw Object.assign(new Error('absent'), { code: 3 });
+    if (command.startsWith('docker rm -f ')) held.delete(command.match(/'([^']+)'/)[1]);
+    if (command.includes('curl')) return '200';
+    return '';
+  };
+  const found = await runsDifferences(machine, gone, run);
+  assert.deepEqual(found.filter(item => item.path.startsWith('container ')).map(item => item.path), ['container old-build']);
+  const answer = await applyWhatItRuns(machine, gone, run);
+  assert.deepEqual(answer.removed, ['container old-build']);
+  assert.ok(commands.includes("docker rm -f 'old-build'"));
+  assert.ok(!commands.includes("docker rm -f 'never-made'"), 'a container Docker does not hold is not asked to go');
+  assert.deepEqual(await applyWhatItRuns(machine, gone, run), { written: [], restarted: [] }, 'once it is gone the row is what runs');
+  await assert.rejects(runsDifferences(machine, { ...gone, absent_containers: ['bad name; rm -rf /'] }, run), /not a container name/);
+});
+
+// Every computer keeps the journal cap, not only one this tool rented: an adopted computer with no cap is a difference.
+test('a computer whose journal cap drop-in is missing or says another cap is a difference, and the apply caps it', async () => {
+  const bare = { health_listen: '127.0.0.1:7199', units: [], unmanaged: [], machine: { firewall_allow: null } };
+  const commands = [];
+  let capped = false;
+  const run = async (_machine, command) => {
+    commands.push(command);
+    if (command.startsWith('[ "$(cat \'/etc/systemd/journald.conf.d/99-journal-cap.conf\'')) {
+      assert.ok(command.includes("'[Journal]\nSystemMaxUse=500M\nForwardToSyslog=no'"), command);
+      if (!capped) throw Object.assign(new Error('differs'), { code: 3 });
+    }
+    if (command.includes('JOURNAL_WORDS=')) capped = true;
+    return '';
+  };
+  const found = await runsDifferences(machine, bare, run);
+  assert.ok(found.some(item => item.path === '/etc/systemd/journald.conf.d/99-journal-cap.conf' && /not capped at 500M/.test(item.reason)));
+  await applyWhatItRuns(machine, bare, run);
+  const cap = commands.filter(command => command.includes('JOURNAL_WORDS='));
+  assert.equal(cap.length, 1);
+  assert.ok(cap[0].startsWith("env ROOT='' JOURNAL_MAX='500M' JOURNAL_WORDS='[Journal]\nSystemMaxUse=500M\nForwardToSyslog=no\n' sh -s"), cap[0]);
+  assert.deepEqual(await runsDifferences(machine, bare, run), [], 'a capped computer has no difference');
+  assert.deepEqual(await applyWhatItRuns(machine, bare, run), { written: [], restarted: [] });
+});
+
 // A unit that is not an HTTP server names the command that tells it is well; the apply asks it after the restart.
 test('a unit with a check_command is booted when the command passes, and the apply fails when it never does', async () => {
   const withCheck = { ...runs, units: [{ ...runs.units[0], check_command: 'pg_isready -q' }] };

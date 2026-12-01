@@ -12,6 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { journalCapWords } from '../do-work/start-a-computer.mjs';
+
 const SCRIPT = fileURLToPath(new URL('../do-work/cap-the-journal.sh', import.meta.url));
 
 test('the journal is restarted only when the cap changes', () => {
@@ -22,7 +24,7 @@ test('the journal is restarted only when the cap changes', () => {
     writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> "${calls}"\n`);
     chmodSync(join(bin, name), 0o755);
   }
-  const run = max => execFileSync('sh', ['-s'], { input: readFileSync(SCRIPT), env: { PATH: `${bin}:/usr/bin:/bin`, ROOT: root, JOURNAL_MAX: max } });
+  const run = max => execFileSync('sh', ['-s'], { input: readFileSync(SCRIPT), env: { PATH: `${bin}:/usr/bin:/bin`, ROOT: root, JOURNAL_MAX: max, JOURNAL_WORDS: journalCapWords(max) } });
   const restarts = () => readFileSync(calls, 'utf8').split('\n').filter(line => line === 'systemctl restart systemd-journald').length;
   const cap = join(root, 'etc/systemd/journald.conf.d/99-journal-cap.conf');
 

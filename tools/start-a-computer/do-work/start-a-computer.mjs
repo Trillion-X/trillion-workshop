@@ -185,6 +185,23 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
     if (await run(machine, `getent passwd ${q(user)} >/dev/null || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })) usersPresent.push(user);
   }
   found.push(...usersPresent.map(user => ({ path: `user ${user}`, reason: 'present; the computer row says absent' })));
+  // A container the row says is absent (`absent_containers`: a build or a test an old session started on a computer that
+  // serves, and left) is a difference while Docker still holds it, running, paused or stopped. A computer with no Docker holds
+  // none. Why (Dec 1 2026): a paused cargo build a session left on a computer that serves held 1.06 GB of its 2 GB swap for
+  // 5 days, and no row could say it must go.
+  const containersPresent = [];
+  for (const name of runs.absent_containers ?? []) {
+    if (!CONTAINER.test(name)) throw refused(`runs.absent_containers names ${JSON.stringify(name)}, which is not a container name.`);
+    if (await run(machine, `docker inspect --type container -f '{{.State.Status}}' ${q(name)} >/dev/null 2>&1 || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })) containersPresent.push(name);
+  }
+  found.push(...containersPresent.map(name => ({ path: `container ${name}`, reason: 'present; the computer row says absent' })));
+  // The system journal is capped on every computer at the size every place keeps (settings `journal.system_max_use`), not only on
+  // one this tool started: a drop-in that is missing or says another cap is a difference the apply puts back
+  // (do-work/cap-the-journal.sh). Why (Dec 1 2026): an adopted computer had no cap, 2.3 GB of journal and a second copy in
+  // /var/log/syslog, on a disk with 9.6 GB free.
+  const capWords = journalCapWords(SETTINGS.journal.system_max_use).replace(/\n+$/, '');
+  const journalUncapped = await run(machine, `[ "$(cat ${q(JOURNAL_CAP_FILE)} 2>/dev/null)" = ${q(capWords)} ] || exit 3`).then(() => false, error => { if (error.code === 3) return true; throw error; });
+  if (journalUncapped) found.push({ path: JOURNAL_CAP_FILE, reason: `the system journal is not capped at ${SETTINGS.journal.system_max_use}, the size every computer keeps` });
   // A port the row's firewall admits (settings.json `machine` with the row's own over it, and every port a unit's prepare
   // opens) that the computer's firewall does not admit is a difference, and the apply runs set-up, which admits it. A
   // computer whose firewall another program keeps (firewall_allow null) is not asked.
@@ -262,7 +279,7 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
       }
     }
   }
-  return { runs, rendered, live, found, present, strays, usersPresent, portsClosed, builds, stale, switches, keys, surplus, linksOff };
+  return { runs, rendered, live, found, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff };
 }
 
 /** A unit's `source` with its fields filled from the unit: the git `repository` address the computer fetches from (any host;
@@ -520,7 +537,7 @@ export async function applyWhatItRuns(machine, given, run = onMachine, held = {}
 
 async function applyMarked(machine, given, run, held, deps, mark) {
   const applyStarted = Date.now();
-  const { runs, rendered, live, present, strays, usersPresent, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
+  const { runs, rendered, live, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
   // A sealed key the computer lacks is made, and a plain key it still holds is removed once its unit runs from the sealed one: that unit restarts.
   const keysOwed = keys.filter(({ sealed, plain }) => !sealed || plain).map(({ unit }) => unit.unit);
   const writes = rendered.filter(file => !isAsRendered(file, live[file.path]));
@@ -585,7 +602,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   const changed = new Set([...writes.flatMap(({ path }) => unitsOf(path)), ...missing.map(unit => unit.unit)]);
   const switching = switches.filter(group => group.reason || group.units.some(unit => changed.has(unit.unit)))
     .map(group => ({ group, target: group.units.find(unit => !group.active.includes(unit)) ?? group.units.at(-1) }));
-  if (!writes.length && !missing.length && !nodeMissing && !foldersMissing && !programsMissing && !triggersOff.length && !builds.length && !stale.length && !usersPresent.length && !present.length && !portsClosed.length && !switching.length && !keysOwed.length && !surplus.length && !linksOff.length) return { written: [], restarted: [] };
+  if (!writes.length && !missing.length && !nodeMissing && !foldersMissing && !programsMissing && !triggersOff.length && !builds.length && !stale.length && !usersPresent.length && !containersPresent.length && !journalUncapped && !present.length && !portsClosed.length && !switching.length && !keysOwed.length && !surplus.length && !linksOff.length) return { written: [], restarted: [] };
   // Set-up makes what is missing (packages, node, accounts, folders); a computer whose accounts and node all exist needs
   // none, and running it would refresh the package lists on every apply.
   // A unit that names `uid` needs its account to have that id: one with another id is as missing, so set-up runs and refuses it
@@ -628,7 +645,11 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   // is removed with its home folder.
   if (present.some(path => path.startsWith('/etc/ssh/sshd_config.d/'))) await run(machine, 'sshd -t && systemctl reload ssh');
   for (const user of usersPresent) await run(machine, `userdel -r ${q(user)}`);
-  const removed = present.length || usersPresent.length ? { removed: [...present, ...usersPresent.map(user => `user ${user}`)] } : {};
+  // A container the row says is absent is removed whatever its state (a paused one too), with what it holds in memory and swap.
+  for (const name of containersPresent) await run(machine, `docker rm -f ${q(name)}`);
+  const removed = present.length || usersPresent.length || containersPresent.length
+    ? { removed: [...present, ...usersPresent.map(user => `user ${user}`), ...containersPresent.map(name => `container ${name}`)] } : {};
+  if (journalUncapped) await capTheJournal(machine, run);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   // A file in a folder a unit owns whole (a site's page) keeps no copy beside it: the person's own folder holds every page, and a
   // copy there would be a stray the next apply removes.
@@ -716,7 +737,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
           }
         },
         notSwitched: async () => switching.length === 1 && group.active.length === 1 && !needsSetup && !writes.length && !present.length &&
-          !usersPresent.length && !missing.length && !keysOwed.length && !builds.length,
+          !usersPresent.length && !containersPresent.length && !missing.length && !keysOwed.length && !builds.length,
         beforeRetire: async () => {
           // The new slot answers and the one that ran still serves: its fixed paths move to the new slot now, so no reader is
           // sent to a slot that is stopping.
@@ -762,7 +783,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
     // The computer is as it was only when a boot check failed (every command before it answered), the rollback did all it
     // tried, and the apply changed nothing a rollback does not undo: no slot switched or link moved, nothing removed or built.
     error.put_back = Boolean(error.apply_checked) && !error.rolled_back.failed && !switched.length && !linked.length &&
-      !present.length && !usersPresent.length && !built.length && !strays.length;
+      !present.length && !usersPresent.length && !containersPresent.length && !built.length && !strays.length;
     throw error;
   }
   const backupsLeft = await dropTheBackups(machine, run, backups);
@@ -863,8 +884,13 @@ async function healthStatus(machine, config, host, health, { fetchImpl, wait, tr
 
 /** Cap the one log a computer keeps, the system journal, at the size every place keeps (settings `journal.system_max_use`) and stop the second copy rsyslog wrote, on a new machine. */
 export async function capTheJournal(machine, run = onMachine, root = '') {
-  await run(machine, `env ROOT=${q(root)} JOURNAL_MAX=${q(SETTINGS.journal.system_max_use)} sh -s`, readFileSync(CAP_JOURNAL));
+  const max = SETTINGS.journal.system_max_use;
+  await run(machine, `env ROOT=${q(root)} JOURNAL_MAX=${q(max)} JOURNAL_WORDS=${q(journalCapWords(max))} sh -s`, readFileSync(CAP_JOURNAL));
 }
+
+/** The journal cap drop-in's words for a cap: the one place they are written, read by the difference and by cap-the-journal.sh. */
+export const journalCapWords = max => `[Journal]\nSystemMaxUse=${max}\nForwardToSyslog=no\n`;
+const JOURNAL_CAP_FILE = '/etc/systemd/journald.conf.d/99-journal-cap.conf';
 
 /** The lease kept in LEASE_FILE. */
 const leaseOf = leaseFile => readLease(fileStore(absolute(leaseFile, 'LEASE_FILE')));
@@ -1219,8 +1245,8 @@ export function computerRowApplyFailure(error, { ordinary = false } = {}) {
  * apply's reads and names no writing verb, no redirect into a file and no download; a read it cannot tell from a write is held
  * back too, so the plan may show more than the apply would do, never less. The computer-vault read (onComputerState: the value
  * kept in a shell variable there, only an exit code answered) is sent, so a credential is sealed in the plan as it would be. */
-const PLAN_READS = /^(test |cat |ls |ufw status |if \[ -[df] |\[ "\$\(id -u |getent passwd |dpkg -s |systemctl (is-active|is-enabled|show) |readlink |stat |sha256sum |while IFS= read -r p; do if \[ -f "\$p" \]; then sha256sum |v=\$\()/;
-const PLAN_WRITES = /\brm\b|\bmv\b|\binstall\b|\btee\b|\bchmod\b|\bchown\b|\bln\b|\bcp\b|\bdd\b|\btouch\b|\bmkdir\b|\bsed -i|\buser(add|del|mod)\b|\bencrypt\b|\bpsql\b|\bkill|\bdocker\b|\bapt(-get)? +(install|remove|purge|upgrade|update)|\bwget\b|\bsh -s\b|\bsystemctl +(start|stop|restart|reload|enable|disable|daemon-reload|try-|mask|unmask|reset-failed)|\bjournalctl +--(vacuum|rotate)|>(?!\s*\/dev\/null|&[12])/;
+const PLAN_READS = /^(test |cat |ls |ufw status |if \[ -[df] |\[ "\$\(id -u |\[ "\$\(cat |getent passwd |dpkg -s |systemctl (is-active|is-enabled|show) |docker inspect |readlink |stat |sha256sum |while IFS= read -r p; do if \[ -f "\$p" \]; then sha256sum |v=\$\()/;
+const PLAN_WRITES = /\brm\b|\bmv\b|\binstall\b|\btee\b|\bchmod\b|\bchown\b|\bln\b|\bcp\b|\bdd\b|\btouch\b|\bmkdir\b|\bsed -i|\buser(add|del|mod)\b|\bencrypt\b|\bpsql\b|\bkill|\bdocker\b(?! inspect )|\bapt(-get)? +(install|remove|purge|upgrade|update)|\bwget\b|\bsh -s\b|\bsystemctl +(start|stop|restart|reload|enable|disable|daemon-reload|try-|mask|unmask|reset-failed)|\bjournalctl +--(vacuum|rotate)|>(?!\s*\/dev\/null|&[12])/;
 export function readsOnly(run = onMachine) {
   const notRun = [];
   const guarded = async (machine, command, input) => {
