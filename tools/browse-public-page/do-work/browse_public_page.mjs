@@ -7,10 +7,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { checkedUrl, extractPage } from './page-facts.mjs';
 import { walkArchive } from './walk-archive.mjs';
+import { readTopComments } from '../../research-a-creator-or-topic/do-work/harvest-channels.mjs';
 
 const MAX_BYTES = 2_000_000;
 const WAIT_MS = 12_000;
 const WINDOW_SIDE = 300;
+const WORD_READERS = JSON.parse(readFileSync(new URL('./word-readers.json', import.meta.url), 'utf8'));
 const TOO_LARGE = 'The page is larger than the 2 MB limit.';
 const PAGE_MEDIA = ['text/html', 'application/xhtml+xml', 'text/plain'];
 // A walk also reads sitemaps.
@@ -79,17 +81,44 @@ export async function readPublicPageOrArchive(input, fetchPage = fetchOnce, slee
   return { ...factsOf(start), walk };
 }
 
-// For each item, the words of the page at item[address] around the first exact occurrence of item[text]: WINDOW_SIDE
-// characters on each side, case and quote marks as the page has them. The item comes back with its own fields and three
-// more: text (the words looked for), window ("" when the words are not there or the page cannot be read) and error (null,
-// or why). Each address is read once, however many items name it.
-export async function windowsAround(around, fetchPage = fetchOnce) {
+/** How an address is read, from its kind (word-readers.json): { read, at, id }, `at` the address the reader reads
+ *  (without the kind's id field) and `id` that field's value; an address of no kind is read as a page. */
+export function readerOf(address, readers = WORD_READERS) {
+  const url = URL.canParse(address) ? new URL(address) : null;
+  const kind = url && readers.kinds.find(row => row.hosts.includes(url.hostname) && url.pathname === row.path && url.searchParams.has(row.id));
+  if (!kind) return { read: readers.otherwise, at: address, id: null };
+  const id = url.searchParams.get(kind.id);
+  url.searchParams.delete(kind.id);
+  return { read: kind.read, at: url.href, id };
+}
+
+// The readers a kind may name: `load` reads what lives at an address once, `words` picks the words of one item from it.
+const READS = {
+  page: { load: (at, { fetchPage }) => readPublicPage(at, fetchPage).then(page => page.text), words: text => text },
+  comment: {
+    load: (at, { readComments }) => readComments(at, WORD_READERS.comments_read_at_most),
+    words: (comments, { at, id }) => {
+      const found = comments.find(comment => comment?.id === id);
+      if (typeof found?.text !== 'string') throw new Error(`The comment ${id} is not among the first ${WORD_READERS.comments_read_at_most} top comments of ${at}.`);
+      return found.text;
+    },
+  },
+};
+
+// For each item, the words where item[address] lives (a page's text, or the one comment the address names: readerOf)
+// around the first exact occurrence of item[text]: WINDOW_SIDE characters on each side, case and quote marks as they are
+// there. The item comes back with its own fields and three more: text (the words looked for), window ("" when the words
+// are not there or cannot be read) and error (null, or why). Each place is read once, however many items name it.
+export async function windowsAround(around, fetchPage = fetchOnce, readComments = readTopComments) {
   const { items = [], address: addressField, text: textField } = around;
   if (!addressField || !textField) throw new Error('around needs the name of its address field and of its text field.');
-  const pages = new Map();
+  const loaded = new Map();
   const readOnce = address => {
-    if (!pages.has(address)) pages.set(address, readPublicPage(address, fetchPage).then(page => page.text));
-    return pages.get(address);
+    const reader = readerOf(address);
+    const reads = READS[reader.read];
+    const key = `${reader.read} ${reader.at}`;
+    if (!loaded.has(key)) loaded.set(key, reads.load(reader.at, { fetchPage, readComments }));
+    return loaded.get(key).then(found => reads.words(found, reader));
   };
   const windows = await Promise.all(items.map(async item => {
     const text = item?.[textField];

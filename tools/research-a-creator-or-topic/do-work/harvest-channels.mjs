@@ -199,6 +199,22 @@ export function pickCaptionFile(names, videoId, languages) {
   return found.sort((a, b) => a.rank - b.rank || a.language.length - b.language.length || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.name.localeCompare(b.name))[0] ?? null;
 }
 
+// What every request is given: the settings' `always`, and the run's own node as the program's JavaScript runtime.
+const alwaysArguments = settings => [...settings.program.always, ...(settings.program.js_runtime_option ? [settings.program.js_runtime_option, `node:${process.execPath}`] : [])];
+
+/** The top comments of one video, at most `count`, in the site's own top order, as the site describes them (each with its
+ *  id and text): one request, with the program, arguments and settings this harvest reads comments with. Used where a
+ *  comment is read where it lives: tool:read-public-web-page reads a comment address this way (browse-public-page
+ *  do-work/word-readers.json). */
+export async function readTopComments(url, count, settings = readSettings()) {
+  const comments = settings.comment_arguments.map(arg => arg.replace('{count}', String(count)));
+  const ran = await runProgram(findProgram(settings.program), [...alwaysArguments(settings), ...settings.one_video_arguments, ...comments, url],
+    settings.request_seconds_at_most, settings.file_bytes_at_most);
+  let info;
+  try { info = JSON.parse(ran.stdout); } catch { return refuse(`${url} was not read: ${tail(ran.stderr) || 'the site described no video'}.`); }
+  return Array.isArray(info?.comments) ? info.comments : [];
+}
+
 function runProgram(program, args, seconds, most) {
   return new Promise(done => {
     execFile(program, args, { timeout: Math.max(1, Math.floor(seconds * 1000)), killSignal: 'SIGKILL', maxBuffer: most, encoding: 'utf8' }, (error, stdout, stderr) => {
@@ -216,7 +232,7 @@ export async function keepChannelsLatestVideosAndCaptions(input, {
 } = {}) {
   const asked = readRequest(input, settings);
   const program = findProgram(settings.program);
-  const always = [...settings.program.always, ...(settings.program.js_runtime_option ? [settings.program.js_runtime_option, `node:${process.execPath}`] : [])];
+  const always = alwaysArguments(settings);
   mkdirSync(out, { recursive: true });
   const captions = lineFile(join(out, 'captions.jsonl'), settings.file_bytes_at_most);
   const comments = lineFile(join(out, 'comments.jsonl'), settings.file_bytes_at_most);

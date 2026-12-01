@@ -2925,6 +2925,16 @@
     "node_modules/playwright-core"
    ],
    "at": "/opt/node_modules/playwright-core"
+  },
+  {
+   "package": "research-a-creator-or-topic",
+   "paths": [
+    "do-work/harvest-channels.mjs",
+    "do-work/harvest-parts.mjs",
+    "do-work/harvest-settings.json",
+    "do-work/sources.mjs"
+   ],
+   "at": "/opt/research-a-creator-or-topic"
   }
  ],
  "tool:answer-the-search-page-route": [
@@ -48668,10 +48678,21 @@
     "do-work/browse_public_page.mjs",
     "do-work/page-facts.mjs",
     "do-work/page-conventions.json",
+    "do-work/word-readers.json",
     "do-work/walk-archive.mjs",
     "do-work/archive-facts.mjs"
    ],
    "at": "/opt/browse-public-page"
+  },
+  {
+   "package": "research-a-creator-or-topic",
+   "paths": [
+    "do-work/harvest-channels.mjs",
+    "do-work/harvest-parts.mjs",
+    "do-work/harvest-settings.json",
+    "do-work/sources.mjs"
+   ],
+   "at": "/opt/research-a-creator-or-topic"
   }
  ],
  "tool:read-published-articles": [

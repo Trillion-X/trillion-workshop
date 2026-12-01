@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readPublicPage, readPublicPageOrArchive } from '../do-work/browse_public_page.mjs';
+import { readerOf, readPublicPage, readPublicPageOrArchive, windowsAround } from '../do-work/browse_public_page.mjs';
 import { checkedUrl, extractPage } from '../do-work/page-facts.mjs';
 
 const script = fileURLToPath(new URL('../do-work/browse_public_page.mjs', import.meta.url));
@@ -66,4 +66,33 @@ test('around returns each item with the words around its exact text, one read pe
   assert.match(windows[3].error, /empty/);
   assert.match(windows[4].error, /Only public HTTP and HTTPS/);
   assert.equal(reads.length, 1, 'the address is read once');
+});
+
+test('an address is read by the reader its kind names: a comment address is read as that comment, every other address as a page', () => {
+  assert.deepEqual(readerOf('https://www.youtube.com/watch?v=abc&lc=Ugz1'), { read: 'comment', at: 'https://www.youtube.com/watch?v=abc', id: 'Ugz1' });
+  assert.deepEqual(readerOf('https://m.youtube.com/watch?lc=Ugz1&v=abc'), { read: 'comment', at: 'https://m.youtube.com/watch?v=abc', id: 'Ugz1' });
+  assert.equal(readerOf('https://www.youtube.com/watch?v=abc').read, 'page', 'a watch page with no comment named is a page');
+  assert.equal(readerOf('https://example.com/watch?v=abc&lc=Ugz1').read, 'page', 'another site with the same field is a page');
+  assert.equal(readerOf('ethos_for_who_runs_it.public.audience_question record:x').read, 'page', 'what is no address is read as a page, and refused there');
+  const kinds = { kinds: [{ kind: 'forum-post', hosts: ['forum.example'], path: '/t', id: 'post', read: 'comment' }], otherwise: 'page' };
+  assert.deepEqual(readerOf('https://forum.example/t?post=9', kinds), { read: 'comment', at: 'https://forum.example/t', id: '9' }, 'a new kind is a row');
+});
+
+test('a comment is found by its id among its video\'s top comments, each video read once, and a comment not found says so', async () => {
+  const asked = [];
+  const readComments = async (url, count) => { asked.push([url, count]); return [{ id: 'Ugy1', text: 'All I heard was rotate hips, but no explanation.' }, { id: 'Ugy2', text: 'Great points, Coach!' }]; };
+  const fetchPage = async () => { throw new Error('a comment is never read as its page'); };
+  const items = [
+    { id: 'q1', source: 'https://www.youtube.com/watch?v=v1&lc=Ugy1', words: 'rotate hips, but no explanation' },
+    { id: 'q2', source: 'https://www.youtube.com/watch?v=v1&lc=Ugy2', words: 'Great points, Coach!' },
+    { id: 'q3', source: 'https://www.youtube.com/watch?v=v1&lc=Ugy2', words: 'rotate hips' },
+    { id: 'q4', source: 'https://www.youtube.com/watch?v=v1&lc=Ugy9', words: 'Great points' },
+  ];
+  const { windows } = await windowsAround({ items, address: 'source', text: 'words' }, fetchPage, readComments);
+  assert.equal(windows[0].window, 'All I heard was rotate hips, but no explanation.');
+  assert.equal(windows[0].error, null);
+  assert.equal(windows[1].window, 'Great points, Coach!');
+  assert.match(windows[2].error, /not on the page/, 'words of another comment of the same video are not in this one');
+  assert.match(windows[3].error, /Ugy9 is not among the first 500 top comments of https:\/\/www\.youtube\.com\/watch\?v=v1/);
+  assert.deepEqual(asked, [['https://www.youtube.com/watch?v=v1', 500]], 'the video is read once, for every comment it holds');
 });

@@ -1,0 +1,14 @@
+{
+  "_what": "Where the words an `around` check looks for are read (browse_public_page.mjs windowsAround): each address is read by the reader of the first kind whose `hosts` hold its host, whose `path` is its path and whose `id` query field it has; any other address is read as a public page (`otherwise`). `read` names one of the readers browse_public_page.mjs has: `page` reads the page's readable text; `comment` reads one comment where it lives, named by the address's `id` field: the top comments of the video at the address without that field are read, at most `comments_read_at_most`, the way tool:keep-channels-latest-videos-and-captions reads comments (research-a-creator-or-topic do-work/harvest-channels.mjs readTopComments), and the words are that comment's text. A new kind of address is a new row. Dec 1 2026: a YouTube comment address (&lc=<comment id>) was read as its watch page, whose comments a script loads, so seven real comments quoted exactly were each said not to be on the page.",
+  "kinds": [
+    {
+      "kind": "video-comment",
+      "hosts": ["www.youtube.com", "youtube.com", "m.youtube.com"],
+      "path": "/watch",
+      "id": "lc",
+      "read": "comment"
+    }
+  ],
+  "otherwise": "page",
+  "comments_read_at_most": 500
+}

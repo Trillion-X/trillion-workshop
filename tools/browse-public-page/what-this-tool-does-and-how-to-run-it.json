@@ -210,7 +210,7 @@
        "type": "object",
        "additionalProperties": false,
        "required": ["items", "address", "text"],
-       "description": "Instead of one page: for each item, the words of the page at item[address] around the first exact occurrence of item[text] (300 characters on each side, case and quote marks as the page has them). Each item comes back with its own fields plus text, window and error (null, or why the window is empty). Each address is read once.",
+       "description": "Instead of one page: for each item, the words where item[address] lives around the first exact occurrence of item[text] (300 characters on each side, case and quote marks as they are there). An address is read by the reader its kind names (do-work/word-readers.json): a video comment address (a YouTube watch address with lc=<comment id>) is read as that one comment, found by its id among the video's top comments with yt-dlp; any other address is read as a public page. Each item comes back with its own fields plus text, window and error (null, or why the window is empty). Each place is read once.",
        "properties": {
         "items": {"type": "array", "maxItems": 100, "items": {"type": "object"}, "description": "The items to look in, each carrying its address and its text in the fields named below."},
         "address": {"type": "string", "minLength": 1, "description": "The name of the field in each item that holds its page address."},
@@ -384,23 +384,37 @@
       }
      },
      "files": {
-      "package_files": {
-       "package": "browse-public-page",
-       "paths": [
-        "do-work/browse_public_page.mjs",
-        "do-work/page-facts.mjs",
-        "do-work/page-conventions.json",
-        "do-work/walk-archive.mjs",
-        "do-work/archive-facts.mjs"
-       ],
-       "at": "/opt/browse-public-page"
-      }
+      "package_files": [
+       {
+        "package": "browse-public-page",
+        "paths": [
+         "do-work/browse_public_page.mjs",
+         "do-work/page-facts.mjs",
+         "do-work/page-conventions.json",
+         "do-work/word-readers.json",
+         "do-work/walk-archive.mjs",
+         "do-work/archive-facts.mjs"
+        ],
+        "at": "/opt/browse-public-page"
+       },
+       {
+        "package": "research-a-creator-or-topic",
+        "paths": [
+         "do-work/harvest-channels.mjs",
+         "do-work/harvest-parts.mjs",
+         "do-work/harvest-settings.json",
+         "do-work/sources.mjs"
+        ],
+        "at": "/opt/research-a-creator-or-topic"
+       }
+      ]
      }
     },
     "needs": {
      "expected_seconds": 600,
      "network_egress": true,
-     "memory_mb": 128
+     "memory_mb": 128,
+     "programs": ["yt-dlp"]
     },
     "licence_class": "licence:permissive",
     "placements": [
