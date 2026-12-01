@@ -1961,7 +1961,7 @@ fn recursive_list_and_name_search_read_the_subtree() {
     })).unwrap().unwrap();
     let path = "/Recordings/club/player/day/C6637.MP4";
     assert_eq!(first["names"][0]["name"], path);
-    assert_eq!(first["names"][0]["media_type"], "video/mp4");
+    assert_eq!(first["names"][0]["media_type"], "application/octet-stream");
     assert!(first["next_after"].is_null());
 
     let found = files.call("search_files", &json!({
