@@ -21,7 +21,6 @@
     "./wake-handlers/take-open-work.mjs",
     "./wake-handlers/keep-every-message.mjs",
     "./wake-handlers/keep-web-chats.mjs",
-    "./wake-handlers/wake-stopped-chats.mjs",
     "../../run-on-a-persons-computer/read-this-computer.mjs",
     "../../run-on-a-persons-computer/report-progress.mjs",
     "../../run-on-a-persons-computer/watch-this-mac.mjs",

@@ -19240,6 +19240,23 @@
    "at": "/opt/track-and-compare-movement"
   }
  ],
+ "tool:find-stopped-ai-chats-on-this-computer": [
+  {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/wake-handlers/wake-stopped-chats.mjs",
+    "harness/wake-stopped-chats.json"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine"
+   ],
+   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+  }
+ ],
  "tool:find-the-account-of-a-service": [
   {
    "package": "connections",

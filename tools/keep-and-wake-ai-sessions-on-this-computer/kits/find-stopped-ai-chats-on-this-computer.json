@@ -1,0 +1,51 @@
+{
+  "start_here": "Say to your AI: \"Find the AI chats on my Mac that stopped and nobody started again\". It runs tool:find-stopped-ai-chats-on-this-computer with home \"/Users/example\" and read-a-folder grants for /Users/example/.claude/projects, /Users/example/.claude/sessions and /Users/example/.codex/sessions, and answers each stopped chat (its session, why it stopped, when, its transcript and the open board rows that still name it). To have it run by itself, switch on workflow:notice-stopped-ai-chats-on-this-computer's wake every-five-minutes: it keeps one task row per stopped chat and closes it when the chat works again.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it reads only your AI apps' own transcript and live status files, and the workflow that runs it keeps its rows in the tasks table your database already has.",
+  "workflows": [
+    "workflow:notice-stopped-ai-chats-on-this-computer",
+    "workflow:get-a-stalled-agent-moving-again"
+  ],
+  "tools": [
+    "tool:find-stopped-ai-chats-on-this-computer",
+    "tool:run-sql-in-my-database"
+  ],
+  "instructions": [
+    "1. Name the folders the run may read, each by its real path: your Claude Code projects and sessions folders and your Codex sessions folder (for example /Users/example/.claude/projects, /Users/example/.claude/sessions, /Users/example/.codex/sessions). The run reads nothing else and writes nothing.",
+    "2. Run it once: tools:run with tool tool:find-stopped-ai-chats-on-this-computer and input {home, computer: {read-a-folder: [{folder}, ...]}}. Add board_rows (open board rows whose worker names a chat by the first 8 characters of its session id: {id, session}) to also find chats that are gone while work still names them.",
+    "3. Read stopped: one entry per chat, kind stopped (an error from the AI service, a usage limit past its reset, a turn cut off, or a background chat stuck on a prompt) or gone, with stopped_at, reason, transcript, its stopped helper AIs (lanes) and the board rows that name it.",
+    "4. Give the earlier findings back as open ({source_id, stopped_at, transcript, kind}) on the next run: settled names each one that works again, answered again, or that no open board row names any more.",
+    "5. To have the engine do this every five minutes, switch on workflow:notice-stopped-ai-chats-on-this-computer's wake every-five-minutes on the computer whose chats it reads. Each stop becomes one calendar_tasks row labelled process-complaint and stopped-chat, which starts workflow:get-a-stalled-agent-moving-again."
+  ],
+  "worked_examples": [
+    {
+      "title": "Find the stopped chats on a Mac, with the board rows that still name a chat",
+      "ask": "Find the AI chats on my Mac that stopped and nobody started again",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:find-stopped-ai-chats-on-this-computer",
+            "input": {
+              "home": "/Users/example",
+              "board_rows": [{ "id": "record:calendar-task:new-setup-2026-11-26:4.2", "session": "3a95cb49" }],
+              "computer": {
+                "read-a-folder": [
+                  { "folder": "/Users/example/.claude/projects" },
+                  { "folder": "/Users/example/.claude/sessions" },
+                  { "folder": "/Users/example/.codex/sessions" }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "workflow": "workflow:notice-stopped-ai-chats-on-this-computer",
+      "step": "find",
+      "given": "A Codex Desktop thread whose last turn ended with \"response.create is too large for upstream websocket (85207967 bytes > 15728640 bytes)\" at 2026-12-01T03:01:20Z, and a Claude Code chat 3a95cb49-a47a-4de5-a9e6-2c9e5a0c1077 with no live session whose transcript went quiet at 2026-11-29T19:43:05Z while the board row record:calendar-task:new-setup-2026-11-26:4.2 still names \"ai-command-center-71 (3a95cb49)\" as its worker.",
+      "hands_back": "{\"checked_at\": \"2026-12-01T03:12:40Z\", \"stopped\": [{\"source_id\": \"codex:01a10d0b-9939-7430-85db-a8b9d74b78dc\", \"kind\": \"stopped\", \"reason\": \"an error from the AI service\", \"stopped_at\": \"2026-12-01T03:01:20.960Z\", \"lanes\": [], \"board_rows\": []}, {\"source_id\": \"claude-code:3a95cb49-a47a-4de5-a9e6-2c9e5a0c1077\", \"kind\": \"gone\", \"reason\": \"being gone while open board rows still name it as their worker\", \"stopped_at\": \"2026-11-29T19:43:05.958Z\", \"board_rows\": [\"record:calendar-task:new-setup-2026-11-26:4.2\"]}], \"settled\": []}"
+    }
+  ]
+}

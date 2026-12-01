@@ -1,58 +1,55 @@
 // harness/wake-handlers/wake-stopped-chats.mjs
 //
 // Purpose
-//   A start-only handler for harness/wake-sessions.mjs that wakes AI chats on this computer which stopped before their
-//   turn finished (a usage limit, an outage, a crash, the computer restarting or losing power), so nobody has to
-//   notice and start them again by hand. Every check_every_minutes (harness/wake-stopped-chats.json) it reads the
-//   transcripts touched in the last look_back_hours, judges each chat and each of its lanes by the last row of its
-//   turn, and hands every new stop to the person's Trillion once (POST /handoffs with once_per the stop): one job per
-//   stopped chat (given back to that chat when it is hosted here, then to any AI after chat_prefer_minutes; a chat not
-//   hosted here keeps no silence window, stopped_chat_silence_minutes, so any AI may take it at once) and one
-//   per stopped lane (any AI). The doing is left to the owners that already do work a few at a time: this computer's
-//   taker (harness/take-open-work.mjs, max_concurrent) and every chat that calls take_work. Waking is never a mass
-//   relaunch from one place: one chat relaunching about 80 lanes filled this computer's memory on 2026-10-04.
+//   Find the AI chats on this computer that stopped before their turn finished (a usage limit, an error from the AI
+//   service, a cut-off turn, a background chat stuck on a prompt nobody can answer) and the chats that are gone while
+//   open board rows still name them as their worker, and say which chats an earlier finding named have answered
+//   again. It is tool:find-stopped-ai-chats-on-this-computer (what-this-tool-does-and-how-to-run-it.json): a computer
+//   run the engine starts on a due-time wake of workflow:notice-stopped-ai-chats-on-this-computer, which keeps one
+//   calendar_tasks row per stopped chat and tells the router each new stop. This file only reads; it keeps nothing
+//   and tells nobody.
+//     node harness/wake-handlers/wake-stopped-chats.mjs < input.json
+//   input: { home, open?: [{ source_id, stopped_at, transcript, kind }], board_rows?: [{ id, session }] }
+//   answer (one JSON line): { checked_at, stopped: [session], settled: [{ source_id, why, at }] }
 //
 // Non-negotiable invariants
-//   1. It takes no events (wants is always false) and starts no AI itself; it only reads transcripts and creates
-//      handoffs in the person's own account.
-//   2. A chat is woken only when it and every one of its lanes have been quiet quiet_minutes, and a stop that names
-//      when it may go on (a usage limit's reset) is handed out only after that time: a live chat is never woken.
-//   3. Each stop is one job: once_per names the transcript and the stop row's own time, and the stop is remembered in
-//      state_file only after Trillion accepted it, so a refused or interrupted hand-out is tried on the next check and
-//      never doubled.
-//   4. A lane whose name has a newer transcript anywhere was already carried on and is left alone.
-//   5. Nothing here names an AI, a stop reason, a file place or a word shown to anyone: every one is a row in
-//      harness/wake-stopped-chats.json; adding an AI is a `chats` row.
-//   6. Quiet is measured from each transcript's last turn row, not its mtime: queued messages sent to a stuck chat
+//   1. It reads only the places its rules name under `home` (the person's home folder, given in the input), which the
+//      run's read-a-folder grants allow; it writes nothing and starts nothing.
+//   2. One entry per chat (its `source_id`, the chat's own session id with its AI's prefix): a stopped chat, its stopped
+//      lanes (helper AIs inside it) and the open board rows that name it are one entry.
+//   3. A busy live session is never a stop. A live session waiting on a prompt nobody can answer is a stuck stop once
+//      it has waited after_minutes. A live session that is idle, and a session whose process is gone, are judged by the
+//      last turn row of their transcript: idle after an error is still a stop nobody will notice.
+//   4. Quiet is measured from each transcript's last turn row, not its mtime: queued messages sent to a stuck chat
 //      append rows to its file and would restart the clock on every message.
-//   7. A chat with a `live` block is read from the computer's live status files (one per running process). A live
-//      session that is busy is never handed out. One waiting on a prompt nobody can answer is handed out as a stuck
-//      stop once it has waited after_minutes, with no AI preferred, because the stuck chat cannot take it. A live
-//      session is never judged by its transcript; a dead pid falls back to the transcript rules.
-//   8. Each stop counts the messages still waiting in its transcript (`queued`) and names them in its job; each check
-//      writes every stop it found, with its state and count, to stuck_file (the live count, readable from one file).
+//   5. A chat named by an open board row (by the first characters of its session id) is reported when it has no live
+//      session and its transcript has been quiet quiet_minutes, however long ago it went quiet: that is how a lane
+//      that died a day ago is still found. A board row whose chat is not on this computer is left alone.
+//   6. A chat an earlier finding named (`open`) is settled only by evidence: it is working again, its transcript has
+//      a turn row newer than the stop, or (for a chat found only through its board rows) no open board row names it
+//      any more. A chat that only fell out of the look-back window is still stopped.
+//   7. Nothing here names an AI, a stop reason, a place or a word shown to anyone: every one is a row in
+//      harness/wake-stopped-chats.json; adding an AI is a `chats` row.
 //
-import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { closeSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { accountCaller } from '../take-open-work.mjs';
-import { accountOrigin } from '../account-key.mjs';
 import { initSync, testsHold } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 const RULES_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'wake-stopped-chats.json');
 export const readRules = () => JSON.parse(readFileSync(RULES_FILE, 'utf8'));
-const expand = path => path.replace(/^~(?=\/|$)/, homedir());
 
 const at = (row, path) => path.reduce((value, key) => (value == null ? undefined : value[key]), row);
 
 // The formula engine decides every test, from the bytes the Workshop ships.
 initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 
-/** One test of the DATA files' shape: { path, equals | one_of | present | starts_with }, decided by the formula engine. */
+/** One test of the rules' shape: { path, equals | one_of | present | starts_with }, decided by the formula engine. */
 export function holds(row, test) {
   return testsHold({ tests: [test], row });
 }
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => (name in values ? String(values[name]) : whole));
 
 /** Parsed rows from text that may start mid-line (a tail): unreadable lines are left out. */
 export function rowsOf(text) {
@@ -66,7 +63,7 @@ export function rowsOf(text) {
 
 /**
  * What a chat's transcript says about its last turn, from its rows in order.
- * → null (no turn row: nothing to judge) | { finished: true, row } | { stopped: reason, row, resumes_at_ms | null }
+ * → null (no turn row: nothing to judge) | { finished: true, row } | { stopped: reason, row, resumes_at_ms | null, idle_too }
  */
 export function judge(rows, chat) {
   const last = rows.findLast(row => holds(row, chat.turn_row));
@@ -79,7 +76,7 @@ export function judge(rows, chat) {
     const value = Number(at(last, rule.resumes_at.path));
     if (Number.isFinite(value) && value > 0) resumesMs = rule.resumes_at.unit === 'seconds' ? value * 1000 : value;
   } else if (rule.wait_minutes && stoppedMs) resumesMs = stoppedMs + rule.wait_minutes * 60_000;
-  return { stopped: rule.stopped, row: last, resumes_at_ms: resumesMs };
+  return { stopped: rule.stopped, row: last, resumes_at_ms: resumesMs, idle_too: rule.idle_too === true };
 }
 
 function readRange(path, start, length) {
@@ -100,7 +97,7 @@ export function lastTurn(path, chat, rules, size = statSync(path).size) {
   }
 }
 
-/** The opening rows of a transcript: what decides skip_when and the first instructions. */
+/** The opening rows of a transcript: what decides skip_when. */
 function headRows(path, rules) {
   return rowsOf(readRange(path, 0, Math.min(statSync(path).size, rules.head_bytes)));
 }
@@ -108,14 +105,12 @@ function headRows(path, rules) {
 const textOf = value => typeof value === 'string' ? value
   : Array.isArray(value) ? value.map(part => (typeof part === 'string' ? part : part?.text ?? '')).filter(Boolean).join('\n') : '';
 
-function firstPrompt(rows, chat, chars) {
-  const row = rows.find(item => holds(item, chat.first_prompt));
-  return row ? textOf(at(row, chat.first_prompt.text_path)).slice(0, chars) : '';
-}
+/** A rules path (`~` is the person's home folder) as an absolute path under `home`. */
+const placeIn = (home, path) => path.replace(/^~(?=\/|$)/, home);
 
 /** Every file matched by a path given as segments, each a literal or a single-segment `*` pattern. */
-export function filesOf(segments, { readDir = readdirSync } = {}) {
-  let found = [expand(segments[0])];
+export function filesOf(segments, { home, readDir = readdirSync } = {}) {
+  let found = [placeIn(home, segments[0])];
   for (const part of segments.slice(1)) {
     const pattern = part.includes('*') ? new RegExp(`^${part.split('*').map(piece => piece.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`) : null;
     const next = [];
@@ -135,23 +130,26 @@ const statOf = path => { try { return statSync(path); } catch { return null; } }
 /** When a transcript was last quiet: its last turn row's time, or its mtime when no turn row has a time. */
 const quietOf = (verdict, stat) => Date.parse(verdict?.row?.timestamp ?? '') || stat.mtimeMs;
 
-/** The key a transcript stop of this chat gets (the same key an older copy of this checker writes), or null. */
-const turnKey = (source_id, verdict) => (verdict?.row?.timestamp ? `wake-stopped:${source_id}::${verdict.row.timestamp}` : null);
-
-const processAlive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+/**
+ * Whether a process is running. Signal 0 checks without sending: no such process is ESRCH; a process this run may not
+ * signal (another account's, or any process when its boundary refuses signals) is EPERM, and it is running.
+ */
+export const processAlive = pid => {
+  try { process.kill(pid, 0); return true; } catch (error) { return error?.code === 'EPERM'; }
+};
 
 /** The live status files of one chat (one JSON per running process), each parsed; unreadable ones are left out. */
-export function readLiveRows(live) {
+export function readLiveRows(live, { home }) {
   const rows = [];
-  for (const file of filesOf(live.files)) {
+  for (const file of filesOf(live.files, { home })) {
     try { rows.push(JSON.parse(readFileSync(file, 'utf8'))); } catch { /* being written, or gone */ }
   }
   return rows;
 }
 
 /**
- * The live state of each session of a chat, by session id: { working } (never handed out), { stuck: { reason, since_ms } }
- * (handed out now as a stop), or { live } (alive and neither: the transcript is not judged). Dead pids are left out.
+ * The live state of each session of a chat, by session id: { working } (never a stop), { stuck: { reason, since_ms } }
+ * (a stop now), or { idle } (alive and neither: judged by its transcript). Dead pids are left out.
  */
 export function liveStates(live, rows, { now, isAlive = processAlive }) {
   const states = new Map();
@@ -165,7 +163,7 @@ export function liveStates(live, rows, { now, isAlive = processAlive }) {
     const rule = kindOk ? (live.stuck ?? []).find(item => item.when.every(test => holds(row, test))) : undefined;
     if (rule && Number.isFinite(since_ms) && since_ms > 0 && now - since_ms >= rule.after_minutes * 60_000) {
       states.set(session, { stuck: { reason: fill(rule.stopped, { why: String(at(row, rule.why_path) ?? '') }), since_ms } });
-    } else states.set(session, { live: true });
+    } else states.set(session, { idle: true });
   }
   return states;
 }
@@ -192,32 +190,39 @@ export function queuedOf(path, rules, chat, size = statSync(path).size) {
   }
 }
 
-/** Writes JSON through a part file and a rename, so a reader never sees half of it. */
-function writeAtomic(path, data) {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const part = `${path}.${process.pid}.part`;
-  writeFileSync(part, JSON.stringify(data, null, 2), { mode: 0o600 });
-  renameSync(part, path);
+/**
+ * What this computer holds of each chat AI the rules name: its transcripts (every one, with its session id) and the
+ * live state of its running sessions. Read once per check and shared by every judgment below.
+ */
+export function chatsHere(rules, { now, home, liveRows = readLiveRows, isAlive = processAlive }) {
+  return rules.chats.map(chat => {
+    const sessionPattern = new RegExp(chat.session_pattern);
+    const transcripts = [];
+    for (const path of filesOf(chat.transcripts, { home })) {
+      const session = basename(path).match(sessionPattern)?.[1];
+      if (session) transcripts.push({ path, session });
+    }
+    const live = chat.live ? liveStates(chat.live, liveRows(chat.live, { home }), { now, isAlive }) : new Map();
+    return { chat, transcripts, live };
+  });
 }
 
 /**
- * The stops to hand out now on this computer.
- * → [{ key, source_id, lane | null, reason, stopped_at, transcript, first_prompt, lanes? }]
+ * The stops of the chats active in the last look_back_hours: one per stopped chat and one per stopped lane.
+ * → [{ source_id, chat, session, lane | null, reason, stopped_at, transcript, chat_transcript, queued_messages, stuck? }]
  */
-export function findStops(rules, { now = Date.now(), woken = {}, liveRows = readLiveRows, isAlive = processAlive } = {}) {
+export function findStops(rules, here, { now }) {
   const since = now - rules.look_back_hours * 3_600_000;
   const quietBefore = now - rules.quiet_minutes * 60_000;
   const stops = [];
-  for (const chat of rules.chats) {
-    const sessionPattern = new RegExp(chat.session_pattern);
+  for (const { chat, transcripts, live } of here) {
     const lanePattern = chat.lane_pattern ? new RegExp(chat.lane_pattern) : null;
-    const recent = filesOf(chat.transcripts).map(path => ({ path, stat: statOf(path) })).filter(item => item.stat?.isFile() && item.stat.mtimeMs >= since);
     // Each lane name's newest transcript on this computer, so a lane carried on elsewhere is left alone.
     const chats = [];
     const newestLane = new Map();
-    for (const { path, stat } of recent) {
-      const session = basename(path).match(sessionPattern)?.[1];
-      if (!session) continue;
+    for (const { path, session } of transcripts) {
+      const stat = statOf(path);
+      if (!stat?.isFile() || stat.mtimeMs < since) continue;
       const lanes = [];
       if (chat.lanes_folder && lanePattern) {
         const folder = join(dirname(path), ...chat.lanes_folder.map(part => part.replace('{session}', session)));
@@ -233,142 +238,134 @@ export function findStops(rules, { now = Date.now(), woken = {}, liveRows = read
       }
       chats.push({ path, stat, session, lanes });
     }
-    const liveOf = chat.live ? liveStates(chat.live, liveRows(chat.live), { now, isAlive }) : new Map();
     for (const item of chats) {
       const source_id = `${chat.source_prefix}${item.session}`;
       const head = headRows(item.path, rules);
       if (chat.skip_when.some(test => head.some(row => holds(row, test)))) continue;
-      // A live session is judged by its live status file, never by its transcript: busy or alive-and-not-stuck is left alone.
-      const live = liveOf.get(item.session);
-      if (live?.working || live?.live) continue;
-      if (live?.stuck) {
-        const sinceIso = new Date(live.stuck.since_ms).toISOString();
-        stops.push({ key: `wake-stopped:${source_id}::stuck:${sinceIso}`, source_id, lane: null, reason: live.stuck.reason, stopped_at: sinceIso,
-          transcript: item.path, first_prompt: '', lanes: [], stuck: true, queued_messages: queuedOf(item.path, rules, chat),
-          transcript_key: turnKey(source_id, lastTurn(item.path, chat, rules, item.stat.size)) });
+      const state = live.get(item.session);
+      if (state?.working) continue;
+      const base = { source_id, chat: chat.id, session: item.session, chat_transcript: item.path };
+      if (state?.stuck) {
+        stops.push({ ...base, lane: null, reason: state.stuck.reason, stopped_at: new Date(state.stuck.since_ms).toISOString(),
+          transcript: item.path, queued_messages: queuedOf(item.path, rules, chat), stuck: true });
         continue;
       }
       const verdict = lastTurn(item.path, chat, rules, item.stat.size);
       const laneVerdicts = item.lanes.map(lane => lastTurn(lane.path, chat, rules, lane.stat.size));
       const quietMs = Math.max(quietOf(verdict, item.stat), ...item.lanes.map((lane, i) => quietOf(laneVerdicts[i], lane.stat)));
       if (quietMs > quietBefore) continue;
-      const ready = verdict => verdict?.stopped && (verdict.resumes_at_ms ?? 0) + rules.after_reset_minutes * 60_000 <= now;
-      const stopOf = (verdict, path, lane, first_prompt) => {
-        const stopped_at = verdict.row.timestamp ?? new Date(statOf(path)?.mtimeMs ?? now).toISOString();
-        return { key: `wake-stopped:${source_id}:${lane ?? ''}:${stopped_at}`, source_id, lane, reason: verdict.stopped, stopped_at, transcript: path, first_prompt,
-          queued_messages: queuedOf(path, rules, chat) };
-      };
-      const laneStops = [];
+      // An idle live session is judged only by the rows that say they hold for one (idle_too).
+      const ready = found => found?.stopped && (!state?.idle || found.idle_too)
+        && (found.resumes_at_ms ?? 0) + rules.after_reset_minutes * 60_000 <= now;
+      const stopOf = (found, path, lane) => ({ ...base, lane, reason: found.stopped,
+        stopped_at: found.row.timestamp ?? new Date(statOf(path)?.mtimeMs ?? now).toISOString(), transcript: path,
+        queued_messages: queuedOf(path, rules, chat) });
+      if (ready(verdict)) stops.push(stopOf(verdict, item.path, null));
       for (const [i, lane] of item.lanes.entries()) {
         if (lane.stat.mtimeMs < since || newestLane.get(lane.name) > lane.stat.mtimeMs) continue;
-        const laneVerdict = laneVerdicts[i];
-        if (!ready(laneVerdict)) continue;
-        laneStops.push(stopOf(laneVerdict, lane.path, lane.name, firstPrompt(headRows(lane.path, rules), chat, rules.first_prompt_chars)));
+        if (ready(laneVerdicts[i])) stops.push(stopOf(laneVerdicts[i], lane.path, lane.name));
       }
-      if (ready(verdict)) stops.push({ ...stopOf(verdict, item.path, null, ''), lanes: laneStops.map(stop => stop.lane) });
-      stops.push(...laneStops);
     }
   }
-  return stops.filter(stop => !woken[stop.key]);
+  return stops;
 }
 
-const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => (name in values ? String(values[name]) : whole));
-
-/** The hand_off body for one stop, every word from the DATA file. */
-export function handOffOf(stop, rules, { hosted = [] } = {}) {
-  const values = { ...stop, lane: stop.lane ?? '', lanes: (stop.lanes ?? []).join(', ') };
-  values.queued_line = stop.queued_messages > 0 ? fill(rules.queued_line, values) : '';
-  // A stuck chat cannot take its own job: no to_agent, no prefer, so any AI takes it at once.
-  if (stop.stuck) return { job: fill(rules.stuck_job, values), said: fill(rules.chat_said, values), once_per: stop.key };
-  if (stop.lane) {
-    return { job: fill(rules.lane_job, values), said: fill(rules.lane_said, values), once_per: stop.key,
-      to_agent: stop.lane, target: { prefer_minutes: rules.lane_prefer_minutes } };
+/** The stops grouped into one entry per chat: its own stop (or its lanes' words when only lanes stopped) and its lanes. */
+export function sessionsOf(stops, rules) {
+  const sessions = new Map();
+  for (const stop of stops) {
+    const entry = sessions.get(stop.source_id) ?? { source_id: stop.source_id, chat: stop.chat, session: stop.session,
+      kind: 'stopped', reason: null, stopped_at: null, transcript: stop.chat_transcript, queued_messages: 0, stuck: false,
+      lanes: [], board_rows: [] };
+    if (stop.lane) {
+      entry.lanes.push({ lane: stop.lane, reason: stop.reason, stopped_at: stop.stopped_at, transcript: stop.transcript });
+    } else {
+      Object.assign(entry, { reason: stop.reason, stopped_at: stop.stopped_at, queued_messages: stop.queued_messages, stuck: Boolean(stop.stuck) });
+    }
+    sessions.set(stop.source_id, entry);
   }
-  values.lanes_line = stop.lanes?.length ? fill(rules.chat_lanes_line, values) : '';
-  const agent = hosted.find(row => row.source_id === stop.source_id)?.agent_id;
-  return { job: fill(rules.chat_job, values), said: fill(rules.chat_said, values), once_per: stop.key,
-    // The stopped chat keeps no turn of its own (src/agents.mjs anyoneFrom): unless it is hosted here and given back to
-    // itself first, any AI may take its job at once.
-    input: { arrived: { source_id: stop.source_id, chat_silence_minutes: rules.stopped_chat_silence_minutes } },
-    ...(agent ? { to_agent: agent, target: { prefer_minutes: rules.chat_prefer_minutes } } : {}) };
+  for (const entry of sessions.values()) {
+    if (entry.reason !== null) continue;
+    // Only lanes stopped: the chat's stop is its newest lane's, in the rules' words.
+    const newest = entry.lanes.reduce((a, b) => (Date.parse(b.stopped_at) > Date.parse(a.stopped_at) ? b : a));
+    entry.reason = fill(rules.lanes_stopped, { lanes: entry.lanes.map(lane => lane.lane).join(', '), reason: newest.reason });
+    entry.stopped_at = newest.stopped_at;
+  }
+  return sessions;
 }
 
-function readWoken(rules, now) {
-  let kept = {};
-  try { kept = JSON.parse(readFileSync(expand(rules.state_file), 'utf8')); } catch { /* none yet, or unreadable: start empty */ }
-  const keepAfter = now - rules.keep_woken_days * 86_400_000;
-  return Object.fromEntries(Object.entries(kept).filter(([, row]) => Date.parse(row.at) >= keepAfter));
-}
-
-function writeWoken(rules, woken) {
-  writeAtomic(expand(rules.state_file), woken);
+/** The newest transcript on this computer whose session id starts with `prefix`, with its chat. */
+function transcriptStartingWith(here, prefix) {
+  let best = null;
+  for (const { chat, transcripts, live } of here) {
+    for (const { path, session } of transcripts) {
+      if (!session.startsWith(prefix)) continue;
+      const stat = statOf(path);
+      if (stat?.isFile() && (!best || stat.mtimeMs > best.stat.mtimeMs)) best = { chat, live, path, session, stat };
+    }
+  }
+  return best;
 }
 
 /**
- * One check: find the stops, hand each out once, remember the ones Trillion accepted.
- * → { found, handed: [{ key, handoff_id }], refused: [{ key, error }] }
+ * Add each open board row to the entry of the chat it names, when that chat has no live session here and its
+ * transcript has been quiet quiet_minutes. A chat found only this way is an entry of kind `gone`.
  */
-export async function check({ call, rules = readRules(), now = Date.now(), hosted = [], dry = false, log = () => {} }) {
-  const woken = readWoken(rules, now);
-  const found = findStops(rules, { now });
-  const stops = found.filter(stop => !woken[stop.key]).slice(0, rules.most_per_check);
-  const handed = [];
-  const refused = [];
-  for (const stop of stops) {
-    if (dry) { handed.push({ key: stop.key, dry: true, said: handOffOf(stop, rules, { hosted }).said }); continue; }
-    const body = handOffOf(stop, rules, { hosted });
-    let answer;
-    try { answer = await call('/handoffs', body); }
-    catch (error) {
-      // A lane name nobody published cannot be preferred; the same job goes to any AI.
-      if (body.to_agent && stop.lane) {
-        try { answer = await call('/handoffs', { ...body, to_agent: undefined, target: undefined }); }
-        catch (again) { refused.push({ key: stop.key, error: again.message }); continue; }
-      } else { refused.push({ key: stop.key, error: error.message }); continue; }
-    }
-    const handoff_id = answer?.handoff?.handoff_id ?? answer?.handoff_id ?? null;
-    const record = { at: new Date(now).toISOString(), handoff_id, source_id: stop.source_id, lane: stop.lane, reason: stop.reason };
-    woken[stop.key] = record;
-    // A stuck stop is also recorded under the transcript key an older copy of this checker uses, so that copy never doubles the job.
-    if (stop.transcript_key) woken[stop.transcript_key] = record;
-    handed.push({ key: stop.key, handoff_id });
+export function addBoardRows(sessions, here, rules, { now, board_rows }) {
+  for (const row of board_rows) {
+    if (typeof row?.id !== 'string' || typeof row?.session !== 'string' || !row.session) continue;
+    const found = transcriptStartingWith(here, row.session);
+    if (!found || found.live.has(found.session)) continue;
+    const verdict = lastTurn(found.path, found.chat, rules, found.stat.size);
+    const quietMs = quietOf(verdict, found.stat);
+    if (now - quietMs < rules.quiet_minutes * 60_000) continue;
+    const source_id = `${found.chat.source_prefix}${found.session}`;
+    const entry = sessions.get(source_id) ?? { source_id, chat: found.chat.id, session: found.session, kind: 'gone',
+      reason: fill(rules.gone_with_board_rows, {}), stopped_at: new Date(quietMs).toISOString(), transcript: found.path,
+      queued_messages: queuedOf(found.path, rules, found.chat), stuck: false, lanes: [], board_rows: [] };
+    if (!entry.board_rows.includes(row.id)) entry.board_rows.push(row.id);
+    sessions.set(source_id, entry);
   }
-  if (!dry && handed.length) writeWoken(rules, woken);
-  // Every stop found this check, handed out now or earlier, so the live count is readable from one file.
-  const stuck = found.map(stop => ({ source_id: stop.source_id, state: stop.stuck ? 'stuck' : 'stopped', reason: stop.reason, since: stop.stopped_at,
-    queued_messages: stop.queued_messages, handoff_id: woken[stop.key]?.handoff_id ?? null }));
-  if (!dry) writeAtomic(expand(rules.stuck_file), { checked_at: new Date(now).toISOString(), chats: stuck });
-  if (stops.length) log(`wake-stopped-chats: ${stops.length} stopped, ${handed.length} handed out${refused.length ? `, ${refused.length} refused (${refused[0].error})` : ''}`);
-  return { found: stops.length, handed, refused, stuck };
+  return sessions;
 }
 
-export const wants = () => false;
-export const handle = () => null;
+/**
+ * The chats an earlier finding named that are no longer stopped, each with the evidence: working again, a turn row
+ * newer than the stop, or (kind `gone`) no open board row names it any more. Every other open chat is still stopped.
+ * → [{ source_id, why, at }]
+ */
+export function settledOf(open, sessions, here, rules, { now }) {
+  const settled = [];
+  for (const row of open) {
+    if (typeof row?.source_id !== 'string' || sessions.has(row.source_id)) continue;
+    const place = here.find(({ chat }) => row.source_id.startsWith(chat.source_prefix));
+    if (!place) continue;
+    const session = row.source_id.slice(place.chat.source_prefix.length);
+    if (place.live.get(session)?.working) { settled.push({ source_id: row.source_id, why: rules.settled.working, at: new Date(now).toISOString() }); continue; }
+    const stoppedMs = Date.parse(row.stopped_at ?? '');
+    const path = typeof row.transcript === 'string' && place.transcripts.some(item => item.path === row.transcript) ? row.transcript
+      : place.transcripts.find(item => item.session === session)?.path;
+    const stat = path ? statOf(path) : null;
+    const verdict = stat?.isFile() ? lastTurn(path, place.chat, rules, stat.size) : null;
+    const turnMs = Date.parse(verdict?.row?.timestamp ?? '');
+    if (Number.isFinite(turnMs) && Number.isFinite(stoppedMs) && turnMs > stoppedMs) {
+      settled.push({ source_id: row.source_id, why: fill(rules.settled.answered, { at: verdict.row.timestamp }), at: verdict.row.timestamp });
+    } else if (row.kind === 'gone') {
+      settled.push({ source_id: row.source_id, why: rules.settled.board_rows_closed, at: new Date(now).toISOString() });
+    }
+  }
+  return settled;
+}
 
-let timer = null;
-export const start = ({ key, origin, rules: helperRules, log = () => {} }) => {
-  const rules = readRules();
-  const call = accountCaller(accountOrigin({ asked: origin ?? helperRules.origin }), key);
-  const hostedOf = () => {
-    try { return Object.values(JSON.parse(readFileSync(join(expand(helperRules.folder), helperRules.hosted_file), 'utf8')).sessions ?? {}); }
-    catch { return []; }
-  };
-  let running = null;
-  const pass = () => {
-    if (running) return running;
-    running = check({ call, rules: readRules(), hosted: hostedOf(), log })
-      .catch(error => log(`wake-stopped-chats: the check did not finish: ${error.message}`))
-      .finally(() => { running = null; });
-    return running;
-  };
-  clearInterval(timer);
-  pass();
-  timer = setInterval(pass, rules.check_every_minutes * 60_000);
-  timer.unref?.();
-  return timer;
-};
+/** One check: every stopped chat with its lanes and board rows, and the chats of `open` that settled. */
+export function findStoppedChats(rules, { now = Date.now(), home, open = [], board_rows = [], liveRows, isAlive } = {}) {
+  if (typeof home !== 'string' || !home.startsWith('/')) throw new Error('give home, the person\'s home folder as an absolute path');
+  const here = chatsHere(rules, { now, home, liveRows, isAlive });
+  const sessions = addBoardRows(sessionsOf(findStops(rules, here, { now }), rules), here, rules, { now, board_rows });
+  return { checked_at: new Date(now).toISOString(), stopped: [...sessions.values()], settled: settledOf(open, sessions, here, rules, { now }) };
+}
 
-// node harness/wake-handlers/wake-stopped-chats.mjs --dry   lists what the next check would hand out, and hands out nothing.
+// node harness/wake-handlers/wake-stopped-chats.mjs < input.json   one check, its answer as one JSON line on standard output.
 const isEntryScript = () => {
   try {
     return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
@@ -377,6 +374,7 @@ const isEntryScript = () => {
   }
 };
 if (isEntryScript()) {
-  const result = await check({ call: null, dry: true, log: line => process.stderr.write(`${line}\n`) });
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
+  const answer = findStoppedChats(readRules(), { home: input.home, open: input.open ?? [], board_rows: input.board_rows ?? [] });
+  process.stdout.write(`${JSON.stringify(answer)}\n`);
 }
