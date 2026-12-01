@@ -90,21 +90,61 @@ function uniqueRef(root, base) {
   return ref;
 }
 
+// One git process with the given lines on its standard input (the batch forms of diff-tree and rev-list read their work there).
+function gitWithInput(root, args, input) {
+  const run = spawnSync('git', ['-C', root, ...args], { env: BASE_ENV, encoding: 'utf8', maxBuffer: 1 << 30, input });
+  if (run.error || run.status !== 0) throw new Error(`git ${args.join(' ')} failed (status ${run.status ?? run.signal}): ${(run.stderr || run.error?.message || '').trim()}`);
+  return run.stdout;
+}
+
 // A rescue ref goes only when its commit is origin's own tip plus itself (no commit of its own that origin lacks), and
 // every file it holds is already on origin or in a newer rescue ref that is kept. The newest ref is never removed.
 // Removing a ref moves no bytes: git keeps the objects until a gc, and nothing here runs one.
+// Every ref is judged from two git processes, not two per ref (hundreds of refs at one process each took the whole pass's
+// time): `rev-list --parents` over all refs at once gives each ref's own commits, and `diff-tree --stdin` against origin gives
+// the blob ids each ref holds that its path on origin does not (given "ref origin", diff-tree names the ref's side second). A blob a ref shares with origin at the same path is on origin.
 function pruneRescueRefs(root, origin) {
-  const refs = rescueRefs(root);
-  if (refs.length === 0) return;
+  const listed = git(root, ['for-each-ref', '--sort=-refname', '--format=%(objectname) %(refname)', 'refs/rescue/']).split('\n').filter(Boolean)
+    .map((line) => line.split(' ')).filter(([, ref]) => ref.startsWith(RESCUE_PREFIX));
+  if (listed.length === 0) return;
+  const originCommit = git(root, ['rev-parse', `${origin}^{commit}`]).trim();
+  const parents = new Map();
+  for (const line of gitWithInput(root, ['rev-list', '--stdin', '--parents'], `${listed.map(([commit]) => commit).join('\n')}\n^${originCommit}\n`).split('\n').filter(Boolean)) {
+    const [commit, ...parentIds] = line.split(' ');
+    parents.set(commit, parentIds);
+  }
+  const ownCommits = (commit) => {
+    const seen = new Set();
+    const queue = [commit];
+    while (queue.length) {
+      const next = queue.pop();
+      if (seen.has(next) || !parents.has(next)) continue;
+      seen.add(next);
+      queue.push(...parents.get(next));
+    }
+    return seen.size;
+  };
+  const added = new Map(listed.map(([commit]) => [commit, new Set()]));
+  let current = null;
+  for (const line of gitWithInput(root, ['diff-tree', '--stdin', '-r', '--no-renames'], `${listed.map(([commit]) => `${commit} ${originCommit}`).join('\n')}\n`).split('\n')) {
+    const header = line.match(/^([0-9a-f]{40,64})$/);
+    if (header) {
+      current = added.get(header[1]) ?? null;
+      continue;
+    }
+    if (!line.startsWith(':')) continue;
+    const [meta] = line.slice(1).split('\t');
+    const [, newMode, , newOid] = meta.split(' ');
+    if ((newMode.startsWith('100') || newMode.startsWith('120')) && !/^0+$/.test(newOid) && current) current.add(newOid);
+  }
   const known = new Set(blobsAt(root, origin).values());
-  refs.forEach((ref, index) => {
-    const blobs = [...new Set(blobsAt(root, ref).values())];
+  listed.forEach(([commit, ref], index) => {
+    const blobs = [...added.get(commit)];
     if (index === 0) {
       blobs.forEach((oid) => known.add(oid));
       return;
     }
-    const ownCommits = git(root, ['rev-list', ref, '--not', origin]).split('\n').filter(Boolean);
-    const removable = ownCommits.length === 1 && blobs.every((oid) => known.has(oid));
+    const removable = ownCommits(commit) === 1 && blobs.every((oid) => known.has(oid));
     if (removable) git(root, ['update-ref', '-d', ref]);
     else blobs.forEach((oid) => known.add(oid));
   });
