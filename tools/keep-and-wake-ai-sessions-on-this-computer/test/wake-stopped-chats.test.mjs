@@ -215,6 +215,21 @@ test('a chat whose only stops were its lanes settles when they go on; one whose 
   } finally { w.done(); }
 });
 
+test('a chat whose newer turn is still running neither settles nor stops; it settles once that turn finishes', () => {
+  const w = world();
+  try {
+    const failed = { timestamp: '2026-11-30T18:10:00Z', type: 'event_msg', payload: { type: 'task_complete', error: { message: 'response.create is too large', codex_error_info: {} } } };
+    const started = { timestamp: '2026-11-30T19:58:00Z', type: 'event_msg', payload: { type: 'task_started' } };
+    w.codex(1, [failed, started], NOW - 2 * 60_000);
+    const open = [{ source_id: `codex:${session(1)}`, stopped_at: failed.timestamp, kind: 'stopped' }];
+    const running = w.check({ open });
+    assert.deepEqual(running.settled, []);
+    assert.deepEqual(running.stopped, []);
+    w.codex(1, [failed, started, { timestamp: '2026-11-30T19:59:00Z', type: 'event_msg', payload: { type: 'task_complete' } }], NOW - 60_000);
+    assert.deepEqual(w.check({ open }).settled.map(row => row.why), ['It answered again at 2026-11-30T19:59:00Z.']);
+  } finally { w.done(); }
+});
+
 test('the run reads its input on standard input and answers one JSON line', () => {
   const w = world();
   try {

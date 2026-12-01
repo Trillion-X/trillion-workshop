@@ -26,7 +26,7 @@
 //      session and its transcript has been quiet quiet_minutes, however long ago it went quiet: that is how a lane
 //      that died a day ago is still found. A board row whose chat is not on this computer is left alone.
 //   6. A chat an earlier finding named (`open`) is settled only by evidence: it is working again, its transcript has
-//      a turn row newer than the stop, or (for a chat found only through its board rows) no open board row names it
+//      a finished turn newer than the stop (a turn still running settles nothing), or (for a chat found only through its board rows) no open board row names it
 //      any more, or it was judged this check (active in the look-back window) and neither it nor any of its lanes is
 //      stopped (a chat whose only stops were lanes settles when they go on). A chat that only fell out of the look-back
 //      window is still stopped.
@@ -244,8 +244,6 @@ export function findStops(rules, here, { now, judged = new Set() }) {
       const source_id = `${chat.source_prefix}${item.session}`;
       const head = headRows(item.path, rules);
       if (chat.skip_when.some(test => head.some(row => holds(row, test)))) continue;
-      // Judged this check (active in the look-back window): a judged chat that is not stopped has recovered.
-      judged.add(source_id);
       const state = live.get(item.session);
       if (state?.working) continue;
       const base = { source_id, chat: chat.id, session: item.session, chat_transcript: item.path };
@@ -258,6 +256,9 @@ export function findStops(rules, here, { now, judged = new Set() }) {
       const laneVerdicts = item.lanes.map(lane => lastTurn(lane.path, chat, rules, lane.stat.size));
       const quietMs = Math.max(quietOf(verdict, item.stat), ...item.lanes.map((lane, i) => quietOf(laneVerdicts[i], lane.stat)));
       if (quietMs > quietBefore) continue;
+      // Judged this check: active in the look-back window and quiet long enough to judge, so if it is not stopped now it
+      // went on. A turn still running is never judged: a chat that fails on every turn would settle and stop again.
+      judged.add(source_id);
       // An idle live session is judged only by the rows that say they hold for one (idle_too).
       const ready = found => found?.stopped && (!state?.idle || found.idle_too)
         && (found.resumes_at_ms ?? 0) + rules.after_reset_minutes * 60_000 <= now;
@@ -335,7 +336,7 @@ export function addBoardRows(sessions, here, rules, { now, board_rows }) {
 
 /**
  * The chats an earlier finding named that are no longer stopped, each with the evidence: working again, a turn row
- * newer than the stop, (kind `gone`) no open board row names it any more, or it was judged this check (active in the
+ * newer than the stop that finished, (kind `gone`) no open board row names it any more, or it was judged this check (active in the
  * look-back window) and neither it nor any of its lanes is stopped. Every other open chat is still stopped.
  * → [{ source_id, why, at }]
  */
@@ -353,7 +354,7 @@ export function settledOf(open, sessions, here, rules, { now, judged = new Set()
     const stat = path ? statOf(path) : null;
     const verdict = stat?.isFile() ? lastTurn(path, place.chat, rules, stat.size) : null;
     const turnMs = Date.parse(verdict?.row?.timestamp ?? '');
-    if (Number.isFinite(turnMs) && Number.isFinite(stoppedMs) && turnMs > stoppedMs) {
+    if (verdict?.finished && Number.isFinite(turnMs) && Number.isFinite(stoppedMs) && turnMs > stoppedMs) {
       settled.push({ source_id: row.source_id, why: fill(rules.settled.answered, { at: verdict.row.timestamp }), at: verdict.row.timestamp });
     } else if (row.kind === 'gone') {
       settled.push({ source_id: row.source_id, why: rules.settled.board_rows_closed, at: new Date(now).toISOString() });
