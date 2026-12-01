@@ -18,7 +18,7 @@ Set the route's runtime to Node.js and include the screen owners' `show/` files 
 the deployment's output file tracing. Compile the catalog entry with the automatic JSX
 runtime so that the CopilotKit renderer gets React's JSX helpers. Read the saved array
 from `document.querySelector('#a2ui-messages').content.textContent` and pass it to the renderer.
-
+The owning tool keeps the boot module beside the saved spec and supplies its catalog there.
 
 Choose the Screen Look in the host and load its module once as a shared part. A tool's own catalog can draw with the shared Card component. Labels and amounts use the host's `--font-primary` token.
 
