@@ -22,7 +22,7 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
 | `Rows::mutate` | `(scope, Mutation { id, expected_version, request_key, deleted, value }) -> Change` | Make, change or delete one row only if it is at `expected_version` (0: not there yet; a deleted row keeps its version) |
 | `Rows::held_record_with_version` | `(scope, id) -> (version, Option<Record>)` | The version a change must name, tombstones included |
 | `Rows::stamp` | `(scope) -> i64` | How many changes the scope has had |
-| `Rows::totals` | `() -> Vec<Total>` | The declared totals: files by store, names, chunks and uploads, with their bytes |
+| `Rows::totals` | `() -> Vec<Total>` | The declared totals: files by store, names, chunks and uploads, with their bytes; each counted from its rows only when its marks moved |
 | `Rows::search` | `(&[word], hits) -> Vec<Record>` | File rows whose names together hold every word (candidates; `account_files/words.rs` decides) |
 | `Rows::order` | `() -> i64` | The last number of the store's one change order (`ns_order`); every change takes the next inside its own transaction |
 | `Rows::changes` | `(&[prefix], after, limit) -> Page<Changed, i64>` | The rows and tombstones of some scopes whose last change is after a number, in change order; a cursor never expires |
@@ -41,7 +41,11 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
   identity are on the row, so the retry of a row's last change answers that change again and another change under that key is a conflict.
 - A change that would leave the row as it is writes nothing.
 - Ids are compared as bytes in both databases (`COLLATE "C"` in Postgres), so a walk by cursor is the same everywhere.
-- Totals and word search are asked of the database when they are called, not kept: nothing to drift from the rows.
+- Word search is asked of the database when it is called. Totals are counted by the database too, and a store keeps each count with
+  the marks it was counted at: its table's newest `changed` (or its scope's stamp) and the newest tombstone's `changed`, read together in
+  one statement of index steps on every `totals` call. Every change moves one of them to a number it never held, so a count is read
+  again from its rows only after its rows changed, from any process, and is never stale (Dec 1 2026: the usage flush every 5 minutes
+  counted every chunk, file and name row, about 260M rows read a day of the person's database).
 - Every change takes the next number of one change order for the whole store (`ns_order`, its row locked to the commit, so changes commit
   in their order) and the row or its tombstone keeps it as `changed`; `changes` walks it after a cursor. A table's `minted` column
   (tables.json) is filled by the store from the same order for a new row, kept by a changed row and its tombstone, and carried by a value

@@ -28,6 +28,9 @@
 //   scopes changed after a number in that order, and `wait_for_order` holds a caller until a change after a number commits or its time
 //   ends. A commit in this process wakes the waiters at once; on Postgres a commit in any process does too (`NOTIFY`, heard by the
 //   connection `hearing` gives the store). A SQLite file is one run's own, so only its own commits wake it.
+// - A declared total is counted by the database from its rows, and the store keeps the count with the marks it was counted at (its
+//   table's newest `changed` or its scope's stamp, and the newest tombstone's). `totals` reads the marks in one statement and counts
+//   again only a total whose marks moved, so a count is never stale and an unchanged store costs a few index steps, not every row.
 //
 // Security Considerations:
 // - A statement carries values only as bound parameters. A database's own message never leaves this module (it can name a host or user).
@@ -371,6 +374,18 @@ pub struct SqlStore {
     dialect: Dialect,
     place: String,
     signal: Arc<Signal>,
+    counted: Arc<Mutex<Vec<Option<Counted>>>>,
+}
+
+/// One declared total as this process last counted it (`totals`), with the marks it was counted at: the newest change order of
+/// the rows it counts (its table's newest `changed`, or its scope's stamp) and the newest tombstone's (`ns_gone`). On every change
+/// those rows can have, one of the two moves to a number it never held before (a new or changed row takes the newest order, a
+/// removal leaves a tombstone with it, a scope's stamp only grows), so equal marks mean the same rows and the count is answered
+/// again without reading them.
+#[derive(Clone)]
+struct Counted {
+    marks: (i64, i64),
+    rows: Vec<Total>,
 }
 
 /// The connections of one store (src/store/links.json): a call takes the first free one, else waits its turn on the next.
@@ -411,7 +426,8 @@ impl SqlStore {
             return Err(Error::Invalid("only a Postgres store holds more than one connection", crate::cause!()));
         }
         let links = Links { all: links.into_iter().map(Mutex::new).collect(), next: Default::default() };
-        let store = Self { links: Arc::new(links), dialect, place, signal: Arc::default() };
+        let counted = Arc::new(Mutex::new(vec![None; declared().totals.len()]));
+        let store = Self { links: Arc::new(links), dialect, place, signal: Arc::default(), counted };
         store.prepare()?;
         Ok(store)
     }
@@ -484,6 +500,61 @@ impl SqlStore {
             }
         }
         self.link()?.batch(&sql)
+    }
+
+    /// The marks the declared totals are counted at, read in one statement: the newest tombstone's change order, and for each
+    /// declared total (in tables.json order) its table's newest `changed` or its scope's stamp. Each is one step down an index
+    /// (`<table>_changed`, `ns_gone_changed`, the `ns_stamp` key), so asking costs the same however many rows the totals count.
+    /// A total with neither a table nor a scope is refused (tables.json is wrong).
+    fn total_marks(link: &mut Link) -> Result<(i64, Vec<i64>), Error> {
+        let mut parts = vec!["COALESCE((SELECT MAX(changed) FROM ns_gone), 0)".to_owned()];
+        let mut params = Vec::new();
+        for declared in &declared().totals {
+            match (&declared.table, &declared.scope) {
+                (Some(table), _) => parts.push(format!("COALESCE((SELECT MAX(changed) FROM {table}), 0)")),
+                (None, Some(scope)) => {
+                    parts.push("COALESCE((SELECT stamp FROM ns_stamp WHERE scope = ?), 0)".to_owned());
+                    params.push(Cell::text(scope));
+                }
+                (None, None) => return Err(crate::cause!(Error::Unavailable)),
+            }
+        }
+        let cells = link.query(&format!("SELECT {}", parts.join(", ")), &params)?.into_iter().next().ok_or(crate::cause!(Error::Unavailable))?;
+        let marks: Vec<i64> = cells.iter().map(|cell| cell.as_int().unwrap_or(0)).collect();
+        Ok((marks[0], marks[1..].to_vec()))
+    }
+
+    /// One declared total counted from its rows: a table's rows of its kind grouped and summed by the database, or a scope's rows
+    /// of its kind read and summed here.
+    fn count_total(&self, link: &mut Link, declared: &DeclaredTotal) -> Result<Vec<Total>, Error> {
+        let mut totals = Vec::new();
+        match (&declared.table, &declared.scope) {
+            (Some(table), _) => {
+                let sum = declared.sum.as_deref().map_or("CAST(0 AS BIGINT)".to_owned(), |column| format!("CAST(COALESCE(SUM(\"{column}\"), 0) AS BIGINT)"));
+                let (select, group) = match declared.group.as_deref() {
+                    Some(group) => (format!("\"{group}\", COUNT(*), {sum}"), format!(" GROUP BY \"{group}\" ORDER BY \"{group}\"")),
+                    None => (format!("NULL, COUNT(*), {sum}"), String::new()),
+                };
+                let rows = link.query(&format!("SELECT {select} FROM {table} WHERE \"kind\" = ?{group}"), &[Cell::text(&declared.kind)])?;
+                for cells in rows {
+                    totals.push(Total { total: declared.total.clone(), group: cells[0].as_text(), count: cells[1].as_int().unwrap_or(0), sum: cells[2].as_int().unwrap_or(0) });
+                }
+            }
+            (None, Some(scope)) => {
+                let rows = self.read_rows(link, scope, "", &[])?;
+                let (mut count, mut sum) = (0i64, 0i64);
+                for (record, _, _) in rows {
+                    if record.value.get("kind").and_then(Value::as_str) != Some(declared.kind.as_str()) {
+                        continue;
+                    }
+                    count += 1;
+                    sum += declared.sum.as_deref().and_then(|field| record.value.get(field)).and_then(Value::as_i64).unwrap_or(0);
+                }
+                totals.push(Total { total: declared.total.clone(), group: None, count, sum });
+            }
+            (None, None) => return Err(crate::cause!(Error::Unavailable)),
+        }
+        Ok(totals)
     }
 
     fn table_of(scope: &str) -> Option<&'static DeclaredTable> {
@@ -1075,36 +1146,19 @@ impl Rows for SqlStore {
         Self::stamp_in(&mut *self.link()?, scope)
     }
 
+    /// Every declared total, each counted from its rows only when its marks moved since this process last counted it
+    /// (`total_marks`, one statement of index steps); otherwise the count it holds is the count the rows give.
     fn totals(&self) -> Result<Vec<Total>, Error> {
         let mut link = self.link()?;
+        let (gone, marks) = Self::total_marks(&mut link)?;
+        let mut counted = self.counted.lock().map_err(unavailable)?;
         let mut totals = Vec::new();
-        for declared in &declared().totals {
-            match (&declared.table, &declared.scope) {
-                (Some(table), _) => {
-                    let sum = declared.sum.as_deref().map_or("CAST(0 AS BIGINT)".to_owned(), |column| format!("CAST(COALESCE(SUM(\"{column}\"), 0) AS BIGINT)"));
-                    let (select, group) = match declared.group.as_deref() {
-                        Some(group) => (format!("\"{group}\", COUNT(*), {sum}"), format!(" GROUP BY \"{group}\" ORDER BY \"{group}\"")),
-                        None => (format!("NULL, COUNT(*), {sum}"), String::new()),
-                    };
-                    let rows = link.query(&format!("SELECT {select} FROM {table} WHERE \"kind\" = ?{group}"), &[Cell::text(&declared.kind)])?;
-                    for cells in rows {
-                        totals.push(Total { total: declared.total.clone(), group: cells[0].as_text(), count: cells[1].as_int().unwrap_or(0), sum: cells[2].as_int().unwrap_or(0) });
-                    }
-                }
-                (None, Some(scope)) => {
-                    let rows = self.read_rows(&mut link, scope, "", &[])?;
-                    let (mut count, mut sum) = (0i64, 0i64);
-                    for (record, _, _) in rows {
-                        if record.value.get("kind").and_then(Value::as_str) != Some(declared.kind.as_str()) {
-                            continue;
-                        }
-                        count += 1;
-                        sum += declared.sum.as_deref().and_then(|field| record.value.get(field)).and_then(Value::as_i64).unwrap_or(0);
-                    }
-                    totals.push(Total { total: declared.total.clone(), group: None, count, sum });
-                }
-                (None, None) => return Err(crate::cause!(Error::Unavailable)),
+        for ((declared, mark), held) in declared().totals.iter().zip(marks).zip(counted.iter_mut()) {
+            let marks = (mark, gone);
+            if held.as_ref().is_none_or(|held| held.marks != marks) {
+                *held = Some(Counted { marks, rows: self.count_total(&mut link, declared)? });
             }
+            totals.extend(held.as_ref().map(|held| held.rows.clone()).unwrap_or_default());
         }
         Ok(totals)
     }
@@ -1418,6 +1472,32 @@ mod tests {
         assert_eq!(of("namespace-name/all"), [(None, 1, 0)], "the names set aside are not the person's names");
         assert_eq!(of("namespace-chunk/all"), [(None, 2, 42)]);
         assert_eq!(of("namespace-upload/all"), [(None, 1, 5000)]);
+    }
+
+    /// A total no change moved is answered again without reading its rows (Dec 1 2026: every usage flush counted all 704k chunk
+    /// rows, 115k file rows and 121k name rows of the person's database, about 260M rows read a day); a change from another
+    /// process, a removal and an upload's step each count it again.
+    #[test]
+    fn a_total_is_counted_again_only_when_its_rows_changed() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("names.sqlite");
+        let (asked, other) = (SqlStore::open(Link::sqlite(&path).unwrap()).unwrap(), SqlStore::open(Link::sqlite(&path).unwrap()).unwrap());
+        let total = |store: &SqlStore, name: &str| -> Vec<(i64, i64)> {
+            store.totals().unwrap().into_iter().filter(|row| row.total == name).map(|row| (row.count, row.sum)).collect()
+        };
+        put(&other, "@namespace/chunks", "c1", 0, "a", chunk(40, "b2")).unwrap();
+        put(&other, "@namespace/uploads", "up:1", 0, "b", json!({"kind": "namespace-upload", "byte_length": 7})).unwrap();
+        assert_eq!(total(&asked, "namespace-chunk/all"), [(1, 40)]);
+        // A row changed behind the store's back (no change order) is not seen: the held count is answered, the rows are not read.
+        Link::sqlite(&path).unwrap().execute("UPDATE ns_chunk SET byte_length = 999", &[]).unwrap();
+        assert_eq!(total(&asked, "namespace-chunk/all"), [(1, 40)]);
+        put(&other, "@namespace/chunks", "c2", 0, "c", chunk(2, "b2")).unwrap();
+        assert_eq!(total(&asked, "namespace-chunk/all"), [(2, 1001)], "a new row from another process counts the rows again");
+        remove(&other, "@namespace/chunks", "c2", 1, "d").unwrap();
+        assert_eq!(total(&asked, "namespace-chunk/all"), [(1, 999)], "a removal (a tombstone) counts the rows again");
+        assert_eq!(total(&asked, "namespace-upload/all"), [(1, 7)]);
+        put(&other, "@namespace/uploads", "up:1", 1, "e", json!({"kind": "namespace-upload", "byte_length": 9})).unwrap();
+        assert_eq!(total(&asked, "namespace-upload/all"), [(1, 9)], "a changed row of a counted scope moves its stamp");
     }
 
     #[test]
