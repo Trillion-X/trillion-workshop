@@ -406,8 +406,17 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
   const preflight = scope ? await renderer.checkScopedEngine(renderer.readRequest(applyRequest)) : undefined;
   const hosts = hostsOf(row).slice(0, deps.targets.probe?.max_urls ?? 6);
   const urls = engineProbe ? [engineProbe.url] : hosts.length ? hosts.map(host => `https://${host}/`) : [`https://${row.address}/`];
+  // The probe's 20 requests a second prove no downtime while something is restarted. An apply the computer's own plan (reads only,
+  // a superset of what the apply does) says restarts and removes nothing is asked at `quiet_every_ms` (1000), not every 50 ms: on
+  // Nov 30 2026 13 applies that restarted nothing sent 2,300 to 3,300 requests each (about 35,000 to the sites in one evening).
+  let everyMs;
+  if (!scope && typeof renderer?.computerRowPlan === 'function') {
+    const planned = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'plan.out'), err: join(log, 'plan.err'), operation: 'plan' }).catch(() => null);
+    const receipt = planned?.exit === 0 ? planned.receipt : undefined;
+    if (isObject(receipt) && !receipt.refused && Array.isArray(receipt.restarted) && !receipt.restarted.length && Array.isArray(receipt.removed) && !receipt.removed.length) everyMs = deps.targets.probe?.quiet_every_ms ?? 1000;
+  }
   const started = deps.now();
-  const probe = await deps.startProbe({ tree, urls, log: join(log, 'probe-requests.jsonl'), deadlineMs: deps.targets.probe?.startup_deadline_ms, ...(engineProbe && { expectedResource: engineProbe.expectedResource }) });
+  const probe = await deps.startProbe({ tree, urls, log: join(log, 'probe-requests.jsonl'), deadlineMs: deps.targets.probe?.startup_deadline_ms, ...(everyMs && { everyMs }), ...(engineProbe && { expectedResource: engineProbe.expectedResource }) });
   if (typeof probe?.stop !== 'function') throw refused('the apply probe did not confirm startup; no row was written.');
   let written = false, applyStarted = false, put, code, ended, probed, putBack, failure, probeFailure, engineProof, refusal;
   const problems = [];
@@ -620,7 +629,7 @@ function completeProbeSummary(value) {
 /** Admit the apply only after each URL produces a clean, completed response in this run's own probe log. Clean is the probe's own
  * rule for an answer that is up (probe-while-applying.mjs: no error and under 500): a name with no page at / answers 404 and is up,
  * and refusing it kept every apply of a computer that serves one from starting (Nov 24 2026). */
-export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedResource }) {
+export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedResource, everyMs }) {
   const script = join(tree, 'tools/start-a-computer/do-work/probe-while-applying.mjs');
   if (!existsSync(script)) throw new Error('the archived Workshop commit has no apply probe.');
   if (!Number.isSafeInteger(deadlineMs) || deadlineMs <= 0 || !urls.length) {
@@ -631,7 +640,7 @@ export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedRes
   const fd = openSync(log, 'wx+', 0o600);
   let child, closed, out = '';
   try {
-    child = spawn(process.execPath, [script, '--log', log, ...(expectedResource === undefined ? [] : ['--expected-resource', expectedResource]), ...urls], { stdio: ['ignore', 'pipe', 'inherit'] });
+    child = spawn(process.execPath, [script, '--log', log, ...(everyMs === undefined ? [] : ['--every-ms', String(everyMs)]), ...(expectedResource === undefined ? [] : ['--expected-resource', expectedResource]), ...urls], { stdio: ['ignore', 'pipe', 'inherit'] });
     child.stdout.on('data', chunk => { out += chunk; });
     closed = new Promise(done => child.once('close', (code, signal) => done({ code, signal })));
     await new Promise((done, fail) => child.once('spawn', done).on('error', fail));

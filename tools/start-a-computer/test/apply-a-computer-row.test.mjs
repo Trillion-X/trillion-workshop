@@ -240,6 +240,23 @@ test('a request made from the row gives each to and remove edit the from the row
   assert.throws(() => requestFromRow(live, { computer: 'example-box', workshop_commit: TREE, edits: [{ at: 'runs.nothing[unit=x].y', to: 1 }] }), /no nothing to enter|no element|is not an array/);
 });
 
+test('an apply whose plan restarts and removes nothing is probed once a second; one that restarts a unit keeps the probe\'s own pace', async () => {
+  for (const [plan, everyMs] of [
+    [{ written: ['/etc/example.conf'], restarted: [], removed: [], not_run: [] }, 1000],
+    [{ written: [], restarted: ['example.service'], removed: [], not_run: [] }, undefined],
+    [{ written: [], restarted: [], removed: ['/etc/old.conf'], not_run: [] }, undefined],
+    [{ refused: 'a credential the vault does not hold yet', not_run: [] }, undefined],
+  ]) {
+    const { deps, seen } = world();
+    const operations = [];
+    deps.checkApplyProtocol = async () => ({ computerRowPlan: () => {} });
+    deps.runApply = async ({ operation, requestFile, held }) => { operations.push(operation ?? 'apply'); seen.applied.push({ request: JSON.parse(readFileSync(requestFile, 'utf8')), held }); return operation === 'plan' ? { exit: 0, receipt: plan } : { exit: 0, receipt: applyReceipt(0) }; };
+    await applyARow(request(), {}, deps);
+    assert.deepEqual(operations, ['plan', 'apply']);
+    assert.equal(seen.probes[0].everyMs, everyMs);
+  }
+});
+
 test('a plan unpacks the edited row and runs the computer\'s own plan with the held values, and holds, writes and probes nothing', async () => {
   const { deps, seen } = world();
   const plan = { written: ['/etc/example.conf'], restarted: ['example.service'], removed: [], not_run: ["systemctl restart 'example.service'"] };
