@@ -424,7 +424,11 @@ def match(job):
                 continue
             side_check = None
             if readable(clip):
-                side_check = swing_of(job, "targets", k, w)["reading"]
+                try:
+                    side_check = swing_of(job, "targets", k, w)["reading"]
+                except RuntimeError as unmeasured:   # its recording could not be read in measure: that swing waits for
+                    refused.append({"target": k, "window": w, "reason": str(unmeasured)})  # the next run, the batch goes on
+                    continue
                 if side_check["stroke"] != job.get("movement"):
                     refused.append({"target": k, "window": w, "reason": f"the swing reads as {side_check['stroke'] or 'unclear'}",
                                     "stroke_side": side_check, "class_check": got.get("class_check")})
@@ -438,7 +442,10 @@ def match(job):
                 w_ = d_["windows"][option["partner_window"]]
                 ps = None
                 if readable(r_):
-                    ps = swing_of(job, "references", key(r_), option["partner_window"])["reading"]
+                    try:
+                        ps = swing_of(job, "references", key(r_), option["partner_window"])["reading"]
+                    except RuntimeError:              # an unmeasured partner is not offered
+                        continue
                     if ps["stroke"] != job.get("movement"):
                         continue
                 options.append({"ref": r_, "pw": w_, "side": ps, "got": {**got, **option}})
