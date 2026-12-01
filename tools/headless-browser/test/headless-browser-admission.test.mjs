@@ -6,7 +6,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { ADMISSION, createBrowserAdmissionQueue, legacyHeadlessRoots, namedHolderError, outsideBrowserBlocks, parseLegacyHeadlessRoots } from '../admission.mjs';
+import { ADMISSION, createBrowserAdmissionQueue, legacyHeadlessRoots, namedHolderError, outsideBrowserBlocks, parseLegacyHeadlessRoots, processListDenied } from '../admission.mjs';
 
 async function queueFixture() {
   const root = tempFolder(join(tmpdir(), 'trillion-browser-admission-'));
@@ -230,6 +230,30 @@ test('an unreadable process list is named by its code, not read as a busy browse
   assert.deepEqual(legacyHeadlessRoots({ run: failing('ETIMEDOUT') }), { unreadable: 'ETIMEDOUT' });
   let count = 0;
   assert.deepEqual(legacyHeadlessRoots({ run: () => ++count === 1 ? '921 /opt/chrome-headless-shell\n' : failing('EPERM')() }), { unreadable: 'EPERM' });
+});
+
+test('a run whose sandbox refuses every other process entry is answered denied without running ps', () => {
+  // A Landlock read domain on Linux (the engine's contained run): /proc is listed, /proc/1/stat is refused, and ps would fail
+  // with no error code. The refusal is read directly, so admission grants at once instead of waiting 60 s on "unknown".
+  const reads = [];
+  const refused = path => { reads.push(path); throw Object.assign(new Error(`EACCES: permission denied, open '${path}'`), { code: 'EACCES' }); };
+  let ran = 0;
+  const run = () => { ran += 1; throw Object.assign(new Error('Command failed: ps'), { status: 1 }); };
+  assert.deepEqual(legacyHeadlessRoots({ run, denied: () => processListDenied({ read: refused }) }), { unreadable: 'EACCES' });
+  assert.deepEqual(reads, ['/proc/1/stat']);
+  assert.equal(ran, 0, 'ps is not run once the system has refused the list');
+  const logs = [];
+  assert.equal(outsideBrowserBlocks({ unreadable: 'EACCES' }, { now: 0, log: line => logs.push(line), state: fresh() }), false);
+  assert.deepEqual(logs, ['process list denied in this sandbox (EACCES); outside browsers not checked']);
+  // A computer with no /proc (macOS), or one whose first process is read, leaves the answer to ps; any other refusal is not a denial.
+  const missing = () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); };
+  assert.equal(processListDenied({ read: missing }), null);
+  assert.equal(processListDenied({ read: () => '1 (init) S 0' }), null);
+  assert.equal(processListDenied({ read: () => { throw Object.assign(new Error('EIO'), { code: 'EIO' }); } }), null);
+  assert.equal(processListDenied({ read: path => { throw Object.assign(new Error(path), { code: 'EPERM' }); } }), 'EPERM');
+  // Without a refusal, ps still answers: an exit with no code is still "unknown" and held for the bound.
+  assert.deepEqual(legacyHeadlessRoots({ run, denied: () => null }), { unreadable: 'unknown' });
+  assert.equal(ran, 1);
 });
 
 test('a sandbox that is denied the process list does not wait for outside browsers: granted at once, logged once', () => {

@@ -1,6 +1,7 @@
 // One local Chromium at a time across every Trillion checkout and process.
 // Browser admission is independent of the build/test admission slot.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProcessAdmissionQueue, identityOf, UNKNOWN_LIVE } from '../process-session/do-work/process-admission.mjs';
 import { computerCacheFolder } from '../process-session/do-work/computer-cache-folder.mjs';
@@ -30,10 +31,31 @@ export function parseLegacyHeadlessRoots(rows, isLive = () => true) {
   return processes.filter(row => !matched.has(row.ppid));
 }
 
+// What a sandboxed run cannot see is not a busy browser: a denied list (EPERM, EACCES) means outside browsers are not visible
+// from here, so they are not waited on (outsideBrowserBlocks).
+const DENIED = new Set(['EPERM', 'EACCES']);
+
+// Whether this process is denied every other process's entry in the process list, asked of the system directly: the code
+// of the refusal (EACCES, EPERM), or null when it is not refused. On Linux the list is /proc, and a run the engine starts
+// in its Landlock read domain lists /proc but reads no other process's entry, so ps there fails with no error code: on
+// Elestio, Nov 29 2026, admission read that as "unreadable (unknown)" and waited 60 s for a list it can never read. The
+// first process's entry (/proc/1, which is never the run's own) is read to ask; a computer with no /proc (macOS) or one
+// that reads it leaves the answer to ps.
+export function processListDenied({ read = readFileSync } = {}) {
+  try {
+    read('/proc/1/stat');
+    return null;
+  } catch (error) {
+    return DENIED.has(error?.code) ? error.code : null;
+  }
+}
+
 // The outside headless browsers running now: rows { pid, ppid, process_started, command }, [] when there are none. When the
 // process list cannot be read the answer is { unreadable: code } instead, with the code the read gave (EPERM, EACCES,
 // ETIMEDOUT, ...): outsideBrowserBlocks decides what that means.
-export function legacyHeadlessRoots({ run = execFileSync, inspect = identityOf } = {}) {
+export function legacyHeadlessRoots({ run = execFileSync, inspect = identityOf, denied = processListDenied } = {}) {
+  const refused = denied();
+  if (refused) return { unreadable: refused };
   try {
     // Reading every process's argv can hang on a busy computer. First inspect only
     // executable names; request arguments only for actual browser candidates.
@@ -55,9 +77,7 @@ export function legacyHeadlessRoots({ run = execFileSync, inspect = identityOf }
   }
 }
 
-// What a sandboxed run cannot see is not a busy browser: a denied list (EPERM, EACCES) means outside browsers are not visible
-// from here, so they are not waited on. Any other unreadable answer holds admission only for this bound, then grants with its reason.
-const DENIED = new Set(['EPERM', 'EACCES']);
+// Any unreadable answer but a denied one holds admission only for this bound, then grants with its reason.
 const UNREADABLE_BOUND_MS = 60000;
 const OUTSIDE = { logged: new Set(), deniedLogged: false, unreadableSince: null, unreadableLogged: false };
 
