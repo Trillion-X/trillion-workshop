@@ -70641,17 +70641,6 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
- "tool:workflow-host": [
-  {
-   "package": "workflow-host",
-   "paths": [
-    "Cargo.toml",
-    "Cargo.lock",
-    "src"
-   ],
-   "at": "/opt/tools/workflow-host"
-  }
- ],
  "tool:workflow-run-cancel": [
   {
    "package": "workflows",

@@ -3128,42 +3128,6 @@
         "licence_class": "licence:maker-own",
         "result_selector": "$.result"
       }
-    },    {
-      "payload": {
-        "kind": "ai-tool-descriptor",
-        "id": "tool:workflow-host",
-        "label": "wf: the workflow host on this computer",
-        "job": "Find, start, answer, show and cancel workflow runs from a chat's shell, on the computer the chat runs on",
-        "description": "wf is a Rust package of its own (tools/workflow-host), built beside the engine crates it reads by path, never inside them. Its installed binary (tools/workflows/build-wf.sh) answers the chat's wf commands on this computer; the engine does not run it. This row is the list wf's package is kept by: the files in its package_files entry.",
-        "status": "active",
-        "input_schema": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {}
-        },
-        "invoke": {
-          "kind": "computer",
-          "capabilities": [],
-          "workdir": "/opt/tools/workflow-host",
-          "stdout": "json",
-          "run": [
-            "wf"
-          ],
-          "files": {
-            "package_files": [
-              {
-                "package": "workflow-host",
-                "paths": [
-                  "Cargo.toml",
-                  "Cargo.lock",
-                  "src"
-                ],
-                "at": "/opt/tools/workflow-host"
-              }
-            ]
-          }
-        }
-      }
     }
   ]
 }
