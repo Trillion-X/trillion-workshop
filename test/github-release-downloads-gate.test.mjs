@@ -107,3 +107,10 @@ test('an existing address counts as new when added to another field or another m
   const tip = commit({ [CARD]: { first: OWN, second: OWN }, [MANIFEST]: { url: OWN } });
   assert.deepEqual(check(base, tip).sort(), [`${CARD}: ${OWN}`, `${MANIFEST}: ${OWN}`].sort());
 });
+
+test('checks an address used as a manifest key', t => {
+  const { commit, check } = makeRepo(t);
+  const base = commit({ [MANIFEST]: {} });
+  const tip = commit({ [MANIFEST]: { downloads: { [OWN]: { version: 'v1' } } } });
+  assert.deepEqual(check(base, tip), [`${MANIFEST}: ${OWN}`]);
+});

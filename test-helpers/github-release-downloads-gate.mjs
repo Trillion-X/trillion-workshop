@@ -59,7 +59,10 @@ function* addresses(value) {
     }
     for (const match of value.matchAll(ADDRESSES)) yield match[0];
   } else if (value && typeof value === 'object') {
-    for (const child of Object.values(value)) yield* addresses(child);
+    for (const [key, child] of Object.entries(value)) {
+      yield* addresses(key);
+      yield* addresses(child);
+    }
   }
 }
 
