@@ -15,6 +15,7 @@
     "read-data/screen-look-record.ts",
     "read-data/tint-look.ts",
     "read-data/type-register.ts",
+    "read-data/look-tuning.json",
     "read-data/theme-from-inputs.ts",
     "read-data/tint-rules.json",
     "read-data/type-registers.json",

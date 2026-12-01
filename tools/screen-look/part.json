@@ -24,7 +24,6 @@
     "look-over-time": "read-data/look-over-time.ts",
     "look-over-time.json": "look-over-time.json",
     "look-scheme": "read-data/look-scheme.ts",
-    "look-tuning.json": "look-tuning.json",
     "one-look-rules.json": "one-look-rules.json",
     "plan-card-style": "show/plan-card-style.mjs",
     "read-editable-screen-look-themes": "read-data/read-editable-screen-look-themes.ts",
