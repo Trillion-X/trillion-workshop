@@ -15,6 +15,9 @@
 //   3a. A title whose id starts with "page:" is one the course page names but no lesson holds: it is drawn as text, never as a
 //      link, because its address would land on a lesson page that refuses it.
 //   3b. A done mark is drawn only for a lesson the answer marks done, and the count is the answer's own doneCount.
+//   3c. The page fits the narrowest screen: a lesson's title wraps inside its row (the Button's `wrap`), never one line
+//       wider than the page, which widened the whole course column and cut the title and buttons off at 390 wide (Nov 30
+//       2026). The picture is a 16:9 cover crop, so a 480x360 still with baked-in black bands shows only the picture.
 //   4. Everything drawn is a shared part (Text, Button, ProgressBar); no raw HTML and no inline styling. A host that wants a
 //      button of its own (a membership, a checkout) passes it as `action`; nothing about payment is known here.
 //
@@ -80,7 +83,7 @@ export function View({ course, lessons, doneCount, action, join, landing = false
       </Text>
       {course.image === undefined || course.image === ''
         ? (course.preview_video_id === undefined || course.preview_video_id === '' ? null : <LiveFrame src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(course.preview_video_id)}`} title={course.title} allow="encrypted-media; picture-in-picture; fullscreen" />)
-        : <MediaFrame url={image_template.replace('{image}', course.image)} mediaType="image/jpeg" label={course.title} />}
+        : <MediaFrame url={image_template.replace('{image}', course.image)} mediaType="image/jpeg" label={course.title} transform={{ aspectRatio: '16:9', keepAspectRatio: false }} />}
       <Text as="div" className="grid gap-4 sm:grid-cols-3" data-course-cards>
         <ListCard heading={cardWords.learn} items={course.learning_objectives ?? []} name="learn" />
         <ListCard heading={cardWords.contents} items={course.features ?? []} name="contents" />
@@ -102,7 +105,7 @@ export function View({ course, lessons, doneCount, action, join, landing = false
                 </Text>
               )
               : (
-                <Button variant="ghost" href={lesson.href} className="h-auto w-full justify-start gap-3 py-2 text-start">
+                <Button variant="ghost" wrap href={lesson.href} className="h-auto w-full justify-start gap-3 py-2 text-start">
                   <Text as="span" color="muted">{lesson.position}</Text>
                   <Text as="span">{lesson.title}</Text>
                   {lesson.done ? <Text as="span" variant="label" color="success">{doneLabel}</Text> : null}

@@ -31,6 +31,18 @@ test('the course lists its lessons in order as links, marks the done ones and co
   assert.doesNotMatch(html, /<script|style="[^"]*display/);
 });
 
+test('a course fits a phone: a long lesson title wraps in its row, and the picture is a 16:9 cover crop', async () => {
+  const html = await renderAView(at('Course.tsx'), {
+    course: { slug: 'c', title: 'The Course', description: '', image: 'abc' },
+    lessons: [{ id: 'l1', position: 1, title: 'Welcome To Two Handed Backhand Program, the long way round', href: '/c/l1', done: false }],
+    doneCount: 0,
+  });
+  const row = html.match(/<a[^>]*href="\/c\/l1"[^>]*>/)?.[0] ?? '';
+  assert.match(row, /whitespace-normal/);
+  assert.match(html, /aspect-ratio:16\/9/);
+  assert.match(html, /object-fit:cover/);
+});
+
 test('a course with no lessons and no description draws its title and an empty list', async () => {
   const html = await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'Empty', description: '' }, lessons: [], doneCount: 0 });
   assert.match(html, /Empty/);
