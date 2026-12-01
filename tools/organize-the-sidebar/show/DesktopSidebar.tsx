@@ -1131,7 +1131,7 @@ export function SidebarFrame({
     onPointerLeave: () => { if (isAuto && !dragging) { setInsideAside(false); setHoverSide(null); } },
   };
 
-  // The composition engine mounts each scene root in its OWN stacking context, and
+  // Each mounted root can have its own stacking context, and
   // the screen-arrangement root can paint above the sidebar root. A z-index INSIDE
   // the sidebar root therefore cannot guarantee the sidebar stays visible/clickable.
   // Portal every docked/auto desktop sidebar into document.body so its stacking

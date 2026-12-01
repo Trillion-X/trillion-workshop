@@ -4,7 +4,7 @@
 // PURPOSE
 // =============================================================================
 //
-// Composition Engine mount adapter for component:screen-arrangement.
+// Browser mount adapter for component:screen-arrangement.
 // This file receives owner material as a raw DOM element and delegates only
 // React root lifecycle to the pure browser-local mount primitive. It mounts only
 // the screen-arrangement owner root.

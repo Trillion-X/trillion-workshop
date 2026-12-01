@@ -2,7 +2,7 @@
 // PURPOSE
 // =============================================================================
 //
-// Composition Engine mount adapter for component:sidebar.
+// Browser mount adapter for component:sidebar.
 // This file receives owner material as a raw DOM element and delegates only
 // React root lifecycle to the pure browser-local mount primitive. It mounts only
 // the sidebar owner root.
