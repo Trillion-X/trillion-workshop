@@ -2,6 +2,9 @@
 
 Keeps the Workshop's `package-files.json` at origin/main, every five minutes. A tool row's program is laid out with the files that package-files.json names for it; when that file falls behind the tree, a run stops with "Cannot find module" (tool:sales-contracts and the two said-done tools, Nov 20 2026). This pass brings it up to date and lands only the changes it can explain. It never blocks a push.
 
+A pass starts with one ref read (`git ls-remote`). When origin's main is the one the last pass found nothing to add for (kept in the checkout's git folder as `keep-package-files-current.settled`), it returns outcome `unchanged` and runs no fetch and no generator.
+
+
 ## What one pass does
 
 1. Fetches origin and reads origin/main.

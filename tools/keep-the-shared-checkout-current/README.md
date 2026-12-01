@@ -2,6 +2,9 @@
 
 Keeps one shared Workshop checkout on this computer at `origin/main`, every five minutes, without losing anyone's work. Landings commit through a private index, so the shared worktree falls behind within minutes; this pass brings it up without a person running `git reset` by hand.
 
+A pass starts with two cheap reads: origin's main (`git ls-remote`, no fetch) and the working state (git status plus each dirty path's size and time). When origin's main is the commit HEAD holds, no path waits from an earlier pass, and the working state is the one the last full pass finished with, the pass returns outcome `current` and does no fetch, rescue or classifying. Any origin move, edit, new file or leftover path makes it a full pass.
+
+
 ## What one pass does
 
 It refuses and touches nothing when the checkout is not on branch `main`, when `.git/index.lock` exists, when a merge, rebase, cherry-pick or revert is in progress, or when `git fetch origin` fails.

@@ -167,7 +167,7 @@ test('the same dirty state makes one rescue ref, not one per pass', () => {
   const first = keepCurrent(env.shared, { });
   const second = keepCurrent(env.shared, { });
   assert.ok(first.rescue_ref);
-  assert.equal(second.rescue_ref, first.rescue_ref);
+  assert.equal(second.outcome, 'current', 'the working state is the one the first pass finished with: nothing to do');
   assert.equal(rescueRefs(env).length, 1);
 });
 
@@ -235,4 +235,21 @@ test('an unreadable file is kept and reported, and the rest of the pass still ru
   } finally {
     chmodSync(join(env.shared, 'secret.txt'), 0o600);
   }
+});
+
+test('a pass with origin at HEAD and the working state as the last full pass left it does nothing, until an edit or an origin move', () => {
+  const env = setup();
+  publish(env, { 'a.txt': 'a origin\n' }, 'change a');
+  write(env.shared, { 'b.txt': 'my edit\n' });
+  const first = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(first.outcome, 'ran');
+  const refs = git(env.shared, ['for-each-ref', 'refs/rescue/']);
+  const second = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(second.outcome, 'current');
+  assert.equal(git(env.shared, ['for-each-ref', 'refs/rescue/']), refs, 'a pass that does nothing makes no rescue ref');
+  write(env.shared, { 'b.txt': 'my second edit\n' });
+  assert.equal(keepCurrent(env.shared, { now: LATER() }).outcome, 'ran');
+  publish(env, { 'a.txt': 'a origin two\n' }, 'change a again');
+  assert.equal(keepCurrent(env.shared, { now: LATER() }).outcome, 'ran');
+  assert.equal(read(env, 'a.txt'), 'a origin two\n');
 });

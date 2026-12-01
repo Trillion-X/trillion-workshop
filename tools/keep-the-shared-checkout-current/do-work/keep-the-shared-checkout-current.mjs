@@ -8,7 +8,7 @@ import { realpathSync } from 'node:fs';
 // Nothing is deleted: a file that cannot be moved stays where it is and is reported.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BASE_ENV, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
@@ -48,6 +48,33 @@ function readMarker(stateFile) {
   } catch {
     return {};
   }
+}
+
+// What the last full pass finished with: the HEAD it left and the fingerprint of the working state it left.
+function readSeen(stateFile) {
+  if (!existsSync(stateFile)) return null;
+  try {
+    return JSON.parse(readFileSync(stateFile, 'utf8')).seen ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// One hash of the working state without reading a file: git status (which paths differ) plus each such path's size and
+// modification time. A new edit, a new file, a deleted file or a changed index entry changes it.
+function workingFingerprint(root) {
+  const hash = createHash('sha256');
+  const status = git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
+  hash.update(status);
+  for (const p of status.split('\0').filter(Boolean).map((entry) => entry.slice(3))) {
+    try {
+      const info = lstatSync(join(root, p));
+      hash.update(`${p}\0${info.size}\0${info.mtimeMs}\0`);
+    } catch {
+      hash.update(`${p}\0-\0`);
+    }
+  }
+  return hash.digest('hex');
 }
 
 // Rescue refs, newest first.
@@ -129,6 +156,19 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const branch = gitOrNull(root, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim();
   if (branch !== 'main') return refuse(`HEAD is not on branch main (${branch ?? 'no branch or not a git checkout'})`);
   result.branch = branch;
+  // Two cheap reads decide whether the pass has any work: origin's main (one ref read, no fetch) and the working state
+  // (git status plus each dirty path's size and time, no file bytes read). When origin's main is the commit HEAD holds, no
+  // path waits from an earlier pass, and the working state is the one the last full pass finished with, the pass would
+  // fetch, rescue and classify nothing new.
+  const remoteMain = gitOrNull(root, ['ls-remote', 'origin', 'refs/heads/main'])?.split('\t')[0]?.trim() ?? null;
+  const localHead = git(root, ['rev-parse', 'HEAD']).trim();
+  const stateFile = gitPath(STATE_FILE);
+  if (remoteMain === localHead && Object.keys(readMarker(stateFile)).length === 0) {
+    const seen = readSeen(stateFile);
+    if (seen !== null && seen.head === localHead && seen.working === workingFingerprint(root)) {
+      return { ...result, outcome: 'current', head_before: localHead, head_after: localHead, origin: remoteMain, behind_before: 0, behind_after: 0 };
+    }
+  }
   if (gitOrNull(root, ['fetch', '-q', 'origin']) === null) return refuse('git fetch origin failed');
 
   const head = git(root, ['rev-parse', 'HEAD']).trim();
@@ -164,7 +204,6 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   // Step 2: classify every path that differs between HEAD, origin, the disk, or a skipped path from the last pass.
   const headBlobs = blobsAt(root, head);
   const originBlobs = blobsAt(root, origin);
-  const stateFile = gitPath(STATE_FILE);
   const marker = readMarker(stateFile);
   const incoming = git(root, ['diff', '--name-only', '--no-renames', '-z', head, origin]).split('\0').filter(Boolean);
   const candidates = [...new Set([...incoming, ...dirty, ...Object.keys(marker)])].sort();
@@ -222,8 +261,8 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
     result.removal_entries.push(removalProof(root, join(root, r.path), r.was));
   }
 
-  writeFileSync(stateFile, `${JSON.stringify({ at: result.at, skipped: plan.marker }, null, 2)}\n`);
   result.head_after = git(root, ['rev-parse', 'HEAD']).trim();
+  writeFileSync(stateFile, `${JSON.stringify({ at: result.at, skipped: plan.marker, seen: { head: result.head_after, working: workingFingerprint(root) } }, null, 2)}\n`);
   result.behind_after = Number(git(root, ['rev-list', '--count', 'HEAD..origin/main']).trim());
   return result;
 }

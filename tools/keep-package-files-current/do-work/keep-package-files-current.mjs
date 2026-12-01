@@ -14,7 +14,7 @@ import { realpathSync } from 'node:fs';
 // the gates (gate_chain_body.py --judge), and pushed under the landing lease (landing_lease.py) after origin is checked unchanged.
 // Every git call goes through the shared git module, in the granted folder only.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -89,12 +89,19 @@ export function classify({ oldRows, newRows }) {
 
 /** One pass. The seams do the git, generator and landing work; the tests pass fakes and the command line passes the real ones. */
 export async function keepPackageFilesCurrent({ root, seams }) {
+  // One ref read decides whether there is anything to read: the generator runs only on an origin main this lane has not
+  // already judged to need nothing.
+  const remote = await seams.remoteMain(root);
+  if (remote !== null && remote === await seams.lastSettled(root)) return { outcome: 'unchanged', at: remote };
   const tip = await seams.fetchOriginMain(root);
   const oldRows = JSON.parse(await seams.fileAt(root, tip));
   const newRows = JSON.parse(await seams.generate(root, tip));
   const verdict = classify({ oldRows, newRows });
   const summary = { at: tip, added: verdict.added.length, skipped: verdict.skipped.length, findings: verdict.findings };
-  if (!verdict.land) return { outcome: 'nothing-to-do', ...summary };
+  if (!verdict.land) {
+    await seams.settle(root, tip);
+    return { outcome: 'nothing-to-do', ...summary };
+  }
   // Origin may have moved while the generator ran. The additions were made against origin's file at `tip`, so they are still right
   // on a newer tip only when origin's file is unchanged; then the commit is built on the newer tip. Any other change to the file
   // lands nothing, and the next pass starts again from the new tip.
@@ -111,6 +118,25 @@ export async function keepPackageFilesCurrent({ root, seams }) {
 
 // The real seams: git through the shared module, the generator run from an export of the tip, and the landing under the lease.
 export const realSeams = {
+  // origin's main as the remote reports it (one ref read, no fetch); null when the remote cannot be reached.
+  async remoteMain(root) {
+    try {
+      return git(root, ['ls-remote', 'origin', 'refs/heads/main']).split('\t')[0].trim() || null;
+    } catch {
+      return null;
+    }
+  },
+  // The origin main the last pass found nothing to add for.
+  async lastSettled(root) {
+    try {
+      return readFileSync(gitPathIn(root, `${LANE}.settled`), 'utf8').trim();
+    } catch {
+      return null;
+    }
+  },
+  async settle(root, tip) {
+    writeFileSync(gitPathIn(root, `${LANE}.settled`), `${tip}\n`);
+  },
   async fetchOriginMain(root) {
     git(root, ['fetch', '-q', 'origin']);
     return git(root, ['rev-parse', 'origin/main']).trim();

@@ -16,7 +16,11 @@ const origin = {
 function fakes({ generated, movedAfterGenerate = false }) {
   const calls = { landed: [] };
   let fetches = 0;
+  let settled = null;
   const seams = {
+    async remoteMain() { return TIP; },
+    async lastSettled() { return settled; },
+    async settle(_root, tip) { settled = tip; },
     async fetchOriginMain() { fetches += 1; return fetches > 1 && movedAfterGenerate ? 'moved000000000000000000000000000000000' : TIP; },
     async fileAt() { return JSON.stringify(origin); },
     async generate() { return JSON.stringify(generated); },
@@ -110,4 +114,17 @@ test('a row added whole does not lay one place twice: the second is skipped', ()
   const verdict = classify({ oldRows: {}, newRows: { 'tool:new': [folder, file] } });
   assert.equal(verdict.added.length, 1);
   assert.equal(verdict.skipped.length, 1);
+});
+
+test('an origin main already judged to need nothing is not read again; a landing is never settled', async () => {
+  const { seams } = fakes({ generated: origin });
+  assert.equal((await keepPackageFilesCurrent({ root: '/x', seams })).outcome, 'nothing-to-do');
+  const fetched = [];
+  const wrapped = { ...seams, fetchOriginMain: async (root) => { fetched.push(root); return TIP; } };
+  const again = await keepPackageFilesCurrent({ root: '/x', seams: wrapped });
+  assert.equal(again.outcome, 'unchanged');
+  assert.deepEqual(fetched, [], 'no fetch and no generator on an unchanged origin main');
+  const adds = fakes({ generated: { ...origin, 'tool:new': [itemOf('new', ['do-work'])] } });
+  assert.equal((await keepPackageFilesCurrent({ root: '/x', seams: adds.seams })).outcome, 'landed');
+  assert.equal(await adds.seams.lastSettled(), null);
 });
