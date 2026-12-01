@@ -1,0 +1,61 @@
+# Check every stored workflow row with the workflow engine
+
+`tool:check-stored-workflow-rows` reads every workflow row a person keeps, in every database their computers hold a connection for. It judges each row with the workflow engine's own code and answers pass or fail for every row, with the engine's words for each refusal.
+
+Why: Workshop 50e2ca14dc (11:11 AM CST Nov 21 2026) added a workflow-core rule: two edges may not join the same pair of steps. The stored row `workflow:send-the-link-to-each-keyword-commenter` joined `send` to `mark` twice in its `uses[0]`. It failed at run time for 8 days, and no one was told. On Nov 29 2026 the reverse happened: a stored row used a binding (`vars`) that the running engine did not know yet. A rule change must be checked against the rows it will meet, both before and after the change.
+
+## What it does
+
+| Part | How |
+|------|-----|
+| The validator | The built workflow component at a Workshop commit, `tools/build-engine-modules-for-web-hosts/built-stored-bytes/workflow-component/workflow_component.wasm`, read from the repository's git objects. These are the bytes an engine runs as `tool:run-a-workflow`, so nothing here decides what is valid. `judge_with` names each one: `{label, repo, commit}` or `{label, repo, ref}`. Two labels with the same bytes are judged once. |
+| Reading | For each computer (`computers: [{pin}]`), its held `-connection` names come from `secrets:names`. Each connection is read through `tool:run-sql-in-my-database`, read only (`then: rollback`), always pinned, 8 at a time. A database is one place: (server address, port, database name), as the database itself says. A place reached by several roads is read once, from the first road whose login may read `workflow_recipes`. |
+| Speed | The first statement reads only `(recipe, md5(definition::text), length)`. A definition is fetched only when its md5 is not kept yet, in pages of at most 6 MB. A row whose md5 is gone by its fetch (it changed after its listing) is read again by its recipe and judged as it is now. Judgements are kept by (BLAKE3 of the component, BLAKE3 of the judging file, md5). With `roads_kept_hours`, a run reads only the road of each database that held rows at the last full listing. |
+| A row's judgement | The row's definition is started as a run is handed one. It is named from its recipe when it holds no id or name, as the component names a row it reads. The component walks its uses, decodes every definition and compiles the first one. Then each workflow in its uses, at any depth, is started once on its own, because the engine compiles a used workflow only when a step reaches it. A workflow kept switched off (`is_active: false`) is judged as it would be switched on, and the answer says `switched_off`. |
+| Pass or fail | A start the component refuses (exit 1, no `result`) fails the row. Its `error` is the engine's words, for example `InvalidWorkflow { reason: "Two edges join step 'send' to step 'mark'" }`. A start that walks passes, and so does one whose walk fails at a step (a run-time answer, not the definition). Anything else, such as no JSON, a crash or a time-out, stops the check with `error`, so no row is read as passing when no component judged it. |
+
+It answers:
+- `judged_by`, with each component's BLAKE3;
+- `places`, each with its roads, row count, failing count and `no_rows` when it holds no readable table;
+- `unread`, every connection it could not read, with why;
+- `rows`, every row with `pass` or `fails` by label (left out with `only_failing`);
+- `passing` and `failing`;
+- `seconds`.
+
+Instead of reading, `rows: [{place, recipe, definition}]` judges the given definitions.
+
+## Reach
+
+It runs as the person (`use-this-computer-as-you`):
+- their own command for engine operations (`command`, which holds their sign-in, so this tool holds no key);
+- the system `git`, which reads the component from git objects;
+- `wasmtime`, which runs the component with no network, no file and no secret.
+
+The component's wake effects are read and dropped, never run. The only thing it writes is `keep_folder`.
+
+## Who uses it
+
+- The landing gate `push-time-stored-workflow-rows-pass-the-pushed-workflow-engine.py` (ai-command-center `.claude/hooks`). It refuses a Workshop push that changes the built component while any stored row fails under the pushed component.
+- The daily row `workflow:check-every-stored-workflow-row-every-day` (in the owner's own database). It writes one `flag` row per failing stored row.
+
+## Source and checks
+
+- `do-work/check-with-the-engine.mjs` starts the component.
+- `do-work/read-stored-rows.mjs` reads the rows.
+- `do-work/check-stored-workflow-rows.mjs` is the tool's entry.
+
+They use Node's own `child_process` and BLAKE3 from `content-identity`.
+
+`test/check-stored-workflow-rows.test.mjs` judges with the components of fixed Workshop commits: 0c993e81f, d6fab9c1c (before operator-local bindings) and 6387051b2 (before the two-edges rule). It reads rows through a stand-in command (`test/fake-op.mjs`). Its cases:
+- the v16 shape is refused, naming `send` to `mark`, and v17 passes;
+- the component before the rule passes v16;
+- nested uses;
+- top-level edges;
+- a row that only the newer component passes;
+- text that is not JSON, null, a list, and a used workflow with no id;
+- every computer's pin, with one place per database, a limited login, a database only one computer holds, a refused connection, a row changed while it is read, md5 keeping and kept roads;
+- switched-off workflows;
+- a call with no pin;
+- a component that gives no judgement.
+
+Run `node --test tools/check-stored-workflow-rows/test/check-stored-workflow-rows.test.mjs` (it needs `git` and `wasmtime`).

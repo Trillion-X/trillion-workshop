@@ -10198,6 +10198,38 @@
    "at": "/opt/browse-and-upload-my-files"
   }
  ],
+ "tool:check-stored-workflow-rows": [
+  {
+   "package": "check-stored-workflow-rows",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/check-stored-workflow-rows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:check-takes-are-complete-with-a-small-local-model": [],
  "tool:check-text-in-every-frame": [],
  "tool:check-texting-works-on-this-mac": [

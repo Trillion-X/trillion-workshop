@@ -1,0 +1,148 @@
+// tools/check-stored-workflow-rows/do-work/check-stored-workflow-rows.mjs
+//
+// Purpose
+//   tool:check-stored-workflow-rows: read every stored workflow row on every computer named (read-stored-rows.mjs), and
+//   judge each one with each named workflow component (check-with-the-engine.mjs): the component a computer runs today, a
+//   candidate commit that is about to be published, or both. It answers pass or fail for every row under every component,
+//   with the engine's own words for each refusal.
+//
+//   node do-work/check-stored-workflow-rows.mjs < input.json     (prints one JSON answer)
+//
+// Input (one JSON object on standard input)
+//   command       the person's own command that runs `op` (its first word the program, then its leading words): it holds the
+//                 sign-in, so nothing here holds a key.
+//   computers     [{pin}]: each computer whose held connections are read, met by its pin.
+//   judge_with    [{label, repo, commit | ref}]: each component judged by: the Workshop repository and the full commit (or
+//                 a ref such as origin/main, read as the repository holds it now, never fetched) whose built workflow
+//                 component is read (a git object; no checkout). Two labels naming one component's bytes are judged once.
+//   keep_folder   an absolute folder for the rows (by md5) and the judgements (by component and md5) kept between runs.
+//   wasmtime      the program and leading words that run a WebAssembly component (default ["wasmtime"]).
+//   connections   optional: only these connection names are read.
+//   rows          optional: [{place, recipe, definition}] judged as given, with no read (a definition may be any JSON value,
+//                 or text that is not JSON).
+//   width         optional: how many component starts run at once (default 6).
+//   only_failing  optional: answer `failing` and the count `passing`, not every row (a workflow step's answer stays small).
+//   roads_kept_hours  optional: read only the road of each place that held rows at the last full listing (kept in
+//                 keep_folder/roads.json), when that listing is younger than this many hours; a run without it lists every
+//                 connection and keeps the roads. A database whose first workflow row is newer than that listing is read
+//                 from the next full listing on.
+//
+// Answer
+//   {judged_by: [{label, commit, component_blake3}], places: [{place, database, roads, rows, failing, no_rows?}],
+//    unread: [{pin, credential?, said}], rows: [{place, recipe, md5, pass, switched_off?, fails?: {label: [{workflow, said}]}}],
+//    passing: how many rows pass under every label, failing: the rows that fail under any label, seconds}
+//   A row that cannot be judged (the component gave no judgement) stops the run with {error}: no answer reads a row as
+//   passing that no component judged.
+//
+// AI Assistant Directive: the documentation here is part of the design; keep it as detailed as the code.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { componentBytes, eachAtMost, judgeRow, programPath, readyComponent } from './check-with-the-engine.mjs';
+import { definitionsOf, listPlaces } from './read-stored-rows.mjs';
+
+const parsed = text => { try { return JSON.parse(text); } catch { return text; } };
+
+/** The full commit a ref names in the repository as it is now (`origin/main` as last fetched): read, never fetched. */
+const commitOf = ({ repo, ref }) => {
+  if (typeof ref !== 'string' || !ref) throw new Error('a component is named by its commit or a ref');
+  return execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `${ref}^{commit}`], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+};
+const ROADS = 'roads.json';
+
+/** After a full listing: the first road of each place that held rows, with the time, so a later run may read only those. */
+function keepRoads({ keep, places }) {
+  mkdirSync(keep, { recursive: true });
+  const roads = places.filter(place => place.rows).map(place => place.roads[0]);
+  writeFileSync(join(keep, `${ROADS}.part`), JSON.stringify({ at_ms: Date.now(), roads }));
+  renameSync(join(keep, `${ROADS}.part`), join(keep, ROADS));
+}
+
+/** The kept roads when `hours` is given and a full listing of these computers is younger than that; else null (read all). */
+function keptRoads({ keep, hours, computers }) {
+  if (!hours) return null;
+  const path = join(keep, ROADS);
+  if (!existsSync(path)) return null;
+  const kept = JSON.parse(readFileSync(path, 'utf8'));
+  const pins = new Set(computers.map(computer => computer.pin));
+  if (Date.now() - kept.at_ms > hours * 3600 * 1000 || !kept.roads.every(road => pins.has(road.pin))) return null;
+  return kept.roads;
+}
+
+/** The whole check, as the tool answers it. */
+export async function checkStoredRows(input) {
+  const began = Date.now();
+  const [program, ...lead] = Array.isArray(input.wasmtime) && input.wasmtime.length ? input.wasmtime : ['wasmtime'];
+  const wasmtime = [programPath(program), ...lead];
+  const keep = input.keep_folder;
+  if (typeof keep !== 'string' || !keep.startsWith('/')) throw new Error('keep_folder is an absolute folder');
+  if (!Array.isArray(input.judge_with) || input.judge_with.length === 0) throw new Error('judge_with names at least one component: [{label, repo, commit}]');
+
+  const components = new Map();
+  const judgedBy = input.judge_with.map(({ label, repo, commit: named, ref }) => {
+    const commit = named ?? commitOf({ repo, ref });
+    const ready = readyComponent({ bytes: componentBytes({ repo, commit }), keep, wasmtime });
+    if (!components.has(ready.identity)) components.set(ready.identity, { ...ready, labels: [] });
+    components.get(ready.identity).labels.push(label);
+    return { label, commit, component_blake3: ready.identity };
+  });
+
+  let places = [];
+  let unread = [];
+  const rows = [];
+  if (Array.isArray(input.rows)) {
+    for (const row of input.rows) rows.push({ place: row.place ?? 'given', recipe: row.recipe, md5: null, definition: row.definition });
+  } else {
+    if (!Array.isArray(input.command) || !input.command.length) throw new Error('command names the program that runs op');
+    const command = [programPath(input.command[0]), ...input.command.slice(1)];
+    if (!Array.isArray(input.computers) || !input.computers.length) throw new Error('computers names at least one {pin}');
+    ({ places, unread } = await listPlaces({ command, computers: input.computers, only: input.connections ?? null,
+      roads: keptRoads({ keep, hours: input.roads_kept_hours, computers: input.computers }) }));
+    if (!input.roads_kept_hours) keepRoads({ keep, places });
+    for (const place of places) {
+      for (const row of await definitionsOf({ command, place, keep })) {
+        rows.push({ place: place.place, recipe: row.recipe, md5: row.md5, definition: parsed(row.text) });
+      }
+    }
+  }
+
+  // Each distinct (md5, component) is judged once; a row kept in several places shares its judgement.
+  const width = Number.isInteger(input.width) && input.width > 0 ? input.width : 6;
+  const work = [];
+  for (const component of components.values()) rows.forEach((row, index) => work.push({ component, row, index }));
+  const judged = await eachAtMost(work, width, ({ component, row }) => judgeRow({ component, wasmtime, keep, recipe: row.recipe, md5: row.md5, definition: row.definition }));
+
+  const answers = rows.map(row => ({ place: row.place, recipe: row.recipe, md5: row.md5, pass: true }));
+  work.forEach(({ component, index }, at) => {
+    const answer = answers[index];
+    if (judged[at].switched_off) answer.switched_off = true;
+    if (judged[at].pass) return;
+    answer.pass = false;
+    answer.fails ??= {};
+    for (const label of component.labels) answer.fails[label] = judged[at].refusals;
+  });
+  const failing = answers.filter(answer => !answer.pass);
+  return {
+    judged_by: judgedBy,
+    places: places.map(place => ({ place: place.place, database: place.database, roads: place.roads, rows: place.rows?.length ?? 0,
+      failing: failing.filter(answer => answer.place === place.place).length, ...(place.no_rows ? { no_rows: place.no_rows } : {}) })),
+    unread,
+    ...(input.only_failing ? {} : { rows: answers }),
+    passing: answers.length - failing.length,
+    failing,
+    seconds: Math.round((Date.now() - began) / 100) / 10,
+  };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  let input;
+  try { input = JSON.parse(readFileSync(0, 'utf8')); } catch (error) {
+    process.stdout.write(`${JSON.stringify({ error: `the input is not JSON: ${error.message}` })}\n`);
+    process.exit(1);
+  }
+  checkStoredRows(input).then(answer => process.stdout.write(`${JSON.stringify(answer)}\n`), error => {
+    process.stdout.write(`${JSON.stringify({ error: error.message })}\n`);
+    process.exit(1);
+  });
+}

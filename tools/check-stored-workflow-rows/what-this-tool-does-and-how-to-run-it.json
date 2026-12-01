@@ -1,0 +1,269 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:check-stored-workflow-rows",
+        "label": "Check every stored workflow row with the workflow engine",
+        "job": "check every workflow row I keep, in every database each of my computers holds, with the workflow engine my computers run and with one about to be published, and tell me which rows it would refuse and in its own words",
+        "description": "Give the computers to read (each by its pin), the components to judge with (each a label, a Workshop repository on this computer and a full commit: the built workflow component at that commit, the same bytes tool:run-a-workflow runs), a keep folder and the command that runs your engine operations. For each computer it lists the connections it holds and reads workflow_recipes in each database through tool:run-sql-in-my-database (read only, then rollback), one place per server and database however many roads reach it. Each row goes into the component through the road a run reads its row by, and each workflow in its uses, at any depth, is started once on its own, because the engine compiles a used workflow only when a step reaches it. A start the component refuses fails the row, with the engine's words; a start that walks, or whose walk fails at a step, passes. Rows are fetched and judged once per md5 of the definition's text (the database's own fingerprint; a row that changed after its listing is read again by its recipe), and judgements are kept per component, so a second run reads back what it already knows. It answers every row with pass or its refusals per label, the rows that fail, every place with its count, and every connection it could not read with why. A workflow kept switched off (is_active false) is judged as it would be switched on, and its answer says switched_off. Instead of reading, rows: [{place, recipe, definition}] judges the given definitions. roads_kept_hours reads only the databases that held rows at the last full listing; only_failing keeps the answer small for a workflow step.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "judge_with",
+            "keep_folder"
+          ],
+          "properties": {
+            "command": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Your own command that runs engine operations (op): the program, then its leading words. It holds your sign-in, so this tool holds no key."
+            },
+            "computers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pin"
+                ],
+                "properties": {
+                  "pin": {
+                    "type": "string",
+                    "description": "The computer, met by its pin on every call."
+                  }
+                }
+              },
+              "description": "Each computer whose held connections are read."
+            },
+            "judge_with": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "label",
+                  "repo"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "repo": {
+                    "type": "string",
+                    "description": "An absolute folder of a Workshop repository on this computer; the component is read from its git objects."
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "A ref such as origin/main, read as the repository holds it now (never fetched), when no commit is given."
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "commit"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "ref"
+                    ]
+                  }
+                ]
+              },
+              "description": "Each component to judge with: a full commit, or a ref. Two labels naming the same bytes are judged once."
+            },
+            "keep_folder": {
+              "type": "string",
+              "description": "An absolute folder for the rows and judgements kept between runs."
+            },
+            "wasmtime": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The program that runs a WebAssembly component, and its leading words (wasmtime unless given)."
+            },
+            "connections": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Only these connection names are read."
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "recipe",
+                  "definition"
+                ],
+                "properties": {
+                  "place": {
+                    "type": "string"
+                  },
+                  "recipe": {
+                    "type": "string"
+                  },
+                  "definition": {}
+                }
+              },
+              "description": "Definitions to judge as given, with no read."
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32,
+              "description": "How many component starts run at once (6 unless given)."
+            },
+            "roads_kept_hours": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Read only the road of each database that held rows at the last full listing (kept in keep_folder), when that listing is younger than this many hours. Without it every connection is listed and the roads are kept."
+            },
+            "only_failing": {
+              "type": "boolean",
+              "description": "Answer the failing rows and the count of passing ones, not every row."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "judged_by": {
+              "type": "array"
+            },
+            "places": {
+              "type": "array"
+            },
+            "unread": {
+              "type": "array"
+            },
+            "rows": {
+              "type": "array"
+            },
+            "failing": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "place",
+                  "recipe",
+                  "pass",
+                  "fails"
+                ],
+                "properties": {
+                  "place": {
+                    "type": "string"
+                  },
+                  "recipe": {
+                    "type": "string"
+                  },
+                  "md5": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "pass": {
+                    "type": "boolean"
+                  },
+                  "fails": {
+                    "type": "object",
+                    "description": "By label: each refusal {workflow, said}, said in the engine's words."
+                  }
+                }
+              }
+            },
+            "seconds": {
+              "type": "number"
+            },
+            "error": {
+              "type": "string"
+            },
+            "passing": {
+              "type": "integer"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "max_run_ms": 1800000,
+          "workdir": "/opt/check-stored-workflow-rows",
+          "may_reach": [],
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/check-stored-workflow-rows/do-work/check-stored-workflow-rows.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "check-stored-workflow-rows",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/check-stored-workflow-rows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$",
+        "needs": {
+          "expected_seconds": 300,
+          "network_egress": true
+        },
+        "maker": "maker:check-stored-workflow-rows",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Nov 29 2026: a workflow-core rule added Nov 21 (two edges may not join one pair of steps) made the stored row workflow:send-the-link-to-each-keyword-commenter fail at run time for 8 days with no one told, and the same day a stored row used a binding the running engine did not know yet. This tool judges every stored row with the engine's own published component, never a second validator. Node's own child_process, the system git and wasmtime; BLAKE3 from content-identity."
+        }
+      }
+    }
+  ]
+}
