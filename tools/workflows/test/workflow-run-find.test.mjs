@@ -38,6 +38,28 @@ test('kinds nothing waits for are named back, and the words still answer', async
   assert.ok(answer.matches.length > 0);
 });
 
+test('the stated purpose matches a chat diagram request even when another workflow mentions it in steps', async () => {
+  const answer = await workflowRunFind({
+    words: 'packet flow diagram in chat',
+    own: [
+      { id: 'workflow:explain-a-system', value: { title: 'Explain a system', job: 'Show how the pieces fit together', produces: 'A packet flow diagram in chat' } },
+      { id: 'workflow:render-an-illustration', value: { title: 'Render a 3D illustration', job: 'Create a photorealistic image', steps: [
+        { title: 'Read the packet flow diagram in chat', do: 'Use the packet flow diagram in chat as a reference.' },
+      ] } },
+    ],
+  });
+  assert.equal(answer.matches[0].workflow, 'workflow:explain-a-system');
+  assert.ok(!answer.matches.some(match => match.workflow === 'workflow:render-an-illustration'));
+});
+
+test('a legacy recipe can match words in its identifier without purpose fields', async () => {
+  const answer = await workflowRunFind({
+    words: 'singular-value decomposition',
+    own: [{ id: 'workflow:singular-value-decomposition', value: {} }],
+  });
+  assert.equal(answer.matches[0].workflow, 'workflow:singular-value-decomposition');
+});
+
 test('a find with neither words nor kinds is refused', async () => {
   await assert.rejects(workflowRunFind({}), /give words/);
 });

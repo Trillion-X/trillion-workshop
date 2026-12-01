@@ -1,7 +1,7 @@
 // tools/workflows/read-data/workflow-run-find.mjs
 //
 // The workflows for this moment, as the door's find (the same ranking as wf find on the Mac): the words are scored over each
-// workflow's name, job and steps (BM25), and with kinds the chooser (choose-the-workflows-that-fire) picks by the kinds of
+// workflow's title, job, output and identifier (BM25), and with kinds the chooser (choose-the-workflows-that-fire) picks by the kinds of
 // moment each workflow waits for, the words breaking ties. Candidates are the shipped recipes (recipes/*.json) and the
 // person's own workflow rows, which the caller reads from wherever the person keeps them and passes as own; an own row wins
 // over a shipped one of the same id. Reaches no database and no door: nothing is kept.
@@ -41,10 +41,10 @@ function conditionsOf(value) {
 }
 
 function entryOf(id, value, own) {
-  const steps = Array.isArray(value.steps) ? value.steps : [];
   const kinds = new Set();
   for (const item of conditionsOf(value)) kindsIn(item.condition?.tree, kinds);
-  const words = [value.label ?? value.title, value.job, ...steps.map(step => `${step.title ?? ''} ${step.do ?? ''}`)].join(' ');
+  const title = value.title || value.label;
+  const words = [id.replace(/^workflow:/, ''), title, value.job, value.produces].join(' ');
   return { id, label: value.label ?? value.title ?? id, job: value.job ?? '', kinds: [...kinds].sort(), words, own };
 }
 
@@ -60,12 +60,9 @@ function candidates(ownRows) {
   return [...byId.values()];
 }
 
-// BM25 over each workflow's name and job (counted twice) and its steps' words, as wf find scores them.
+// Steps can mention incidental work or examples, so score only the recipe's stated purpose and name.
 function wordScores(entries, query) {
-  const docs = entries.map(entry => {
-    const head = `${entry.id.replace(/[-:]/g, ' ')} ${entry.label} ${entry.job}`;
-    return { id: entry.id, terms: [...wordsOf(head), ...wordsOf(head), ...wordsOf(entry.words)] };
-  });
+  const docs = entries.map(entry => ({ id: entry.id, terms: wordsOf(entry.words) }));
   const n = Math.max(docs.length, 1);
   const average = docs.reduce((sum, doc) => sum + doc.terms.length, 0) / n;
   const wanted = [...new Set(query)];
