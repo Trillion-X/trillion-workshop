@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { fallbackNameOf, namesTarget, runSql, sayWithout, shapeOf, timeLimitOf } from '../do-work/run-sql.mjs';
+import { fallbackNameOf, namesTarget, runSql as runSqlWithClock, sayWithout, shapeOf, timeLimitOf } from '../do-work/run-sql.mjs';
 import { passwordOf, verifierOf } from '../do-work/make-a-login-verifier.mjs';
 
 // A real PostgreSQL server in a temp folder (no sudo), with an owner that may make roles of its own (as set-up-postgres-role.sh
@@ -167,9 +167,9 @@ test('every connection ends its statements and open transactions at what is left
   assert.throws(() => timeLimitOf(undefined, 0, { ceilingMs: null }), /declares no invoke.max_run_ms/);
   // What the server is told, read back on the connection the run opens.
   const set = await runSql({ connection: ownerConnection, input: { sql: "SELECT current_setting('statement_timeout') AS statement, current_setting('idle_in_transaction_session_timeout') AS idle" } });
-  for (const value of Object.values(set.rows[0])) assert.ok(Number.parseInt(value, 10) > 0 && Number.parseInt(value, 10) <= byDefault - margin, value);
+  for (const value of Object.values(set.rows[0])) assert.ok(millisecondsOf(value) > 0 && millisecondsOf(value) <= byDefault - margin, value);
   const longer = await runSql({ connection: ownerConnection, input: { sql: "SELECT current_setting('statement_timeout') AS statement", statement_timeout_ms: ceiling - margin } });
-  assert.ok(Number.parseInt(longer.rows[0].statement, 10) > byDefault, `a longer time asked is given: ${longer.rows[0].statement}`);
+  assert.ok(millisecondsOf(longer.rows[0].statement) > byDefault, `a longer time asked is given: ${longer.rows[0].statement}`);
 });
 
 test('a request that is neither shape, or both, or has no connection, is refused before any connection', () => {
@@ -186,6 +186,15 @@ test('a request that is neither shape, or both, or has no connection, is refused
 
 // The engine mounts descriptor 3 only for a request that names a connection, and an unmounted descriptor may never answer. Here
 // descriptors 3 and 4 are left open, as an unmounted one is: a request naming no connection must be refused without reading them.
+// A server shows a time setting in the largest whole unit it fits (296000 ms is "296s"), so the unit is read, not dropped.
+const millisecondsOf = shown => Number.parseInt(shown, 10) * ({ ms: 1, s: 1000, min: 60_000, h: 3_600_000 }[String(shown).replace(/^\d+/, '')] ?? 1);
+const TIME_PAST_DEFAULT_MS = 125_000;
+
+// All the tests share one process, and a run's default time used is the process's uptime. A test process that has run past the 118 s a
+// run is given (a loaded Mac) would refuse every later test with "no time left", so each test says it has used no time. A real run is
+// its own process and keeps the default.
+const runSql = options => runSqlWithClock({ usedMs: 0, ...options });
+
 const runWithoutConnection = input => new Promise((resolve) => {
   const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/run-sql.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'], env: {} });
   let out = ''; let err = '';
@@ -600,4 +609,12 @@ test('statements run in order in one transaction that keeps nothing unless it sa
   assert.match(read.rows[0].error, /permission denied/, 'the login\'s own rights still decide');
   assert.deepEqual(read.rows[1].rows, [{ n: 1 }]);
   await runSql({ connection: ownerConnection, input: { sql: 'DROP TABLE trial_rows' } });
+});
+
+test('a test process already past the default time still runs a statement when the time used is given; with the clock left to the process it would be refused', async () => {
+  const pastIt = TIME_PAST_DEFAULT_MS;
+  assert.throws(() => timeLimitOf(undefined, pastIt), /no time left/);
+  const answer = await runSql({ connection: ownerConnection, usedMs: 0, input: { sql: 'SELECT 1 AS one' } });
+  assert.deepEqual(answer.rows, [{ one: 1 }]);
+  await assert.rejects(runSqlWithClock({ connection: ownerConnection, usedMs: pastIt, input: { sql: 'SELECT 1' } }), /no time left/);
 });
