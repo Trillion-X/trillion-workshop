@@ -82,7 +82,8 @@ async function bakery() {
   const ticket = () => { const payload = Buffer.from(JSON.stringify({ nonce: randomBytes(16).toString('hex'), ...USE, until: Date.now() + 60_000 })).toString('hex'); return `${payload}.${createHmac('sha256', KEY).update(payload).digest('hex')}`; };
   // The checkout's read as a run makes it under the use: the reader login, one transaction that claims the use first.
   const readOffersAs = (role: string) => (input: { database: string; use?: unknown }) => readInDatabase(input as never, readCheckoutLists, {
-    connection: OWNER, ticket: ticket(), read: (options: object, work: unknown) => withSqlRead({ ...options, connect: connectAs(role) }, work as never),
+    connection: OWNER, ticket: ticket(), // usedMs 0: a run's time budget counts its own process's life (7 s here), and this test process lives longer than that.
+    read: (options: object, work: unknown) => withSqlRead({ ...options, usedMs: 0, connect: connectAs(role) }, work as never),
   } as never);
   return { db, readOffersAs };
 }
