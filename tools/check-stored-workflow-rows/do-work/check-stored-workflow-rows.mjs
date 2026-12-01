@@ -20,6 +20,9 @@
 //   connections   optional: only these connection names are read.
 //   rows          optional: [{place, recipe, definition}] judged as given, with no read (a definition may be any JSON value,
 //                 or text that is not JSON).
+//   save_triggers optional: true also saves each stored row again as a new row, inside a savepoint every call rolls back, so
+//                 each database's own save-time triggers say what they would refuse (check-save-triggers.mjs). A row they
+//                 refuse fails under the label "the database save triggers", with the database's words. Needs computers.
 //   width         optional: how many component starts run at once (default 6).
 //   only_failing  optional: answer `failing` and the count `passing`, not every row (a workflow step's answer stays small).
 //   roads_kept_hours  optional: read only the road of each place that held rows at the last full listing (kept in
@@ -29,6 +32,7 @@
 //
 // Answer
 //   {judged_by: [{label, commit, component_blake3}], places: [{place, database, roads, rows, failing, no_rows?}],
+//    (with save_triggers each place also has save_triggers: {road?, judged, refused, unjudged, not_judged?})
 //    unread: [{pin, credential?, said}], rows: [{place, recipe, md5, pass, switched_off?, fails?: {label: [{workflow, said}]}}],
 //    passing: how many rows pass under every label, failing: the rows that fail under any label, seconds}
 //   A row that cannot be judged (the component gave no judgement) stops the run with {error}: no answer reads a row as
@@ -41,6 +45,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { componentBytes, eachAtMost, judgeRow, programPath, readyComponent } from './check-with-the-engine.mjs';
 import { definitionsOf, listPlaces } from './read-stored-rows.mjs';
+import { SAVE_LABEL, refusalKey, saveRefusals } from './check-save-triggers.mjs';
 
 const parsed = text => { try { return JSON.parse(text); } catch { return text; } };
 
@@ -90,8 +95,10 @@ export async function checkStoredRows(input) {
 
   let places = [];
   let unread = [];
+  let saved = null;
   const rows = [];
   if (Array.isArray(input.rows)) {
+    if (input.save_triggers) throw new Error('save_triggers saves the rows a database holds; it takes no rows');
     for (const row of input.rows) rows.push({ place: row.place ?? 'given', recipe: row.recipe, md5: null, definition: row.definition });
   } else {
     if (!Array.isArray(input.command) || !input.command.length) throw new Error('command names the program that runs op');
@@ -100,6 +107,7 @@ export async function checkStoredRows(input) {
     ({ places, unread } = await listPlaces({ command, computers: input.computers, only: input.connections ?? null,
       roads: keptRoads({ keep, hours: input.roads_kept_hours, computers: input.computers }) }));
     if (!input.roads_kept_hours) keepRoads({ keep, places });
+    if (input.save_triggers) saved = await saveRefusals({ command, places });
     for (const place of places) {
       for (const row of await definitionsOf({ command, place, keep })) {
         rows.push({ place: place.place, recipe: row.recipe, md5: row.md5, definition: parsed(row.text) });
@@ -122,11 +130,20 @@ export async function checkStoredRows(input) {
     answer.fails ??= {};
     for (const label of component.labels) answer.fails[label] = judged[at].refusals;
   });
+  if (saved) {
+    for (const answer of answers) {
+      const said = saved.refusals.get(refusalKey(answer));
+      if (said === undefined) continue;
+      answer.pass = false;
+      (answer.fails ??= {})[SAVE_LABEL] = [{ workflow: answer.recipe, said }];
+    }
+  }
   const failing = answers.filter(answer => !answer.pass);
   return {
     judged_by: judgedBy,
     places: places.map(place => ({ place: place.place, database: place.database, roads: place.roads, rows: place.rows?.length ?? 0,
-      failing: failing.filter(answer => answer.place === place.place).length, ...(place.no_rows ? { no_rows: place.no_rows } : {}) })),
+      failing: failing.filter(answer => answer.place === place.place).length, ...(place.no_rows ? { no_rows: place.no_rows } : {}),
+      ...(saved ? { save_triggers: saved.places.get(place.place) ?? { judged: 0, refused: 0, unjudged: [] } } : {}) })),
     unread,
     ...(input.only_failing ? {} : { rows: answers }),
     passing: answers.length - failing.length,

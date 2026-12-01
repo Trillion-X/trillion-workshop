@@ -4,7 +4,9 @@
 // input. It answers secrets:names and tools:run of tool:run-sql-in-my-database from the world file FAKE_OP_WORLD names:
 //   {computers: {PIN: [connection names]}, roads: {"PIN/NAME": "server/database"}, databases: {"server/database":
 //    {rows: [{recipe, text, then_text?}]} | {no_table: true} | {refused: "words"}}, limited: ["PIN/NAME" whose login may not
-//    read the table]}; a row's then_text is what it holds once it has been listed (a row changed while it is read)
+//    read the table], no_insert: ["PIN/NAME" whose login may read the table but not insert into it]}; a database may hold
+//    save_refuses: {recipe: words} (what its save-time triggers say to that row saved as a new one, named save-check/ + recipe)
+//    and keeps nothing of an insert (every call ends in a rollback); a row's then_text is what it holds once it has been listed (a row changed while it is read)
 // Each SQL statement is recognised by its first words, as read-stored-rows.mjs sends them; every call is appended to the log
 // file FAKE_OP_LOG as one JSON line, so a test can count what was fetched.
 import { createHash } from 'node:crypto';
@@ -31,6 +33,13 @@ if (method === 'secrets:names') {
       if (sql.startsWith('select inet_server_addr()')) return { rows: [{ address: server, port: 5432, database: db }] };
       if (database.no_table) return { error: 'relation "workflow_recipes" does not exist' };
       if ((world.limited ?? []).includes(`${pin}/${name}`)) return { error: 'permission denied for table workflow_recipes' };
+      if (sql.startsWith('insert into workflow_recipes')) {
+        if ((world.no_insert ?? []).includes(`${pin}/${name}`)) return { error: 'permission denied for table workflow_recipes' };
+        const words = (database.save_refuses ?? {})[params[0]];
+        if (words) return { error: `Not saved: ${params[1]}${params[0]} ${words}` };
+        if (database.duplicate_copy === params[0]) return { error: 'duplicate key value violates unique constraint "workflow_recipes_title_key"' };
+        return { rows: [] };
+      }
       // A row with then_text changes right after it is listed: the fetch and the read by recipe see then_text.
       const after = row => row.then_text ?? row.text;
       if (sql.includes('where recipe = any')) return { rows: database.rows.filter(row => params[0].includes(row.recipe)).map(row => ({ recipe: row.recipe, md5: md5(after(row)), body: after(row) })) };

@@ -24,6 +24,15 @@ It answers:
 
 Instead of reading, `rows: [{place, recipe, definition}]` judges the given definitions.
 
+## The database's own save-time rules (`save_triggers: true`)
+
+A database keeps rules for `workflow_recipes` as BEFORE INSERT / UPDATE triggers (one edge per pair of steps, one start step, an edge reads only its step's own answer, the native graph, the words-go-out voice step, an operator that fits its field). They run when a row is saved, so a row kept before a trigger was made fails the next time anyone saves it. With `save_triggers`, each stored row of each place is saved again as a new row (same columns, recipe `save-check/` + its recipe), each in its own savepoint of a call that always ends in a rollback. A row the triggers refuse fails under the label `the database save triggers`, with the database's own words (the copy's name is put back to the row's). The place answers `save_triggers: {road, judged, refused, unjudged, not_judged?}`.
+
+- It never commits: the one call it makes is the read call, always `then: rollback`; the copies and the row-change notes the AFTER trigger would write are undone with it.
+- It saves a new row, not the row over itself, because triggers such as the words-go-out rule and the one-edge-per-pair rule let a fault stand when the old row held it too: a no-change update would pass every row that was already wrong.
+- A road whose login may not insert judges nothing; the place's next road is tried, and a place no road may insert into answers `not_judged` with each road's words, never a pass. A copy refused for its own unique key is listed under `unjudged`, not as a refusal.
+- The census of the Rust workflow compiler (`examples/scan_stored_definitions.rs`, trillion-rust branch engine-backlog-census 8c9814bb8) judges rows with the same compile this tool's component runs; it is not copied here. It also lists `edge_not_boolean` (an on_result/on_failure binding that ends in no comparison), which fails only when a run reaches the edge; the component's start does not walk that far, so this tool does not report it.
+
 ## Reach
 
 It runs as the person (`use-this-computer-as-you`):
@@ -56,6 +65,7 @@ They use Node's own `child_process` and BLAKE3 from `content-identity`.
 - every computer's pin, with one place per database, a limited login, a database only one computer holds, a refused connection, a row changed while it is read, md5 keeping and kept roads;
 - switched-off workflows;
 - a call with no pin;
-- a component that gives no judgement.
+- a component that gives no judgement;
+- `save_triggers`: the database's words for a refused row with the copy's name put back, a copy refused for its own unique key, a place no road may insert into, and every call ending in a rollback; and `save_triggers` with given rows is refused.
 
 Run `node --test tools/check-stored-workflow-rows/test/check-stored-workflow-rows.test.mjs` (it needs `git` and `wasmtime`).

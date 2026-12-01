@@ -160,3 +160,45 @@ test('a component that gives no judgement stops the check; no row is read as pas
   await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: join(keep, 'fake'), wasmtime: [fake],
     rows: [{ recipe: 'workflow:fixed', definition: V17 }] }), /answered no JSON/);
 });
+
+test('the database save triggers: each row is saved again as a new row, refusals keep the database\'s words, nothing is committed', async () => {
+  const world = join(keep, 'save-world.json');
+  const log = join(keep, 'save-calls.jsonl');
+  writeFileSync(world, JSON.stringify({
+    computers: { mac: ['writes-connection', 'reads-only-connection'], box: ['no-insert-connection'] },
+    no_insert: ['mac/reads-only-connection', 'box/no-insert-connection'],
+    roads: { 'mac/writes-connection': 'one/writes', 'mac/reads-only-connection': 'one/also-reads-only', 'box/no-insert-connection': 'one/also-reads-only' },
+    databases: {
+      'one/writes': { rows: [{ recipe: 'workflow:fine', text: JSON.stringify(V17) }, { recipe: 'workflow:words', text: JSON.stringify(V17) }, { recipe: 'workflow:twin', text: JSON.stringify(V17) }],
+        save_refuses: { 'workflow:words': 'puts words out without the owner\'s voice step: step send sends words' }, duplicate_copy: 'workflow:twin' },
+      'one/also-reads-only': { rows: [{ recipe: 'workflow:fine', text: JSON.stringify(V17) }] },
+    },
+  }));
+  process.env.FAKE_OP_WORLD = world;
+  process.env.FAKE_OP_LOG = log;
+  const answer = await checkStoredRows({ command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }, { pin: 'box' }],
+    judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: join(keep, 'save-read'), save_triggers: true });
+  const writes = answer.places.find(place => place.database === 'writes');
+  const readsOnly = answer.places.find(place => place.database === 'also-reads-only');
+  // The refused row fails under the database's label, in its words, with the copy's name put back to the row's.
+  assert.deepEqual(answer.failing.map(row => row.recipe), ['workflow:words']);
+  assert.deepEqual(answer.failing[0].fails, { 'the database save triggers': [{ workflow: 'workflow:words',
+    said: 'Not saved: workflow:words puts words out without the owner\'s voice step: step send sends words' }] });
+  assert.deepEqual([writes.save_triggers.judged, writes.save_triggers.refused, writes.save_triggers.road.credential], [3, 1, 'writes-connection']);
+  // A copy refused for its own unique key is no judgement of the row.
+  assert.deepEqual(writes.save_triggers.unjudged.map(row => row.recipe), ['workflow:twin']);
+  // A place no road may insert into judges nothing and says why for each road; its rows are not read as passing the triggers.
+  assert.equal(readsOnly.save_triggers.judged, 0);
+  assert.equal(readsOnly.save_triggers.not_judged.length, 2);
+  assert.match(readsOnly.save_triggers.not_judged[0], /permission denied/);
+  // Every call, the saves too, ends in a rollback.
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(call => call.method === 'tools:run');
+  assert.ok(calls.some(call => call.input.input.statements[0].sql.startsWith('insert into workflow_recipes')));
+  for (const call of calls) assert.equal(call.input.input.then, 'rollback');
+});
+
+test('save_triggers takes the rows a database holds, not given rows', async () => {
+  await assert.rejects(judgeSaving(), /takes no rows/);
+});
+const judgeSaving = () => checkStoredRows({ judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: keep, save_triggers: true,
+  rows: [{ recipe: 'workflow:fixed', definition: V17 }] });

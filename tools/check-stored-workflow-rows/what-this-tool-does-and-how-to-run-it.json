@@ -135,6 +135,10 @@
             "only_failing": {
               "type": "boolean",
               "description": "Answer the failing rows and the count of passing ones, not every row."
+            },
+            "save_triggers": {
+              "type": "boolean",
+              "description": "Also save each stored row again as a new row, in a savepoint the call always rolls back, so each database's own save-time triggers say what they would refuse. A row they refuse fails under the label 'the database save triggers' with the database's words. Never commits. Needs computers, not rows."
             }
           }
         },
