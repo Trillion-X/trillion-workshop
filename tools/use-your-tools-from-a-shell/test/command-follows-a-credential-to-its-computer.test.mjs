@@ -121,3 +121,23 @@ test('sendFollowingTheCopy: a pinned send, and a refusal with no computer field,
     assert.equal(count, 1);
   }
 });
+
+test('a program request and a typed op take the same door: unpinned to the local door for this site, pinned to the gateway', async () => {
+  const { doorOfThisCommand } = await import('../do-work/command.mjs');
+  const site = 'https://site.example';
+  const localMcp = 'http://127.0.0.1:9/mcp';
+  const credential = { kind: 'sign-in', origin: site, resource: `${site}/mcp` };
+  const state = { site: () => site };
+  const unpinned = doorOfThisCommand({ credential, pinned: false, env: {}, state, localMcp });
+  assert.equal(unpinned.mcp, localMcp);
+  assert.equal(unpinned.local, true);
+  const pinned = doorOfThisCommand({ credential, pinned: true, env: {}, state, localMcp });
+  assert.equal(pinned.mcp, `${site}/mcp`);
+  assert.equal(pinned.local, false);
+  // A sign-in made for another site never goes to this computer's door, pinned or not.
+  const elsewhere = doorOfThisCommand({ credential: { ...credential, resource: 'https://other.example/mcp' }, env: {}, state, localMcp });
+  assert.equal(elsewhere.local, false);
+  // No site file: the sign-in's own site, as before.
+  const noSite = doorOfThisCommand({ credential, env: {}, state: { site: () => null }, localMcp });
+  assert.equal(noSite.mcp, `${site}/mcp`);
+});

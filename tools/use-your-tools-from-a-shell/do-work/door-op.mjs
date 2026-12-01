@@ -19,7 +19,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { CommandError, appNodeToRunUnder, credentialFor, doorFor, engineClient, opWhole, pinRouteOf, routeOf, sendFollowingTheCopy, siteOf, speakFor, uploadOf } from './command.mjs';
+import { CommandError, appNodeToRunUnder, credentialFor, doorOfThisCommand, engineClient, opWhole, pinRouteOf, routeOf, sendFollowingTheCopy, siteOf, speakFor, uploadOf } from './command.mjs';
 
 // The mark a run started again under the app's node carries (command.json env.rerun), so it never starts another.
 const RERUN = JSON.parse(readFileSync(new URL('./command.json', import.meta.url), 'utf8')).env.rerun;
@@ -42,7 +42,9 @@ export async function doorAnswer(request, { fetchImpl = fetch, say = text => pro
   speakFor(siteOf({ invoked: request.cli }));
   const credential = await credentialFor({ fetchImpl });
   if (!credential) throw new CommandError('No sign-in or key is kept on this computer for this command: run its login first.', { status: 3 });
-  const clientAt = pinned => engineClient({ door: doorFor({ asked: request.origin ?? null, credential, pinned }), credential, fetchImpl });
+  // The door `op` and `call` take for the same request (command.mjs doorOfThisCommand): unpinned to this computer's local door
+  // for a sign-in made for this site, pinned to the gateway.
+  const clientAt = pinned => engineClient({ door: doorOfThisCommand({ asked: request.origin ?? null, credential, pinned }), credential, fetchImpl });
   const requestKey = request.request_key ?? randomUUID();
   const upload = uploadOf(request.upload);
   const asked = pinRouteOf({ pin: request.pins }).pins ?? [];

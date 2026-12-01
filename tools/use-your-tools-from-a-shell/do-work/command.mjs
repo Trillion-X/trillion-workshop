@@ -730,6 +730,16 @@ export function doorFor({ asked = null, credential = null, declared = null, pinn
   return { mcp, origin, localMcp, name: isPublic ? rules.words.public_door : rules.words.named_door, local: false, public: isPublic };
 }
 
+/** The door one request of this command goes to, the same for a person's `op` and `call` and a program's request (door-op.mjs):
+ *  doorFor with the declared site taken from {CLI}_ORIGIN when given, else from the site this computer signed in at (its site
+ *  file), so an unpinned request made with a sign-in for this site reaches this computer's local door, and only a pinned one goes
+ *  to the gateway. Why (Nov 29 2026, 5:1x PM CST): door-op passed no declared site, so every unpinned program request went to the
+ *  gateway while the same request typed as `op` went to the local door; the two answered from different computers. */
+export function doorOfThisCommand({ asked = null, declared = null, credential = null, pinned = false, env = process.env, state = stateOf(), localMcp = findLocalDoor(), rules = settings } = {}) {
+  const given = declared ?? (env[rules.env.origin]?.replace(/\/$/, '') || null);
+  return doorFor({ asked, declared: given ?? state.site(), credential, pinned, localMcp, rules });
+}
+
 /** The unix socket this computer's engine answers `POST /persons/add` on, read from its computer config (command.json
  *  `computer_config_files`, `agent_socket`); null when this computer has no engine config. */
 export function findAgentSocket({ rules = settings, home = homedir() } = {}) {
@@ -1825,7 +1835,7 @@ async function signedInClient(context) {
   const credential = await credentialFor({ env: context.env, store: context.store, grants: context.grants, fetchImpl: context.fetchImpl });
   if (!credential) throw new CommandError(settings.words.no_credential, { status: 3 });
   const pinned = (pinRouteOf(context.flags).pins ?? []).length > 0;
-  const door = doorFor({ asked: context.asked, declared: context.declared ?? context.state.site(), credential, pinned, localMcp: context.localMcp() });
+  const door = doorOfThisCommand({ asked: context.asked, declared: context.declared, credential, pinned, env: context.env, state: context.state, localMcp: context.localMcp() });
   // The key this computer keeps goes only to this computer's local door or the address declared in {CLI}_ORIGIN; any other door gets a key the person gives for it ({CLI}_KEY).
   if (credential.kind === 'key' && credential.where !== settings.env.key && !door.local && !door.public) throw new CommandError(settings.words.kept_key_elsewhere, { status: 3 });
   const timeoutSeconds = context.flags.timeout === undefined ? undefined : timeoutOf(context.flags.timeout);
