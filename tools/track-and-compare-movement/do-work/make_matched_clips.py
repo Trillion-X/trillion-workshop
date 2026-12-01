@@ -140,7 +140,7 @@ def perceive(job, side):
     # several clips at once (job.perceive_parallel, default 4): one at a time, 250 practice recordings (about 410
     # minutes of footage, measured Nov 28 2026) would take most of a day on a computer with 18 cores
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=max(1, int(job.get("perceive_parallel", 4)))) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, int(job.get("perceive_parallel") or 4))) as pool:
         list(pool.map(describe, todo))
     made.sort(key=[key(c) for c in job[side]].index)
     with open(os.path.join(job["work"], f"{side}-refused.json"), "w") as f:
@@ -1132,7 +1132,7 @@ def prepare(spec):
                 files_road.fetch(call, row["identity"], path_of(row, side))
             except (RuntimeError, OSError) as e:
                 failed[row["identity"]] = str(e)
-        with ThreadPoolExecutor(max_workers=max(1, int(spec.get("fetch_parallel", 6)))) as pool:
+        with ThreadPoolExecutor(max_workers=max(1, int(spec.get("fetch_parallel") or 6))) as pool:
             list(pool.map(get, need))
         return failed
 
@@ -1192,7 +1192,7 @@ def prepare(spec):
                     except files_stream.StreamFailure as error:
                         return None, str(error)
                     return seconds, None
-                with ThreadPoolExecutor(max_workers=max(1, int(spec.get("fetch_parallel", 6)))) as pool:
+                with ThreadPoolExecutor(max_workers=max(1, int(spec.get("fetch_parallel") or 6))) as pool:
                     for clip, (seconds, why) in zip(unknown, pool.map(probe, unknown)):
                         clip["seconds"] = seconds
                         if seconds is not None:
