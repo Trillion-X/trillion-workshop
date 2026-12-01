@@ -42,12 +42,12 @@ export async function keepResult(client, id, bytes, rules) {
   const upload_id = makeHashCodeHexFromBytes(Buffer.from(`${rules.keep.token_prefix}\0${id}\0${identity}`)).slice('1f:'.length, '1f:'.length + 32);
   const media_type = Buffer.from(text, 'utf8').equals(bytes) ? rules.keep.text_type : rules.keep.binary_type;
   const files = rules.engine.files;
-  const started = await client.op(files, 'write_file_start', { upload_id, name, byte_length: bytes.length, media_type });
+  const started = await client.op(files, 'write_file_start', { upload_id, name, byte_length: bytes.length, media_type, expected_version: 0 });
   if (started?.state === 'open') {
     for (let offset = 0; offset < bytes.length; offset += rules.keep.piece_bytes) {
       await client.op(files, 'write_file_piece', { upload_id, name, offset, content_base64: bytes.subarray(offset, offset + rules.keep.piece_bytes).toString('base64') });
     }
-    await client.op(files, 'write_file_finish', { upload_id, name });
+    await client.op(files, 'write_file_finish', { upload_id, name, identity });
   } else if (started?.state !== 'finished') {
     throw new KeepRefused(fill(rules.keep.words.not_started, { name, state: started?.state ?? 'unknown' }));
   }

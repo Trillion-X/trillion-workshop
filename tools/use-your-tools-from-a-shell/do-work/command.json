@@ -324,6 +324,7 @@
     "protocol_version": "2025-06-18",
     "account_meta": "account",
     "files": "@namespace",
+    "files_tool": "tool:your-files",
     "tools_list": "tools:list",
     "tools_run": "tools:run",
     "still_going_code": "tools_run_in_progress",

@@ -1162,6 +1162,31 @@ export async function opWhole(client, address, method, input, { requestKey = ran
   }
 }
 
+/** Task-result bytes use the person's Files session tool, like every other Files consumer. The byte keeper's logical
+ *  files address is not an account-door operation: task commands hold tools rights, not direct Namespace rights. Only
+ *  the keeper/readback receives this adapter; an explicitly addressed `op` is never silently rerouted or retried on a
+ *  different owner. The native reader continues to use its own scoped host.files transport. */
+export function resultFilesClient(client, rules = settings) {
+  return { async op(address, method, input, options = {}) {
+    if (address !== rules.engine.files) return client.op(address, method, input, options);
+    const tool = rules.engine.files_tool;
+    if (typeof tool !== 'string' || !tool) throw new KeepRefused('The task-result Files tool is not declared.');
+    const requestKey = options.requestKey ?? randomUUID();
+    const answer = await opWhole(client, rules.engine.tools, rules.engine.tools_run,
+      { tool, call: { name: method, arguments: input } }, { ...options, requestKey, rules });
+    const reply = answer?.result;
+    const body = reply?.structuredContent;
+    const failedBody = object(body) && (Object.hasOwn(body, 'code') || Object.hasOwn(body, 'outcome'));
+    if (answer?.error !== undefined || !object(reply) || reply.isError === true || !object(body) || failedBody) {
+      const detail = answer?.error !== undefined ? answer.error : reply?.structuredContent;
+      const code = detail?.code ?? 'files_reply_invalid';
+      throw Object.assign(new CommandError(`Files ${method} did not yield a usable result (${code}, outcome ${detail?.outcome ?? 'unobserved'}). ${fill(rules.words.request_key_line, { key: requestKey })}`,
+        { status: 4, answer }), { code, outcome: detail?.outcome });
+    }
+    return reply.structuredContent;
+  } };
+}
+
 async function opWholeOnce(client, address, method, input, { requestKey, rules, route, upload }) {
   // A write the engine keeps answers accepted and pending until its writer settles it: the same key then answers the outcome, or the
   // writer's refusal, which the call throws. The wait is settled-write.mjs, so no write is reported as kept while pending.
@@ -1572,7 +1597,7 @@ export async function serveOnce({ client, me, command, state, rules = settings, 
     ({ continuation: { owner: me.ai_id, action, after: new Date(Date.now() + rules.serve.continue_after_minutes * 60_000).toISOString(), reason } });
   let action, extra;
   if (stuck) [action, extra] = ['stuck', { words: stuck }];
-  else if (ok && checkForTask(check, task)) [action, extra] = ['finish', { result: await kept(keepResult(client, task.id, Buffer.from(output, 'utf8'), rules)), summary: output.split('\n')[0].slice(0, 300), check: { ...check, target: task.acceptance.target } }];
+  else if (ok && checkForTask(check, task)) [action, extra] = ['finish', { result: await kept(keepResult(resultFilesClient(client, rules), task.id, Buffer.from(output, 'utf8'), rules)), summary: output.split('\n')[0].slice(0, 300), check: { ...check, target: task.acceptance.target } }];
   else if (!task.acceptance) [action, extra] = ['wait', next('This task has no saved consumer acceptance, so its requested outcome cannot be checked yet.', 'Ask the sender to add a saved consumer acceptance, then inspect existing consumer state before deciding whether to continue')];
   else [action, extra] = ['wait', next(ok ? 'The command returned successfully but supplied no complete consumer check receipt.' : output || 'The command did not complete; partial effects are unknown.')];
   // The records the move names: the task, its acceptance target for a finish, and the continuation owner (this AI) for a wait.
@@ -2101,7 +2126,7 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
   if (call.call === 'see') {
     if (flags.result === true && !call.input.id) throw new CommandError(`Name the task: ${cliName()} tasks ID --result.`, { status: 2 });
     const answer = await runTaskMove(resource, { tool: tools.see, input: call.input, key: requestKey, read: call.read });
-    if (flags.result === true) return printResult(await kept(readResult(client, taskResultOf(answer.result, call.input.id), settings)), stdout);
+    if (flags.result === true) return printResult(await kept(readResult(resultFilesClient(client), taskResultOf(answer.result, call.input.id), settings)), stdout);
     return print('tasks', withoutKeep(answer.result));
   }
   if (call.call === 'give') {
@@ -2112,7 +2137,7 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
       if (!before) throw new CommandError(fill(settings.words.no_task, { id: call.after }), { status: 1 });
       let said = null;
       if (typeof before.result === 'string') {
-        try { said = JSON.parse(printResult(await kept(readResult(client, before.result, settings)), stdout)); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+        try { said = JSON.parse(printResult(await kept(readResult(resultFilesClient(client), before.result, settings)), stdout)); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
       }
       if (!object(said) || typeof said.in !== 'string') throw new CommandError(fill(settings.words.not_a_turn, { id: call.after }), { status: 1 });
       call.input.source ??= { kind: settings.tasks.turn_source_kind, ref: said.in };
@@ -2155,7 +2180,7 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
   const id = call.input.id;
   const [found] = await readFor(resource, { ids: [taskRef(id)] });
   if (!found) throw new CommandError(fill(settings.words.no_task, { id }), { status: 1 });
-  if (call.input.result !== undefined) call.input.result = await kept(keepResult(client, id, stdinBytes ?? Buffer.from(call.input.result, 'utf8'), settings));
+  if (call.input.result !== undefined) call.input.result = await kept(keepResult(resultFilesClient(client), id, stdinBytes ?? Buffer.from(call.input.result, 'utf8'), settings));
   const task = found.value;
   // The claim a move names is read from the task's own row, when this AI holds it: never from a file the AIs share. A task held
   // by another AI is sent without a claim, and the row refuses it, saying who holds it.

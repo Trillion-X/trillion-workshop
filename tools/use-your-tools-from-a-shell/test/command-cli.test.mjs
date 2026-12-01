@@ -819,23 +819,22 @@ test('a task shows its own words, and its title on a line of its own', () => {
 function filesDoor() {
   const files = new Map(), uploads = new Map(), pieces = [], identities = new Map();
   const identityOf = name => { if (!identities.has(name)) identities.set(name, makeHashCodeHexFromBytes(files.get(name))); return identities.get(name); };
-  return {
-    files, pieces, ops: {
-      '@namespace write_file_start': input => { if (files.has(input.name)) return { state: 'finished' }; uploads.set(input.upload_id, { ...input, got: [] }); return { state: 'open' }; },
-      '@namespace write_file_piece': input => {
+  const operations = {
+      'write_file_start': input => { if (files.has(input.name)) return { state: 'finished' }; uploads.set(input.upload_id, { ...input, got: [] }); return { state: 'open' }; },
+      'write_file_piece': input => {
         const upload = uploads.get(input.upload_id), bytes = Buffer.from(input.content_base64, 'base64');
         assert.equal(input.offset, upload.got.reduce((sum, part) => sum + part.length, 0), 'pieces arrive in order');
         assert.ok(bytes.length <= settings.keep.piece_bytes, 'a piece is at most the span size');
         pieces.push(bytes.length); upload.got.push(bytes); return { accepted: true };
       },
-      '@namespace write_file_finish': input => { const upload = uploads.get(input.upload_id); files.set(input.name, Buffer.concat(upload.got)); assert.equal(files.get(input.name).length, upload.byte_length); return { state: 'finished' }; },
-      '@namespace find_file': input => ({ identity: identityOf(input.name_or_identity), byte_length: files.get(input.name_or_identity).length }),
-      '@namespace read_file': input => {
+      'write_file_finish': input => { const upload = uploads.get(input.upload_id); files.set(input.name, Buffer.concat(upload.got)); assert.equal(files.get(input.name).length, upload.byte_length); return { state: 'finished' }; },
+      'find_file': input => ({ identity: identityOf(input.name_or_identity), byte_length: files.get(input.name_or_identity).length }),
+      'read_file': input => {
         const bytes = files.get(input.name_or_identity), page = bytes.subarray(input.offset, input.offset + Math.min(input.length, 262144));
         return { identity: identityOf(input.name_or_identity), byte_length: bytes.length, offset: input.offset, bytes_returned: page.length, encoding: 'base64', content: page.toString('base64') };
       },
-    },
   };
+  return { files, pieces, call: ({ name, arguments: input }) => operations[name](input) };
 }
 
 test('keep: a 10-byte result stays on the task row and a 50 MB one is kept as a file the row names, each read back whole through one call', async () => {
@@ -849,7 +848,10 @@ test('keep: a 10-byte result stays on the task row and a 50 MB one is kept as a 
     },
     [settings.tasks.tools.see]: input => ({ tasks: [{ id: input.input.id, ...store.get(input.input.id) }], more: false }),
   };
-  const fake = await fakeDoor({ ops: { ...kept.ops, ...taskDoorOps(store, { overrides }) } });
+  const taskOps = taskDoorOps(store, { overrides });
+  const fake = await fakeDoor({ ops: { ...taskOps, '@tools tools:run': (input, ...rest) => input.tool === settings.engine.files_tool
+    ? { tool: input.tool, result: { structuredContent: kept.call(input.call), isError: false } }
+    : taskOps['@tools tools:run'](input, ...rest) } });
   try {
     const stdinOf = bytes => { const stream = new PassThrough(); stream.end(bytes); return stream; };
     const seams = stdin => seamsFor(home(), { localDoor: () => fake.mcp, stdin });
@@ -869,6 +871,7 @@ test('keep: a 10-byte result stays on the task row and a 50 MB one is kept as a 
     const before = kept.pieces.length;
     await main(['finish', 'record:calendar-task:big'], seams(stdinOf(text)));
     assert.equal(kept.pieces.length, before, 'a retried keep is the same upload: the file already kept is not sent again');
+    assert.ok(!fake.calls.some(call => call.address === settings.engine.files), 'Files never need direct Namespace account rights');
     assert.equal(fake.calls.filter(call => call.method === 'tools:list').every(call => call.input.tool === settings.tasks.tools.finish), true, 'the limit is read from the finishing tool, never typed');
   } finally { await fake.close(); }
 });
@@ -876,7 +879,7 @@ test('keep: a 10-byte result stays on the task row and a 50 MB one is kept as a 
 test('keep: a door that states no most length for the result refuses before anything is kept or finished', async () => {
   const kept = filesDoor();
   const store = recordStore([taskOf('record:calendar-task:x', { status: 'In progress', taken_by: me.ai_id, taken_at: '2026-11-19T12:00:00.000Z' })]);
-  const fake = await fakeDoor({ ops: { ...kept.ops, ...taskDoorOps(store), '@tools tools:list': () => ({ id: settings.tasks.tools.finish, input_schema: { properties: { result: { type: 'string' } } } }),
+  const fake = await fakeDoor({ ops: { ...taskDoorOps(store), '@tools tools:list': () => ({ id: settings.tasks.tools.finish, input_schema: { properties: { result: { type: 'string' } } } }),
     '@tools tools:run': () => { throw new Error('finish must not run'); } } });
   try {
     await assert.rejects(main(['finish', 'record:calendar-task:x', 'done'], seamsFor(home(), { localDoor: () => fake.mcp })), /states no most length/);
