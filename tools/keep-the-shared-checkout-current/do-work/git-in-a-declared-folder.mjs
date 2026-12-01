@@ -65,8 +65,11 @@ function linkBlobId(target) {
   return createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${body.length}\0`), body])).digest('hex');
 }
 
-// Blob ids of the bytes on disk, hashed as they are (no clean filters). A symlink is hashed as its target text.
-export function workingState(root, paths, now) {
+// Blob ids of the bytes on disk, hashed as they are (no clean filters). A symlink is hashed as its target text. `cached` is
+// what an earlier pass learned, path -> [size, modification time in ms, blob id]: a file whose size and time are the same, and
+// whose time is older than the cache itself by more than a clock tick, keeps its blob id and is not read again. Each entry
+// answers {oid, recent, size, mtimeMs} so the caller can keep the cache for the next pass.
+export function workingState(root, paths, now, cached = new Map()) {
   const state = new Map();
   const regular = [];
   for (const p of paths) {
@@ -80,8 +83,13 @@ export function workingState(root, paths, now) {
     }
     const recent = now.getTime() - info.mtimeMs < RECENT_MS;
     if (info.isFile()) {
+      const before = cached.get(p);
+      if (before && before[0] === info.size && before[1] === info.mtimeMs && !recent) {
+        state.set(p, { oid: before[2], recent, size: info.size, mtimeMs: info.mtimeMs });
+        continue;
+      }
       regular.push(p);
-      state.set(p, { oid: null, recent });
+      state.set(p, { oid: null, recent, size: info.size, mtimeMs: info.mtimeMs });
     } else if (info.isSymbolicLink()) {
       state.set(p, { oid: linkBlobId(readlinkSync(full)), recent });
     } else {
@@ -90,7 +98,7 @@ export function workingState(root, paths, now) {
   }
   if (regular.length) {
     const oids = hashRegularFiles(root, regular);
-    regular.forEach((p, i) => state.set(p, { oid: oids[i], recent: state.get(p).recent }));
+    regular.forEach((p, i) => state.set(p, { ...state.get(p), oid: oids[i] }));
   }
   return state;
 }

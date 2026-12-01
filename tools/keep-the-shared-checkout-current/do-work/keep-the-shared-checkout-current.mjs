@@ -57,6 +57,16 @@ function readMarker(stateFile) {
   }
 }
 
+// path -> [size, modification time in ms, blob id] of the files the last full pass hashed.
+function readHashes(stateFile) {
+  if (!existsSync(stateFile)) return new Map();
+  try {
+    return new Map(Object.entries(JSON.parse(readFileSync(stateFile, 'utf8')).hashes ?? {}));
+  } catch {
+    return new Map();
+  }
+}
+
 // When rescue refs were last judged (milliseconds), or 0.
 function readPrunedAt(stateFile) {
   if (!existsSync(stateFile)) return 0;
@@ -248,7 +258,9 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const dirty = dirtyPaths(root);
   const privateIndex = { GIT_INDEX_FILE: gitPath(INDEX_FILE) };
   if (dirty.length || result.local_commits.length) {
-    copyFileSync(gitPath('index'), privateIndex.GIT_INDEX_FILE);
+    // The private index is kept between passes: `git add -A` makes it mirror the working tree whatever it held, and its stat
+    // cache is what lets the next pass skip reading every file that has not changed (ten thousand of them here).
+    if (!existsSync(privateIndex.GIT_INDEX_FILE)) copyFileSync(gitPath('index'), privateIndex.GIT_INDEX_FILE);
     addWorkingState(root, privateIndex, result);
     const tree = git(root, ['write-tree'], { env: privateIndex }).trim();
     if (tree !== git(root, ['rev-parse', `${head}^{tree}`]).trim() || result.local_commits.length) {
@@ -274,7 +286,7 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const marker = readMarker(stateFile);
   const incoming = git(root, ['diff', '--name-only', '--no-renames', '-z', head, origin]).split('\0').filter(Boolean);
   const candidates = [...new Set([...incoming, ...dirty, ...Object.keys(marker)])].sort();
-  const disk = workingState(root, candidates, now);
+  const disk = workingState(root, candidates, now, readHashes(stateFile));
   const versions = historyVersions(root, origin);
   const plan = { update: [], removal: [], keep: [], skip: [], marker: {} };
   for (const p of candidates) {
@@ -329,7 +341,7 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   }
 
   result.head_after = git(root, ['rev-parse', 'HEAD']).trim();
-  writeFileSync(stateFile, `${JSON.stringify({ at: result.at, skipped: plan.marker, pruned_at_ms: prune ? now.getTime() : prunedAt, seen: { head: result.head_after, working: workingFingerprint(root) } }, null, 2)}\n`);
+  writeFileSync(stateFile, `${JSON.stringify({ at: result.at, skipped: plan.marker, pruned_at_ms: prune ? now.getTime() : prunedAt, hashes: Object.fromEntries([...disk].filter(([, entry]) => entry.size !== undefined && typeof entry.oid === 'string' && entry.oid !== 'unreadable' && !entry.recent).map(([path, entry]) => [path, [entry.size, entry.mtimeMs, entry.oid]])), seen: { head: result.head_after, working: workingFingerprint(root) } }, null, 2)}\n`);
   result.behind_after = Number(git(root, ['rev-list', '--count', 'HEAD..origin/main']).trim());
   return result;
 }

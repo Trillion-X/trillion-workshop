@@ -2,7 +2,7 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { git, workingState } from '../do-work/git-in-a-declared-folder.mjs';
@@ -39,4 +39,20 @@ test('a symbolic link hashes as git hashes its target text', () => {
   execFileSync('ln', ['-s', 'a.txt', join(root, 'link')]);
   const state = workingState(root, ['link'], new Date(Date.now() + 600_000));
   assert.equal(state.get('link').oid, execFileSync('git', ['hash-object', '--stdin'], { input: 'a.txt', encoding: 'utf8' }).trim());
+});
+
+test('a file whose size and time match the cache keeps the cached blob id; a changed one is hashed again', () => {
+  const root = repo();
+  const old = new Date(Date.now() - 3_600_000);
+  utimesSync(join(root, 'a.txt'), old, old);
+  utimesSync(join(root, 'b.txt'), old, old);
+  const first = workingState(root, ['a.txt', 'b.txt'], new Date());
+  const cache = new Map([...first].map(([p, e]) => [p, [e.size, e.mtimeMs, e.oid]]));
+  cache.set('a.txt', [first.get('a.txt').size, first.get('a.txt').mtimeMs, 'cached-id-not-a-real-hash']);
+  writeFileSync(join(root, 'b.txt'), 'bb\n');
+  utimesSync(join(root, 'b.txt'), old, old);
+  const second = workingState(root, ['a.txt', 'b.txt'], new Date(), cache);
+  assert.equal(second.get('a.txt').oid, 'cached-id-not-a-real-hash', 'an unchanged file is not read again');
+  assert.notEqual(second.get('b.txt').oid, first.get('b.txt').oid, 'a file whose size changed is hashed again');
+  assert.match(second.get('b.txt').oid, /^[0-9a-f]{40}$/);
 });
