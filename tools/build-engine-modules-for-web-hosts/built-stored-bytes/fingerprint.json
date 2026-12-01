@@ -23,9 +23,9 @@
   "source_files": [],
   "fingerprint": "381dfa213ae43a0c161227084a46b34d265fe927a89503ebb98e187720f98aa9",
   "workspace_commits": {
-    "../../trillion-rust/crates": "f16d30edb72eac6931a970ca0529b93af83cee00",
-    "../../trillion-rust/tools/shared-code/crates": "f16d30edb72eac6931a970ca0529b93af83cee00",
-    "../../trillion-rust/tools/workflows/crates": "f16d30edb72eac6931a970ca0529b93af83cee00"
+    "../../trillion-rust/crates": "da4627a1c33c40887253ddbcd74cc71e6e8b7883",
+    "../../trillion-rust/tools/shared-code/crates": "da4627a1c33c40887253ddbcd74cc71e6e8b7883",
+    "../../trillion-rust/tools/workflows/crates": "da4627a1c33c40887253ddbcd74cc71e6e8b7883"
   },
   "files": {
     "held-values/http_client.js": "b943aae9882afe502dc46d8c135ccddb649512a49e6af0849e3428b8184ecb83",

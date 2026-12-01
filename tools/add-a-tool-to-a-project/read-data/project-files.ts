@@ -16,7 +16,14 @@
 //   2. The tool folders a copy's files import are its needs (foldersReached), read by the same parser as the rewrite:
 //      nothing else is a need. The add brings each one in the same call. A request reaching a folder the project has no
 //      one copy of is listed as Unplaced, naming that tool: the copy would not run, so the sync refuses it
-//      (import-reaches-no-copy).
+//      (import-reaches-no-copy). Only runtime files make needs: a test file (isTestFile) never does, so a tool's closure is
+//      what its code imports, never what its tests import.
+//   2a. A loose file of the tools folder (`tools/json-expansion.mjs`: isLooseFile, a name with an extension, which a tool
+//      folder never has) is a need like a folder. Its copy is a folder named without the extension holding the one file, so a
+//      request of it is written `<import root><name>/<file>`; the import map's `<root><name>/*` reaches it.
+//   2b. A test file is copied only when every request it makes, of code or data, reaches a file the project holds a copy of
+//      after this add (testReach): a request that leaves the tools folder, names a tool or loose file outside the closure,
+//      or names a file of a copy that is not there is the reason it is left out, and the reason is the request as written.
 //   3. Only the specifier's characters change; every other byte of the file is kept (the shared import parser's offsets,
 //      tools/move-code-between-trees/read-data/imports.mjs). Comments and strings that are not requests never change.
 //   4. The same bytes, place and record give the same output, so the digest a copy is recorded with (projected_files) is
@@ -40,29 +47,56 @@ export type Unplaced = { file: string; request: string; missing_tool: string };
 export type Projected = { bytes: Buffer; unplaced: Unplaced[]; reached: string[] };
 
 /** One relative request of a file that leaves its own tool for a folder beside it: the request, its path part (no query),
- *  the source folder it reaches (`tools/<name>`) and the rest of the path inside that folder. */
+ *  the source folder it reaches (`tools/<name>`, or `tools/<file>` for a loose file) and the rest of the path inside that folder. */
 type CrossRequest = { request: { specifier: string; start: number; end: number; how: string }; path: string; folder: string; rest: string };
 
-/** The file's text and its requests of other tool folders (the shared import parser's, tools/move-code-between-trees);
- *  null for a file that is not code, holds no `../`, or is not text. `source` is the tool's folder in its repository. */
-function crossRequests(file: string, bytes: Buffer, source: string): { text: string; requests: CrossRequest[] } | null {
-  if (!isCode(file) || !bytes.includes('../') || bytes.includes(0)) return null;
+/** A test file of a tool, by its place inside the tool's folder: a `test`, `tests` or `__tests__` folder at any depth, or a
+ *  `.test.` file. Everything else of a folder is runtime. */
+export const isTestFile = (file: string): boolean => /(^|\/)(tests?|__tests__)\//u.test(file) || /\.test\.[cm]?[jt]sx?$/u.test(file);
+
+/** A source path that is a loose file of the tools folder: its name has an extension, a tool folder's name never has. */
+export const isLooseFile = (folder: string): boolean => posix.basename(folder).includes('.');
+
+/** The name a copy of a source folder is recorded by: the folder's name; for a loose file, its name without the extension. */
+export const needName = (folder: string): string => {
+  const name = posix.basename(folder);
+  return isLooseFile(folder) ? name.slice(0, name.lastIndexOf('.')) : name;
+};
+
+/** The files a copy of `folder` holds as paths inside it: a loose file's one file is named as the file. */
+const insideOf = (folder: string): string => (isLooseFile(folder) ? posix.basename(folder) : '');
+
+function requestsOf(file: string, bytes: Buffer, source: string): { text: string; requests: Array<CrossRequest & { kind: 'own' | 'tool' | 'outside'; target: string }> } | null {
+  if (!isCode(file) || !bytes.includes('./') || bytes.includes(0)) return null;
   const text = bytes.toString('utf8');
   if (!Buffer.from(text).equals(bytes)) return null;
   const sourceDir = posix.dirname(posix.join(source, file));
   const tools = posix.dirname(source);
   const top = tools === '.' ? '' : `${tools}/`;
-  const requests: CrossRequest[] = [];
-  for (const request of requestsIn(text)) {
+  const requests: Array<CrossRequest & { kind: 'own' | 'tool' | 'outside'; target: string }> = [];
+  let found: ReturnType<typeof requestsIn>;
+  try { found = requestsIn(text); } catch (error) {
+    // A declaration file (.d.ts, .d.mts) holds ambient types the module grammar does not take (`export const x: T;`): no request is read from it.
+    if (/\.d\.[cm]?ts$/u.test(file)) return null;
+    throw error;
+  }
+  for (const request of found) {
     if (!isRelative(request.specifier)) continue;
     const [path] = request.specifier.split(/[?#]/u, 1);
     const target = posix.normalize(posix.join(sourceDir, path));
-    if (target === source || target.startsWith(`${source}/`)) continue;
-    if (!target.startsWith(top) || target.length === top.length) continue;
+    if (target === source || target.startsWith(`${source}/`)) { requests.push({ request, path, folder: source, rest: target.slice(source.length), kind: 'own', target }); continue; }
+    if (!target.startsWith(top) || target.length === top.length) { requests.push({ request, path, folder: '', rest: '', kind: 'outside', target }); continue; }
     const folder = top + target.slice(top.length).split('/')[0];
-    requests.push({ request, path, folder, rest: target.slice(folder.length) });
+    requests.push({ request, path, folder, rest: target.slice(folder.length), kind: 'tool', target });
   }
   return { text, requests };
+}
+
+/** The file's text and its requests of other tool folders (the shared import parser's, tools/move-code-between-trees);
+ *  null for a file that is not code, holds no relative request (no `./`), or is not text. `source` is the tool's folder in its repository. */
+function crossRequests(file: string, bytes: Buffer, source: string): { text: string; requests: CrossRequest[] } | null {
+  const found = requestsOf(file, bytes, source);
+  return found === null ? null : { text: found.text, requests: found.requests.filter(one => one.kind === 'tool') };
 }
 
 /** The source folders (`tools/<name>`) the files of a tool at `source` import: the tool's needs, read by the same parser
@@ -88,7 +122,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
       if (inside === null) continue;
       const exists = (candidate: string) => candidate.startsWith(`${folder}/`) && inside.has(candidate.slice(folder.length + 1));
       const target = posix.normalize(posix.join(posix.dirname(posix.join(source, file)), path));
-      const found = request.how === 'url'
+      const found = isLooseFile(folder) ? target === folder && inside.has(posix.basename(folder)) : request.how === 'url'
         ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
         : resolveRequest(posix.join(source, file), path, exists) !== null;
       if (!found) missing.push({ file, request: request.specifier, target });
@@ -100,7 +134,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
 /** The one copy of a source folder: the line named as the folder, else the only line copied from it; null for none or two. */
 function copyOf(folder: string, copies: CopyPlace[]): CopyPlace | null {
   const holding = copies.filter(copy => copy.source === folder);
-  const named = holding.filter(copy => copy.name === posix.basename(folder));
+  const named = holding.filter(copy => copy.name === needName(folder));
   const chosen = named.length === 1 ? named : holding;
   return chosen.length === 1 ? chosen[0] : null;
 }
@@ -119,8 +153,9 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
     const copy = copyOf(folder, copies);
     if (copy === null) { unplaced.push({ file, request: request.specifier, missing_tool: posix.basename(folder) }); continue; }
     reached.add(copy.name);
-    const slash = path.endsWith('/') && !rest.endsWith('/') ? '/' : '';
-    const named = request.how === 'url' ? relativeFrom(projectDir, posix.join(copy.at, rest)) : `${importRootOf({ repo: own.repo, path: own.source })}${copy.name}${rest}`;
+    const slash = path.endsWith('/') && !rest.endsWith('/') && !isLooseFile(folder) ? '/' : '';
+    const inFolder = isLooseFile(folder) ? `/${insideOf(folder)}` : rest;
+    const named = request.how === 'url' ? relativeFrom(projectDir, posix.join(copy.at, inFolder)) : `${importRootOf({ repo: own.repo, path: own.source })}${copy.name}${inFolder}`;
     const quote = text[request.start - 1];
     let written = JSON.stringify(named + slash + request.specifier.slice(path.length)).slice(1, -1);
     if (quote !== '"') written = written.replaceAll(quote, `\\${quote}`);
@@ -149,4 +184,33 @@ export function projectCopy(fetched: Fetched, own: OwnPlace, copies: CopyPlace[]
     return [path, placed.bytes, executable];
   });
   return { files, projected, unplaced, reached: [...reached].sort() };
+}
+
+/** Why a test file stays out of the copies, or null when it comes in: the first request of its that reaches nothing the project
+ *  will hold, as written in the file. `held(folder)` is the paths a copy of that source folder (a tool, or a loose file) will hold,
+ *  or null when there is none; `own` is the paths the test's own tool will still hold. */
+export function testReach(file: string, bytes: Buffer, source: string, own: ReadonlySet<string>, ownAll: ReadonlySet<string>,
+  held: (folder: string) => ReadonlySet<string> | null): string | null {
+  const found = requestsOf(file, bytes, source);
+  if (found === null) return null;
+  for (const { request, path, kind, folder, target } of found.requests) {
+    const from = posix.join(source, file);
+    if (kind === 'outside') return request.specifier;
+    if (kind === 'own') {
+      const inside = (set: ReadonlySet<string>) => (candidate: string) => candidate.startsWith(`${source}/`) && set.has(candidate.slice(source.length + 1));
+      const there = request.how === 'url' ? inside(ownAll)(target) : resolveRequest(from, path, inside(ownAll)) !== null;
+      const kept = request.how === 'url' ? inside(own)(target) : resolveRequest(from, path, inside(own)) !== null;
+      if (there && !kept) return request.specifier;
+      continue;
+    }
+    const inside = held(folder);
+    if (inside === null) return request.specifier;
+    if (isLooseFile(folder)) { if (target !== folder || !inside.has(posix.basename(folder))) return request.specifier; continue; }
+    const exists = (candidate: string) => candidate.startsWith(`${folder}/`) && inside.has(candidate.slice(folder.length + 1));
+    const found2 = request.how === 'url'
+      ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
+      : resolveRequest(from, path, exists) !== null;
+    if (!found2) return request.specifier;
+  }
+  return null;
 }

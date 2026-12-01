@@ -5,13 +5,6 @@
   "calls": [],
   "files": [
     {
-      "from": "tools/add-a-tool-to-a-project/kits/add-a-tool-to-a-project.json",
-      "commit": "75b830d8d05864778eda0580f607404031d830ab",
-      "to": "tools/add-a-tool-to-a-project/kits/add-a-tool-to-a-project.json",
-      "source_identity": "1f:f488a8b4e30223142e9e9cf38bca172e68460be5f2c7a7f98e15bfc63b2cc507",
-      "identity": "1f:f488a8b4e30223142e9e9cf38bca172e68460be5f2c7a7f98e15bfc63b2cc507"
-    },
-    {
       "from": "tools/add-a-tool-to-a-project/read-data/card.ts",
       "commit": "75b830d8d05864778eda0580f607404031d830ab",
       "to": "tools/add-a-tool-to-a-project/read-data/card.ts",
@@ -24,13 +17,6 @@
       "to": "tools/add-a-tool-to-a-project/read-data/diff-text.ts",
       "source_identity": "1f:9a013b2a0d74b9f1ec8fdcdc1e41a58cff060e2d363776d64c54874faf8b4d0f",
       "identity": "1f:9a013b2a0d74b9f1ec8fdcdc1e41a58cff060e2d363776d64c54874faf8b4d0f"
-    },
-    {
-      "from": "tools/add-a-tool-to-a-project/read-data/fetch-folder.ts",
-      "commit": "75b830d8d05864778eda0580f607404031d830ab",
-      "to": "tools/add-a-tool-to-a-project/read-data/fetch-folder.ts",
-      "source_identity": "1f:8c786fb1a2b2876b61c72784ce1f4bcdb7d104acf5d1c32a770d94adbdde93a2",
-      "identity": "1f:8c786fb1a2b2876b61c72784ce1f4bcdb7d104acf5d1c32a770d94adbdde93a2"
     },
     {
       "from": "tools/add-a-tool-to-a-project/read-data/git-access.ts",
@@ -66,13 +52,6 @@
       "to": "tools/add-a-tool-to-a-project/read-data/register-resolve-hook.mjs",
       "source_identity": "1f:2c1062761957c7c0b25b7045e360c4567857eba0c2130ac3943057d7d3cc98bc",
       "identity": "1f:2c1062761957c7c0b25b7045e360c4567857eba0c2130ac3943057d7d3cc98bc"
-    },
-    {
-      "from": "tools/add-a-tool-to-a-project/read-data/registry.ts",
-      "commit": "75b830d8d05864778eda0580f607404031d830ab",
-      "to": "tools/add-a-tool-to-a-project/read-data/registry.ts",
-      "source_identity": "1f:23ac8e6a0db4ee1ae54171bd55743d7d811ee22be50b0be60f134690e2aec49f",
-      "identity": "1f:23ac8e6a0db4ee1ae54171bd55743d7d811ee22be50b0be60f134690e2aec49f"
     },
     {
       "from": "tools/add-a-tool-to-a-project/read-data/resolve-hook.mjs",
@@ -164,13 +143,6 @@
       "to": "tools/add-a-tool-to-a-project/test/record-changed.test.ts",
       "source_identity": "1f:54c2f32a7bced2e36d578dc2e805345ad891db95dd64b8e0fda4a27c376e1381",
       "identity": "1f:54c2f32a7bced2e36d578dc2e805345ad891db95dd64b8e0fda4a27c376e1381"
-    },
-    {
-      "from": "tools/add-a-tool-to-a-project/what-this-tool-does-and-how-to-run-it.json",
-      "commit": "75b830d8d05864778eda0580f607404031d830ab",
-      "to": "tools/add-a-tool-to-a-project/what-this-tool-does-and-how-to-run-it.json",
-      "source_identity": "1f:85080fcbc70d672dfcf2b3d035d13d3a25ea760cdb179566d30f80580ad25fc4",
-      "identity": "1f:85080fcbc70d672dfcf2b3d035d13d3a25ea760cdb179566d30f80580ad25fc4"
     }
   ]
 }

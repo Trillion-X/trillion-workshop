@@ -1,0 +1,110 @@
+// The closure of a copy follows runtime imports only. A test file is copied when everything it imports, code or data, is already
+// in the closure, and is left out (and named in tests_left_out, with that import) when it is not. A loose file of the tools folder
+// that runtime code imports is a need like a folder.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { add } from '../do-work/add.ts';
+import { emptyProject, makeRepo, rootOfRepo, standInTool } from './fixtures.ts';
+
+/** A relative request as a file's text spells it: built here, so no relative request is spelled out beside from, import() or require() in this test. */
+const q = (specifier: string): string => `'${specifier}'`;
+const card = (name: string): Record<string, string> => standInTool(name);
+const direct = (repo: string, commit: string, tool: string) => ({ repo, path: `tools/${tool}`, commit });
+
+/** greet: runtime code that imports the loose file tools/helper.mjs; a sibling tool `other` no runtime file of greet imports. */
+const world = (extra: Record<string, string> = {}): Record<string, string> => ({
+  ...card('greet'),
+  ...card('other'),
+  'tools/greet/do-work/x.mjs': `import { helped } from ${q('../../helper.mjs')};\nexport const name = 'greet';\nexport const used = helped;\n`,
+  'tools/helper.mjs': 'export const helped = 1;\n',
+  'tools/other/data.json': '{"a":1}\n',
+  ...extra,
+});
+
+test('a loose file of the tools folder that runtime code imports is copied as a folder holding it, and the import is written by name', async () => {
+  const { repo, commit } = makeRepo(world());
+  const project = emptyProject();
+  const output = await add({ project, tool: 'greet', from: direct(repo, commit, 'greet'), prepare: false });
+  assert.deepEqual(output.refused, []);
+  assert.deepEqual(output.added.map(one => one.tool).sort(), ['greet', 'helper']);
+  assert.equal(readFileSync(join(project, 'helper', 'helper.mjs'), 'utf8'), 'export const helped = 1;\n');
+  assert.match(readFileSync(join(project, 'greet', 'do-work', 'x.mjs'), 'utf8'), new RegExp(`from '${rootOfRepo(repo)}helper/helper\\.mjs'`, 'u'));
+  const record = JSON.parse(readFileSync(join(project, 'where-each-tool-comes-from.json'), 'utf8'));
+  assert.deepEqual(record.tools.greet.needs_tools, ['helper']);
+  assert.equal(record.tools.helper.source.path, 'tools/helper.mjs');
+  assert.deepEqual(Object.keys(record.tools.helper.files), ['helper.mjs']);
+  assert.deepEqual(output.import_map![`${rootOfRepo(repo)}helper/*`], ['./helper/*']);
+});
+
+test('adding again finds a loose file\'s copy where the record says it is, and writes nothing', async () => {
+  const { repo, commit } = makeRepo(world());
+  const project = emptyProject();
+  await add({ project, tool: 'greet', from: direct(repo, commit, 'greet'), prepare: false });
+  const again = await add({ project, tool: 'greet', from: direct(repo, commit, 'greet'), prepare: false });
+  assert.deepEqual(again.refused, []);
+  assert.deepEqual(again.added, []);
+  assert.deepEqual([...again.already].sort(), ['greet', 'helper']);
+});
+
+test('a test whose imports are all in the closure is copied; one that reaches a tool outside it, or outside the tools folder, is left out and named', async () => {
+  const { repo, commit } = makeRepo(world({
+    'tools/greet/test/inside.test.mjs': `import { name } from ${q('../do-work/x.mjs')};\nimport { helped } from ${q('../../helper.mjs')};\nexport const both = [name, helped];\n`,
+    'tools/greet/test/outside-tool.test.mjs': `import { name } from ${q('../../other/do-work/x.mjs')};\nexport const seen = name;\n`,
+    'tools/greet/test/outside-tools.test.mjs': `import { tempFolder } from ${q('../../../test-helpers/temp-folder.mjs')};\nexport const made = tempFolder;\n`,
+  }));
+  const project = emptyProject();
+  const output = await add({ project, tool: 'greet', from: direct(repo, commit, 'greet'), prepare: false });
+  assert.deepEqual(output.refused, []);
+  assert.ok(existsSync(join(project, 'greet', 'test', 'inside.test.mjs')), 'the test that imports only closure files is copied');
+  assert.ok(!existsSync(join(project, 'greet', 'test', 'outside-tool.test.mjs')));
+  assert.ok(!existsSync(join(project, 'greet', 'test', 'outside-tools.test.mjs')));
+  assert.deepEqual(output.tests_left_out, [
+    { tool: 'greet', file: 'test/outside-tool.test.mjs', import: '../../other/do-work/x.mjs' },
+    { tool: 'greet', file: 'test/outside-tools.test.mjs', import: '../../../test-helpers/temp-folder.mjs' },
+  ]);
+  assert.deepEqual(output.added.map(one => one.tool).sort(), ['greet', 'helper'], 'a tool only a test imports is not copied');
+});
+
+test('a tool only a test imports is no need: the record names only what runtime files import', async () => {
+  const { repo, commit } = makeRepo(world({ 'tools/greet/test/reach.test.mjs': `import ${q('../../other/do-work/x.mjs')};\n` }));
+  const project = emptyProject();
+  const output = await add({ project, tool: 'greet', from: direct(repo, commit, 'greet'), prepare: false });
+  assert.deepEqual(output.refused, []);
+  const record = JSON.parse(readFileSync(join(project, 'where-each-tool-comes-from.json'), 'utf8'));
+  assert.deepEqual(record.tools.greet.needs_tools, ['helper']);
+  assert.equal(record.tools.other, undefined);
+  assert.deepEqual(Object.keys(record.tools.greet.files).filter(path => path.startsWith('test/')), []);
+});
+
+test('a test that imports a test left out is left out too, and a test that reads another tool\'s data is left out naming it', async () => {
+  const { repo, commit } = makeRepo(world({
+    'tools/greet/test/fixture.mjs': `import ${q('../../other/do-work/x.mjs')};\nexport const fixture = 1;\n`,
+    'tools/greet/test/chained.test.mjs': `import { fixture } from ${q('./fixture.mjs')};\nexport const x = fixture;\n`,
+    'tools/greet/test/data.test.mjs': `export const data = new URL(${q('../../other/data.json')}, import.meta.url);\n`,
+  }));
+  const project = emptyProject();
+  const output = await add({ project, tool: 'greet', from: direct(repo, commit, 'greet'), prepare: false });
+  assert.deepEqual(output.refused, []);
+  assert.deepEqual(output.tests_left_out.map(one => [one.file, one.import]), [
+    ['test/chained.test.mjs', './fixture.mjs'],
+    ['test/data.test.mjs', '../../other/data.json'],
+    ['test/fixture.mjs', '../../other/do-work/x.mjs'],
+  ]);
+  assert.ok(!existsSync(join(project, 'greet', 'test')), 'no test file came in');
+});
+
+test('a test that imports a loose file or data of a tool already in the closure is copied, its request written by name', async () => {
+  const { repo, commit } = makeRepo(world({
+    'tools/greet/test/loose.test.mjs': `import { helped } from ${q('../../helper.mjs')};\nexport const h = helped;\n`,
+    'tools/greet/do-work/uses-data.mjs': `export const data = new URL(${q('../../other/data.json')}, import.meta.url);\n`,
+    'tools/greet/test/data.test.mjs': `export const data = new URL(${q('../../other/data.json')}, import.meta.url);\n`,
+  }));
+  const project = emptyProject();
+  const output = await add({ project, tool: 'greet', from: direct(repo, commit, 'greet'), prepare: false });
+  assert.deepEqual(output.refused, []);
+  assert.deepEqual(output.tests_left_out, []);
+  assert.deepEqual(output.added.map(one => one.tool).sort(), ['greet', 'helper', 'other']);
+  assert.match(readFileSync(join(project, 'greet', 'test', 'loose.test.mjs'), 'utf8'), new RegExp(`from '${rootOfRepo(repo)}helper/helper\\.mjs'`, 'u'));
+});

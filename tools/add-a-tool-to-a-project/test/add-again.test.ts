@@ -15,7 +15,7 @@ test('adding a tool the project already holds unchanged writes nothing', async (
   const recordFile = join(project, 'where-each-tool-comes-from.json');
   const before = fileDigest(readFileSync(recordFile));
   const again = await add({ project, tool: 'greet', clones: [registry] });
-  assert.deepEqual(again, { added: [], already: ['greet'], refused: [], prepared: [], not_prepared: [],
+  assert.deepEqual(again, { added: [], already: ['greet'], refused: [], prepared: [], not_prepared: [], tests_left_out: [],
     import_map: { [`${rootOfRepo(repo)}greet`]: ['./greet'], [`${rootOfRepo(repo)}greet/*`]: ['./greet/*'] } });
   assert.equal(fileDigest(readFileSync(recordFile)), before);
 });

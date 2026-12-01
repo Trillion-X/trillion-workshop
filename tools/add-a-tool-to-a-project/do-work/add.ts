@@ -59,7 +59,7 @@ import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-da
 import { BadCard, OldCardName, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RecordChanged, importMapOf, placeOf, readProjectRecord, recordPlace, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
-import { foldersReached, missingTargets, projectCopy } from '../read-data/project-files.ts';
+import { foldersReached, isTestFile, missingTargets, needName, projectCopy, testReach } from '../read-data/project-files.ts';
 
 /** The address a record keeps for a pointer's repository: as given when it is one every computer can reach, a local folder's git
  *  origin address when it has one, else as given (a line whose source is no reachable address keeps no `source`). */
@@ -76,8 +76,12 @@ export type Why = 'edited-copy' | 'other-version-present' | 'name-clash' | 'not-
 /** missing_tool: for import-reaches-no-copy, the tool a copied file imports that the project has no copy of.
  *  missing_files: for import-target-missing, each path a copied file imports that its tool's copy does not hold. */
 export type Refusal = { tool: string; why: Why; said: string; diff?: string; missing_tool?: string; missing_files?: string[] };
+/** A test file the copy did not take, and the first request of its (as written in the file) that reaches nothing the project holds. */
+export type LeftOut = { tool: string; file: string; import: string };
 export type Added = { tool: string; commit: string; files: number; files_blake3: Hex64; closure_blake3: Hex64 };
 export type AddOutput = { added: Added[]; already: string[]; refused: Refusal[]; prepared: string[]; not_prepared: Array<{ tool: string; said: string }>;
+  /** Every test file of a new copy that stays out because something it imports is not in the closure, each with that import. */
+  tests_left_out: LeftOut[];
   /** When nothing was refused: the TypeScript paths entries for every recorded copy (read-data/record.ts importMapOf). */
   import_map?: Record<string, string[]> };
 
@@ -137,7 +141,7 @@ function needsFirst(start: string, needsOf: Map<string, string[]>): string[] {
   return order;
 }
 
-const refusedOnly = (refused: Refusal[], already: string[] = []): AddOutput => ({ added: [], already, refused, prepared: [], not_prepared: [] });
+const refusedOnly = (refused: Refusal[], already: string[] = []): AddOutput => ({ added: [], already, refused, prepared: [], not_prepared: [], tests_left_out: [] });
 
 /** Refused when a place's folders, as far as they exist, hold a link or a file: a copy is never written through one. */
 function noLinkOnTheWay(project: string, place: string): void {
@@ -185,11 +189,11 @@ async function rootOf(input: AddInput, record: RecordFile, clones: string[]): Pr
  *  (the one named as the folder when two are); beside a direct pointer, the sibling folder of the same commit. A folder
  *  the registry holds no pointer for is refused (not-in-registry), naming it. */
 function toolsImported(registry: Registry | null, wanted: Wanted, folders: string[]): { needs: string[] } | Refusal {
-  if (!registry) return { needs: folders.map(folder => posix.basename(folder)) };
+  if (!registry) return { needs: folders.map(needName) };
   const needs: string[] = [];
   for (const folder of folders) {
     const pointing = Object.entries(registry.tools).filter(([, p]) => p.repo === wanted.repo && p.path === folder).map(([name]) => name);
-    const name = pointing.includes(posix.basename(folder)) ? posix.basename(folder) : pointing.length === 1 ? pointing[0] : undefined;
+    const name = pointing.includes(needName(folder)) ? needName(folder) : pointing.length === 1 ? pointing[0] : undefined;
     if (name === undefined) {
       return { tool: wanted.folder, why: 'not-in-registry', said: `${wanted.folder}'s files import ${folder}, which ${registry.address} holds ${pointing.length ? `${pointing.length} pointers to (${pointing.join(', ')})` : 'no pointer to'}.` };
     }
@@ -254,6 +258,8 @@ export async function add(input: AddInput): Promise<AddOutput> {
     const members = new Map<string, Member>();
     const fromOf = new Map<string, Wanted['from']>();
     const commits = new Map<string, FetchedCommit>();
+    // The source folder (`tools/<name>`, or `tools/<file>` of a loose file) each need was read from.
+    const sourceOf = new Map<string, string>();
     const fetchFolder = (wanted: Wanted): Fetched => {
       const key = `${wanted.repo}\n${wanted.commit}`;
       if (!commits.has(key)) commits.set(key, new FetchedCommit(staging, wanted.repo, wanted.commit, commits.size, clones));
@@ -310,7 +316,10 @@ export async function add(input: AddInput): Promise<AddOutput> {
           if (error instanceof OldCardName) { refused.push({ tool: wanted.folder, why: 'old-card-name', said: error.message }); continue; }
           throw error;
         }
-        const reached = toolsImported(registry, wanted, foldersReached(fetched.files, wanted.path));
+        // Needs are what the copy's runtime files import: a test file is never a need.
+        const reachedFolders = foldersReached(fetched.files.filter(([path]) => !isTestFile(path)), wanted.path);
+        for (const folder of reachedFolders) sourceOf.set(needName(folder), folder);
+        const reached = toolsImported(registry, wanted, reachedFolders);
         if ('why' in reached) { refused.push(reached); continue; }
         needs = reached.needs;
         members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: wanted.commit, files_blake3: fetched.files_blake3, needs, fetched, prepare: card.prepare });
@@ -320,8 +329,11 @@ export async function add(input: AddInput): Promise<AddOutput> {
           if (!registry.tools[need]) { refused.push({ tool: need, why: 'not-in-registry', said: `${wanted.folder} needs ${need}, which ${registry.address} does not hold.` }); continue; }
           queue.push(wantedFromRegistry(registry, need, need));
         } else {
-          const path = posix.join(posix.dirname(wanted.path), need);
-          queue.push({ folder: need, from: { repo: wanted.repo, path, commit: wanted.commit }, repo: wanted.repo, path, commit: wanted.commit, files_blake3: null });
+          const lineFrom = record.tools[need]?.from;
+          const path = sourceOf.get(need) ?? (lineFrom !== undefined && typeof lineFrom === 'object' && 'path' in lineFrom ? lineFrom.path : posix.join(posix.dirname(wanted.path), need));
+          // A sibling is recorded by the address its asked folder is (the record keeps no local path), and is read from the repo as given.
+          const recorded = 'repo' in wanted.from ? wanted.from.repo : wanted.repo;
+          queue.push({ folder: need, from: { repo: recorded, path, commit: wanted.commit }, repo: wanted.repo, path, commit: wanted.commit, files_blake3: null });
         }
       }
     }
@@ -330,7 +342,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
     const needsOf = new Map([...members.values()].map(member => [member.folder, member.needs]));
     const closureOf = (folder: string): Hex64 => identityOfDigests(reach(folder, needsOf).map((f): [string, string] => [f, members.get(f)!.files_blake3]));
     const fresh = [...members.values()].filter(member => member.fetched !== null);
-    if (fresh.length === 0) return { added: [], already, refused: [], prepared: [], not_prepared: [], import_map: importMapOf(record) };
+    if (fresh.length === 0) return { added: [], already, refused: [], prepared: [], not_prepared: [], tests_left_out: [], import_map: importMapOf(record) };
 
     const lines: Record<string, ToolRecord> = {};
     const known = new Map(Object.entries(record.tools).flatMap(([name, line]) => {
@@ -339,13 +351,38 @@ export async function add(input: AddInput): Promise<AddOutput> {
       return source ? [[name, { at: line.at, source }] as const] : [];
     }));
     for (const member of members.values()) known.set(member.folder, member);
-    // The files each copy holds, by its source repository and folder: what a request of another tool must name.
-    const holds = new Map<string, ReadonlySet<string>>();
+    // The files each copy holds, by its source repository and folder: what a request of another tool must name. A loose file's
+    // copy holds the one file under its name.
+    const holds = new Map<string, Set<string>>();
     for (const [name, item] of known) {
       const member = members.get(name);
       const files = member?.fetched ? Object.keys(member.fetched.digests) : Object.keys(record.tools[name]?.files ?? {});
       holds.set(`${item.source.repo}\n${item.source.path}`, new Set(files));
     }
+    // A test file comes in only when everything it imports, code or data, is in the closure. Leaving one out can leave out another
+    // (it imports the first), so this runs until no test changes.
+    const testsLeftOut: LeftOut[] = [];
+    const everything = new Map(fresh.map(member => [member.folder, new Set(member.fetched!.files.map(([path]) => path))]));
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const member of fresh) {
+        const kept = holds.get(`${member.source.repo}\n${member.source.path}`)!;
+        for (const [file, bytes] of member.fetched!.files) {
+          if (!kept.has(file) || !isTestFile(file)) continue;
+          const why = testReach(file, bytes, member.source.path, kept, everything.get(member.folder)!, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null);
+          if (why === null) continue;
+          kept.delete(file);
+          testsLeftOut.push({ tool: member.folder, file, import: why });
+          changed = true;
+        }
+      }
+    }
+    for (const member of fresh) {
+      const kept = holds.get(`${member.source.repo}\n${member.source.path}`)!;
+      const files = member.fetched!.files.filter(([path]) => kept.has(path));
+      member.fetched = { files, digests: Object.fromEntries(Object.entries(member.fetched!.digests).filter(([path]) => kept.has(path))), files_blake3: member.fetched!.files_blake3 };
+    }
+    testsLeftOut.sort((a, b) => a.tool.localeCompare(b.tool) || a.file.localeCompare(b.file));
     for (const member of fresh) {
       const places = [...known].filter(([, item]) => item.source.repo === member.source.repo)
         .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
@@ -403,7 +440,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
     return {
       added: fresh.map(member => ({ tool: member.folder, commit: member.commit, files: member.fetched!.files.length, files_blake3: member.files_blake3,
         closure_blake3: lines[member.folder].closure_blake3! })),
-      already, refused: [], prepared, not_prepared: notPrepared, import_map: importMapOf(next),
+      already, refused: [], prepared, not_prepared: notPrepared, tests_left_out: testsLeftOut, import_map: importMapOf(next),
     };
   } finally {
     rmSync(staging, { recursive: true, force: true });

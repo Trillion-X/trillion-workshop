@@ -7,9 +7,9 @@
     "tool:add-a-tool-to-a-project"
   ],
   "instructions": [
-    "1. Grant the project's folder (the folder holding its package.json) with use-git-in-a-folder (the folder for change, plus the system git the copy is read with), and keep a registry file tools-in-this-registry.json there or give its https address.",
-    "2. Ask your AI to run tool:add-a-tool-to-a-project with {\"project\":\".\",\"tool\":\"content-identity\",\"from\":\"tools-in-this-registry.json\"}. Add as when the name is already another source's folder; add prepare false to skip the cards' prepare commands.",
-    "3. Read added, already and refused. A refused edited-copy carries the diff of what you changed; move a copy to a newer commit with the sync tool, never by adding again. Commit the new trillion/ folders and the record file in your project."
+    "1. Grant the project's folder (the folder holding its package.json) with use-git-in-a-folder (the folder for change, plus the system git the copy is read with); from a shell that is {\"computer\": {\"use-git-in-a-folder\": {\"folder\": \"<the folder>\"}}} in the input, without which the run does not start. Keep a registry file tools-in-this-registry.json there (a registry folder needs a git origin address: git remote add origin <address>) or give its https address.",
+    "2. Ask your AI to run tool:add-a-tool-to-a-project with {\"project\":\".\",\"tool\":\"content-identity\",\"from\":\"tools-in-this-registry.json\"}. Add as when the name is already another source's folder; add prepare false to skip the cards' prepare commands. Without clones the pinned commit is fetched from github.com (this tool may reach github.com and codeload.github.com and nothing else); give clones, a list of local clones inside the granted folder that already hold the commit, to read it with no network.",
+    "3. Read added, already, refused and tests_left_out (a test file whose imports are not all in the copied closure is left out, with the import that kept it out). The closure is what the copied code imports, never what its tests import. A refused edited-copy carries the diff of what you changed; move a copy to a newer commit with the sync tool, never by adding again. Commit the new trillion/ folders and the record file in your project."
   ],
   "worked_examples": [
     {
