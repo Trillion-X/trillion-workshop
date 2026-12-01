@@ -814,6 +814,14 @@ CREATE TABLE IF NOT EXISTS public.calendar_tasks (
   CONSTRAINT calendar_tasks_priority_check CHECK (priority = ANY (ARRAY['low'::text, 'medium'::text, 'high'::text, 'urgent'::text])),
   CONSTRAINT calendar_tasks_status_is_a_kept_status FOREIGN KEY (status) REFERENCES public.task_statuses(name) ON UPDATE CASCADE
 );
+-- A reply-bearing task becomes a workflow fact on entering a terminal status.
+CREATE OR REPLACE TRIGGER tell_row_change AFTER INSERT ON public.calendar_tasks
+  FOR EACH ROW WHEN (NEW.details ? 'told_as' AND NEW.status IN ('Done', 'Broken', 'Not needed'))
+  EXECUTE FUNCTION public.record_row_change();
+CREATE OR REPLACE TRIGGER tell_row_change_when_finished AFTER UPDATE ON public.calendar_tasks
+  FOR EACH ROW WHEN (NEW.details ? 'told_as' AND OLD.status IS DISTINCT FROM NEW.status
+    AND NEW.status IN ('Done', 'Broken', 'Not needed'))
+  EXECUTE FUNCTION public.record_row_change();
 -- Tables the content engine (keep-the-content-engine-writing) reads and writes, shape copied from the account's own store.
 CREATE TABLE IF NOT EXISTS public.content_series (id text NOT NULL, name text NOT NULL, program_offer_ref text, cta_target text, kind text NOT NULL, CONSTRAINT content_series_pkey PRIMARY KEY (id));
 CREATE TABLE IF NOT EXISTS public.series_episodes (series_id text NOT NULL, episode integer NOT NULL, source_ref text, article_id text, newsletter_section_id text, thread_post_id text, ig_post_ids jsonb NOT NULL DEFAULT '[]'::jsonb, video_identity jsonb, status text NOT NULL DEFAULT 'draft'::text, CONSTRAINT series_episodes_pkey PRIMARY KEY (series_id, episode), CONSTRAINT series_episodes_series_id_fkey FOREIGN KEY (series_id) REFERENCES public.content_series(id));

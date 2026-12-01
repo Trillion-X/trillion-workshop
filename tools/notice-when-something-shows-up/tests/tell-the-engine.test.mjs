@@ -7,6 +7,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { engineCarrier, factOf, operateOverDoor, refusedFact, waitersWithTheirCredentials, EACH_WAITER_FD } from '../do-work/tell-the-engine.mjs';
 import { runResidentEmitter } from '../do-work/emit-arrival-fact.mjs';
+import { carried, filtersUnfinishedTaskChange } from '../do-work/mechanisms/row-changes.mjs';
 
 const clock = { kind: 'notice-when-something-shows-up.waiter-descriptor', id: 'waiter:elapsed-time', is_active: true,
   mechanism_capability_ref: 'package::notice-when-something-shows-up::mechanism::elapsed-time', mechanism_leaf: 'elapsed-time.mjs',
@@ -89,6 +90,38 @@ test('comparison captures the same fact digest on both sides and only the old si
   assert.equal(old.source, 'garden-connection');
   assert.equal(old.outcome, 'accepted');
   assert.deepEqual(told, [factOf(record, old.event_id)]);
+});
+
+test('unfinished reply tasks advance both comparison checkpoints without reaching the engine', async () => {
+  const { told, fetchImpl } = door();
+  const waiting = { status: 'To do', details: { told_as: null, padding: 'z'.repeat(2000) } };
+  const done = { ...waiting, status: 'Done' };
+  assert.equal(carried(waiting), null, 'the policy can still inspect fields too large to carry');
+  assert.equal(filtersUnfinishedTaskChange('calendar_tasks', null, waiting), true);
+  assert.equal(filtersUnfinishedTaskChange('calendar_tasks', waiting, done), false);
+  assert.equal(filtersUnfinishedTaskChange('calendar_tasks', null, done), false);
+  assert.equal(filtersUnfinishedTaskChange('calendar_tasks', done, { ...done }), true);
+  assert.equal(filtersUnfinishedTaskChange('calendar_tasks', done, null), true);
+  assert.equal(filtersUnfinishedTaskChange('calendar_tasks', { status: 'To do' }, { status: 'Done' }), false);
+  assert.equal(filtersUnfinishedTaskChange('another_table', null, waiting), false);
+  const key = 'pursuit:20:3';
+  const receipts = [];
+  for (const side of ['old', 'shadow']) {
+    const carrier = engineCarrier({
+      door: { url: 'http://door.test/mcp', capability: 'run-capability' }, waiters: [], fetchImpl,
+      parity: { capture: 'fixture', side }, say: line => receipts.push(JSON.parse(line)),
+    });
+    const addressLabel = 'where::something-changed';
+    const state = { after: '20:3' };
+    await carrier.writeRecord({
+      addressLabel, eventKey: key, state, filterDelivery: filtersUnfinishedTaskChange('calendar_tasks', null, waiting),
+      payload: { kind: 'something-changed', where: 'pursuit-connection', place: 'calendar_tasks', key, after: carried(waiting) },
+    });
+    assert.deepEqual((await carrier.readCurrent(addressLabel)).state, state);
+  }
+  assert.deepEqual(told, []);
+  assert.deepEqual(receipts.map(({ outcome }) => outcome), ['filtered', 'filtered']);
+  assert.equal(receipts[0].digest, receipts[1].digest);
 });
 
 test('a shadow cannot suppress delivery after its cutover by setting capture_only', () => {

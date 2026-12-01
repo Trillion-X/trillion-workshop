@@ -292,7 +292,8 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
       const fact = factOf(record, eventId);
       const promoted = parity?.side === 'shadow' && record.comparisonDelivery === parity.capture;
       const comparisonOnly = parity?.capture_only === true || (parity?.side === 'shadow' && !promoted);
-      if (!comparisonOnly || fact.kind !== 'something-changed') await arrive(fact);
+      const filtered = fact.kind === 'something-changed' && record.filterDelivery === true;
+      if (!filtered && (!comparisonOnly || fact.kind !== 'something-changed')) await arrive(fact);
       if (parity && !promoted && fact.kind === 'something-changed') {
         const fields = CHANGE_FIELDS.map(name => fact.payload[name] ?? null);
         if (!fact.payload.where || !fact.payload.key || fact.payload.key !== record.eventKey) {
@@ -300,7 +301,7 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
         }
         say(JSON.stringify({
           watcher_parity: 1, capture: parity.capture, side: parity.side, source: fact.payload.where,
-          key: fact.payload.key, event_id: fact.event_id, digest: makeHashCodeHexFromJson(fields).slice(3), outcome: 'accepted',
+          key: fact.payload.key, event_id: fact.event_id, digest: makeHashCodeHexFromJson(fields).slice(3), outcome: filtered ? 'filtered' : 'accepted',
         }));
       }
       const state = record.state === undefined ? before?.state ?? null : record.state;

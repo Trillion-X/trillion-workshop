@@ -208,12 +208,28 @@ export const countSinceSql = (table) => `SELECT table_name, count(*)::int AS cha
 const placeOf = ({ txid, position }) => ({ txid, position });
 const placeText = (place) => place ? `${place.txid}:${place.position}` : null;
 
+const FINISHED_TASK_STATUS = new Set(["Done", "Broken", "Not needed"]);
+
+function hasTaskReply(row) {
+  const details = row?.details;
+  return details !== null && typeof details === "object" && !Array.isArray(details)
+    && Object.hasOwn(details, "told_as");
+}
+
+// Match the calendar-task trigger before limiting the fact's before and after fields.
+// Still hand the change to the carrier so filtering keeps the checkpoint and parity receipt.
+export function filtersUnfinishedTaskChange(place, before, after) {
+  if (place !== "calendar_tasks" || (!hasTaskReply(before) && !hasTaskReply(after))) return false;
+  return !hasTaskReply(after) || !FINISHED_TASK_STATUS.has(after.status) || before?.status === after.status;
+}
+
 function transitionOf(change, state) {
   const key = `${change.database}:${change.txid}:${change.position}`;
   return {
     condition: "became-reachable",
     observed_identity: { where: change.database, place: change.table_name },
     event_key: key,
+    ...(filtersUnfinishedTaskChange(change.table_name, change.before, change.after) ? { filter_delivery: true } : {}),
     state,
     detail: {
       where: change.database, place: change.table_name, change: changeOf(change.op),
@@ -239,9 +255,10 @@ async function replayChanges(client, own, state, { onTransition, signal }) {
     for (const change of rows) {
       if (signal?.aborted) return result("aborted");
       if (own.tables === null || own.tables.includes(change.table_name)) {
-        if (await onTransition(transitionOf(change, state)) === false) return result("refused");
+        const transition = transitionOf(change, state);
+        if (await onTransition(transition) === false) return result("refused");
         total += 1;
-        told.set(change.table_name, (told.get(change.table_name) ?? 0) + 1);
+        if (!transition.filter_delivery) told.set(change.table_name, (told.get(change.table_name) ?? 0) + 1);
       }
       place = placeOf(change);
       if (own.batch !== null && total >= own.batch) return result("batch");
@@ -304,9 +321,13 @@ export async function watchForTransitions(settings, handlers) {
   const say = handlers.say ?? ((line) => console.error(line));
   const where = handlers.where ?? null;
   let passTold = 0;
+  let passFiltered = 0;
   const reportPass = () => {
-    if (passTold > 0) say(JSON.stringify({ "row-changes": where, told: passTold, not_told: 0, judged: false }));
+    if (passTold || passFiltered) {
+      say(JSON.stringify({ "row-changes": where, told: passTold, not_told: passFiltered, judged: passFiltered > 0 }));
+    }
     passTold = 0;
+    passFiltered = 0;
   };
   let wake = () => {};
   // The horizon changes wait behind, since when, and whether that hold was told.
@@ -345,10 +366,12 @@ export async function watchForTransitions(settings, handlers) {
       for (const change of rows) {
         if (signal?.aborted) return;
         const next = { ...state, after: placeOf(change) };
-        const told = await handlers.onTransition(transitionOf(change, next));
+        const transition = transitionOf(change, next);
+        const told = await handlers.onTransition(transition);
         if (told === false) { refused = true; break; }
         state = next;
-        passTold += 1;
+        if (transition.filter_delivery) passFiltered += 1;
+        else passTold += 1;
       }
       if (rows.length === own.most_per_read && !refused) continue;
       reportPass();

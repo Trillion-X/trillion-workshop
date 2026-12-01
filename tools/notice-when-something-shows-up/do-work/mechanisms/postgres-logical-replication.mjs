@@ -15,7 +15,7 @@ import { Readable } from "node:stream";
 import { readGivenCredential } from "./given-credential.mjs";
 import { clientOptions } from "./postgres-connection.mjs";
 import { openScopedPostgres } from "./postgres-scoped-replication.mjs";
-import { carried } from "./row-changes.mjs";
+import { carried, filtersUnfinishedTaskChange } from "./row-changes.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::postgres-logical-replication";
 const CHANGE_PREFIX = "row-change.v1";
@@ -146,6 +146,7 @@ function changeOf(body, database, xid) {
     condition: "became-reachable",
     observed_identity: { where: database, place: note.place },
     event_key: key,
+    ...(filtersUnfinishedTaskChange(note.place, note.before, note.after) ? { filter_delivery: true } : {}),
     detail: {
       where: database, place: note.place, change: note.change, at: new Date(timestamp).toISOString(),
       key, before: carried(note.before), after: carried(note.after), by: note.changed_by,

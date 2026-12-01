@@ -746,6 +746,7 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
           eventKey: transition?.event_key ?? null,
           state: transition?.state,
           comparisonDelivery: transition?.comparison_delivery,
+          filterDelivery: transition?.filter_delivery === true,
         });
         previousObservedAt = observedAt;
         sequence += 1;

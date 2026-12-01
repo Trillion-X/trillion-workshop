@@ -69,6 +69,24 @@ test('the generated consent SQL is exactly the owner definition step', () => {
   assert.equal(generated, setup('consent-stack'));
 });
 
+test('a fresh pursuit records reply-bearing tasks entering a terminal status', async (t) => {
+  const { main } = await fixture(t);
+  await main.query(`INSERT INTO public.calendar_tasks (id,status,details) VALUES
+    ('reply','To do','{"told_as":null}'), ('already-finished','Broken','{"told_as":{}}'), ('ordinary','Done','{}')`);
+  await main.query(`UPDATE public.calendar_tasks SET details = details || '{"note":"changed"}' WHERE id='reply'`);
+  await main.query(`UPDATE public.calendar_tasks SET status='Done' WHERE id='reply'`);
+  await main.query(`UPDATE public.calendar_tasks SET status='Done' WHERE id='reply'`);
+  await main.query(`UPDATE public.calendar_tasks SET status='Not needed' WHERE id='reply'`);
+  await main.query(`DELETE FROM public.calendar_tasks WHERE id='reply'`);
+  const { rows } = await main.query(`SELECT op, after->>'id' AS id, after->>'status' AS status
+    FROM public.row_changes WHERE table_name='calendar_tasks' ORDER BY position`);
+  assert.deepEqual(rows, [
+    { op:'INSERT', id:'already-finished', status:'Broken' },
+    { op:'UPDATE', id:'reply', status:'Done' },
+    { op:'UPDATE', id:'reply', status:'Not needed' },
+  ]);
+});
+
 test('fresh provisioning works through a named prepared statement and keeps a valid ordered index', async (t) => {
   const { main } = await fixture(t);
   const { rows: [index] } = await main.query(`SELECT i.indisvalid AS valid,
