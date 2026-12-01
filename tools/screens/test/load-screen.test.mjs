@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { linkSharedStyles } from '../show/load-screen.mjs';
+
+function openDocument() {
+  const document = {
+    location: new URL('http://127.0.0.1:8788/pages/tool:invoices/index.html'),
+    links: [],
+    createElement() {
+      return Object.assign(new EventTarget(), {
+        remove: () => document.links.pop(),
+      });
+    },
+    head: { append(link) { document.links.push(link); } },
+  };
+  return document;
+}
+
+const look = { tool: 'tool:screen-look', address: '/pages/tool:screen-look/look.css' };
+
+test('C14: separately loaded screens use one linked stylesheet from its owner per document', async () => {
+  const document = openDocument();
+  const first = linkSharedStyles(document, [look]);
+  const second = linkSharedStyles(document, [look]);
+  assert.equal(document.links.length, 1);
+  assert.equal(document.links[0].rel, 'stylesheet');
+  assert.equal(document.links[0].href, new URL(look.address, document.location).href);
+  document.links[0].dispatchEvent(new Event('load'));
+  await Promise.all([first, second]);
+  await linkSharedStyles(document, [look]);
+  assert.equal(document.links.length, 1);
+});
+
+test('shared styles refuse other tools and hosts before adding any links', async () => {
+  const document = openDocument();
+  for (const address of [
+    '/pages/tool:invoices/look.css',
+    '//example.invalid/pages/tool:screen-look/look.css',
+    '/pages/tool:screen-look/../tool:invoices/look.css',
+    '/pages/tool:screen-look/look%2fhidden.css',
+    '/pages/tool:screen-look/script.js',
+  ]) {
+    await assert.rejects(linkSharedStyles(document, [look, { ...look, address }]), /own tool/);
+    assert.deepEqual(document.links, []);
+  }
+});
+
+test('an unavailable shared sheet can be linked again when its owner returns', async () => {
+  const document = openDocument();
+  const first = linkSharedStyles(document, [look]);
+  document.links[0].dispatchEvent(new Event('error'));
+  await assert.rejects(first, /could not load/);
+  assert.deepEqual(document.links, []);
+  const retry = linkSharedStyles(document, [look]);
+  document.links[0].dispatchEvent(new Event('load'));
+  await retry;
+});
