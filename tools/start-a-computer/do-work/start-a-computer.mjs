@@ -150,6 +150,16 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
   const live = await readAll(machine, run, rendered.filter(({ path }) => inOwned(path)));
   for (const { path, binary } of rendered.filter(({ path }) => !inOwned(path))) live[path] = await readIfPresent(machine, run, path, binary);
   const found = [];
+  // A file the row gives a `mode` (a program git or another program runs, such as a repository's hook) is written with it, and
+  // one whose mode on the computer is another is a difference the apply writes again. Every other file is 0644.
+  const modesOff = new Set();
+  for (const { path, mode } of rendered.filter(file => file.mode !== undefined)) {
+    if (typeof mode !== 'string' || !/^0[0-7]{3}$/.test(mode)) throw refused(`${path} names mode ${JSON.stringify(mode)}: a mode is four octal digits, such as "0755".`);
+    if (inOwned(path)) throw refused(`${path} is in a folder a unit owns whole, whose files are 0644; it cannot name a mode.`);
+    if (live[path] === undefined) continue;
+    const now = (await run(machine, `stat -c %a ${q(path)}`)).trim().padStart(4, '0');
+    if (now !== mode) { modesOff.add(path); found.push({ path, reason: `mode ${now}; the computer row says ${mode}` }); }
+  }
   for (const unit of units) {
     const dir = `/etc/systemd/system/${unit.unit}.d`;
     const names = (await run(machine, `if [ -d ${q(dir)} ]; then ls -1 ${q(dir)}; fi`)).split('\n').filter(Boolean);
@@ -279,7 +289,7 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
       }
     }
   }
-  return { runs, rendered, live, found, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff };
+  return { runs, rendered, live, found, modesOff, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff };
 }
 
 /** A unit's `source` with its fields filled from the unit: the git `repository` address the computer fetches from (any host;
@@ -537,10 +547,10 @@ export async function applyWhatItRuns(machine, given, run = onMachine, held = {}
 
 async function applyMarked(machine, given, run, held, deps, mark) {
   const applyStarted = Date.now();
-  const { runs, rendered, live, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
+  const { runs, rendered, live, modesOff, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
   // A sealed key the computer lacks is made, and a plain key it still holds is removed once its unit runs from the sealed one: that unit restarts.
   const keysOwed = keys.filter(({ sealed, plain }) => !sealed || plain).map(({ unit }) => unit.unit);
-  const writes = rendered.filter(file => !isAsRendered(file, live[file.path]));
+  const writes = rendered.filter(file => !isAsRendered(file, live[file.path]) || modesOff.has(file.path));
   // A file a unit reads (its settings, access file or script) changes that unit, and each unit that names it; a unit file or
   // drop-in changes its own unit. A file that names `then` is applied by those commands instead (a site file a reload reads,
   // a page nothing needs to read again), so it restarts nothing.
@@ -668,14 +678,14 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   const backups = [], created = [], enabled = [];
   let switched = [], booted, linked = [], checked, computer, units, containersRestarted = [];
   try {
-    for (const { path, text, binary, check } of writes.filter(({ path, check }) => !inOwned(path) || check)) {
+    for (const { path, text, binary, check, mode = '0644' } of writes.filter(({ path, check }) => !inOwned(path) || check)) {
       if (live[path] !== undefined && !inOwned(path)) {
         await run(machine, `cp -p ${q(path)} ${q(`${path}.bak-${stamp}`)}`);
         backups.push({ path, backup: `${path}.bak-${stamp}` });
       }
       // Through a temporary file and one rename: `install /dev/stdin FILE` fails on Ubuntu 26.04's coreutils (uutils 0.10.0)
       // whenever FILE already exists. The destination follows this text as its last word.
-      const write = `install -d -m 0755 ${q(dirname(path))} && t=$(mktemp ${q(`${dirname(path)}/.write.XXXXXX`)}) && ${binary ? 'base64 -d' : 'cat'} > "$t" && chmod 0644 "$t" && chown root:root "$t" && mv -f "$t"`;
+      const write = `install -d -m 0755 ${q(dirname(path))} && t=$(mktemp ${q(`${dirname(path)}/.write.XXXXXX`)}) && ${binary ? 'base64 -d' : 'cat'} > "$t" && chmod ${mode} "$t" && chown root:root "$t" && mv -f "$t"`;
       // A file that names `check` (an argv, `{file}` the new text's path) is written beside the live one and replaces it only
       // once that command passes: a site file its own server validates, so a bad one never reaches the running program.
       if (live[path] === undefined && !inOwned(path)) created.push(path);

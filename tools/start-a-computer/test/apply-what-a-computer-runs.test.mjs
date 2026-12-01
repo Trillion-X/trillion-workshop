@@ -557,6 +557,29 @@ test('a settings file the unit gives with then is applied by those commands, and
   assert.ok(commands.some(({ command }) => command.startsWith("'sh' '-c' 'systemctl is-active --quiet") && command.includes('pending_restart')), 'the server reloads, and restarts only for a setting that waits for one');
 });
 
+// Dec 1 2026: a git hook the row writes must be executable, and every file was written 0644.
+test('a file the row gives a mode is written with it, and a mode on the computer that differs is a difference the apply writes again', async () => {
+  const hook = { path: '/var/lib/example-place/repo/.git/hooks/reference-transaction', text: '#!/bin/sh\nexit 0\n', mode: '0755', then: [] };
+  const row = { ...runs, machine: { firewall_allow: null }, units: [{ ...runs.units[0], files: [hook] }] };
+  const live = Object.fromEntries(renderWhatItRuns(row).map(({ path, text }) => [path, text]));
+  let mode = '644';
+  const { run, commands } = computer(live);
+  const asked = async (m, command, input) => {
+    if (command === `stat -c %a '${hook.path}'`) return `${mode}\n`;
+    if (command.includes(`mv -f "$t" '${hook.path}'`)) mode = command.match(/chmod (0[0-7]{3}) "\$t"/)[1].slice(1);
+    return run(m, command, input);
+  };
+  const found = await runsDifferences(machine, row, asked);
+  assert.deepEqual(found.filter(item => item.path === hook.path).map(item => item.reason), ['mode 0644; the computer row says 0755']);
+  const answer = await applyWhatItRuns(machine, row, asked, {}, { wait: async () => {} });
+  assert.deepEqual(answer.written, [hook.path]);
+  assert.deepEqual(answer.restarted, [], 'a file whose then is empty restarts nothing');
+  assert.ok(commands.some(({ command }) => command.includes('chmod 0755 "$t"') && command.endsWith(`'${hook.path}'`)));
+  assert.equal(mode, '755');
+  assert.deepEqual((await runsDifferences(machine, row, asked)).filter(item => item.path === hook.path), []);
+  await assert.rejects(runsDifferences(machine, { ...row, units: [{ ...runs.units[0], files: [{ ...hook, mode: '755' }] }] }, asked), /a mode is four octal digits/);
+});
+
 // A path unit the row names is started when it is not active, like a timer, though nothing it renders changed.
 test('a path unit that is not active is started, with nothing written', async () => {
   const row = { ...runs, units: [...runs.units, { unit: 'example-certificate.path', template: 'tools/start-a-computer/read-data/unit-templates/watch-a-file.path', description: 'Example certificate', user: 'root',
