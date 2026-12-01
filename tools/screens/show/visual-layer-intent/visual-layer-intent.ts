@@ -21,8 +21,11 @@ import {
   readPlaceableSurfaceSubject,
 } from '../placeable-surface-intent/placeable-surface-subject';
 import { readPlaceableSurfaceEntryDescriptor } from '../placeable-surface-intent/placeable-surface-entry';
-import type { AddressRef, VisualLayerDescriptor } from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
-import type { VisualLayerCapability } from '../../../ui/show/visual-layer-stack/visual-layer-registry.ts';
+import type { AddressRef, VisualLayerDescriptor } from './visual-layer-types';
+
+type PaintCapabilities = Readonly<Record<string, {
+  readonly accepts?: (descriptor: VisualLayerDescriptor) => boolean;
+}>>;
 
 const SUBJECT_FAMILY = 'placeable-surface-subject';
 const DEFAULT_REGISTRY: AddressRef = { family: 'visual-layer.capabilities', parts: {} };
@@ -47,7 +50,7 @@ function makeLayerId(): string {
  * (generic — iterates the pack, calls each `accepts`; no hardcoded ids).
  */
 function pickCapabilityId(
-  capabilities: Readonly<Record<string, VisualLayerCapability>>,
+  capabilities: PaintCapabilities,
   contentType: string,
 ): string | null {
   for (const [id, capability] of Object.entries(capabilities)) {
@@ -74,7 +77,7 @@ export interface VisualLayerDrop {
  */
 export function readVisualLayerDrop(
   dataTransfer: DataTransfer,
-  capabilities: Readonly<Record<string, VisualLayerCapability>>,
+  capabilities: PaintCapabilities,
 ): VisualLayerDrop | null {
   const entry = readPlaceableSurfaceEntryDescriptor(dataTransfer);
   if (!entry || entry.handle === undefined) return null;
@@ -116,7 +119,7 @@ export function readVisualLayerDrop(
  */
 export function canPaintDataTransfer(
   dataTransfer: DataTransfer,
-  capabilities: Readonly<Record<string, VisualLayerCapability>>,
+  capabilities: PaintCapabilities,
 ): boolean {
   const types = Array.from(dataTransfer.types ?? []);
   if (types.some((type) => type.startsWith('application/x-'))) return false;
