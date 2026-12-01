@@ -9,15 +9,20 @@ import { CommandPaletteRoot } from './CommandPaletteGate';
 
 type MountArgs = {
   el: HTMLElement;
+  initiallyOpen?: boolean;
 };
 
 export { CommandPaletteRoot };
 
-export default function mount({ el }: MountArgs) {
+export function mount(element: HTMLElement) {
+  return mountSurface({ el: element, initiallyOpen: true });
+}
+
+export default function mountSurface({ el, initiallyOpen }: MountArgs) {
   return mountReactSurface(
     el,
     <ErrorBoundary zoneName="command-palette root">
-      <CommandPaletteRoot />
+      <CommandPaletteRoot initiallyOpen={initiallyOpen} />
     </ErrorBoundary>,
   );
 }

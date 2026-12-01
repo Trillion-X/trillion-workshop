@@ -64,7 +64,7 @@ const STILL_LOOKING_ASKS = 8;
 export interface CommandPaletteGateProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /** The window the palette is drawn in; FloatingPanel when left out. */
+  /** The frame the host gives Find, when it has one. */
   readonly frame?: React.ComponentType<CommandPaletteFrameProps>;
   /** Wraps each drawn result (a hover preview around it). */
   readonly wrapResult?: (result: PaletteSearchResult, row: React.ReactElement) => React.ReactNode;
@@ -326,8 +326,8 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
   );
 }
 
-export function CommandPaletteRoot() {
-  const [open, setOpen] = useState(false);
+export function CommandPaletteRoot({ initiallyOpen = false, frame }: { initiallyOpen?: boolean; frame?: CommandPaletteGateProps['frame'] } = {}) {
+  const [open, setOpen] = useState(initiallyOpen);
 
   useEffect(() => {
     const openFromKeyboard = (event: KeyboardEvent) => {
@@ -341,5 +341,5 @@ export function CommandPaletteRoot() {
     return () => window.removeEventListener('keydown', openFromKeyboard);
   }, []);
 
-  return <CommandPaletteGate open={open} onOpenChange={setOpen} />;
+  return <CommandPaletteGate open={open} onOpenChange={setOpen} frame={frame} />;
 }

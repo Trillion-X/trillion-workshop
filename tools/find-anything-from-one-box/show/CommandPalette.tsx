@@ -41,13 +41,12 @@ import { PickerTile } from '../../ui/show/picker-tile';
 import { Spinner } from '../../ui/show/spinner/Spinner';
 import { Text } from '../../ui/show/text';
 import { TextColumn } from '../../ui/show/text-column';
-import { FloatingPanel } from '../../screen-arrangement/show/FloatingPanel';
 
 // ---------------------------------------------------------------------------
 // PROPS
 // ---------------------------------------------------------------------------
 
-/** The window the palette is drawn in: FloatingPanel by default, or the caller's own (a screen in a layer). */
+/** A host may supply its own frame for the Find screen. */
 export interface CommandPaletteFrameProps {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -268,8 +267,16 @@ function ResultItem({
 // COMMAND PALETTE COMPONENT
 // ---------------------------------------------------------------------------
 
+function InlineFrame({ open, label, children }: CommandPaletteFrameProps) {
+  return open ? (
+    <Container layout="vertical" height="full" overflow="hidden" role="dialog" aria-label={label} data-command-palette="">
+      {children}
+    </Container>
+  ) : null;
+}
+
 export function CommandPalette({
-  frame: Frame = FloatingPanel,
+  frame: Frame = InlineFrame,
   wrapResult,
   open,
   query,
