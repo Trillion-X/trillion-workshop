@@ -53,3 +53,10 @@ test('the request names the local snapshot and the program runs offline on the g
     assert.equal(speakerEnvironment({ env: { KEEP: '1' } }, null).HF_HUB_OFFLINE, undefined);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('a voice row hands its reference sound in as a file the engine copies into the run', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records;
+  const say = rows.find(row => row.payload?.id === 'tool:say-with-a-voice-model').payload;
+  assert.equal(say.input_schema.properties.voices.items.properties.values.properties.reference.format, 'namespace-file');
+});
