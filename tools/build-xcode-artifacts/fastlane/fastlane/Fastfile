@@ -11,6 +11,33 @@
 # last. Update stamp: Sparkle's sign_update, which reads its key from the named Keychain account. `publish` (below) puts the
 # release into the app's Sparkle feed.
 require "json"
+require "fileutils"
+require "tmpdir"
+
+# npm ci removes its old dependency tree first. Move that generated tree out of
+# its way atomically: late metadata writes in the retired tree cannot interrupt
+# npm's removal. Keep the old cache on failure; never restore over a partial install.
+def with_fresh_node_dependencies(app)
+  return unless File.file?(File.join(app, "package-lock.json"))
+  raise "Dependency checkout must be a physical directory" unless File.realpath(app) == app
+  work = File.join(app, ".build")
+  FileUtils.mkdir_p(work)
+  raise "Dependency work folder must be a physical directory" unless File.realpath(work) == work
+  previous = Dir.mktmpdir("npm-ci-", work)
+  modules = File.join(app, "node_modules")
+  File.rename(modules, File.join(previous, "node_modules")) if File.exist?(modules) || File.symlink?(modules)
+  begin
+    Dir.chdir(app) { yield }
+  rescue Exception
+    warn "Dependency installation failed; previous generated dependencies remain at #{previous}"
+    raise
+  end
+  begin
+    FileUtils.remove_entry_secure(previous)
+  rescue SystemCallError => error
+    warn "Previous generated dependencies remain at #{previous}: #{error.message}"
+  end
+end
 
 default_platform(:mac)
 
@@ -30,7 +57,7 @@ platform :mac do
     archs = release["architectures"] ? " ARCHS=#{release["architectures"]} ONLY_ACTIVE_ARCH=NO" : ""
     number = Time.now.utc.strftime("%Y%m%d%H%M")
 
-    Dir.chdir(app) { sh("npm", "ci", "--no-audit", "--no-fund") } if File.exist?(File.join(app, "package-lock.json"))
+    with_fresh_node_dependencies(app) { sh("npm", "ci", "--no-audit", "--no-fund") }
     sh("xcodegen", "generate", "--spec", File.join(macos, "project.yml"), "--project", macos)
     project = Dir[File.join(macos, "*.xcodeproj")].first
 
