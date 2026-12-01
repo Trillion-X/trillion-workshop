@@ -51,6 +51,7 @@ BEGIN
 
   old_sequence := to_regclass(phase->>'legacy_sequence');
   DROP FUNCTION public.record_row_change() RESTRICT;
+  DROP FUNCTION IF EXISTS public.record_row_change_of_columns() RESTRICT;
   DROP FUNCTION IF EXISTS public.prune_row_changes(jsonb) RESTRICT;
   DROP TABLE public.row_changes RESTRICT;
   DROP FUNCTION watcher_parity.shadow_row_change() RESTRICT;

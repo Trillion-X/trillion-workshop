@@ -95,6 +95,52 @@ async function setupLegacy(db, clock, identity) {
   await db.query('RESET ROLE');
 }
 
+async function setupProjectedLegacy(db) {
+  await db.query(`
+    SET ROLE "fixture_Owner";
+    CREATE TABLE public.calendar_tasks (
+      id int PRIMARY KEY, status text, labels jsonb, assignee text, pursuit text, title text, details jsonb
+    );
+    CREATE FUNCTION public.record_row_change_of_columns() RETURNS trigger
+    LANGUAGE plpgsql SET search_path TO pg_catalog, public, pg_temp AS $projected$
+    DECLARE columns text[] := TG_ARGV;
+    BEGIN
+      INSERT INTO public.row_changes(table_name,op,before,after) VALUES (
+        TG_TABLE_NAME,TG_OP,
+        CASE WHEN TG_OP <> 'INSERT' THEN (SELECT jsonb_object_agg(col,to_jsonb(OLD)->col) FROM unnest(columns) col) END,
+        CASE WHEN TG_OP <> 'DELETE' THEN (SELECT jsonb_object_agg(col,to_jsonb(NEW)->col) FROM unnest(columns) col) END
+      );
+      RETURN NULL;
+    END;
+    $projected$;
+    CREATE TRIGGER tell_row_change_when_a_process_complaint_opens AFTER INSERT ON public.calendar_tasks
+      FOR EACH ROW WHEN (NEW.labels ? 'process-complaint' AND NEW.status = 'To do'
+        AND NOT (NEW.details ? 'told_as'))
+      EXECUTE FUNCTION public.record_row_change_of_columns('id','status','labels','assignee','pursuit','title');
+    CREATE TRIGGER tell_row_change_when_a_process_complaint_reopens AFTER UPDATE OF status ON public.calendar_tasks
+      FOR EACH ROW WHEN (NEW.labels ? 'process-complaint' AND NEW.status = 'To do'
+        AND OLD.status IS DISTINCT FROM NEW.status AND NOT (NEW.details ? 'told_as'))
+      EXECUTE FUNCTION public.record_row_change_of_columns('id','status','labels','assignee','pursuit','title');
+    CREATE TRIGGER disabled_projected_update AFTER UPDATE ON public.calendar_tasks
+      FOR EACH ROW EXECUTE FUNCTION public.record_row_change_of_columns('id','status');
+    ALTER TABLE public.calendar_tasks DISABLE TRIGGER disabled_projected_update;
+    GRANT INSERT ON public.calendar_tasks TO fixture_booking_writer;
+    RESET ROLE;
+  `);
+  const insert = `
+    INSERT INTO public.calendar_tasks VALUES
+      (9,'To do','["process-complaint"]','artist','work','Fix it',jsonb_build_object('words',repeat('x',2000)))
+  `;
+  await db.query('BEGIN; SET LOCAL ROLE fixture_alias');
+  try {
+    await db.query(insert);
+    const { rows: [{ after }] } = await db.query('SELECT after FROM public.row_changes WHERE table_name=\'calendar_tasks\'');
+    return { insert, after };
+  } finally {
+    await db.query('ROLLBACK');
+  }
+}
+
 test('owner closes and drains the legacy log at an atomic WAL marker before cleanup', { timeout: 60_000 }, async t => {
   const socket = createServer().listen(0, '127.0.0.1');
   await once(socket, 'listening');
@@ -165,6 +211,7 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
         }
 
         await setupLegacy(db, clock, identity);
+        const projectedLegacy = identity ? await setupProjectedLegacy(db) : null;
         if (identity) {
           await db.query('SET ROLE "fixture_Owner"');
           await db.query(eventPayloads);
@@ -213,10 +260,14 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
         );
 
         const capture = 'fixture-cutover';
+        const scoped = [{ actor: 'fixture_booking_writer', source: 'public.items', operation: 'INSERT' }];
+        if (projectedLegacy) {
+          scoped.push({ actor: 'fixture_booking_writer', source: 'public.calendar_tasks', operation: 'INSERT' });
+        }
         const settings = {
           cutover_capture: capture, cutover_slot: feed, cutover_lsn: slot.boundary,
           attribution_sources: '["public.items","public.has_attribution"]',
-          scoped_emitters: JSON.stringify([{ actor: 'fixture_booking_writer', source: 'public.items', operation: 'INSERT' }]),
+          scoped_emitters: JSON.stringify(scoped),
         };
         await assert.rejects(
           installAsOwner(db, 'final-wal', finalProducer, { ...settings, cutover_lsn: 'F/F' }),
@@ -355,6 +406,17 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
           installAsOwner(db, 'cleanup-wal', cleanup, { ...needed, old_through: '{}' }),
           /legacy reader has not reached/,
         );
+        if (projectedLegacy) {
+          await db.query(`
+            SET ROLE "fixture_Owner";
+            CREATE TRIGGER leftover_projection AFTER INSERT ON public.calendar_tasks
+              FOR EACH ROW EXECUTE FUNCTION public.record_row_change_of_columns('id');
+            RESET ROLE;
+          `);
+          await assert.rejects(installAsOwner(db, 'final-wal', finalProducer, settings), /projected legacy recorder still has triggers/);
+          await assert.rejects(installAsOwner(db, 'cleanup-wal', cleanup, needed), /depend on it/);
+          await db.query('SET ROLE "fixture_Owner"; DROP TRIGGER leftover_projection ON public.calendar_tasks; RESET ROLE');
+        }
         await db.query('CREATE VIEW public.old_log_consumer AS SELECT position FROM public.row_changes');
         await assert.rejects(installAsOwner(db, 'cleanup-wal', cleanup, needed), /depend on it/);
         assert.equal((await db.query('SELECT count(*)::int AS n FROM public.row_changes')).rows[0].n, 2);
@@ -366,13 +428,14 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
           SELECT to_regclass('public.row_changes') AS old_table,
             to_regclass('public.row_changes_position_seq') AS old_sequence,
             to_regprocedure('public.record_row_change()') AS old_recorder,
+            to_regprocedure('public.record_row_change_of_columns()') AS old_projected_recorder,
             to_regprocedure('watcher_parity.shadow_row_change()') AS old_shadow,
             (SELECT tgenabled FROM pg_trigger WHERE tgname='disabled_update') AS disabled,
             (SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgname='item_changed') AS update_trigger
         `);
         assert.deepEqual(
-          [objects.old_table, objects.old_sequence, objects.old_recorder, objects.old_shadow, objects.disabled],
-          [null, null, null, null, 'D'],
+          [objects.old_table, objects.old_sequence, objects.old_recorder, objects.old_projected_recorder, objects.old_shadow, objects.disabled],
+          [null, null, null, null, null, 'D'],
         );
         assert.match(objects.update_trigger, /AFTER UPDATE OF words .* WHEN \(new.tracked\)/i);
         await db.query('SET ROLE fixture_alias; INSERT INTO public.items VALUES (5,true); RESET ROLE');
@@ -407,6 +470,34 @@ test('owner closes and drains the legacy log at an atomic WAL marker before clea
         assert.deepEqual((await db.query('SELECT id,changed_by FROM public.items WHERE id IN (5,6) ORDER BY id')).rows, [
           { id: 5, changed_by: 'fixture_alias' }, { id: 6, changed_by: 'fixture_booking_writer' },
         ]);
+        if (projectedLegacy) {
+          const { rows: [trigger] } = await db.query(`
+            SELECT tgenabled FROM pg_trigger WHERE tgname='disabled_projected_update'
+          `);
+          assert.equal(trigger.tgenabled, 'D');
+          await db.query(`SET SESSION AUTHORIZATION fixture_booking_writer; ${projectedLegacy.insert}; RESET SESSION AUTHORIZATION`);
+          await db.query(`
+            SET ROLE fixture_alias;
+            UPDATE public.calendar_tasks SET status='Done' WHERE id=9;
+            UPDATE public.calendar_tasks SET status='To do' WHERE id=9;
+            UPDATE public.calendar_tasks SET title='Edited' WHERE id=9;
+            UPDATE public.calendar_tasks SET status='To do' WHERE id=9;
+            INSERT INTO public.calendar_tasks VALUES
+              (10,'To do','["process-complaint"]','artist','work','Ignore', '{"told_as":{}}');
+            RESET ROLE;
+          `);
+          const [opened, reopened, ...unexpected] = await messages(db);
+          assert.deepEqual(unexpected, []);
+          assert.equal(opened.changed_by, 'fixture_booking_writer');
+          assert.equal(opened.change, 'added');
+          assert.equal(opened.before, null);
+          assert.deepEqual(opened.after, projectedLegacy.after);
+          assert.equal(Object.hasOwn(opened.after, 'details'), false);
+          assert.equal(reopened.changed_by, 'fixture_alias');
+          assert.equal(reopened.change, 'changed');
+          assert.deepEqual(reopened.before, { ...projectedLegacy.after, status: 'Done' });
+          assert.deepEqual(reopened.after, opened.after);
+        }
         await db.query('SELECT pg_drop_replication_slot($1)', [feed]);
       } finally {
         await db.end();

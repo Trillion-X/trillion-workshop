@@ -6,6 +6,7 @@ DO $wal_only$
 DECLARE
   legacy_log regclass := to_regclass('public.row_changes');
   legacy_recorder regprocedure := to_regprocedure('public.record_row_change()');
+  legacy_projected_recorder regprocedure := to_regprocedure('public.record_row_change_of_columns()');
   owner_id oid := pg_catalog.quote_ident(current_user)::regrole;
   overload oid;
   source_table record;
@@ -29,8 +30,9 @@ DECLARE
   marker_lsn pg_lsn;
   phase jsonb;
   definition text;
-  old_call constant text := ' EXECUTE FUNCTION public.record_row_change()';
+  old_call text;
   new_call text;
+  projected_arguments text[];
 BEGIN
   PERFORM set_config('search_path', 'pg_catalog, pg_temp', true);
 
@@ -78,6 +80,9 @@ BEGIN
       IF phase->>'capture' <> cutover_capture OR phase->>'slot' IS DISTINCT FROM cutover_slot THEN
         RAISE EXCEPTION 'The legacy source is already closed for a different capture or slot';
       END IF;
+      IF EXISTS (SELECT FROM pg_trigger WHERE tgfoid = legacy_projected_recorder) THEN
+        RAISE EXCEPTION 'A projected legacy recorder still has triggers after the phase marker';
+      END IF;
       RETURN;
     END IF;
     IF legacy_recorder IS NULL OR NOT EXISTS (
@@ -93,11 +98,13 @@ BEGIN
       RAISE EXCEPTION 'The parity producer and the slot must cover the verified closing WAL position';
     END IF;
     IF EXISTS (
-      SELECT 1 FROM pg_proc WHERE oid = legacy_recorder AND (proowner <> owner_id OR prosecdef)
+      SELECT 1 FROM pg_proc WHERE oid IN (legacy_recorder, legacy_projected_recorder) AND (proowner <> owner_id OR prosecdef)
     ) OR EXISTS (
       SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-      WHERE t.tgfoid = legacy_recorder AND
-        (t.tgisinternal OR t.tgconstraint <> 0 OR t.tgnargs <> 0
+      WHERE t.tgfoid IN (legacy_recorder, legacy_projected_recorder) AND
+        (t.tgisinternal OR t.tgconstraint <> 0
+           OR (t.tgfoid = legacy_recorder AND t.tgnargs <> 0)
+           OR (t.tgfoid = legacy_projected_recorder AND t.tgnargs = 0)
            OR t.tgtype::int & 1 = 0 OR t.tgtype::int & (2 | 64) <> 0 OR c.relowner <> owner_id)
     ) THEN
       RAISE EXCEPTION 'The old recorder must be an owner-installed invoker on ordinary AFTER row triggers';
@@ -109,7 +116,7 @@ BEGIN
       SELECT DISTINCT c.oid AS oid, n.nspname, c.relname
       FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
       JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE t.tgfoid = legacy_recorder ORDER BY n.nspname, c.relname
+      WHERE t.tgfoid IN (legacy_recorder, legacy_projected_recorder) ORDER BY n.nspname, c.relname
     LOOP
       EXECUTE format('LOCK TABLE %I.%I IN SHARE ROW EXCLUSIVE MODE', source_table.nspname, source_table.relname);
     END LOOP;
@@ -146,7 +153,7 @@ BEGIN
     IF sequence_value >= old_sequence.seqmax THEN
       RAISE EXCEPTION 'The row position sequence has no space beyond the highest existing change';
     END IF;
-  ELSIF legacy_recorder IS NOT NULL THEN
+  ELSIF legacy_recorder IS NOT NULL OR legacy_projected_recorder IS NOT NULL THEN
     RAISE EXCEPTION 'The old recorder remains without its change log';
   END IF;
 
@@ -190,7 +197,7 @@ BEGIN
            AND NOT (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolbypassrls OR r.rolreplication)
            AND c.relowner = owner_id AND c.relkind IN ('r','p')
        ) OR (legacy_log IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_trigger t WHERE t.tgrelid = scoped.source AND t.tgfoid = legacy_recorder
+         SELECT 1 FROM pg_trigger t WHERE t.tgrelid = scoped.source AND t.tgfoid IN (legacy_recorder, legacy_projected_recorder)
            AND t.tgtype::int & CASE scoped.operation WHEN 'INSERT' THEN 4 WHEN 'DELETE' THEN 8 ELSE 16 END <> 0
        )) THEN
       RAISE EXCEPTION 'A scoped emitter must name an existing restricted login, owner relation and tracked operation';
@@ -248,7 +255,7 @@ BEGIN
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = attribution_source;
     IF source_table.relowner <> owner_id OR source_table.relkind <> 'r' OR source_table.relispartition
        OR (legacy_log IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_trigger t WHERE t.tgrelid = attribution_source AND t.tgfoid = legacy_recorder
+         SELECT 1 FROM pg_trigger t WHERE t.tgrelid = attribution_source AND t.tgfoid IN (legacy_recorder, legacy_projected_recorder)
        )) THEN
       RAISE EXCEPTION 'Attribution requires a tracked owner table: %', attribution_source;
     END IF;
@@ -328,6 +335,7 @@ BEGIN
       changed_by name := CURRENT_USER;
       old_row jsonb := CASE WHEN TG_OP <> 'INSERT' THEN to_jsonb(OLD) END;
       new_row jsonb := CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) END;
+      columns text[];
     BEGIN
       IF TG_LEVEL <> 'ROW' OR TG_WHEN <> 'AFTER' OR TG_OP NOT IN ('INSERT','UPDATE','DELETE') THEN
         RAISE EXCEPTION 'The WAL producer only handles AFTER row changes';
@@ -335,6 +343,16 @@ BEGIN
       IF TG_NARGS = 1 AND TG_ARGV[0] = 'hide-added-attribution' THEN
         old_row := old_row - 'changed_by';
         new_row := new_row - 'changed_by';
+      ELSIF TG_NARGS > 1 AND TG_ARGV[0] = 'project-columns' THEN
+        columns := TG_ARGV[1:];
+        IF old_row IS NOT NULL THEN
+          SELECT jsonb_object_agg(column_name, old_row -> column_name) INTO old_row FROM unnest(columns) AS column_name;
+        END IF;
+        IF new_row IS NOT NULL THEN
+          SELECT jsonb_object_agg(column_name, new_row -> column_name) INTO new_row FROM unnest(columns) AS column_name;
+        END IF;
+      ELSIF TG_NARGS <> 0 THEN
+        RAISE EXCEPTION 'The WAL producer does not recognize these trigger arguments';
       END IF;
       IF has_function_privilege('watcher_parity.write_source_change(timestamptz,name,name,text,jsonb,jsonb)', 'EXECUTE') THEN
         PERFORM watcher_parity.write_source_change(change_at, changed_by, TG_TABLE_NAME, TG_OP, old_row, new_row);
@@ -358,21 +376,33 @@ BEGIN
   END IF;
 
   FOR source_trigger IN
-    SELECT t.tgname, t.tgenabled, n.nspname, c.relname, t.tgrelid, pg_get_triggerdef(t.oid, false) AS ddl
+    SELECT t.tgname, t.tgenabled, n.nspname, c.relname, t.tgrelid, t.tgfoid, pg_get_triggerdef(t.oid, false) AS ddl
     FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
     JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE t.tgfoid = legacy_recorder AND t.tgparentid = 0
+    WHERE t.tgfoid IN (legacy_recorder, legacy_projected_recorder) AND t.tgparentid = 0
     ORDER BY n.nspname, c.relname, t.tgname
   LOOP
     definition := source_trigger.ddl;
+    IF source_trigger.tgfoid = legacy_projected_recorder THEN
+      -- Preserve PostgreSQL's quoted argument list as it appears in the
+      -- original trigger. The selected image may be needed to fit a fact.
+      projected_arguments := regexp_match(definition, ' EXECUTE FUNCTION public[.]record_row_change_of_columns[(](.+)[)]$');
+      IF projected_arguments IS NULL THEN
+        RAISE EXCEPTION 'Cannot preserve the column arguments for %', source_trigger.tgname;
+      END IF;
+      old_call := ' EXECUTE FUNCTION public.record_row_change_of_columns(' || projected_arguments[1] || ')';
+      new_call := ' EXECUTE FUNCTION watcher_parity.emit_source_row_change(''project-columns'', ' || projected_arguments[1] || ')';
+    ELSE
+      old_call := ' EXECUTE FUNCTION public.record_row_change()';
+      new_call := CASE WHEN source_trigger.tgrelid = ANY (attributed_sources)
+        THEN ' EXECUTE FUNCTION watcher_parity.emit_source_row_change(''hide-added-attribution'')'
+        ELSE ' EXECUTE FUNCTION watcher_parity.emit_source_row_change()'
+      END;
+    END IF;
     IF left(definition, length('CREATE TRIGGER ')) <> 'CREATE TRIGGER '
       OR right(definition, length(old_call)) <> old_call THEN
       RAISE EXCEPTION 'Cannot preserve the trigger definition for %', source_trigger.tgname;
     END IF;
-    new_call := CASE WHEN source_trigger.tgrelid = ANY (attributed_sources)
-      THEN ' EXECUTE FUNCTION watcher_parity.emit_source_row_change(''hide-added-attribution'')'
-      ELSE ' EXECUTE FUNCTION watcher_parity.emit_source_row_change()'
-    END;
     EXECUTE 'CREATE OR REPLACE TRIGGER '
       || substr(definition, length('CREATE TRIGGER ') + 1,
                 length(definition) - length('CREATE TRIGGER ') - length(old_call))
