@@ -7,9 +7,9 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { journalCapWords } from '../do-work/start-a-computer.mjs';
@@ -24,13 +24,20 @@ test('the journal is restarted only when the cap changes', () => {
     writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> "${calls}"\n`);
     chmodSync(join(bin, name), 0o755);
   }
-  const run = max => execFileSync('sh', ['-s'], { input: readFileSync(SCRIPT), env: { PATH: `${bin}:/usr/bin:/bin`, ROOT: root, JOURNAL_MAX: max, JOURNAL_WORDS: journalCapWords(max) } });
+  const run = max => execFileSync('sh', ['-s'], { input: readFileSync(SCRIPT), env: { PATH: `${bin}:/usr/bin:/bin`, ROOT: root, JOURNAL_FILE: '/etc/systemd/journald.conf.d/zz-journal-cap.conf', JOURNAL_MAX: max, JOURNAL_WORDS: journalCapWords(max) } });
   const restarts = () => readFileSync(calls, 'utf8').split('\n').filter(line => line === 'systemctl restart systemd-journald').length;
-  const cap = join(root, 'etc/systemd/journald.conf.d/99-journal-cap.conf');
+  const cap = join(root, 'etc/systemd/journald.conf.d/zz-journal-cap.conf');
+  const earlier = join(root, 'etc/systemd/journald.conf.d/99-journal-cap.conf');
+  mkdirSync(dirname(earlier), { recursive: true });
+  writeFileSync(earlier, '[Journal]\nSystemMaxUse=500M\nForwardToSyslog=no\n');
+  const vendor = join(root, 'etc/systemd/journald.conf.d/syslog.conf');
+  writeFileSync(vendor, '[Journal]\nForwardToSyslog=yes\n');
 
   run('500M');
   assert.equal(readFileSync(cap, 'utf8'), '[Journal]\nSystemMaxUse=500M\nForwardToSyslog=no\n');
   assert.equal(restarts(), 1);
+  assert.ok(!existsSync(earlier), 'an earlier cap file of this script, which sorted before syslog.conf, is removed');
+  assert.ok(existsSync(vendor), 'a drop-in that is not a cap of this script is left');
   const written = statSync(cap).mtimeMs;
   run('500M');
   assert.equal(restarts(), 1, 'the same cap restarts nothing');

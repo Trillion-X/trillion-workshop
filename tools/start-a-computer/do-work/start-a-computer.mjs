@@ -885,12 +885,14 @@ async function healthStatus(machine, config, host, health, { fetchImpl, wait, tr
 /** Cap the one log a computer keeps, the system journal, at the size every place keeps (settings `journal.system_max_use`) and stop the second copy rsyslog wrote, on a new machine. */
 export async function capTheJournal(machine, run = onMachine, root = '') {
   const max = SETTINGS.journal.system_max_use;
-  await run(machine, `env ROOT=${q(root)} JOURNAL_MAX=${q(max)} JOURNAL_WORDS=${q(journalCapWords(max))} sh -s`, readFileSync(CAP_JOURNAL));
+  await run(machine, `env ROOT=${q(root)} JOURNAL_FILE=${q(JOURNAL_CAP_FILE)} JOURNAL_MAX=${q(max)} JOURNAL_WORDS=${q(journalCapWords(max))} sh -s`, readFileSync(CAP_JOURNAL));
 }
 
 /** The journal cap drop-in's words for a cap: the one place they are written, read by the difference and by cap-the-journal.sh. */
 export const journalCapWords = max => `[Journal]\nSystemMaxUse=${max}\nForwardToSyslog=no\n`;
-const JOURNAL_CAP_FILE = '/etc/systemd/journald.conf.d/99-journal-cap.conf';
+// Named to sort after every package's journald drop-in (systemd's own syslog.conf), so its words are the ones that hold
+// (do-work/cap-the-journal.sh says why).
+const JOURNAL_CAP_FILE = '/etc/systemd/journald.conf.d/zz-journal-cap.conf';
 
 /** The lease kept in LEASE_FILE. */
 const leaseOf = leaseFile => readLease(fileStore(absolute(leaseFile, 'LEASE_FILE')));

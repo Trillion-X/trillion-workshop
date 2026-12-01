@@ -315,7 +315,7 @@ test('a computer whose journal cap drop-in is missing or says another cap is a d
   let capped = false;
   const run = async (_machine, command) => {
     commands.push(command);
-    if (command.startsWith('[ "$(cat \'/etc/systemd/journald.conf.d/99-journal-cap.conf\'')) {
+    if (command.startsWith('[ "$(cat \'/etc/systemd/journald.conf.d/zz-journal-cap.conf\'')) {
       assert.ok(command.includes("'[Journal]\nSystemMaxUse=500M\nForwardToSyslog=no'"), command);
       if (!capped) throw Object.assign(new Error('differs'), { code: 3 });
     }
@@ -323,11 +323,11 @@ test('a computer whose journal cap drop-in is missing or says another cap is a d
     return '';
   };
   const found = await runsDifferences(machine, bare, run);
-  assert.ok(found.some(item => item.path === '/etc/systemd/journald.conf.d/99-journal-cap.conf' && /not capped at 500M/.test(item.reason)));
+  assert.ok(found.some(item => item.path === '/etc/systemd/journald.conf.d/zz-journal-cap.conf' && /not capped at 500M/.test(item.reason)));
   await applyWhatItRuns(machine, bare, run);
   const cap = commands.filter(command => command.includes('JOURNAL_WORDS='));
   assert.equal(cap.length, 1);
-  assert.ok(cap[0].startsWith("env ROOT='' JOURNAL_MAX='500M' JOURNAL_WORDS='[Journal]\nSystemMaxUse=500M\nForwardToSyslog=no\n' sh -s"), cap[0]);
+  assert.ok(cap[0].startsWith("env ROOT='' JOURNAL_FILE='/etc/systemd/journald.conf.d/zz-journal-cap.conf' JOURNAL_MAX='500M' JOURNAL_WORDS='[Journal]\nSystemMaxUse=500M\nForwardToSyslog=no\n' sh -s"), cap[0]);
   assert.deepEqual(await runsDifferences(machine, bare, run), [], 'a capped computer has no difference');
   assert.deepEqual(await applyWhatItRuns(machine, bare, run), { written: [], restarted: [] });
 });
