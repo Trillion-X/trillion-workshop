@@ -18,6 +18,10 @@
     "./licence-classes.json": "./licence-classes.json",
     "./tools/*": "./tools/*",
     "./test-helpers/python-environment.mjs": "./test-helpers/python-environment.mjs",
+    "./test-helpers/every-item-kit.mjs": "./test-helpers/every-item-kit.mjs",
+    "./test-helpers/kit-drafter/observe.mjs": "./test-helpers/kit-drafter/observe.mjs",
+    "./test-helpers/run-a-row.mjs": "./test-helpers/run-a-row.mjs",
+    "./test-helpers/temp-folder.mjs": "./test-helpers/temp-folder.mjs",
     "./test-helpers/passkey-account.mjs": "./test-helpers/passkey-account.mjs",
     "./test-helpers/import-source-for-tests.mjs": "./test-helpers/import-source-for-tests.mjs",
     "./test-helpers/sign-in-methods.json": "./test-helpers/sign-in-methods.json"
