@@ -87,20 +87,57 @@ export function personFromRows({ voices = [], places = [] } = {}, settings = spe
   return { chosen: found.voice?.id ?? null, voices: voices.map(row => ({ id: row.id, ...row.values })), speed: found.speed };
 }
 
+/** Where the hub cache is inside a granted models folder: a Hugging Face home holds hub/, one model's own folder
+ *  (models--org--name) sits in it, else the folder is the hub cache itself. */
+export function hubOf(models) {
+  const root = expand(models);
+  if (existsSync(path.join(root, 'hub'))) return path.join(root, 'hub');
+  return path.basename(root).startsWith('models--') ? path.dirname(root) : root;
+}
+
+/** A model named by its hub id, read from the granted models folder: the snapshot folder its refs/main names, or
+ *  null when the folder does not hold it (the run then reads nothing it was not granted). */
+export function localModel(name, models) {
+  if (!models || !name || path.isAbsolute(name) || !name.includes('/')) return null;
+  const folder = `models--${name.split('/').join('--')}`;
+  const root = expand(models);
+  const own = [path.join(root, folder), path.join(root, 'hub', folder), path.basename(root) === folder ? root : null]
+    .filter(Boolean).find(candidate => existsSync(path.join(candidate, 'refs', 'main')));
+  if (!own) return null;
+  const snapshot = path.join(own, 'snapshots', readFileSync(path.join(own, 'refs', 'main'), 'utf8').trim());
+  return existsSync(snapshot) ? snapshot : null;
+}
+
+/** The request with every model it names read from the granted models folder where that folder holds it. */
+export function withLocalModels(request, models) {
+  if (!models) return request;
+  const local = name => localModel(name, models) ?? name;
+  if (request?.say) return { ...request, say: { ...request.say, model: local(request.say.model) } };
+  if (request?.reference) return { ...request, reference: { ...request.reference, hear_model: local(request.reference.hear_model) } };
+  return request;
+}
+
+/** The speech program's environment: with a granted models folder, its hub cache is that folder and nothing is
+ *  looked up on the internet (a run has no network; a lookup there fails before the local copy is tried). */
+export function speakerEnvironment(row, models) {
+  if (!models) return row.env;
+  return { ...(row.env ?? process.env), HF_HUB_CACHE: hubOf(models), HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' };
+}
+
 /** The speech program's answer to one request: the program run once with the request on its standard input. */
-export function askSpeaker(request, { settings = speakSettings(), python = null } = {}) {
+export function askSpeaker(request, { settings = speakSettings(), python = null, models = null } = {}) {
   const row = settings.programs[0];
   if (!row) return Promise.reject(said(settings.words.no_program));
   const found = python ?? (row.search_path ?? []).map(folder => path.join(expand(folder), row.check[0])).find(file => existsSync(file)) ?? row.check[0];
   const [first, ...args] = row.run.map(part => fill(part, { here: HERE }));
   const command = first === row.check[0] ? found : first;
   return new Promise((resolve, reject) => {
-    const child = execFile(command, args, { env: row.env, maxBuffer: 64 * 1024 * 1024, timeout: settings.most_seconds * 1000 }, (error, stdout, stderr) => {
+    const child = execFile(command, args, { env: speakerEnvironment(row, models), maxBuffer: 64 * 1024 * 1024, timeout: settings.most_seconds * 1000 }, (error, stdout, stderr) => {
       if (error?.code === 'ENOENT') return reject(said(settings.words.no_program));
       try { resolve(JSON.parse(String(stdout).trim().split('\n').pop())); }
       catch { reject(new Error(String(stderr).trim().split('\n').pop() || error?.message || 'the speech program did not answer')); }
     });
-    child.stdin.end(JSON.stringify(request));
+    child.stdin.end(JSON.stringify(withLocalModels(request, models)));
   });
 }
 
@@ -140,7 +177,9 @@ export async function sayHere({ text, voice = null, place = null, out }, { setti
 }
 
 /** The run's speech program as an `ask`: the one the person granted (computer.start-a-program), else the settings' program. */
-const askWith = (input, ask) => ask ?? ((request, options) => askSpeaker(request, { ...options, python: input?.computer?.['start-a-program']?.program ?? input?.speech_python ?? null }));
+const askWith = (input, ask) => ask ?? ((request, options) => askSpeaker(request, { ...options,
+  python: input?.computer?.['start-a-program']?.program ?? input?.speech_python ?? null,
+  models: input?.computer?.['start-a-program']?.models ?? null }));
 
 /**
  * Hands the sound `source` to the run's declared private output folder under its bound (`keep`): its byte identity and
