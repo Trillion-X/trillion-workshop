@@ -133,7 +133,7 @@ test('the installed one tree, started inside its own run, is refused for a part 
   assert.ok(inside.within.some(item => item.workflow === 'workflow:grow-the-one-tree' && item.part === 0));
 });
 
-test('installed false leaves out the installed recipes and every own row that shares an id with one; a chosen own row hands on its definition', async () => {
+test('installed false leaves out the installed recipes, never the person\'s own rows; a chosen own row hands on its definition', async () => {
   const definition = { id: 'workflow:greet-a-new-member', name: 'Greet', kind: 'workflow', is_active: true, version: 1, steps: [], edges: [] };
   const mine = ownRow('greet-a-new-member', { title: 'Greet a new member', fires_when: JSON.stringify([condition('a member joined', ['member-joined'])]), definition: JSON.stringify(definition) });
   const shipped = installed.find(recipe => recipe.fires_when);
@@ -141,19 +141,16 @@ test('installed false leaves out the installed recipes and every own row that sh
   const parts = [{ kinds: ['member-joined'] }];
   const both = await chooseTheWorkflowsThatFire({ parts, ...handedIn([mine, copy]) });
   assert.ok(both.chosen.some(item => item.workflow === shipped.id), 'beside the installed ones, a copied row is chosen');
-  const only = await chooseTheWorkflowsThatFire({ parts, ...handedIn([mine, copy]), installed: false });
-  assert.deepEqual(only.chosen.map(item => item.workflow), ['workflow:greet-a-new-member']);
-  assert.deepEqual(only.chosen[0].definition, definition);
-  assert.equal(only.workflows, 1);
+  const only = await chooseTheWorkflowsThatFire({ explain: true, parts, ...handedIn([mine, copy]), installed: false });
+  assert.deepEqual(only.chosen.map(item => item.workflow).sort(), ['workflow:greet-a-new-member', shipped.id].sort(), 'an own row that shares an id with a shipped recipe stays a candidate');
+  assert.equal(only.chosen.find(item => item.workflow === shipped.id).from, 'own');
+  assert.deepEqual(only.chosen.find(item => item.workflow === 'workflow:greet-a-new-member').definition, definition);
+  assert.equal(only.workflows, 2);
   assert.equal(both.chosen.find(item => item.workflow === shipped.id).definition, undefined, 'a row with no definition hands none on');
   await assert.rejects(chooseTheWorkflowsThatFire({ parts, installed: 'no' }), /installed must be true or false/);
-  const moved = await chooseTheWorkflowsThatFire({ explain: true, parts, ...handedIn([mine, copy]), installed: false, over_installed: [shipped.id] });
-  assert.deepEqual(moved.chosen.map(item => item.workflow).sort(), ['workflow:greet-a-new-member', shipped.id].sort(), 'a listed id is chosen from its own row');
-  assert.equal(moved.chosen.find(item => item.workflow === shipped.id).from, 'own');
-  await assert.rejects(chooseTheWorkflowsThatFire({ parts, installed: false, over_installed: 'x' }), /over_installed must be a list/);
 });
 
-test('a choice says whether an installed recipe holds it, and a row that says where it is kept is started from there only when nothing installed holds it or over_installed names it', async () => {
+test('a choice says whether an installed recipe holds it, and every own row that says where it is kept is started from there, a shipped id too', async () => {
   const shipped = installed.find(recipe => recipe.fires_when);
   const kept = (slug, recipe) => ({ slug, value: { recipe, fires_when: [condition('a member joined', ['member-joined'])], kept_in: 'home-connection' } });
   const rows = [kept('greet-a-new-member', 'workflow:greet-a-new-member'), kept(shipped.id.replace(/^workflow:/, ''), shipped.id)];
@@ -161,9 +158,12 @@ test('a choice says whether an installed recipe holds it, and a row that says wh
   const plain = await chooseTheWorkflowsThatFire({ parts, ...handedIn(rows) });
   const of = (answer, id) => answer.chosen.find(item => item.workflow === id);
   assert.deepEqual([of(plain, 'workflow:greet-a-new-member').installed, of(plain, 'workflow:greet-a-new-member').kept_in], [false, 'home-connection']);
-  assert.deepEqual([of(plain, shipped.id).installed, of(plain, shipped.id).kept_in], [true, undefined], 'an installed id is started by its own wakes');
-  const over = await chooseTheWorkflowsThatFire({ parts, ...handedIn(rows), over_installed: [shipped.id] });
-  assert.deepEqual([of(over, shipped.id).installed, of(over, shipped.id).kept_in], [true, 'home-connection']);
+  assert.deepEqual([of(plain, shipped.id).installed, of(plain, shipped.id).kept_in], [true, 'home-connection'],
+    'a shipped id the person keeps a row for is started from that row, with no list naming it (Dec 1 2026: 425 such rows reached no wake)');
+  assert.equal(of(plain, shipped.id).definition, undefined, 'a kept choice hands on no definition');
+  // A caller that still sends the retired list changes nothing.
+  const old = await chooseTheWorkflowsThatFire({ parts, ...handedIn(rows), over_installed: [] });
+  assert.equal(of(old, shipped.id).kept_in, 'home-connection');
   await assert.rejects(chooseTheWorkflowsThatFire({ parts, own: [{ id: 'x', value: { kept_in: 7 } }] }), /x kept_in must name where the row is kept/);
 });
 

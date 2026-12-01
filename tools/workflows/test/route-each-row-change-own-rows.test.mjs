@@ -118,20 +118,20 @@ test('an own database that cannot be read, or a switch that names none, still ch
   assert.deepEqual(byKind(noTable, 'workflow-chosen'), [KEEP, 'workflow:rewrite-a-broad-condition']);
 });
 
-test('an own row that shares an id with an installed recipe is started from its row only when the switch names it over the installed one', async () => {
+test('an own row that shares an id with an installed recipe is started from its row, with no switch list naming it', async () => {
   const mine = when('a broad condition is added here', [rule('place', 'is_any_of', ['broad_condition'])]);
   const home = await store([['workflow:rewrite-a-broad-condition', [mine], steps('select 3')]]);
   const plain = door({ [HOME]: home });
   assert.equal((await route(plain, change(SHOP, 'broad_condition'))).status, 'completed');
-  assert.ok(plain.told.some(fact => fact.kind === 'workflow-chosen' && fact.payload.workflow === 'workflow:rewrite-a-broad-condition' && fact.payload.condition === mine.label), 'the person\'s condition wins');
-  assert.deepEqual(byKind(plain, 'workflow-chosen-from-rows'), []);
+  assert.deepEqual(byKind(plain, 'workflow-chosen-from-rows'), ['workflow:rewrite-a-broad-condition'], 'the person\'s row starts it');
+  assert.ok(plain.told.some(fact => fact.kind === 'workflow-chosen-from-rows' && fact.payload.condition === mine.label), 'the person\'s condition wins');
+  assert.ok(!byKind(plain, 'workflow-chosen').includes('workflow:rewrite-a-broad-condition'),
+    'a row start does not also notify the installed wake for the same workflow');
   assert.ok(plain.told.filter(fact => fact.kind === 'workflow-chosen').every(fact => !('before' in fact.payload)), 'a chosen fact carries no before');
-  assert.ok(plain.told.filter(fact => fact.kind === 'workflow-chosen').every(fact => 'after' in fact.payload), 'a chosen fact carries the change\'s after, which a service fact has no row to read back from');
-  const over = door({ [HOME]: home });
-  assert.equal((await route(over, change(SHOP, 'broad_condition'), [HOME], { over_installed: ['workflow:rewrite-a-broad-condition'] })).status, 'completed');
-  assert.deepEqual(byKind(over, 'workflow-chosen-from-rows'), ['workflow:rewrite-a-broad-condition']);
-  assert.ok(!byKind(over, 'workflow-chosen').includes('workflow:rewrite-a-broad-condition'),
-    'an explicit row start does not also notify the installed wake for the same workflow');
+  // A switch that still names the retired list routes the same way.
+  const old = door({ [HOME]: home });
+  assert.equal((await route(old, change(SHOP, 'broad_condition'), [HOME], { over_installed: ['workflow:rewrite-a-broad-condition'] })).status, 'completed');
+  assert.deepEqual(byKind(old, 'workflow-chosen-from-rows'), ['workflow:rewrite-a-broad-condition']);
 });
 
 test('the read hands back only the conditions a change could meet, so 600 rows answer in a few KB', async () => {

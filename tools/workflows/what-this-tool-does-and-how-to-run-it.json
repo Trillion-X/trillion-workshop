@@ -283,18 +283,11 @@
             },
             "installed": {
               "type": "boolean",
-              "description": "false leaves the installed recipes out, and every own row whose id an installed recipe holds: only the person's rows that exist nowhere else are candidates. Left out, true"
+              "description": "false leaves the installed recipes out: only the person's own rows are candidates. Left out, true. Either way, a choice made by an own row names its kept_in, so it is started from the person's row"
             },
             "explain": {
               "type": "boolean",
               "description": "true also names what named counts (unfinished, unconditioned, broad, unmatched_parts) and why each choice was made (label, made_by, from, matched, weight), for whoever judges or fixes them. Left out, false: the answer a workflow run carries"
-            },
-            "over_installed": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "With installed false: workflow ids whose own rows are candidates even though an installed recipe holds the same id (the person's list of workflows moved to their own rows ahead of the rest)"
             }
           }
         },

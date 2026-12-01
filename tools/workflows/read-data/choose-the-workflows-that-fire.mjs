@@ -7,7 +7,7 @@
 // conditions keep which parts. Nothing here names a workflow, a branch or a tag: a workflow added, or a kit installed,
 // is a candidate at once.
 //
-//   chooseTheWorkflowsThatFire({ parts, own?: [{ id, value: { recipe?, title, fires_when, definition?, kept_in? } }], shadow_ids?: [id], operators?, within?, installed?, over_installed?, explain? })
+//   chooseTheWorkflowsThatFire({ parts, own?: [{ id, value: { recipe?, title, fires_when, definition?, kept_in? } }], shadow_ids?: [id], operators?, within?, installed?, explain? })
 //     -> { workflows, own, catalog_only, chosen: [{ workflow, part, condition, input, installed, score, rank, kept_in?, definition? }],
 //          named: { unfinished, unconditioned, broad, unmatched_parts }, within: [{ workflow, part, condition }],
 //          shadowed?: [{ workflow, kept_in, kept_by }] }
@@ -24,16 +24,18 @@
 // in that chain is never chosen again, so no workflow starts itself through its own parts, at any depth; its matches are
 // named in within instead of being dropped unseen.
 //
-// installed: false leaves the installed recipes out, and with them every own row whose id an installed recipe holds: the
-// candidates are only the person's rows that exist nowhere else (while another caller still chooses the installed ones),
-// and the ids over_installed lists, whose own rows are candidates even though an installed recipe holds them too.
+// installed: false leaves the installed recipes out: the candidates are only the person's own rows.
 // A chosen own row that carries its definition hands it on, so whoever starts the run starts it from the row.
 //
-// installed says an installed recipe holds the chosen id, so the installed workflow's own wakes can start it. kept_in is
-// where an own row says its definition is kept (the caller's name for that store, given when the caller read only the
-// row's conditions): a choice made by that row's own conditions names it when no installed recipe holds the id, or
-// over_installed lists it, so the caller starts that one from the row it reads there; such a choice hands on no definition,
-// since the starter reads it from where it is kept.
+// installed says an installed recipe holds the chosen id. kept_in is where an own row says its definition is kept (the
+// caller's name for that store, given when the caller read only the row's conditions): every choice made by an own row
+// names it, whether or not an installed recipe holds the same id, so the caller starts that workflow from the person's row
+// (start-from-rows) and never through the installed workflow's own wakes; such a choice hands on no definition, since the
+// starter reads it from where it is kept. The person's row is the workflow: its id shadows the installed copy.
+// Why (Dec 1 2026): the choice named kept_in for an installed id only when the caller's hand-kept list over_installed named
+// it. Of 477 own rows with a live condition in the person's workflows database, 429 shared an id with a shipped recipe and 4 were
+// listed, so the other 425 went the installed road, where only a switched-on chosen-- wake starts them: 14 of 458 were on
+// on Elestio. workflow:get-a-stalled-agent-moving-again was chosen for stopped chats and nothing heard it (heard_by 0).
 //
 // A condition that is Off, unfinished (a rule the engine cannot evaluate) or has no rule at all chooses nothing; the
 // last two are counted (and named, with explain) so the run can fix them, and so is a part that lacks a field the condition
@@ -127,10 +129,9 @@ function metKeys(condition, part, operators) {
 }
 
 export async function chooseTheWorkflowsThatFire(input = {}) {
-  const { parts, own: ownRows = [], operators, within = [], installed = true, over_installed: overInstalled = [], shadow_ids: shadowIds = [], explain = false } = input;
+  const { parts, own: ownRows = [], operators, within = [], installed = true, shadow_ids: shadowIds = [], explain = false } = input;
   if (typeof installed !== 'boolean') throw new Error('installed must be true or false.');
   if (typeof explain !== 'boolean') throw new Error('explain must be true or false.');
-  if (!Array.isArray(overInstalled) || !overInstalled.every(id => typeof id === 'string')) throw new Error('over_installed must be a list of workflow ids.');
   if (!Array.isArray(within) || !within.every(id => typeof id === 'string')) throw new Error('within must be a list of workflow ids.');
   if (!Array.isArray(shadowIds) || !shadowIds.every(id => typeof id === 'string')) throw new Error('shadow_ids must be a list of workflow ids.');
   if (!Array.isArray(parts) || !parts.length || !parts.every(object)) throw new Error('parts must be a list of the seed\'s parts, each an object of its typed fields.');
@@ -139,7 +140,6 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
   const catalog = new Map(installed ? shipped : []);
   for (const id of shadowIds) catalog.delete(id);
   const { byId: own, shadowed } = ownWorkflows(ownRows);
-  if (!installed) for (const id of [...own.keys()]) if (shipped.has(id) && !overInstalled.includes(id)) own.delete(id);
   const ids = [...new Set([...own.keys(), ...catalog.keys()])].sort();
   const matches = [], unfinished = [], unconditioned = [];
   // How many workflows hold each rule key, over every live condition: the rarer a key, the more a match on it says.
@@ -178,7 +178,7 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
     const matched = metKeys(item.condition, parts[part], operators);
     const weight = typeof item.weight === 'number' ? item.weight : 1;
     const score = weight * matched.reduce((sum, key) => sum + Math.log(conditioned / (holders.get(key) ?? conditioned)), 0);
-    const keptIn = from === 'own' && (!shipped.has(workflow) || overInstalled.includes(workflow)) ? own.get(workflow)?.keptIn : undefined;
+    const keptIn = from === 'own' ? own.get(workflow)?.keptIn : undefined;
     const definition = from === 'own' && !keptIn ? own.get(workflow)?.definition : undefined;
     const why = explain ? { label, made_by: item.made_by, from, matched, weight } : {};
     // A part's store (a row change's {credential_name}, the database it changed in) goes on in the input, so a workflow it
