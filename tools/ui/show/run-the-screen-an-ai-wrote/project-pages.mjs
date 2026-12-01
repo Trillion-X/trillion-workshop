@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
-import { renderPartsScreen, sealedPolicy, sealScreen } from './saved-screen.mjs';
+import { renderPartsScreen } from './saved-screen.mjs';
 
 const cardName = 'what-this-tool-does-and-how-to-run-it.json';
 const toolAddress = /^tool:([a-z0-9][a-z0-9-]*)$/;
@@ -30,8 +31,9 @@ const headers = {
 };
 const htmlType = 'text/html; charset=utf-8';
 const missing = () => new Response('This tool has no screen at that address.', { status: 404, headers });
+const customPolicy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-function documentFor(body, screen, contentType) {
+async function documentFor(body, screen, contentType, address, acceptCustomScreen) {
   const response = (data, type, policy = headers['content-security-policy']) =>
     new Response(data, { headers: { ...headers, 'content-type': type, 'content-security-policy': policy } });
   if (screen === undefined || screen?.level === 1) return response(body, contentType);
@@ -39,8 +41,11 @@ function documentFor(body, screen, contentType) {
     return response(renderPartsScreen(JSON.parse(body)), htmlType);
   }
   if (screen?.level === 3 && contentType === htmlType
-      && typeof screen.made_by === 'string' && screen.made_by.trim()) {
-    return response(sealScreen(body.toString('utf8'), screen.made_by), htmlType, sealedPolicy);
+      && typeof screen.made_by === 'string' && screen.made_by.trim() && acceptCustomScreen) {
+    const sha256 = createHash('sha256').update(body).digest('hex');
+    if (await acceptCustomScreen({ ...address, madeBy: screen.made_by, sha256 }) === true) {
+      return response(body, htmlType, customPolicy);
+    }
   }
   return missing();
 }
@@ -71,7 +76,7 @@ export function projectTool(toolsFolder) {
 }
 
 /** The host finds the tool. This tool alone interprets its declaration and serves its files. */
-export async function openProjectPage(findTool, id, path) {
+export async function openProjectPage(findTool, id, path, { acceptCustomScreen } = {}) {
   if (!toolAddress.test(id) || !Array.isArray(path) || !path.length
       || path.some(part => typeof part !== 'string' || !filePart.test(part))) return missing();
 
@@ -105,7 +110,7 @@ export async function openProjectPage(findTool, id, path) {
       const requested = path.join('/');
       const screen = Object.hasOwn(pages.screens ?? {}, requested) ? pages.screens[requested] : undefined;
       if (contentType === htmlType && pages.screens && !screen) return missing();
-      return documentFor(body, screen, contentType);
+      return await documentFor(body, screen, contentType, { tool: id, path: requested }, acceptCustomScreen);
     } finally {
       await handle.close();
     }

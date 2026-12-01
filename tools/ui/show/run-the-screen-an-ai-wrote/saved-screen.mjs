@@ -42,14 +42,3 @@ export function renderPartsScreen(spec) {
     [element('main', {}, [part(spec.root, 0)])]);
 }
 
-export const sealedPolicy = "default-src 'none'; frame-src about:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
-
-/** The custom file travels as data to one opaque-origin browser frame. */
-export function sealScreen(html, madeBy) {
-  const innerPolicy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";
-  const guard = serialise(element('meta', { 'http-equiv': 'Content-Security-Policy', content: innerPolicy }));
-  const style = element('style', {}, [textOf('body{margin:0}iframe{display:block;border:0;width:100%;height:100vh}')]);
-  return document([style], [element('iframe', {
-    title: 'Tool screen', sandbox: 'allow-scripts', 'data-made-by': madeBy, srcdoc: guard + html,
-  }, [textOf('A browser with frames is needed.')])]);
-}

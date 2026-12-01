@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,7 +53,7 @@ test('C10–C11: three owning tools can open their screens directly without an a
     ['balance', 'index.screen.json', JSON.stringify({
       root: 'title', elements: { title: { type: 'Text', props: { text: 'Balance due', variant: 'heading' } } },
     }), { level: 2 }, /<h1>Balance due<\/h1>/],
-    ['summary', 'index.html', '<h1>Invoice summary</h1>', { level: 3, made_by: 'ai:writer' }, /<iframe [^>]*sandbox="allow-scripts"/],
+    ['summary', 'index.html', '<h1>Invoice summary</h1>', { level: 3, made_by: 'ai:writer' }, /<h1>Invoice summary<\/h1>/],
   ]) {
     const tool = join(project, name);
     await mkdir(join(tool, 'show'), { recursive: true });
@@ -63,7 +64,13 @@ test('C10–C11: three owning tools can open their screens directly without an a
         invoke: { pages: { package: name, folder: 'show', screens: { [file]: screen } } },
       } }],
     }));
-    const response = await openProjectPage(owner, `tool:${name}`, [file]);
+    const id = `tool:${name}`;
+    if (screen.level === 3) assert.equal((await openProjectPage(owner, id, [file])).status, 404);
+    const allowed = createHash('sha256').update(body).digest('hex');
+    const response = await openProjectPage(owner, id, [file], {
+      acceptCustomScreen: candidate => candidate.tool === id && candidate.path === file
+        && candidate.madeBy === 'ai:writer' && candidate.sha256 === allowed,
+    });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
     assert.match(await response.text(), expected);
