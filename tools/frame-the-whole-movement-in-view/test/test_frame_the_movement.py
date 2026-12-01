@@ -183,6 +183,19 @@ class TestGate(unittest.TestCase):
             ftm._write(os.path.join(out, 'framing.json'), {'gate': {'out_of_view_frames': 0, 'unpicked_shots': [], 'passes': True}})
             self.assertTrue(ftm.gate({'out': out})['passes'])
 
+class LoadGate(unittest.TestCase):
+    def test_a_load_spike_is_waited_out_not_refused(self):
+        loads, waits = iter([130.0, 125.0, 60.0]), []
+        clock = iter(range(0, 10000, 15))
+        ftm._guard_load(loadavg=lambda: (next(loads),), sleep=waits.append, clock=lambda: next(clock))
+        self.assertEqual(len(waits), 2)
+
+    def test_a_load_that_stays_high_is_refused_after_the_wait(self):
+        clock = iter(range(0, 100000, 600))
+        with self.assertRaises(SystemExit):
+            ftm._guard_load(loadavg=lambda: (150.0,), sleep=lambda s: None, clock=lambda: next(clock))
+
 
 if __name__ == '__main__':
     unittest.main()
+

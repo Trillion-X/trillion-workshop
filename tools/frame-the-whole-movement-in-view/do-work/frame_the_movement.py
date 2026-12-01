@@ -17,8 +17,8 @@ out_h / window_h and must not exceed max_zoom); sizing 'around-movement' is the 
 the shot's whole extent plus margin, capped at the source; sizing 'follow' is a window at that aspect per frame, holding
 the boxes of the frames within follow_window_frames of it, so it moves and widens with the movement.
 
-The request's command is measure or choose. Run it under taskpolicy, one at a time. measure refuses while the 1-minute load is
-LOAD_CEILING or more.
+The request's command is measure or choose. Run it under taskpolicy, one at a time. measure waits while the 1-minute load is
+LOAD_CEILING or more, checking every LOAD_CHECK_S, and refuses only after LOAD_WAIT_S.
 """
 import argparse
 import json
@@ -29,13 +29,22 @@ import sys
 import numpy as np
 
 LOAD_CEILING = 120.0
+LOAD_WAIT_S = 1800.0  # a busy Mac is a wait, not a failure: refusing at once failed 26 of 30 clips of one batch
+LOAD_CHECK_S = 15.0   # (Nov 29 2026) while another batch was measuring; the 1-minute load passes 120 in short spikes
 DETECT_SCALE = 0.5
 
 
-def _guard_load():
-    load = os.getloadavg()[0]
-    if load >= LOAD_CEILING:
-        raise SystemExit(f'load {load:.0f} is at or above {LOAD_CEILING:.0f}; wait for the Mac to quiet, then run again')
+def _guard_load(loadavg=os.getloadavg, sleep=None, clock=None):
+    import time
+    sleep, clock = sleep or time.sleep, clock or time.monotonic
+    until = clock() + LOAD_WAIT_S
+    load = loadavg()[0]
+    while load >= LOAD_CEILING:
+        if clock() >= until:
+            raise SystemExit(f'load {load:.0f} stayed at or above {LOAD_CEILING:.0f} for {LOAD_WAIT_S / 60:.0f} minutes; '
+                             'run again when the Mac is quieter')
+        sleep(LOAD_CHECK_S)
+        load = loadavg()[0]
 
 
 def _read(path):
