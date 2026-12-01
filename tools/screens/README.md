@@ -3,6 +3,7 @@
 The optional screen foundation. Projects own their screen files. A host loads a built screen by its address, asks this tool to draw a saved parts spec, or admits reviewed custom code by the file's identity.
 
 - `show/project-pages.mjs` serves files from the owning tool's declared folder in a Node host.
+- `do-work/build-owned-page.mjs` compiles a single browser entry from its owning tool. Pass the host’s esbuild function, the tool folder, its entry and an output directory. The `shared` map names the page address for each imported shared part. The compiler returns files and a source list. Write the files with the owning page and serve each shared part at its declared address.
 - `show/load-screen.mjs` imports one tool's browser module into the current document. The host gives it the answer and the actions it may request. Shared imports keep their own addresses.
 - `show/a2ui.ts` exposes CopilotKit's `createCatalog` and mounts a saved A2UI v0.9 message array with CopilotKit's React renderer. Each owning tool supplies its own catalog as Zod props, descriptions and drawers. The page handler returns the original JSON or opens a browser document with an owner-supplied boot module through `partsFor`.
 
