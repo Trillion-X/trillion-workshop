@@ -40,7 +40,7 @@ test('a selected project edit goes back to its source and a published pin flows 
   const subscriber = await copyProject('features/views');
   const installed = join(project, 'app/components/display', file);
   const installedText = readFileSync(installed, 'utf8');
-  assert.ok(installedText.includes(`'${importRootOf({ repo: upstream.bare, path: 'tools/x' })}labels/do-work/run.mjs'`));
+  assert.ok(installedText.includes(`'${importRootOf('')}labels/do-work/run.mjs'`));
   writeFileSync(installed, installedText.replace(' v1', ' v2'));
   writeFileSync(join(project, 'app/components/display/private-notes.txt'), 'Stays in this project.\n');
   publish(project, 'Update the installed tool');
@@ -91,7 +91,7 @@ test('a selected project edit goes back to its source and a published pin flows 
   assert.deepEqual(receipt.refused, []);
   assert.equal(receipt.waiting.length, 1);
   const copied = git(subscriber.remote.repo, 'show', `${receipt.waiting[0].commit}:features/views/display/${file}`);
-  assert.ok(copied.includes(`'${importRootOf({ repo: upstream.bare, path: 'tools/x' })}labels/do-work/run.mjs'`));
+  assert.ok(copied.includes(`'${importRootOf('')}labels/do-work/run.mjs'`));
   assert.match(copied, /" v2"/);
 
   const sourceRef = `tools/display/${file}`;

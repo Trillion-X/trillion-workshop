@@ -37,7 +37,7 @@ async function placedApart() {
     assert.deepEqual(result.refused, []);
   }
   writeFileSync(join(project, '.gitignore'), 'node_modules/\n');
-  const importRoot = importRootOf({ repo: upstream.bare, path: 'tools/x' });
+  const importRoot = importRootOf('metadata');
   const named = join(project, 'node_modules', ...importRoot.split('/').filter(Boolean));
   mkdirSync(named, { recursive: true });
   symlinkSync(join(project, 'src/content/data/labels'), join(named, 'labels'));

@@ -46,6 +46,12 @@
 //      comes in rewritten and the next plan finds it none-changed; a taken version's needs_tools become the record lines
 //      its files import (the add tool's rule: needs are imports). An upstream file that reaches a tool the project has no
 //      copy of refuses that tool (import-reaches-no-copy) and nothing is pushed for it.
+//  10. A copy's import name is where it sits in the project (the record's folder + its line, import-names.mjs), never
+//      where it came from, and a copy is placed by where its pointer names its source now (a registry line's pointer as
+//      the registry names it at this run), never by where it was copied from. So a pointer that moves to another
+//      repository holding the same files changes no file and no name, and a refused tool blocks no other. A project whose
+//      TypeScript settings still name its copies otherwise is refused whole (names-not-written) until the add tool's
+//      `names` step writes them once: a sync never mixes two names for one copy.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -55,7 +61,7 @@ import { fileDigest, identityOfDigests } from '../../content-identity/read-data/
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 import { BadFrom, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../../add-a-tool-to-a-project/read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched, type FileMap } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
-import { BadPlace, RECORD_FILE, importRootOf, placeOf, readProjectRecord, recordPlaceIn, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
+import { BadPlace, RECORD_FILE, importRootOf, placeOf, readProjectRecord, recordPlaceIn, renamesOf, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
 import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
 import { isCode, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
@@ -66,7 +72,7 @@ import { missingTargets, projectCopy, projectModule, type CopyPlace } from '../.
 export type ToolState = ToolVerdict | 'forked' | 'skipped' | 'refused' | 'local-edit';
 export type Why = 'made-here' | 'not-in-registry' | 'bad-from' | 'fetch-refused' | 'identity-mismatch' | 'no-base'
   | 'record-changed-meanwhile' | 'changed-since-plan' | 'push-refused' | 'ref-refused' | 'local-edit' | 'needs-not-settled' | 'bad-place'
-  | 'import-reaches-no-copy' | 'import-target-missing';
+  | 'import-reaches-no-copy' | 'import-target-missing' | 'names-not-written';
 export type PlannedTool = { state: ToolState; files: Record<string, Verdict>; upstream_commit: string | null; renames?: Rename[]; why?: Why; said?: string;
   closure?: { recorded: Hex64; upstream: Hex64 } };
 export type PlanResult = { record_blake3: string; project_tip?: string; because?: { where?: string; place?: string; key?: string }; tools: Record<string, PlannedTool> };
@@ -191,8 +197,16 @@ const digestsOf = (files: Map<string, ProjectFile>): FileMap =>
 const fileMapOf = (files: Fetched['files']): Map<string, ProjectFile> => new Map(files.map(([path, bytes, executable]) => [path, { bytes, executable }]));
 
 /** Compares every tool the record names (only those in `only`, when given). Shared by plan and apply. */
-async function compareAll(project: string, record: RecordFile, only: string[] | undefined, io: Io, scratch: string): Promise<Computed[]> {
+async function compareAll(project: string, recordAt: string, record: RecordFile, only: string[] | undefined, io: Io, scratch: string): Promise<Computed[]> {
   const registries = new Map<string, Promise<Registry>>();
+  const root = importRootOf(recordAt);
+  // Every registry the record names, read once: where each line's pointer names its source now places its copy (invariant 10).
+  const readNow = new Map<string, Registry | null>();
+  for (const line of Object.values(record.tools)) {
+    if (typeof line.from !== 'object' || !('registry' in line.from) || readNow.has(line.from.registry)) continue;
+    if (!registries.has(line.from.registry)) registries.set(line.from.registry, io.readRegistry(line.from.registry));
+    readNow.set(line.from.registry, await registries.get(line.from.registry)!.catch(() => null));
+  }
   const commits = new Map<string, ReturnType<Io['fetchCommit']>>();
   const fetchAt = (repo: string, commit: string) => {
     const key = `${repo}\n${commit}`;
@@ -268,11 +282,10 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
 
     const copies: CopyPlace[] = Object.entries(record.tools).flatMap(([other, otherLine]) => {
       if (typeof otherLine.at !== 'string' || otherLine.from === 'made-here') return [];
-      const position = otherLine.source ?? ('repo' in otherLine.from ? otherLine.from :
-        registry?.address === otherLine.from.registry ? registry?.tools[otherLine.from.tool] : undefined);
+      const position = 'repo' in otherLine.from ? otherLine.from : readNow.get(otherLine.from.registry)?.tools[otherLine.from.tool];
       return position?.repo === upstream.repo ? [{ name: other, at: otherLine.at, source: position.path }] : [];
     });
-    const own = { at: line.at, source: upstream.path, repo: upstream.repo };
+    const own = { at: line.at, source: upstream.path, root };
     const placed = projectCopy(fetched, own, copies);
     const holds = new Map(copies.map(copy => [copy.source, new Set(Object.keys(record.tools[copy.name]?.files ?? {}))]));
     const missing = missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null);
@@ -318,7 +331,7 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
         for (const [path, raw, mode] of old.files) {
           if (fileDigest(raw) !== line.files[path] || mode !== baseModes.has(path)) continue;
           const bytes = line.projected_files?.[path] ?
-            projectModule(path, raw, { source: originalSource.path, at: line.at, repo: originalSource.repo }, copies).bytes : raw;
+            projectModule(path, raw, { source: originalSource.path, at: line.at, root }, copies).bytes : raw;
           if (fileDigest(bytes) === baseContent[path]) baseBytes.set(path, bytes);
         }
       } catch (error) {
@@ -367,6 +380,18 @@ async function compareAll(project: string, record: RecordFile, only: string[] | 
   return computed;
 }
 
+/** Every asked tool refused names-not-written when the project's TypeScript settings at `tip` (tsconfig.json at its top)
+ *  still send a copy's place another name than the record's import map gives it (invariant 10); null when they do not. */
+function namesPending(dir: string, tip: string, recordAt: string, record: RecordFile, only: string[] | undefined): Computed[] | null {
+  const listed = git(dir, ['ls-tree', '-z', '--name-only', tip, '--', 'tsconfig.json']).split('\0').filter(Boolean);
+  if (!listed.length) return null;
+  const pending = renamesOf(git(dir, ['show', `${tip}:tsconfig.json`]), record, recordAt);
+  if (!pending.length) return null;
+  const said = `The project's tsconfig.json still names its copies otherwise (first: ${pending[0][0]} for ${pending[0][1]}); run tool:add-a-tool-to-a-project's names step once, then sync.`;
+  return Object.keys(record.tools).filter(name => !only || only.includes(name)).sort().map(name => ({ name, line: record.tools[name], state: 'refused',
+    why: 'names-not-written', said, files: {}, upstream_commit: null, project: new Map(), merged: new Map(), diffs: new Map() }));
+}
+
 const plannedOf = (one: Computed): PlannedTool => ({ state: one.state, files: one.files, upstream_commit: one.upstream_commit,
   ...(one.renames ? { renames: one.renames } : {}), ...(one.why ? { why: one.why, said: one.said } : {}), ...(one.closure ? { closure: one.closure } : {}) });
 
@@ -388,7 +413,7 @@ export async function plan(input: PlanInput, io: Io = realIo(input.clones)): Pro
   return withScratch(input.state, async scratch => {
     const { dir, recordAt, tip } = openProject(input, scratch);
     const { expected, record } = readProjectRecord(join(dir, recordAt));
-    const computed = await compareAll(dir, record, input.only, io, scratch);
+    const computed = namesPending(dir, tip, recordAt, record, input.only) ?? await compareAll(dir, recordAt, record, input.only, io, scratch);
     const because = becauseOf(input.fact);
     return { record_blake3: expected, project_tip: tip, ...(because ? { because } : {}), tools: Object.fromEntries(computed.map(one => [one.name, plannedOf(one)])) };
   });
@@ -566,7 +591,7 @@ export async function apply(input: ApplyInput, io: Io = realIo(input.clones)): P
       for (const tool of Object.keys(planned)) result.refused.push({ tool, why: 'changed-since-plan', said: 'The project branch changed after planning. Run plan again.' });
       return result;
     }
-    const computed = await compareAll(dir, record, Object.keys(planned), io, scratch);
+    const computed = namesPending(dir, tip, recordAt, record, Object.keys(planned)) ?? await compareAll(dir, recordAt, record, Object.keys(planned), io, scratch);
     const settling: Computed[] = [];
     for (const one of computed) {
       if (canonicalJson(plannedOf(one)) !== canonicalJson(planned[one.name])) {
@@ -696,7 +721,7 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     const { dir, recordAt, tip } = openProject(input, scratch);
     if (tip !== input.project_commit) return { state: 'refused', said: 'The project branch moved. Review the new commit before proposing.' };
     const { record } = readProjectRecord(join(dir, recordAt));
-    const [one] = await compareAll(dir, record, [tool], io, scratch);
+    const [one] = namesPending(dir, tip, recordAt, record, [tool]) ?? await compareAll(dir, recordAt, record, [tool], io, scratch);
     if (!one?.upstream || !one.line.files || !one.fetched) {
       return { state: 'refused', said: one?.said ?? 'This copy has no active source.' };
     }
@@ -721,8 +746,8 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     const current = fileMapOf(source.folder(origin.path).files);
     const changes = new Map<string, ProjectFile | undefined>();
     const conflicts: string[] = [];
-    const own = { source: origin.path, at: line.at, repo };
-    const importRoot = importRootOf({ repo, path: origin.path });
+    const importRoot = importRootOf(recordAt);
+    const own = { source: origin.path, at: line.at, root: importRoot };
     const unsupported = [...specialPaths(dir, tip, line.at), ...specialPaths(source.dir, parent, origin.path),
       ...specialPaths(recordedSource.dir, line.copied_at_commit!, origin.path)];
     for (const path of selected) {

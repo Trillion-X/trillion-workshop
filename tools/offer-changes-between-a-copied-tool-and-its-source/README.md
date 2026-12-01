@@ -27,6 +27,12 @@ them by the add tool's one rule (`tools/add-a-tool-to-a-project/read-data/projec
 another tool by its import name), so an upstream change comes in rewritten and the plan after it is taken says
 none-changed. An upstream file that reaches a tool the project has no copy of refuses that tool
 (`import-reaches-no-copy`), and nothing is pushed for it.
+A copy's import name is where it sits in the project (the record's folder + its line, the add tool's
+`read-data/import-names.mjs`), never where it came from, and a copy is placed by where its pointer names its source now
+(a registry line's pointer as the registry names it at this run), never by where it was copied from. So when pointers
+move to another repository holding the same files (the Workshop to an outside registry), no file and no name changes, and
+a tool the new source refuses blocks no other. A project whose `tsconfig.json` still sends a copy's place another name is
+refused whole (`names-not-written`) until the add tool's `names` step writes the names once.
 A three-way merge fetches and verifies the raw base before writing it the same way. If that base differs from the
 recorded digest, that file stays a conflict.
 
@@ -144,7 +150,7 @@ project_only, waiting: [{tools, branch, commit, created, would_open, pull_reques
 refused: [{tool, why, said}]}`. A conflict is an answer (exit 0); exit 2 means the tool could not run.
 
 Refusals (`why`): `not-in-registry`, `bad-from`, `fetch-refused`, `identity-mismatch`, `no-base`,
-`record-changed-meanwhile`, `changed-since-plan`, `push-refused`, `ref-refused`, `local-edit`, `needs-not-settled`;
+`record-changed-meanwhile`, `changed-since-plan`, `push-refused`, `ref-refused`, `local-edit`, `needs-not-settled`, `names-not-written`;
 `made-here` for a skipped line.
 
 ## Checked against land_paths
