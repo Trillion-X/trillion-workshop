@@ -22,14 +22,14 @@ const stand_in = ({ hangs, resident = ['held:latest'], installed = [], badReside
         response.statusCode = installedStatus;
         return response.end(JSON.stringify({ models: installed.map(name => ({ name })) }));
       }
-      if (request.url === '/api/chat') {
+      if (request.url === '/api/embed') {
         state.chats += 1;
         state.asked.push(JSON.parse(body).model);
         if (state.hangs) {
           if (recoversAfterFirstChat) state.hangs = false;
           return; // this request never answers, as the stuck server did
         }
-        return response.end(JSON.stringify({ message: { content: 'ok' } }));
+        return response.end(JSON.stringify({ embeddings: [[0.1, 0.2]] }));
       }
       response.statusCode = 404; response.end('{}');
     });
@@ -38,7 +38,7 @@ const stand_in = ({ hangs, resident = ['held:latest'], installed = [], badReside
 });
 
 const settingsAt = (base, argv) => ({ words: {}, server: { door: 'local-model-server', models: `${base}/api/tags`, health: {
-  chat: '/api/chat', loaded: '/api/ps', alive: '/api/version', probe_model: 'small', probe_words: 'say ok', probe_tokens: 5,
+  embed: '/api/embed', loaded: '/api/ps', alive: '/api/version', probe_model: 'small', probe_words: 'say ok',
   probe_keep_alive: '1m', limit_seconds: 5, signature: 'stalls after an eviction',
   restart: { argv, run_seconds: 5, back_within_seconds: 5 } } } });
 

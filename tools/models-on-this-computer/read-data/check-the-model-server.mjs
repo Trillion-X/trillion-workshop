@@ -36,13 +36,13 @@ async function getJson(url, seconds) {
 async function probe(health, at, seconds) {
   const started = Date.now();
   try {
-    const answer = await fetch(at(health.chat), {
+    // The probe loads an embedding model: the server keeps no local chat model (DATA allowed_local_models).
+    const answer = await fetch(at(health.embed), {
       method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(seconds * 1000),
-      body: JSON.stringify({ model: health.probe_model, stream: false, keep_alive: health.probe_keep_alive,
-        messages: [{ role: 'user', content: health.probe_words }], options: { num_predict: health.probe_tokens } }),
+      body: JSON.stringify({ model: health.probe_model, keep_alive: health.probe_keep_alive, input: health.probe_words }),
     });
     const body = await answer.json().catch(() => ({}));
-    if (!answer.ok || typeof body?.message?.content !== 'string') {
+    if (!answer.ok || !Array.isArray(body?.embeddings) || !body.embeddings.length) {
       return { loads: false, ms: Date.now() - started, why: `answered ${answer.status}${body?.error ? `: ${String(body.error).slice(0, 300)}` : ''}` };
     }
     return { loads: true, ms: Date.now() - started };

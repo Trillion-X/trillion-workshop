@@ -8,13 +8,12 @@
     "pull": "/api/pull",
     "pull_minutes": 120,
     "health": {
-      "_what": "The check asks an unloaded model for a few words within limit_seconds. If the primary is resident, use standby_model only when installed and not resident. A warm answer alone does not prove loading. The restart attempt is separate: restart.argv is run as given ({uid} is this OS user's id), and the OS may refuse it.",
-      "chat": "/api/chat",
+      "_what": "The check asks an unloaded model to turn a few words into a vector within limit_seconds (the embed path: the server keeps only embedding models). If the primary is resident, use standby_model only when installed and not resident. A warm answer alone does not prove loading. The restart attempt is separate: restart.argv is run as given ({uid} is this OS user's id), and the OS may refuse it.",
+      "embed": "/api/embed",
       "loaded": "/api/ps",
       "alive": "/api/version",
-      "probe_model": "gemma3:4b",
+      "probe_model": "embeddinggemma",
       "probe_words": "say ok",
-      "probe_tokens": 5,
       "probe_keep_alive": "1m",
       "limit_seconds": 60,
       "restart": {
@@ -28,49 +27,11 @@
         "back_within_seconds": 60
       },
       "signature": "The server keeps answering the model it holds but loads no other: its log (/opt/homebrew/var/log/ollama.log) shows 'llama-server model predicted to exceed available memory, evicting' (sched.go) and then no load attempt; a new model's request never gets a [GIN] line and its client waits. Seen 01:18-02:43 AM CST Nov 22 2026; brew services restart fixed it in 13 s.",
-      "standby_model": "qwen2.5:1.5b-instruct"
+      "standby_model": "nomic-embed-text"
     }
   },
   "disk_spare_gb": 10,
   "chat": [
-    {
-      "id": "ollama-qwen2.5-14b",
-      "door": "local-model-server",
-      "path": "/v1/chat/completions",
-      "model": "qwen2.5:14b-instruct",
-      "keep_alive": "30m",
-      "timeout_seconds": 45,
-      "api_shape": "chat"
-    },
-    {
-      "id": "ollama-gemma3-4b",
-      "door": "local-model-server",
-      "path": "/v1/chat/completions",
-      "model": "gemma3:4b",
-      "keep_alive": "30m",
-      "timeout_seconds": 40,
-      "api_shape": "chat"
-    },
-    {
-      "id": "ollama-judge-qwen2.5-14b",
-      "door": "local-judge-server",
-      "path": "/v1/chat/completions",
-      "model": "qwen2.5:14b-instruct",
-      "keep_alive": "30m",
-      "timeout_seconds": 45,
-      "num_ctx": 16384,
-      "api_shape": "chat"
-    },
-    {
-      "id": "ollama-awareness-4b",
-      "door": "local-judge-server",
-      "path": "/v1/chat/completions",
-      "model": "gemma3:4b",
-      "keep_alive": -1,
-      "timeout_seconds": 120,
-      "num_ctx": 16384,
-      "api_shape": "chat"
-    },
     {
       "id": "codex-lb-responses",
       "door": "codex-lb",
@@ -93,61 +54,67 @@
   "jobs": {
     "default": {
       "models": [
-        "ollama-gemma3-4b",
-        "ollama-qwen2.5-14b"
+        "codex-lb-responses"
       ],
-      "most_tokens": 1024
+      "most_tokens": 1024,
+      "choose": {
+        "kind": "ai",
+        "fit": []
+      }
     },
     "explicit-selection": {
       "models": [
-        "ollama-gemma3-4b"
+        "codex-lb-responses"
       ],
       "most_tokens": 300,
-      "timeout_seconds": 25
+      "timeout_seconds": 25,
+      "choose": {
+        "kind": "ai",
+        "fit": []
+      }
     },
     "file-organization": {
       "models": [
-        "ollama-gemma3-4b"
+        "codex-lb-responses"
       ],
       "most_tokens": 300,
-      "timeout_seconds": 25
+      "timeout_seconds": 25,
+      "choose": {
+        "kind": "ai",
+        "fit": []
+      }
     },
     "awareness": {
       "models": [
-        "ollama-awareness-4b"
+        "codex-lb-responses"
       ],
       "most_tokens": 2400,
       "timeout_seconds": 120,
       "response_format": {
         "type": "json_object"
+      },
+      "choose": {
+        "kind": "ai",
+        "fit": []
       }
-    },
-    "check-judge": {
-      "models": [
-        "ollama-judge-qwen2.5-14b"
-      ],
-      "most_tokens": 512
-    },
-    "outcome-judge": {
-      "models": [
-        "ollama-gemma3-4b"
-      ],
-      "most_tokens": 512
     },
     "dictation-polish": {
       "models": [
-        "ollama-gemma3-4b"
+        "codex-lb-responses"
       ],
       "most_tokens": 400,
       "timeout_seconds": 25,
       "response_format": {
         "type": "json_object"
+      },
+      "choose": {
+        "kind": "ai",
+        "fit": []
       }
     },
     "write-a-reply": {
       "models": [
-        "ollama-gemma3-4b",
-        "ollama-qwen2.5-14b"
+        "codex-lb-responses"
       ],
       "most_tokens": 600,
       "timeout_seconds": 90,
@@ -157,12 +124,15 @@
       "answer_has": [
         "subject",
         "text"
-      ]
+      ],
+      "choose": {
+        "kind": "ai",
+        "fit": []
+      }
     },
     "do-a-task-step": {
       "models": [
-        "ollama-qwen2.5-14b",
-        "ollama-gemma3-4b"
+        "codex-lb-responses"
       ],
       "most_tokens": 2000,
       "timeout_seconds": 180,
@@ -176,20 +146,28 @@
     },
     "meeting-notes": {
       "models": [
-        "ollama-gemma3-4b"
+        "codex-lb-responses"
       ],
       "most_tokens": 1500,
       "timeout_seconds": 60,
       "response_format": {
         "type": "json_object"
+      },
+      "choose": {
+        "kind": "ai",
+        "fit": []
       }
     },
     "site-articles": {
       "models": [
-        "ollama-gemma3-4b"
+        "codex-lb-responses"
       ],
       "most_tokens": 6000,
-      "timeout_seconds": 1500
+      "timeout_seconds": 1500,
+      "choose": {
+        "kind": "ai",
+        "fit": []
+      }
     },
     "meaning": {
       "models": [
@@ -237,17 +215,6 @@
   },
   "classify": [
     {
-      "id": "ollama-qwen2.5-14b-yes-no",
-      "door": "local-model-server",
-      "path": "/v1/chat/completions",
-      "ask": "chat",
-      "model": "qwen2.5:14b-instruct",
-      "keep_alive": "30m",
-      "prompt": "Answer with one word: yes or no.",
-      "timeout_seconds": 20,
-      "_measured": "2026-10-05 on 24 spoken requests (send, text, tell, call, book, remind, buy, order, pay, schedule, find, note, ask someone to) and 40 lines heard in a room (TV, chatter, cheering, fragments): 24 of 24 and 0 of 40, about 1.8 s a line while the Mac was busy; decider-2b on the same lines could not separate them (requests from 0.30, room lines up to 0.39, moving between repeats)."
-    },
-    {
       "id": "decider-2b",
       "door": "local-classifier-server",
       "path": "/v1/systemone",
@@ -272,25 +239,12 @@
       "timeout_seconds": 60
     }
   ],
-  "offer": [
-    {
-      "id": "small-chat",
-      "model": "gemma3:4b",
-      "job": "Quick answers and checks on any Mac",
-      "min_memory_gb": 8,
-      "size_gb": 3.3
-    },
-    {
-      "id": "strong-chat",
-      "model": "qwen2.5:14b-instruct",
-      "job": "Careful answers, and telling requests from room chatter",
-      "min_memory_gb": 16,
-      "size_gb": 9
-    }
-  ],
+  "offer": [],
   "wired": {
-    "first-match-fit": "ollama-qwen2.5-14b-yes-no",
-    "outreach-message-grounded": "ollama-qwen2.5-14b-yes-no"
+    "first-match-fit": "decider-2b",
+    "outreach-message-grounded": "decider-2b",
+    "check-judge": "decider-2b",
+    "outcome-judge": "decider-2b"
   },
   "words": {
     "none": "No model on this computer answered in time.",
@@ -333,6 +287,18 @@
         "prefer_below_percent": 50,
         "chat": "codex-lb-responses"
       }
+    ]
+  },
+  "allowed_local_models": {
+    "_why": "The only local model that answers a chat or a yes-or-no decision on this computer (test/only-allowed-local-models.test.mjs fails on any other in chat, classify, jobs or wired). The owner of this computer, Nov 16 2026 8:56 AM CST: \"decider 2b is ALL i want i dont want the other mdoesl i dont want 30b or 2.5 14b i dont want hwermes ... stop the otehrs and auto starting\". Nov 4 2026: \"update all teh fuckign palces to use the deciddebr 2b model\". Generative jobs say `choose` and go to the answerers rows (codex-lb), not to a local chat model. Left for him to decide, outside this list: the embed rows (embeddinggemma, nomic-embed-text) and ollama-writing-voice-texting-v2 (write-in-his-voice).",
+    "classify": [
+      "decider-2b"
+    ],
+    "chat": [],
+    "undecided": [
+      "ollama-writing-voice-texting-v2",
+      "ollama-embeddinggemma",
+      "ollama-nomic-embed-text"
     ]
   }
 }
