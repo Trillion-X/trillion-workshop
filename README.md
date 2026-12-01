@@ -61,7 +61,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `build-and-send-a-sales-contract` | `tool:plan-what-a-sent-deal-sets-up`, `tool:sales-contracts` |
 | `calendar` | `tool:lay-out-a-calendar-view`, `tool:read-calendar-events`, `tool:read-time-blocks` |
 | `calibrate-a-camera-frame` | `tool:calibrate-a-camera-frame` |
-| `carry-a-computer-to-a-meeting-point` | `tool:carry-a-computer-to-a-meeting-point` |
+| `reach-a-computer-with-no-open-incoming-port` | `tool:reach-a-computer-with-no-open-incoming-port` |
 | `carry-an-account-into-its-own-records` | `tool:check-imported-history-receipt` |
 | `challenges` | `tool:check-challenge-definitions`, `tool:enroll-an-observer-in-challenges` |
 | `check-a-commit-in-a-clean-checkout` | `tool:check-a-commit-in-a-clean-checkout` |
@@ -189,7 +189,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `keep-an-elestio-firewall` | `tool:keep-an-elestio-firewall` |
 | `keep-an-elestio-update-schedule` | `tool:keep-an-elestio-update-schedule` |
 | `keep-and-wake-ai-sessions-on-this-computer` | `tool:cancel-a-codex-run-on-this-computer`, `tool:connect-an-ai-app-on-this-computer-to-my-account`, `tool:manage-claude-cloud-sessions`, `tool:manage-harness`, `tool:read-a-codex-run-on-this-computer`, `tool:set-up-account-hooks-in-an-ai-app-on-this-computer`, `tool:start-a-codex-run-on-this-computer`, `tool:take-given-tasks-on-this-computer` |
-| `keep-copies-in-step` | `tool:answer-the-catch-up-here-route`, `tool:say-how-this-device-stands`, `tool:see-if-my-copies-are-in-step`, `tool:settle-two-versions` |
+| `compare-each-device-copy-with-the-store-and-settle-conflicts` | `tool:answer-the-catch-up-here-route`, `tool:say-how-this-device-stands`, `tool:see-if-my-copies-are-in-step`, `tool:settle-two-versions` |
 | `keep-goals-and-focus` | `tool:order-my-goals-under-the-goals-they-serve` |
 | `keep-journey-steps-from-kept-rows` | `tool:keep-journey-steps-from-kept-rows` |
 | `keep-links-i-saved-elsewhere-such` | `tool:edit-saved-page`, `tool:find-link-provider`, `tool:read-saved-page`, `tool:refresh-saved-pages`, `tool:save-page` |

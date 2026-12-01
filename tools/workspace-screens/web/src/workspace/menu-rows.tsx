@@ -44,7 +44,7 @@ import { newRunKey, runWorkshopTool } from './workshop-tool-api';
 import { offeredScreens, openScreenOn } from './open-screen';
 import { actionPicker, type Action, type Folder } from './action-picker';
 import { onCatchUpChange } from '../../../../ui/show/catch-up';
-import { versionsRows } from 'trillion-workshop/tools/keep-copies-in-step/web/src/workspace/catch-up.tsx';
+import { versionsRows } from 'trillion-workshop/tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import surfaces from './surfaces.json';
 import data from './menu-rows.json';
 

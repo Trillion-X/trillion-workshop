@@ -6556,7 +6556,7 @@
   {
    "path": "records/catch-up.json",
    "verdict": "moved",
-   "home": "trillion-workshop/tools/keep-copies-in-step/read-data/catch-up.json",
+   "home": "trillion-workshop/tools/compare-each-device-copy-with-the-store-and-settle-conflicts/read-data/catch-up.json",
    "evidence": "same bytes"
   },
   {
@@ -10110,7 +10110,7 @@
   {
    "path": "src/catch-up.mjs",
    "verdict": "moved",
-   "home": "trillion-workshop/tools/keep-copies-in-step/read-data/catch-up.mjs",
+   "home": "trillion-workshop/tools/compare-each-device-copy-with-the-store-and-settle-conflicts/read-data/catch-up.mjs",
    "evidence": "Adapted copy (header names \"moved from trillion src/catch-up.mjs\"). diff: header/comment paths, settings import ../records/catch-up.json -> ./catch-up.json, KEPT_APART inlined as a const instead of imported from record-sync.mjs. Same logic otherwise (line overlap 1.0).",
    "group": "src-crates"
   },

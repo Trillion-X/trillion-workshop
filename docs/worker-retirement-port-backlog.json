@@ -3554,10 +3554,10 @@
   {
    "path": "src/catch-up-content.mjs",
    "class": "workshop-tool",
-   "destination": "held: present-catch-up-content: source core preserved at trillion-workshop:tools/keep-copies-in-step/read-data/catch-up-content.mjs; complete current host binding and consumer adoption are not yet qualified. See the tool README and ai-job:finish:old-trillion-held-rows.",
+   "destination": "held: present-catch-up-content: source core preserved at trillion-workshop:tools/compare-each-device-copy-with-the-store-and-settle-conflicts/read-data/catch-up-content.mjs; complete current host binding and consumer adoption are not yet qualified. See the tool README and ai-job:finish:old-trillion-held-rows.",
    "why": "a feature a person or AI uses",
    "batch": "slice src/ a-l round 3 (trillion-workshop PR #152)",
-   "core_destination": "trillion-workshop:tools/keep-copies-in-step/read-data/catch-up-content.mjs",
+   "core_destination": "trillion-workshop:tools/compare-each-device-copy-with-the-store-and-settle-conflicts/read-data/catch-up-content.mjs",
    "port_status": "core-preserved-runtime-unqualified"
   },
   {

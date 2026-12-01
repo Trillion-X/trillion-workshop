@@ -83,7 +83,7 @@
   },
   "tool:answer-the-catch-up-here-route": {
    "verdict": "USES_DOOR",
-   "entry": "keep-copies-in-step/do-work/catch-up-routes.mjs:52",
+   "entry": "compare-each-device-copy-with-the-store-and-settle-conflicts/do-work/catch-up-routes.mjs:52",
    "reason": "door.readRecord, door.write"
   },
   "tool:answer-the-needs-you-hold-route": {

@@ -84,7 +84,7 @@ test('the announcement carries the doors the engine report names and its label, 
   const expected = { doors: [{ name: 'gpu', port: 9001 }, { name: 'browser', port: 9002 }], label: 'A Mac' };
   assert.deepEqual(JSON.parse(config.values.have), expected);
   const { fill } = await import('../do-work/packs/tools/start-a-computer/do-work/fill-fields.mjs');
-  const { valuesFor } = await import('../do-work/packs/tools/carry-a-computer-to-a-meeting-point/do-work/carry-a-computer.mjs');
+  const { valuesFor } = await import('../do-work/packs/tools/reach-a-computer-with-no-open-incoming-port/do-work/carry-a-computer.mjs');
   const input = config.announce.argv.map(part => fill(part, { ...valuesFor(config), carried: true }, 'announce')).at(-1);
   assert.deepEqual(JSON.parse(input).have, expected);
   assert.equal(JSON.parse(input).carried, true);

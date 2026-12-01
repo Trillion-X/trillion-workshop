@@ -108,9 +108,9 @@
         "web/src/workspace/catch-up.tsx",
         "web/src/workspace/catch-up.json"
       ],
-      "to": "tools/keep-copies-in-step",
+      "to": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts",
       "owner_only": true,
-      "joins_tool": "tools/keep-copies-in-step reads whether every copy of a person's things is in step and settles two versions; this brings the page's catch-up sources and the screens that show them: Your devices, its preview, the status line and Two versions (tool:screen-catch-up, tool:screen-catch-up-preview, tool:screen-catch-up-status, tool:screen-two-versions)",
+      "joins_tool": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts reads whether every copy of a person's things is in step and settles two versions; this brings the page's catch-up sources and the screens that show them: Your devices, its preview, the status line and Two versions (tool:screen-catch-up, tool:screen-catch-up-preview, tool:screen-catch-up-status, tool:screen-two-versions)",
       "capability": "see whether my devices are in step and keep one of two versions"
     },
     {

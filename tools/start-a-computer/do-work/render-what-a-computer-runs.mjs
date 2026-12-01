@@ -10,7 +10,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { fill } from './fill-fields.mjs';
-import { WAYS, renderMeetingPoint } from '../../carry-a-computer-to-a-meeting-point/do-work/carry-a-computer.mjs';
+import { WAYS, renderMeetingPoint } from '../../reach-a-computer-with-no-open-incoming-port/do-work/carry-a-computer.mjs';
 
 // The Workshop this tool runs from: a path a row names is read inside it, at the commit the tool runs at.
 const WORKSHOP = fileURLToPath(new URL('../../../', import.meta.url));
@@ -144,7 +144,7 @@ export function renderWhatItRuns(given) {
   const runs = withSlots(given);
   const files = [];
   // A meeting point (`meeting_point`: { way, values }) runs the host half of that way row
-  // (tools/carry-a-computer-to-a-meeting-point read-data/ways.json), the same for every computer carried to it: its files are
+  // (tools/reach-a-computer-with-no-open-incoming-port read-data/ways.json), the same for every computer carried to it: its files are
   // written like every other, and its commands (`then`) run, in order, after one of them changed.
   if (runs.meeting_point) {
     const way = WAYS.find(row => row.id === runs.meeting_point.way);

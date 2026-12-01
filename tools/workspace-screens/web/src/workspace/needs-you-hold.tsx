@@ -54,7 +54,7 @@ import { setupScreenComplete } from 'trillion-workshop/tools/hold-one-thing-unti
 import { postNothingRead, readJson } from './api';
 import { onStoreHeadChange } from './store-changes';
 import { coverOf as coverFrom, watchRequiredSetup } from './required-setup-reader.mjs';
-import { thisDeviceId } from 'trillion-workshop/tools/keep-copies-in-step/web/src/workspace/catch-up.tsx';
+import { thisDeviceId } from 'trillion-workshop/tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { heldGetStarted } from './get-started-hold.mjs';
 import { readInitialPersonalHold as readInitial } from './initial-personal-hold.mjs';
 import firstAnswers from './first-answers.json';

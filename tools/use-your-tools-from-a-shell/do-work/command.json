@@ -121,10 +121,10 @@
       "packs/node_modules/@noble/hashes/utils.js",
       "packs/node_modules/@noble/hashes/package.json",
       "packs/node_modules/@noble/hashes/LICENSE",
-      "packs/tools/carry-a-computer-to-a-meeting-point/do-work/carry-a-computer.mjs",
-      "packs/tools/carry-a-computer-to-a-meeting-point/read-data/ways.json",
-      "packs/tools/carry-a-computer-to-a-meeting-point/read-data/ports.json",
-      "packs/tools/carry-a-computer-to-a-meeting-point/read-data/carrier-files.json",
+      "packs/tools/reach-a-computer-with-no-open-incoming-port/do-work/carry-a-computer.mjs",
+      "packs/tools/reach-a-computer-with-no-open-incoming-port/read-data/ways.json",
+      "packs/tools/reach-a-computer-with-no-open-incoming-port/read-data/ports.json",
+      "packs/tools/reach-a-computer-with-no-open-incoming-port/read-data/carrier-files.json",
       "packs/tools/start-a-computer/do-work/fill-fields.mjs",
       "packs/tools/start-a-computer/do-work/install-init.mjs",
       "packs/tools/start-a-computer/read-data/init-rows.json",
@@ -640,10 +640,10 @@
       { "owner": "content-identity/read-data/blake3.mjs", "packed": "packs/read-data/blake3.mjs" },
       { "owner": "plan-tasks-and-todo-lists/task-moves.json", "packed": "packs/tools/plan-tasks-and-todo-lists/task-moves.json" },
       { "owner": "plan-tasks-and-todo-lists/run-a-task-move.mjs", "packed": "packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs" },
-      { "owner": "carry-a-computer-to-a-meeting-point/do-work/carry-a-computer.mjs", "packed": "packs/tools/carry-a-computer-to-a-meeting-point/do-work/carry-a-computer.mjs" },
-      { "owner": "carry-a-computer-to-a-meeting-point/read-data/ways.json", "packed": "packs/tools/carry-a-computer-to-a-meeting-point/read-data/ways.json" },
-      { "owner": "carry-a-computer-to-a-meeting-point/read-data/ports.json", "packed": "packs/tools/carry-a-computer-to-a-meeting-point/read-data/ports.json" },
-      { "owner": "carry-a-computer-to-a-meeting-point/read-data/carrier-files.json", "packed": "packs/tools/carry-a-computer-to-a-meeting-point/read-data/carrier-files.json" },
+      { "owner": "reach-a-computer-with-no-open-incoming-port/do-work/carry-a-computer.mjs", "packed": "packs/tools/reach-a-computer-with-no-open-incoming-port/do-work/carry-a-computer.mjs" },
+      { "owner": "reach-a-computer-with-no-open-incoming-port/read-data/ways.json", "packed": "packs/tools/reach-a-computer-with-no-open-incoming-port/read-data/ways.json" },
+      { "owner": "reach-a-computer-with-no-open-incoming-port/read-data/ports.json", "packed": "packs/tools/reach-a-computer-with-no-open-incoming-port/read-data/ports.json" },
+      { "owner": "reach-a-computer-with-no-open-incoming-port/read-data/carrier-files.json", "packed": "packs/tools/reach-a-computer-with-no-open-incoming-port/read-data/carrier-files.json" },
       { "owner": "start-a-computer/do-work/fill-fields.mjs", "packed": "packs/tools/start-a-computer/do-work/fill-fields.mjs" },
       { "owner": "start-a-computer/do-work/install-init.mjs", "packed": "packs/tools/start-a-computer/do-work/install-init.mjs" },
       { "owner": "start-a-computer/read-data/init-rows.json", "packed": "packs/tools/start-a-computer/read-data/init-rows.json" },
@@ -673,15 +673,15 @@
     ]
   },
   "carry": {
-    "_what": "After `login` on a computer that runs its own engine (a computer config of `computer_config_files` names where it listens), this computer is carried to the meeting point of the site this command came from, so the person reaches it from anywhere through that site: the carrier (packed from tools/carry-a-computer-to-a-meeting-point; `modules` are where it is found, packed or beside this tool in a Workshop copy) runs the way row `way`, kept running by this computer's init row under `label`, with its files in `state` under the state folder. Its key is made once by the way row and kept in the Keychain item `keychain_item` (else the 0600 file `key_file` in the state folder); the carrier reads it through `{cli} carrier-key`, which writes it on descriptor 3 only. The meeting point is told by `{cli} op` at the site (`announce`): it answers the port, certificate, ssh port and host key (`gives`), and nothing about it is kept here. Each announcement also carries the computer's `have` (the doors it names with their ports, its label, and the computer capabilities its engine offers), read fresh from its engine's /readyz at each announcement (carry-a-computer.mjs `freshValues`), so the meeting point routes a call by what the computer holds now; `haveOf` builds the first one at login, from the engine config's `report` and /readyz `offers`. The computer id is the BLAKE3 of the public key, its first 16 hex digits. `key_file` is used only where there is no Keychain (any system but macOS; on a Mac the carrier key is the Keychain item `keychain_item` and no file is made): the carrier is a program that starts by itself with nobody present, so it has no person to unlock a store, and the file is written 0600 in the 0700 state folder.",
+    "_what": "After `login` on a computer that runs its own engine (a computer config of `computer_config_files` names where it listens), this computer is carried to the meeting point of the site this command came from, so the person reaches it from anywhere through that site: the carrier (packed from tools/reach-a-computer-with-no-open-incoming-port; `modules` are where it is found, packed or beside this tool in a Workshop copy) runs the way row `way`, kept running by this computer's init row under `label`, with its files in `state` under the state folder. Its key is made once by the way row and kept in the Keychain item `keychain_item` (else the 0600 file `key_file` in the state folder); the carrier reads it through `{cli} carrier-key`, which writes it on descriptor 3 only. The meeting point is told by `{cli} op` at the site (`announce`): it answers the port, certificate, ssh port and host key (`gives`), and nothing about it is kept here. Each announcement also carries the computer's `have` (the doors it names with their ports, its label, and the computer capabilities its engine offers), read fresh from its engine's /readyz at each announcement (carry-a-computer.mjs `freshValues`), so the meeting point routes a call by what the computer holds now; `haveOf` builds the first one at login, from the engine config's `report` and /readyz `offers`. The computer id is the BLAKE3 of the public key, its first 16 hex digits. `key_file` is used only where there is no Keychain (any system but macOS; on a Mac the carrier key is the Keychain item `keychain_item` and no file is made): the carrier is a program that starts by itself with nobody present, so it has no person to unlock a store, and the file is written 0600 in the 0700 state folder.",
     "way": "ssh-certificate",
     "label": "{cli}-carrier",
     "state": "carrier",
     "keychain_item": "{cli}-carrier-key",
     "key_file": "carrier/key",
     "modules": [
-      "packs/tools/carry-a-computer-to-a-meeting-point/do-work/carry-a-computer.mjs",
-      "../../carry-a-computer-to-a-meeting-point/do-work/carry-a-computer.mjs"
+      "packs/tools/reach-a-computer-with-no-open-incoming-port/do-work/carry-a-computer.mjs",
+      "../../reach-a-computer-with-no-open-incoming-port/do-work/carry-a-computer.mjs"
     ],
     "announce": {
       "address": "@meeting",

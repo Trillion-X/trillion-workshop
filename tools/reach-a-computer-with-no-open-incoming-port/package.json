@@ -1,0 +1,8 @@
+{
+  "name": "reach-a-computer-with-no-open-incoming-port",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@noble/hashes": "2.4.0"
+  }
+}

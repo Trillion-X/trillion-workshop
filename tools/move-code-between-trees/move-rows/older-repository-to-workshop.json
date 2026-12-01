@@ -154,7 +154,7 @@
     }
   ],
   "keep_reasons": {
-    "src/catch-up.mjs": "Another lane moves it as keep-copies-in-step; this move leaves it alone.",
+    "src/catch-up.mjs": "Another lane moves it as compare-each-device-copy-with-the-store-and-settle-conflicts; this move leaves it alone.",
     "src/record-model-tools.mjs": "tools/record-graph already holds it; what only the old file has is merged there and the old file deleted, not moved as a second copy.",
     "methods/": "Opinion content: it becomes rows of the person's own lists through the Mac lane's import, never Workshop files; the logic that reads it moves to Workshop tools that read those rows through the door.",
     "records/workflow-recipe-records.json": "Opinion content: it becomes rows of the person's own lists through the Mac lane's import, never Workshop files; the logic that reads it moves to Workshop tools that read those rows through the door.",
