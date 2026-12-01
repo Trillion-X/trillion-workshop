@@ -26,4 +26,9 @@ Open a saved screen by its own address when checking its look. The boot module s
 
 A direct tool address can be the first page a visitor opens. Open that address when no arrangement is present.
 
+The native host links the optional `screens` feature. It uses the same card
+declaration and serves addresses on the local listener. For a saved spec in
+that host, add `boot` to its `invoke.pages.screens` entry and name a browser
+module relative to that tool’s declared page folder.
+
 Edit this source copy in `trillion-rust`. The Workshop publication workflow uses the projection named in `tools/published-tools.json` to write and check the Workshop copy. Project copies update through their registry receipts.

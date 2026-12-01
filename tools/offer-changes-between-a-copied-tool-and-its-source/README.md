@@ -124,6 +124,11 @@ source owner can accept it and publish a new registry pin. Existing copy sync th
 The proposal uses Git refs and can work with a local Git repository or a remote the runner has permission to use.
 A hosting-service change notification can start the same check. Its callers can also start it from a timer.
 
+When offering an edit to a generated Workshop copy, preserve the published copy
+commit as the base and use the exact reviewed draft commit as `project_commit`.
+The shared checkout can hold edits from several people; never build a source
+proposal from its whole working tree.
+
 To offer approved edits on each check, set `share` in the workflow input. Each entry takes `tool`, `source_repo`,
 `source_branch` and exact tool-relative `paths`. Only changes to those files on the pinned project revision
 can appear in a source review. The answer records source reviews separately in `proposals`.

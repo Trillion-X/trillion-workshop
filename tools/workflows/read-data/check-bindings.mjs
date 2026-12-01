@@ -316,6 +316,19 @@ export function modelValues(input) {
   return Object.fromEntries(entries.filter(([key, value]) => !carried(value) || named(key)));
 }
 
+/** The rules S#parse is judged by: each field S's answer shape requires is given (fields-given: present and not null, so
+ *  an empty list is an answer, as JSON Schema's `required` means), and S's own rules, read from S#parse. Dec 1 2026: the
+ *  shape rule was fields-present, which also refuses an empty list, so review-questions' model answer that accepted none
+ *  (accepted: []) was refused and the step was put to a person. */
+function modelRules(step) {
+  const { submit } = step.config.input;
+  const required = Array.isArray(submit?.required) ? submit.required : [];
+  return [
+    ...(required.length ? [{ kind: 'fields-given', path: ['this'], fields: required, says: 'The answer has every field its shape requires' }] : []),
+    ...(step.config.context?.checks ?? []).filter(rule => object(rule) && rule.kind).map(rule => repointStep(rule, step.id, `${step.id}#parse`)),
+  ];
+}
+
 /** The messages S#model asks tool:ask-a-model: S's answer shape, then S's words and the values modelValues hands it as JSON. */
 function modelMessages(input) {
   const { do: words, submit } = input;
@@ -341,8 +354,9 @@ function modelMessages(input) {
  *     its own checks and correction round); when they hold, S is never asked.
  *   - S#answer is the answer that held: S#again's, else S's, else S#parse's; made here (and every later reader of S
  *     made to read it) when S has no correction round.
- * An ask that already has S#model keeps its steps and edges; only its messages are made again from S as it is now, so
- * this runs again over a stored definition without change, and a stored definition made before modelValues is corrected.
+ * An ask that already has S#model keeps its steps and edges; its messages and S#parse's judging steps are made again
+ * from S as it is now, so this runs again over a stored definition without change, and a stored definition made before
+ * modelValues or fields-given is corrected.
  * Answers { definition, subjects }.
  */
 export function withModelFirst(definition) {
@@ -352,7 +366,6 @@ export function withModelFirst(definition) {
     .map(step => step.id);
   for (const subject of subjects) {
     const step = out.steps.find(candidate => candidate.id === subject);
-    const { submit } = step.config.input;
     const context = step.config.context;
     const model = `${subject}#model`;
     const parse = `${subject}#parse`;
@@ -362,11 +375,7 @@ export function withModelFirst(definition) {
     // The object in the reply, also when a model wraps it in a fence or words.
     const read = { id: parse, kind: 'return', config: { value: binding({ from: 'steps', key: model, path: 'output.choices.0.message.content' },
       [op('regex_extract', { pattern: '(?s)\\{.*\\}' }), op('first'), op('json_parse')]) } };
-    const required = Array.isArray(submit?.required) ? submit.required : [];
-    const rules = [
-      ...(required.length ? [{ kind: 'fields-present', path: ['this'], fields: required, says: 'The answer has every field its shape requires' }] : []),
-      ...(context.checks ?? []).filter(rule => object(rule) && rule.kind).map(rule => repointStep(rule, subject, parse)),
-    ];
+    const rules = modelRules(step);
     const judged = rules.length ? checkSteps(parse, rules) : null;
     if (!ids.has(answer)) {
       out.steps = out.steps.map(other => (own(other.id) ? other : repointStep(other, subject, answer)));
@@ -392,7 +401,15 @@ export function withModelFirst(definition) {
   }
   for (const model of out.steps.filter(step => step.config?.name === MODEL_TOOL && step.id === `${step.config.context?.model_first_for}#model` && !subjects.includes(step.config.context.model_first_for))) {
     const subject = out.steps.find(step => step.id === model.config.context.model_first_for);
-    if (subject && object(subject.config?.input)) model.config.input.messages = modelMessages(subject.config.input);
+    if (!subject || !object(subject.config?.input)) continue;
+    model.config.input.messages = modelMessages(subject.config.input);
+    // The judging steps S#parse already has are made again from S's rules as they are now (same ids and edges).
+    const rules = modelRules(subject);
+    if (!rules.length) continue;
+    for (const made of checkSteps(`${subject.id}#parse`, rules).steps) {
+      const kept = out.steps.find(other => other.id === made.id);
+      if (kept) kept.config = made.config;
+    }
   }
   return { definition: out, subjects };
 }

@@ -2598,6 +2598,105 @@
       }
     },
     {
+      "kind": "fields-given",
+      "meaning": "Every item at path carries each listed field: not missing and not null. An empty list, an empty object or blank text is a value given, as JSON Schema's `required` means (an answer that accepts none is `accepted: []`). The failing values are `<item id>.<field>` for each missing one. Use fields-present when a field must also hold something. Dec 1 2026: a model answer {accepted: [], rejected: [...]} was refused by the model-first shape check as missing `accepted`, so the step was put to a person.",
+      "fields": [
+        {
+          "field": "path",
+          "shape": "path",
+          "required": true,
+          "refusal": "is required."
+        },
+        {
+          "field": "fields",
+          "shape": "words",
+          "required": true,
+          "refusal": "must list the field names each item has to carry."
+        }
+      ],
+      "wrong": {
+        "$values": "path",
+        "transform": [
+          {
+            "op": "op:core.filter_where",
+            "args": {
+              "predicate": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": {
+                            "$fill": "fields"
+                          }
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.array_count_if",
+                            "args": {
+                              "item_var": "$field",
+                              "where": [
+                                {
+                                  "op": "op:core.coalesce",
+                                  "args": {
+                                    "values": [
+                                      {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "from": "vars",
+                                          "key": "$item"
+                                        },
+                                        "transform": [
+                                          {
+                                            "op": "op:core.get_path",
+                                            "args": {
+                                              "path": {
+                                                "$kind": "binding",
+                                                "select": {
+                                                  "from": "vars",
+                                                  "key": "$field"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "op": "op:core.is_null"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.ge",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "op": "op:core.take",
+            "args": {
+              "count": 8
+            }
+          }
+        ]
+      }
+    },
+    {
       "kind": "cites-resolve",
       "refuse_unchecked": true,
       "meaning": "Every citation found in `field` of each item at path resolves, by the resolver rows of citation-resolvers.json: a code line holds the quoted text at the repository's ref, a commit exists and is dated after the item's `after` date, a row exists. An item with fewer than `at_least` citations fails. The failing values are `<item id>.<field>: <citation> (<why>)`. A resolver whose repository is not on the computer running the check leaves the check unevaluated, never passed.",

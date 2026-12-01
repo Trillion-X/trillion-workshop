@@ -119,3 +119,25 @@ test('a stored definition whose model was handed every carried value is correcte
   assert.deepEqual(again.subjects, []);
   assert.deepEqual(again.definition, definition);
 });
+
+test('an answer whose required list is empty holds: none accepted is an answer, and a missing or null field is still refused', async () => {
+  const definition = compiled().definition;
+  const none = await run(definition, { ...read, 'list#model': said('{"items": []}') });
+  assert.equal(none.waiting.some(item => item.step_id === 'list'), true, 'the step\'s own rule (three distinct items) still refuses an empty list');
+  const shape = withModelFirst(withCorrections(sample({ checked: false })).definition).definition;
+  const empty = await run(shape, { ...read, 'list#model': said('{"items": []}') });
+  assert.deepEqual(empty.waiting.map(item => item.step_id), ['use'], 'an empty list is given');
+  const missing = await run(shape, { ...read, 'list#model': said('{"other": 1}') });
+  assert.deepEqual(missing.waiting.map(item => item.step_id), ['list'], 'a missing field is refused');
+  const nulled = await run(shape, { ...read, 'list#model': said('{"items": null}') });
+  assert.deepEqual(nulled.waiting.map(item => item.step_id), ['list'], 'a null field is refused');
+});
+
+test('a stored model step judged by fields-present is made again with fields-given', () => {
+  const definition = withModelFirst(withCorrections(sample({ checked: false })).definition).definition;
+  const stale = structuredClone(definition);
+  const checks = stale.steps.find(step => step.id === 'list#parse#checks');
+  checks.config = JSON.parse(JSON.stringify(checks.config).replaceAll('op:core.is_null', 'op:core.is_empty'));
+  assert.notDeepEqual(stale, definition);
+  assert.deepEqual(withModelFirst(stale).definition, definition);
+});
