@@ -25,7 +25,7 @@ import mountSidebar from '../../../sidebar/show/mount-sidebar';
 import mountArrangement from '../../../screen-arrangement/show/mount-screen-arrangement';
 import { SCREEN_MODULES } from 'members-screen-registry';
 import { customPropertiesOf, doorTransport, readHostConfig, recordsTransport, subjectOf } from './host';
-import { screenInputOf, tourDefinitionsOf } from './rows.mjs';
+import { screenInputOf, startRowsOf, tourDefinitionsOf } from './rows.mjs';
 import { sidebarCollections, type ScreenRow, type SidebarListsData } from '../src/workspace/sidebar-lists';
 import { activeRecordsSource } from '../src/workspace/records-source';
 import { setLiveChangesOffered } from '../src/workspace/store-changes';
@@ -116,8 +116,9 @@ const arrangementProps = {
   surface_intent_destination_ref: `destination:${host.placement}`,
   // A screen opened from another screen (a lesson from the course list) is not one of the sidebar's entries: its tab is kept.
   tabsOutsideCatalog: 'keep',
-  // What an empty pane opens on: the rows the host names (its home), never a blank panel.
-  empty_container_surface_ids: host.start ?? [],
+  // What an empty pane opens on: the row a link names (?open=, rows.mjs startRowsOf), then the rows the host names (its home),
+  // never a blank panel.
+  empty_container_surface_ids: startRowsOf(location.search, host.start ?? []),
 };
 offerScreensFrom(LIST);
 // A screen's own arrangement opens no home in its empty pieces: the home is the window's start, not every pane's.

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { screenInputOf, screenKeyOf, surfaceKeyOf, tourDefinitionsOf } from '../web/members-page/rows.mjs';
+import { screenInputOf, screenKeyOf, startRowsOf, surfaceKeyOf, tourDefinitionsOf } from '../web/members-page/rows.mjs';
 import { screenModulesIn, screenModulesOf } from '../web/members-page/registry.mjs';
 
 const tools = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
@@ -53,4 +53,11 @@ test('the person\'s own tours are taken as records or as { payload } entries', (
   assert.deepEqual(tourDefinitionsOf([tour]), [tour]);
   assert.deepEqual(tourDefinitionsOf([{ payload: tour }]), [tour]);
   assert.deepEqual(tourDefinitionsOf({ definitions: [tour] }), [tour]);
+});
+
+test('a link opens the page on the row its ?open= names, ahead of the host start rows, and the start stays the fallback', () => {
+  assert.deepEqual(startRowsOf('?open=lesson%3Ac%3Al1', ['home']), ['lesson:c:l1', 'home']);
+  assert.deepEqual(startRowsOf('', ['home']), ['home']);
+  assert.deepEqual(startRowsOf('?open=home', ['home']), ['home']);
+  assert.deepEqual(startRowsOf('?other=1'), []);
 });

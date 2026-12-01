@@ -10,11 +10,19 @@
 //      screen by (the course list opens its lesson by `lessons-and-learning-paths/course-lesson-screen-mount`).
 //   2. (registry.mjs) Two modules with one key are refused, so a key always means one file.
 //   3. A row passes a screen only the host values its own surface_input names in `host_input`; nothing else reaches a screen.
+//   4. A link names the row the page opens on by `?open=<row id>`; it is tried before the host's start rows, and the empty pane
+//      mounts the first row the person is offered, so a row they are not offered opens the host's start instead.
 
 export const SCREEN_FILE = /-screen-mount\.tsx$/;
 
 /** The key of a screen module: its package and its file name without the extension. */
 export const screenKeyOf = (packageName, file) => `${packageName}/${file.replace(/^.*\//, '').replace(/\.tsx$/, '')}`;
+
+/** The rows an empty pane opens on (first offered wins): the row a link names in `?open=`, then the host's start rows. */
+export function startRowsOf(search, start = []) {
+  const opened = new URLSearchParams(search).get('open');
+  return [...(opened ? [opened] : []), ...start.filter(id => id !== opened)];
+}
 
 /** The key of the screen a sidebar row names (its package_entry). */
 export const surfaceKeyOf = surface => `${surface.payload.package_entry.package_name}/${surface.payload.package_entry.entry_name}`;
