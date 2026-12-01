@@ -30,18 +30,25 @@ test('C1: a page build does not gather screen offers or other tools’ screen mo
 test('C6: the scoped landed change removes more lines than it adds', () => {
   assert.ok(process.env.SCREEN_CUTOVER_LANDINGS, 'Supply the scoped land_paths commit receipts');
   const landings = JSON.parse(readFileSync(process.env.SCREEN_CUTOVER_LANDINGS, 'utf8'));
-  const allowed = new Set(['trillion-workshop', 'trillion-apps', 'trillion-rust', 'registry-of-tools-we-use-from-trillion']);
+  const landingTips = new Map([
+    ['trillion-workshop', 'origin/main'],
+    ['trillion-apps', 'origin/main'],
+    ['trillion-rust', 'origin/main'],
+    ['registry-of-tools-we-use-from-trillion', 'origin/main'],
+    ['ai-command-center', 'HEAD'], // The local landing guard has no remote.
+  ]);
   assert.ok(Array.isArray(landings) && landings.length > 0);
   const seen = new Set();
   let added = 0;
   let removed = 0;
   for (const { repository, commit } of landings) {
-    assert.ok(allowed.has(repository), repository);
+    const tip = landingTips.get(repository);
+    assert.ok(tip, repository);
     assert.match(commit, /^[a-f0-9]{40}$/);
     assert.ok(!seen.has(commit), 'Count each scoped landing once');
     seen.add(commit);
     const cwd = join(workshop, '..', repository);
-    execFileSync('git', ['merge-base', '--is-ancestor', commit, 'origin/main'], { cwd });
+    execFileSync('git', ['merge-base', '--is-ancestor', commit, tip], { cwd });
     const stats = execFileSync('git', ['diff', '--numstat', `${commit}^`, commit], { cwd, encoding: 'utf8' });
     for (const line of stats.trim().split('\n').filter(Boolean)) {
       const [insertions, deletions] = line.split('\t');
