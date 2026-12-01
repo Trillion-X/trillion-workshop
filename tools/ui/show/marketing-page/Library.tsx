@@ -10,7 +10,9 @@
 //      `selectedTab` and `selectedId` in, `onSelectTab(id)` and `onSelectEntry(id)` out. With none given, the first shelf and
 //      its first entry are drawn.
 //   2. An entry shows only on its own shelf; a shelf with no entries draws its tab and an empty browser, never an error.
-//   3. Pictures and videos are the shared MediaFrame's; tabs and entries are the shared Button; the look is the screen look's
+//   3. The tabs are one centered, wrapping row; on a phone they are one row that scrolls sideways and a pressed tab is scrolled
+//      into view (a click handler only, never while rendering).
+//   4. Pictures and videos are the shared MediaFrame's; tabs and entries are the shared Button; the look is the screen look's
 //      (ComparisonLibrarySection.module.css). No raw HTML, no inline styling.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
@@ -63,7 +65,7 @@ export function View({ intro, introHighlight, tabs, entries, selectedTab, select
       {intro ? <Text as="div" className={styles.libraryIntro}><Text as="h3">{introHighlight && intro.includes(introHighlight) ? intro.split(introHighlight).flatMap((part, index, all) => (index < all.length - 1 ? [part, <Text as="span" key={index} style={{ color: '#008652', font: 'inherit' }}>{introHighlight}</Text>] : [part])) : intro}</Text></Text> : null}
       <Text as="div" role="group" aria-label={tabsLabel} className={styles.librarySelector}>
         {tabs.map(item => (
-          <Button key={item.id} variant={item.id === tab?.id ? 'primary' : 'secondary'} aria-pressed={item.id === tab?.id} data-active={item.id === tab?.id ? 'true' : 'false'} data-library-selector={item.id} onClick={() => onSelectTab?.(item.id)}>
+          <Button key={item.id} variant={item.id === tab?.id ? 'primary' : 'secondary'} aria-pressed={item.id === tab?.id} data-active={item.id === tab?.id ? 'true' : 'false'} data-library-selector={item.id} onClick={event => { event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' }); onSelectTab?.(item.id); }}>
             {item.label}
           </Button>
         ))}

@@ -124,6 +124,29 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  justify-content: center;
+}
+
+/* On a phone the shelf names are one row that scrolls sideways, so the entry list stays near the top; the chosen name is
+   scrolled into view by the Library's click handler. */
+@media (max-width: 760px) {
+  .librarySelector {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-block: 6px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .librarySelector::-webkit-scrollbar {
+    display: none;
+  }
+
+  .librarySelector > * {
+    flex: none;
+    scroll-snap-align: center;
+  }
 }
 
 .browserToolbar {
