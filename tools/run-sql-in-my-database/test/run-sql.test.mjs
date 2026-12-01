@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { namesTarget, runSql, sayWithout, shapeOf, timeLimitOf } from '../do-work/run-sql.mjs';
+import { fallbackNameOf, namesTarget, runSql, sayWithout, shapeOf, timeLimitOf } from '../do-work/run-sql.mjs';
 import { passwordOf, verifierOf } from '../do-work/make-a-login-verifier.mjs';
 
 // A real PostgreSQL server in a temp folder (no sudo), with an owner that may make roles of its own (as set-up-postgres-role.sh
@@ -90,6 +90,22 @@ test('a statement answers its columns, rows and count, and params fill $1', asyn
   assert.deepEqual(answer, { columns: ['n', 'word'], rows: [{ n: 7, word: 'seven' }], row_count: 1 });
   const version = await runSql({ connection: ownerConnection, input: { sql: 'SELECT version()' } });
   assert.match(version.rows[0].version, /^PostgreSQL 18/);
+});
+
+test('a connection names its run (PGAPPNAME) to the database, else the held connection it was opened by', async () => {
+  const named = () => runSql({ connection: ownerConnection, input: { credential_name: 'own-rows', sql: 'SELECT current_setting(\'application_name\') AS name' } });
+  const before = process.env.PGAPPNAME;
+  try {
+    delete process.env.PGAPPNAME;
+    assert.equal((await named()).rows[0].name, 'own-rows');
+    process.env.PGAPPNAME = 'engine:run-sql-in-my-database:0123456789ab';
+    assert.equal((await named()).rows[0].name, 'engine:run-sql-in-my-database:0123456789ab');
+  } finally {
+    if (before === undefined) delete process.env.PGAPPNAME; else process.env.PGAPPNAME = before;
+  }
+  assert.equal(fallbackNameOf({ database: 'p_example' }), 'p_example');
+  assert.equal(fallbackNameOf({ sql: 'SELECT 1' }), undefined);
+  assert.equal(fallbackNameOf({ credential_name: 'x'.repeat(80) }).length, 63);
 });
 
 test('an engine cause follows a single statement and batch but cannot come from caller input', async () => {

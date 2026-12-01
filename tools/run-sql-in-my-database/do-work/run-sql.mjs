@@ -459,7 +459,7 @@ export async function runSql({ connection, roleConnection = '', ticket = '', hel
   if (cause !== undefined && cause !== null && (typeof cause !== 'string' || !/^[A-Za-z0-9_-]+[.][0-9a-f]{64}$/.test(cause))) {
     throw new Error("The engine's task does not carry an opaque write tag.");
   }
-  const client = await connect(connection, timeLimitOf(input.statement_timeout_ms, usedMs));
+  const client = await connect(connection, timeLimitOf(input.statement_timeout_ms, usedMs), fallbackNameOf(input));
   try {
     if (shape.kind === 'sql' && ticket) return await runUnderTicket(client, shape, ticket, cause);
     if (shape.kind === 'statements') return await runInOneTransaction(client, shape, ticket, cause);
@@ -539,14 +539,23 @@ export function timeLimitOf(asked, usedMs = Math.ceil(process.uptime() * 1000), 
 // past a shorter one the login or its database already holds (a recipe's per-login statement_timeout stays the login's).
 const ENDS_BY = ['statement_timeout', 'idle_in_transaction_session_timeout'];
 
-export async function connectTo(connection, timeLimit) {
+// The name a connection gives its database when the run's environment names none (PGAPPNAME, which the engine sets for every
+// run to name its tool and run): the held name the input gave (credential_name or database), cut to Postgres's 63 bytes.
+// Dec 1 2026: every connection showed an empty application_name, so no database could name its callers.
+export const fallbackNameOf = input => {
+  const held = [input?.credential_name, input?.database].find(name => typeof name === 'string' && name !== '');
+  return held === undefined ? undefined : held.replace(/[^\x21-\x7e]/g, '').slice(0, 63);
+};
+
+export async function connectTo(connection, timeLimit, fallbackName = undefined) {
   // A run the engine sandboxes reaches its database by address through the run's own proxy (through-the-run-proxy.mjs).
   // The server ends a statement or an open transaction past the run's time itself (timeLimitOf), so nothing outlives the run.
   const proxy = process.env.HTTPS_PROXY;
   // The driver is loaded only to connect, so a computer's render (prepare-a-database-unit.mjs) reads this file's recipe plan
   // where no driver is installed.
   const { default: pg } = await import('pg');
-  const client = new pg.Client({ connectionString: connection, ...(proxy ? { stream: throughProxy(proxy) } : {}) });
+  const client = new pg.Client({ connectionString: connection, ...(fallbackName ? { fallback_application_name: fallbackName } : {}),
+    ...(proxy ? { stream: throughProxy(proxy) } : {}) });
   await client.connect();
   try {
     await runOne(client, "SELECT set_config(name, LEAST(COALESCE(NULLIF(setting::bigint, 0), $1::bigint), $1::bigint)::text, false) FROM pg_settings WHERE name = ANY($2::text[])", [timeLimit, ENDS_BY]);
