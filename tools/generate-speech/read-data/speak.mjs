@@ -87,10 +87,15 @@ export function personFromRows({ voices = [], places = [] } = {}, settings = spe
   return { chosen: found.voice?.id ?? null, voices: voices.map(row => ({ id: row.id, ...row.values })), speed: found.speed };
 }
 
-/** Where the hub cache is inside a granted models folder: a Hugging Face home holds hub/, one model's own folder
+/** The granted models folders: one folder, or the list a run's several grants name (none: an empty list). */
+export const folders = models => [models ?? []].flat().filter(folder => typeof folder === 'string' && folder);
+
+/** Where the hub cache is inside the first granted models folder: a Hugging Face home holds hub/, one model's own folder
  *  (models--org--name) sits in it, else the folder is the hub cache itself. */
 export function hubOf(models) {
-  const root = expand(models);
+  const first = folders(models)[0];
+  if (!first) return null;
+  const root = expand(first);
   if (existsSync(path.join(root, 'hub'))) return path.join(root, 'hub');
   return path.basename(root).startsWith('models--') ? path.dirname(root) : root;
 }
@@ -98,10 +103,10 @@ export function hubOf(models) {
 /** A model named by its hub id, read from the granted models folder: the snapshot folder its refs/main names, or
  *  null when the folder does not hold it (the run then reads nothing it was not granted). */
 export function localModel(name, models) {
-  if (!models || !name || path.isAbsolute(name) || !name.includes('/')) return null;
+  if (!name || path.isAbsolute(name) || !name.includes('/')) return null;
   const folder = `models--${name.split('/').join('--')}`;
-  const root = expand(models);
-  const own = [path.join(root, folder), path.join(root, 'hub', folder), path.basename(root) === folder ? root : null]
+  const own = folders(models).map(expand)
+    .flatMap(root => [path.join(root, folder), path.join(root, 'hub', folder), path.basename(root) === folder ? root : null])
     .filter(Boolean).find(candidate => existsSync(path.join(candidate, 'refs', 'main')));
   if (!own) return null;
   const snapshot = path.join(own, 'snapshots', readFileSync(path.join(own, 'refs', 'main'), 'utf8').trim());
@@ -110,7 +115,7 @@ export function localModel(name, models) {
 
 /** The request with every model it names read from the granted models folder where that folder holds it. */
 export function withLocalModels(request, models) {
-  if (!models) return request;
+  if (!folders(models).length) return request;
   const local = name => localModel(name, models) ?? name;
   if (request?.say) return { ...request, say: { ...request.say, model: local(request.say.model) } };
   if (request?.reference) return { ...request, reference: { ...request.reference, hear_model: local(request.reference.hear_model) } };
@@ -120,7 +125,7 @@ export function withLocalModels(request, models) {
 /** The speech program's environment: with a granted models folder, its hub cache is that folder and nothing is
  *  looked up on the internet (a run has no network; a lookup there fails before the local copy is tried). */
 export function speakerEnvironment(row, models) {
-  if (!models) return row.env;
+  if (!folders(models).length) return row.env;
   return { ...(row.env ?? process.env), HF_HUB_CACHE: hubOf(models), HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' };
 }
 
@@ -177,9 +182,10 @@ export async function sayHere({ text, voice = null, place = null, out }, { setti
 }
 
 /** The run's speech program as an `ask`: the one the person granted (computer.start-a-program), else the settings' program. */
+const grants = input => [input?.computer?.['start-a-program'] ?? []].flat();
 const askWith = (input, ask) => ask ?? ((request, options) => askSpeaker(request, { ...options,
-  python: input?.computer?.['start-a-program']?.program ?? input?.speech_python ?? null,
-  models: input?.computer?.['start-a-program']?.models ?? null }));
+  python: grants(input)[0]?.program ?? input?.speech_python ?? null,
+  models: grants(input).map(grant => grant?.models) }));
 
 /**
  * Hands the sound `source` to the run's declared private output folder under its bound (`keep`): its byte identity and

@@ -60,3 +60,32 @@ test('a voice row hands its reference sound in as a file the engine copies into 
   const say = rows.find(row => row.payload?.id === 'tool:say-with-a-voice-model').payload;
   assert.equal(say.input_schema.properties.voices.items.properties.values.properties.reference.format, 'namespace-file');
 });
+
+test('several grants each name one model folder, and a model is read from whichever holds it', async () => {
+  const { folders } = await import('../read-data/speak.mjs');
+  const first = home();
+  const other = mkdtempSync(path.join(os.tmpdir(), 'speak-models-'));
+  const otherOwn = path.join(other, 'hub', 'models--other-org--Other-Model');
+  mkdirSync(path.join(otherOwn, 'refs'), { recursive: true });
+  mkdirSync(path.join(otherOwn, 'snapshots', 'def456'), { recursive: true });
+  writeFileSync(path.join(otherOwn, 'refs', 'main'), 'def456\n');
+  try {
+    const both = [first.own, otherOwn];
+    assert.deepEqual(folders(both), both);
+    assert.deepEqual(folders(first.own), [first.own]);
+    assert.deepEqual(folders(null), []);
+    assert.equal(localModel(NAME, both), first.snapshot);
+    assert.equal(localModel('other-org/Other-Model', both), path.join(otherOwn, 'snapshots', 'def456'));
+    assert.equal(localModel('third-org/Third-Model', both), null);
+    assert.equal(speakerEnvironment({ env: {} }, both).HF_HUB_CACHE, path.join(first.root, 'hub'));
+  } finally { rmSync(first.root, { recursive: true, force: true }); rmSync(other, { recursive: true, force: true }); }
+});
+
+test('the grant may be one object or a list of them', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records;
+  const say = rows.find(row => row.payload?.id === 'tool:say-with-a-voice-model').payload;
+  const grant = say.input_schema.properties.computer.properties['start-a-program'];
+  assert.deepEqual(grant.oneOf.map(shape => shape.type), ['object', 'array']);
+  assert.deepEqual(grant.oneOf[1].items, grant.oneOf[0]);
+});
