@@ -257,6 +257,105 @@ test('an apply whose plan restarts and removes nothing is probed once a second; 
   }
 });
 
+// A world whose computer answers `plan` with `receipt` (or `planned`, a function, when the plan itself misbehaves) and records what was asked of it.
+const planWorld = ({ receipt, planned, names = false, renderer = {} } = {}) => {
+  const { deps, seen } = world();
+  if (!names) delete seen.stored.runs.names;
+  const operations = [];
+  deps.checkApplyProtocol = async () => ({ computerRowPlan: () => {}, ...renderer });
+  deps.runApply = async ({ operation, requestFile, held }) => {
+    operations.push(operation ?? 'apply');
+    seen.applied.push({ request: JSON.parse(readFileSync(requestFile, 'utf8')), held });
+    if (operation === 'plan') return planned ? planned() : { exit: 0, receipt };
+    return { exit: 0, receipt: applyReceipt(0) };
+  };
+  return { deps, seen, operations };
+};
+const nothingPlan = { written: [], restarted: [], removed: [], not_run: [] };
+
+test('a plan that changes nothing stops the apply at the plan: no probe, no apply, the computer untouched, a receipt with the plan\'s digest', async () => {
+  const { deps, seen, operations } = planWorld({ receipt: nothingPlan });
+  const { code, summary } = await applyARow(request(), {}, deps);
+  assert.equal(code, 0);
+  assert.deepEqual(operations, ['plan']);
+  assert.deepEqual([seen.probes.length, seen.stopped], [0, 0]);
+  assert.equal(summary.nothing_to_change, true);
+  assert.match(summary.plan_digest, /^[0-9a-z]+:[0-9a-f]{64}$/);
+  assert.equal(typeof summary.planned_at, 'string');
+  assert.equal(summary.row_written, true, 'the row\'s own edit is still written: the computer already matches it, the row is the truth');
+  assert.equal(seen.writes.length, 1);
+  assert.equal(summary.probe, undefined);
+});
+
+test('a plan that changes nothing, for an edit that leaves the row as it was, writes no row either', async () => {
+  const { deps, seen, operations } = planWorld({ receipt: nothingPlan });
+  const stored = structuredClone(seen.stored);
+  stored.runs.rendered_from_workshop = TREE;
+  Object.assign(seen.stored, stored);
+  const { summary } = await applyARow(request({ edits: [] }), {}, deps);
+  assert.deepEqual([summary.nothing_to_change, summary.row_written, seen.writes.length, operations], [true, false, 0, ['plan']]);
+});
+
+test('a row edit the database does not read back is never reported as nothing to change', async () => {
+  const { deps } = planWorld({ receipt: nothingPlan });
+  const real = deps.store.write;
+  deps.store.write = async (...args) => ({ ...(await real(...args)), read_back_equal: false });
+  await assert.rejects(applyARow(request(), {}, deps), /did not read back/);
+});
+
+test('what the plan does not cover is never skipped: names, links, a refused pages folder, a held-back command, a changed file', async () => {
+  const cases = [
+    ['a row with names (the DNS provider is asked by the apply, not the plan)', { receipt: nothingPlan, names: true }, {}, 1000],
+    ['links the request sets', { receipt: nothingPlan }, { links: { folder: mkdtempSync(join(tmpdir(), 'apply-links-')), set: {} } }, 1000],
+    ['pages that do not follow the commit', { receipt: nothingPlan, renderer: { checkPagesFollowCommit: () => { throw new Error('refused'); } } }, {}, 1000],
+    ['a command the plan held back', { receipt: { ...nothingPlan, not_run: ["systemctl restart 'x.service'"] } }, {}, 1000],
+    ['a file the apply would write', { receipt: { ...nothingPlan, written: ['/etc/x.conf'] } }, {}, 1000],
+    ['a check after held-back changes', { receipt: { ...nothingPlan, checks_after_the_changes: 'unit health' } }, {}, 1000],
+    ['a plan that omits a list', { receipt: { written: [], restarted: [], not_run: [] } }, {}, undefined],
+  ];
+  for (const [what, setup, extra, everyMs] of cases) {
+    const { deps, seen, operations } = planWorld(setup);
+    const { summary } = await applyARow(request(extra), {}, deps);
+    assert.deepEqual(operations, ['plan', 'apply'], what);
+    assert.equal(summary.nothing_to_change, undefined, what);
+    assert.equal(seen.probes.length, 1, what);
+    assert.equal(seen.probes[0].everyMs, everyMs, what);
+  }
+});
+
+test('a refused, failed, malformed or non-zero plan runs the whole apply with the probe at its own pace', async () => {
+  for (const planned of [
+    () => ({ exit: 0, receipt: { refused: 'a credential the vault does not hold yet', not_run: [] } }),
+    () => { throw new Error('ssh dropped'); },
+    () => ({ exit: 1, receipt: nothingPlan }),
+    () => ({ exit: 0, receipt: 'not an object' }),
+    () => ({ exit: 0 }),
+  ]) {
+    const { deps, seen, operations } = planWorld({ planned });
+    const { code, summary } = await applyARow(request(), {}, deps);
+    assert.equal(code, 0);
+    assert.deepEqual(operations, ['plan', 'apply']);
+    assert.equal(seen.probes[0].everyMs, undefined);
+    assert.equal(summary.nothing_to_change, undefined);
+  }
+});
+
+test('a plan that removes or restarts something keeps the probe at its own pace and runs the apply', async () => {
+  for (const receipt of [{ ...nothingPlan, restarted: ['x.service'] }, { ...nothingPlan, removed: ['/etc/old.conf'] }]) {
+    const { deps, seen, operations } = planWorld({ receipt });
+    await applyARow(request(), {}, deps);
+    assert.deepEqual(operations, ['plan', 'apply']);
+    assert.equal(seen.probes[0].everyMs, undefined);
+  }
+});
+
+test('an engine scope or a renderer with no plan is never planned or skipped', async () => {
+  const { deps, seen, operations } = planWorld({ receipt: nothingPlan, renderer: { computerRowPlan: undefined } });
+  await applyARow(request(), {}, deps);
+  assert.deepEqual(operations, ['apply']);
+  assert.equal(seen.probes.length, 1);
+});
+
 test('a plan unpacks the edited row and runs the computer\'s own plan with the held values, and holds, writes and probes nothing', async () => {
   const { deps, seen } = world();
   const plan = { written: ['/etc/example.conf'], restarted: ['example.service'], removed: [], not_run: ["systemctl restart 'example.service'"] };

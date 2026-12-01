@@ -53,6 +53,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { engineScopeForEdit, engineScopeSiteFile, readEngineScope, ROW_ENGINE_SCOPE_PROTOCOL } from './start-a-computer.mjs';
 import { withSlots } from './render-what-a-computer-runs.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
+import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const run = promisify(execFile);
@@ -406,14 +407,37 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
   const preflight = scope ? await renderer.checkScopedEngine(renderer.readRequest(applyRequest)) : undefined;
   const hosts = hostsOf(row).slice(0, deps.targets.probe?.max_urls ?? 6);
   const urls = engineProbe ? [engineProbe.url] : hosts.length ? hosts.map(host => `https://${host}/`) : [`https://${row.address}/`];
-  // The probe's 20 requests a second prove no downtime while something is restarted. An apply the computer's own plan (reads only,
-  // a superset of what the apply does) says restarts and removes nothing is asked at `quiet_every_ms` (1000), not every 50 ms: on
-  // Nov 30 2026 13 applies that restarted nothing sent 2,300 to 3,300 requests each (about 35,000 to the sites in one evening).
+  // The probe's 20 requests a second prove no downtime while something is restarted. The computer's own plan (the apply's steps through
+  // readsOnly: every command that is not a read is held back and listed in `not_run`, so the plan is a superset of the apply) decides:
+  //  - a plan with no file, restart, removal or held-back command, beside a row with no names and a request with no links, says there is
+  //    nothing to change: the apply stops here (no probe, no apply, the computer not touched), the row is still written when the edit
+  //    changed it, and the receipt says `nothing_to_change` with the plan's digest and time;
+  //  - a plan that restarts and removes nothing but changes something is probed at `quiet_every_ms` (1000);
+  //  - any other plan, a refused or unavailable one, keeps the probe's own 50 ms.
+  // What the plan does not cover is never skipped: names (the DNS provider is asked by the apply, after the units), links (set here,
+  // locally), an engine scope, and a refusal the apply itself would make (pages that do not follow the commit).
+  // On Nov 30 2026 13 applies that restarted nothing sent 2,300 to 3,300 probe requests each (about 35,000 in one evening).
   let everyMs;
   if (!scope && typeof renderer?.computerRowPlan === 'function') {
     const planned = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'plan.out'), err: join(log, 'plan.err'), operation: 'plan' }).catch(() => null);
     const receipt = planned?.exit === 0 ? planned.receipt : undefined;
-    if (isObject(receipt) && !receipt.refused && Array.isArray(receipt.restarted) && !receipt.restarted.length && Array.isArray(receipt.removed) && !receipt.removed.length) everyMs = deps.targets.probe?.quiet_every_ms ?? 1000;
+    const listed = key => Array.isArray(receipt?.[key]);
+    if (isObject(receipt) && !receipt.refused && listed('restarted') && !receipt.restarted.length && listed('removed') && !receipt.removed.length) {
+      const nothing = !receipt.checks_after_the_changes && listed('written') && !receipt.written.length && listed('not_run') && !receipt.not_run.length &&
+        !request.links && !(row.runs?.names?.length) && await pagesFollowTheCommit(renderer, applyRequest);
+      if (nothing) {
+        await hold?.check();
+        const wrote = changed && (await deps.store.write(row.name, row)).read_back_equal === true;
+        if (changed && !wrote) throw new Error('the database did not read back what was written; no apply was run.');
+        return { code: 0, summary: {
+          computer: row.name, workshop_commit: request.workshop_commit, workshop_check: workshopCheck, row_written: wrote,
+          ...(hold && { row_held_since: hold.holder.since }),
+          nothing_to_change: true, plan_digest: makeHashCodeHexFromJson(receipt), planned_at: timeOf(deps.now()),
+          log_folder: log,
+        } };
+      }
+      everyMs = deps.targets.probe?.quiet_every_ms ?? 1000;
+    }
   }
   const started = deps.now();
   const probe = await deps.startProbe({ tree, urls, log: join(log, 'probe-requests.jsonl'), deadlineMs: deps.targets.probe?.startup_deadline_ms, ...(everyMs && { everyMs }), ...(engineProbe && { expectedResource: engineProbe.expectedResource }) });
@@ -494,6 +518,12 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
       log_folder: log,
     },
   };
+}
+
+/** Whether the apply would not refuse the pages folder (renderer.checkPagesFollowCommit on the request the apply is given); false when it would. */
+async function pagesFollowTheCommit(renderer, requestFile) {
+  if (typeof renderer.checkPagesFollowCommit !== 'function') return true;
+  try { renderer.checkPagesFollowCommit(JSON.parse(readFileSync(requestFile, 'utf8'))); return true; } catch { return false; }
 }
 
 /** Whether `commit` may render `computer`: it is the commit the row records as last applied (`runs.rendered_from_workshop`), one after
