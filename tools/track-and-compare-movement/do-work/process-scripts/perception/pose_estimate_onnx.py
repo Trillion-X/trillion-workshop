@@ -217,7 +217,12 @@ def main() -> int:
         w, h, fps = _probe_video(a.ffmpeg, source)
     log(f"video {w}x{h} @ {fps:.3f}fps; engine=onnx checkpoint={os.path.basename(a.checkpoint)}")
 
-    sess = ort.InferenceSession(a.checkpoint, providers=["CPUExecutionProvider"])
+    # CoreML (Apple GPU / Neural Engine) when this host has it: 1175 -> 409 ms a frame on a loaded 18-core Mac,
+    # keypoints within 0.46 px mean of the CPU path (Dec 1 2026); MATCH_ONNX_CPU_ONLY=1 keeps the CPU path
+    providers = ["CPUExecutionProvider"]
+    if "CoreMLExecutionProvider" in ort.get_available_providers() and not os.environ.get("MATCH_ONNX_CPU_ONLY"):
+        providers = ["CoreMLExecutionProvider"] + providers
+    sess = ort.InferenceSession(a.checkpoint, providers=providers)
     tracker = _Tracker()
     persons: dict[int, dict] = {}
     t0 = time.time(); nframes = 0
