@@ -1118,6 +1118,7 @@ impl live_namespace::store::Rows for Counted {
     fn get_scoped(&self, pairs: &[(&str, &str)]) -> Result<Vec<Option<live_namespace::store::Record>>, live_namespace::store::Error> { self.rows.get_scoped(pairs) }
     fn held_record_with_version(&self, scope: &str, id: &str) -> Result<(i64, Option<live_namespace::store::Record>), live_namespace::store::Error> { self.rows.held_record_with_version(scope, id) }
     fn list_page(&self, scope: &str, after: &str, limit: usize) -> Result<live_namespace::store::Page<live_namespace::store::Record, String>, live_namespace::store::Error> { self.rows.list_page(scope, after, limit) }
+    fn names_under(&self, folder: &str, after: &str, limit: usize, words: &[String]) -> Result<live_namespace::store::Page<live_namespace::store::Record, String>, live_namespace::store::Error> { self.rows.names_under(folder, after, limit, words) }
     fn ids(&self, scope: &str, after: Option<&str>, limit: usize) -> Result<(Vec<String>, Option<String>), live_namespace::store::Error> { self.rows.ids(scope, after, limit) }
     fn mutate(&self, scope: &str, input: Mutation) -> Result<live_namespace::store::Change, live_namespace::store::Error> {
         let change = self.rows.mutate(scope, input)?;
@@ -1968,4 +1969,39 @@ fn a_200_kb_file_read_through_the_doors_message_bound_comes_back_whole_by_next_o
     assert!(reads <= 5, "200 KB took {reads} reads");
     assert_eq!(rebuilt.len(), bytes.len());
     assert_eq!(blake3::hash(&rebuilt), blake3::hash(&bytes));
+}
+
+#[test]
+fn recursive_list_and_name_search_read_the_subtree() {
+    let (mut files, ..) = kept();
+    let first = files.call("list_files", &json!({
+        "folder": "/Recordings/", "recursive": true, "limit": 1
+    })).unwrap().unwrap();
+    let path = "/Recordings/club/player/day/C6637.MP4";
+    assert_eq!(first["names"][0]["name"], path);
+    assert_eq!(first["names"][0]["media_type"], "application/octet-stream");
+    assert!(first["next_after"].is_null());
+
+    let found = files.call("search_files", &json!({
+        "folder": "/Recordings/club", "question": "c663 day club"
+    })).unwrap().unwrap();
+    assert_eq!(found["results"][0]["name"], path);
+    let sibling = files.call("search_files", &json!({
+        "folder": "/Recording", "question": "c663 day club"
+    })).unwrap().unwrap();
+    assert_eq!(sibling["results"], json!([]));
+    let missing = files.call("search_files", &json!({
+        "folder": "/Recordings", "question": "6637"
+    })).unwrap().unwrap();
+    assert_eq!(missing["results"], json!([]), "match starts of words");
+
+    let first = files.call("search_files", &json!({
+        "folder": "/Notes", "question": "txt notes", "limit": 1
+    })).unwrap().unwrap();
+    assert_eq!(first["results"][0]["name"], "/Notes/a.txt");
+    let second = files.call("search_files", &json!({
+        "folder": "/Notes", "question": "notes txt", "after": first["next_after"], "limit": 1
+    })).unwrap().unwrap();
+    assert_eq!(second["results"][0]["name"], "/Notes/b.txt");
+    assert!(second["next_after"].is_null());
 }
