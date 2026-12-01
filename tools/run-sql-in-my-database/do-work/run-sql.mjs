@@ -456,8 +456,8 @@ export async function runSql({ connection, roleConnection = '', ticket = '', hel
   if (shape.kind === 'sql' && shape.fence !== undefined && !shape.use) throw new Error('fence is answered under a use: give use with it, so the claim the fence reports is the run\'s own.');
   if (shape.kind !== 'recipe' && shape.use && !ticket) throw new Error("A use is bound only by the engine's ticket: give database, so the computer opens it with the database's reader login and hands this run the ticket of its use.");
   if (shape.kind === 'recipe') heldValueOf(shape, heldValue);
-  if (cause !== undefined && cause !== null && (typeof cause !== 'string' || !/^[0-9a-f]{64}$/.test(cause))) {
-    throw new Error("The engine's task does not carry a valid cause key.");
+  if (cause !== undefined && cause !== null && (typeof cause !== 'string' || !/^[A-Za-z0-9_-]+[.][0-9a-f]{64}$/.test(cause))) {
+    throw new Error("The engine's task does not carry an opaque write tag.");
   }
   const client = await connect(connection, timeLimitOf(input.statement_timeout_ms, usedMs));
   try {

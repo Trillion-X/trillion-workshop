@@ -59,6 +59,7 @@ test('comparison captures the same fact digest on both sides and only the old si
   const record = {
     addressLabel: 'where::something-changed',
     eventKey: 'garden:20:3',
+    writeTag: 'opaque-fixture-write-tag',
     state: { after: '20:3' },
     payload: {
       kind: 'something-changed', where: 'garden-connection', place: 'flowers', change: 'changed',
@@ -75,6 +76,7 @@ test('comparison captures the same fact digest on both sides and only the old si
     assert.deepEqual((await carrier.readCurrent(record.addressLabel)).state, record.state);
     const raw = lines.find(line => line.startsWith('{"watcher_parity":'));
     assert.equal(raw.includes('private'), false);
+    assert.equal(raw.includes(record.writeTag), false);
     const row = JSON.parse(raw);
     assert.equal(row.side, side);
     const { side: _side, ...fields } = row;
@@ -89,7 +91,8 @@ test('comparison captures the same fact digest on both sides and only the old si
   assert.equal(old.event_id, 'where::something-changed@garden:20:3');
   assert.equal(old.source, 'garden-connection');
   assert.equal(old.outcome, 'accepted');
-  assert.deepEqual(told, [factOf(record, old.event_id)]);
+  assert.deepEqual(told, [{ ...factOf(record, old.event_id), write_tag: record.writeTag }]);
+  assert.equal(Object.hasOwn(told[0].payload, 'write_tag'), false);
 });
 
 test('unfinished reply tasks advance both comparison checkpoints without reaching the engine', async () => {

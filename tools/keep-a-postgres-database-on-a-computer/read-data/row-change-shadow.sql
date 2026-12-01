@@ -78,6 +78,7 @@ BEGIN
   LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog, pg_temp AS $emit$
   DECLARE
     payload jsonb;
+    write_tag text;
   BEGIN
     IF TG_RELID <> 'public.row_changes'::regclass OR TG_OP <> 'INSERT' OR TG_WHEN <> 'AFTER' THEN
       RAISE EXCEPTION 'The shadow emitter only consumes committed legacy insert records';
@@ -95,6 +96,10 @@ BEGIN
       'after', NEW.after,
       'changed_by', NEW.changed_by
     );
+    write_tag := to_jsonb(NEW)->>'write_tag';
+    IF write_tag IS NOT NULL THEN
+      payload := payload || jsonb_build_object('write_tag', write_tag);
+    END IF;
     IF to_regprocedure('change_event_payloads.keep(jsonb)') IS NOT NULL THEN
       PERFORM change_event_payloads.keep(payload);
     END IF;

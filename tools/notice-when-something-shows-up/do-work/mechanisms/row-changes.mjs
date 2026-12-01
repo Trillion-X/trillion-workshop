@@ -195,7 +195,7 @@ async function replayStart(client, own) {
 
 /** The read that takes the next changes after `after` ({txid, position} or null), oldest first. */
 const afterPlaceSql = `(txid, position) > (coalesce($1::xid8, '0'::xid8), coalesce($2::bigint, 0))`;
-export const readSql = (table) => `SELECT position::text AS position, txid::text AS txid, at, table_name, op, before, after, to_jsonb(c) ->> 'changed_by' AS by, current_database() AS database
+export const readSql = (table) => `SELECT position::text AS position, txid::text AS txid, at, table_name, op, before, after, to_jsonb(c) ->> 'changed_by' AS by, to_jsonb(c) ->> 'write_tag' AS write_tag, current_database() AS database
   FROM ${table} c
   WHERE txid < ${horizonSql} AND ${afterPlaceSql}
   ORDER BY c.txid, c.position LIMIT $3`;
@@ -229,6 +229,7 @@ function transitionOf(change, state) {
     condition: "became-reachable",
     observed_identity: { where: change.database, place: change.table_name },
     event_key: key,
+    ...(change.write_tag == null ? {} : { write_tag: change.write_tag }),
     ...(filtersUnfinishedTaskChange(change.table_name, change.before, change.after) ? { filter_delivery: true } : {}),
     state,
     detail: {

@@ -138,6 +138,7 @@ function changeOf(body, database, xid) {
     || !["added", "changed", "removed"].includes(note.change) || !Number.isFinite(timestamp)
     || !Object.hasOwn(note, "before") || !Object.hasOwn(note, "after")
     || (note.changed_by !== null && typeof note.changed_by !== "string")
+    || (note.write_tag != null && typeof note.write_tag !== "string")
   ) {
     throw trouble("replication-protocol", "A protected change does not match its database, transaction, or expected changes shape.");
   }
@@ -146,6 +147,7 @@ function changeOf(body, database, xid) {
     condition: "became-reachable",
     observed_identity: { where: database, place: note.place },
     event_key: key,
+    ...(note.write_tag == null ? {} : { write_tag: note.write_tag }),
     ...(filtersUnfinishedTaskChange(note.place, note.before, note.after) ? { filter_delivery: true } : {}),
     detail: {
       where: database, place: note.place, change: note.change, at: new Date(timestamp).toISOString(),

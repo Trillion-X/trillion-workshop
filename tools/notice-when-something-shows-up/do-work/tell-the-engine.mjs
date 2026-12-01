@@ -244,8 +244,9 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
     calls += 1;
     return operateOverDoor(door, method, input, requestKey, { fetchImpl, id: calls, timeoutMs: doorTimeoutMs });
   }
-  async function arrive(fact) {
-    const { response, result } = await operate(ARRIVE, fact, `fact:${fact.event_id}`);
+  async function arrive(fact, writeTag) {
+    const request = writeTag == null ? fact : { ...fact, write_tag: writeTag };
+    const { response, result } = await operate(ARRIVE, request, `fact:${fact.event_id}`);
     if (!response.ok || result.isError) {
       const why = result.structuredContent?.detail ?? result.structuredContent?.code ?? `HTTP ${response.status}`;
       say(JSON.stringify({ refused: fact.kind, event_id: fact.event_id, why }));
@@ -293,9 +294,10 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
       const promoted = parity?.side === 'shadow' && record.comparisonDelivery === parity.capture;
       const comparisonOnly = parity?.capture_only === true || (parity?.side === 'shadow' && !promoted);
       const filtered = fact.kind === 'something-changed' && record.filterDelivery === true;
-      if (!filtered && (!comparisonOnly || fact.kind !== 'something-changed')) await arrive(fact);
+      if (!filtered && (!comparisonOnly || fact.kind !== 'something-changed')) await arrive(fact, record.writeTag);
       if (parity && !promoted && fact.kind === 'something-changed') {
         const fields = CHANGE_FIELDS.map(name => fact.payload[name] ?? null);
+        if (record.writeTag != null) fields.push(record.writeTag);
         if (!fact.payload.where || !fact.payload.key || fact.payload.key !== record.eventKey) {
           throw new Error('A watcher comparison fact needs a source and its stable change key.');
         }

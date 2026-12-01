@@ -744,6 +744,7 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
           pathLabels: emitted.path_labels,
           payload,
           eventKey: transition?.event_key ?? null,
+          writeTag: transition?.write_tag,
           state: transition?.state,
           comparisonDelivery: transition?.comparison_delivery,
           filterDelivery: transition?.filter_delivery === true,

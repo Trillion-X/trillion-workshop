@@ -209,6 +209,9 @@ BEGIN
       'at', change_at, 'before', old_row, 'after', new_row, 'changed_by', changed_by
     );
   BEGIN
+    IF to_regprocedure('public.change_write_tag()') IS NOT NULL THEN
+      payload := payload || jsonb_strip_nulls(jsonb_build_object('write_tag', public.change_write_tag()));
+    END IF;
     IF to_regprocedure('change_event_payloads.keep(jsonb)') IS NOT NULL THEN
       PERFORM change_event_payloads.keep(payload);
     END IF;

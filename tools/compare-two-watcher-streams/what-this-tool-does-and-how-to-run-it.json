@@ -82,7 +82,6 @@
           },
           "records": {
             "fd": 3,
-            "rights": [],
             "runs": [
               "tool:run-sql-in-my-database"
             ]

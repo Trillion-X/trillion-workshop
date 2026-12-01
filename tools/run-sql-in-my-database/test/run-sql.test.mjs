@@ -93,7 +93,7 @@ test('a statement answers its columns, rows and count, and params fill $1', asyn
 });
 
 test('an engine cause follows a single statement and batch but cannot come from caller input', async () => {
-  const cause = 'a'.repeat(64);
+  const cause = `fixture-tag.${'a'.repeat(64)}`;
   const sql = "SELECT nullif(current_setting('fixture.cause', true), '') AS cause";
   const request = { credential_name: 'fixture', sql, cause: 'b'.repeat(64) };
   const onWake = await runSql({ connection: ownerConnection, input: request, cause });
@@ -108,8 +108,8 @@ test('an engine cause follows a single statement and batch but cannot come from 
   assert.equal(batch.rows[2].rows[0].cause, cause);
   await runSql({ connection: ownerConnection, cause, input: { sql: 'VACUUM public.tasks' } });
   assert.equal((await runSql({ connection: ownerConnection, input: request })).rows[0].cause, null);
-  await assert.rejects(runSql({ connection: ownerConnection, cause: "not-a-key", input: request }), /valid cause key/);
-  assert.deepEqual(row.invoke.stdin.cause, { fill: { from: 'task', field: 'cause.key' } });
+  await assert.rejects(runSql({ connection: ownerConnection, cause: "not-a-tag", input: request }), /opaque write tag/);
+  assert.deepEqual(row.invoke.stdin.cause, { fill: { from: 'task', field: 'cause.write_tag' } });
   assert.deepEqual(row.invoke.stdin.input, { fill: { from: 'input' } });
 });
 

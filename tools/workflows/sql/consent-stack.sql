@@ -11,6 +11,18 @@ CREATE TABLE IF NOT EXISTS row_changes (
   before jsonb,
   after jsonb,
   changed_by text DEFAULT CURRENT_USER);
+-- The store carries an optional engine-issued write tag alongside the fact.
+CREATE OR REPLACE FUNCTION public.change_write_tag() RETURNS text
+LANGUAGE sql STABLE SET search_path TO pg_catalog, pg_temp AS $change_write_tag$
+  SELECT tag FROM (
+    SELECT CASE WHEN name ~ '^[a-z][a-z0-9_]*[.]cause$'
+      THEN current_setting(name, true) END AS tag
+    FROM (SELECT current_setting('workflow.cause_setting', true) AS name) AS owner
+  ) AS current_write
+  WHERE octet_length(tag) <= 16384 AND tag ~ '^[A-Za-z0-9_-]+[.][0-9a-f]{64}$';
+$change_write_tag$;
+ALTER TABLE public.row_changes ADD COLUMN IF NOT EXISTS write_tag text;
+ALTER TABLE public.row_changes ALTER COLUMN write_tag SET DEFAULT public.change_write_tag();
 -- Reuse any complete B-tree whose first two keys have the same direction.
 -- A backward scan reverses both directions. The cursor excludes null keys.
 IF NOT EXISTS (

@@ -267,7 +267,7 @@
             "cause": {
               "fill": {
                 "from": "task",
-                "field": "cause.key"
+                "field": "cause.write_tag"
               }
             }
           },
