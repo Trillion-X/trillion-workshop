@@ -994,6 +994,15 @@ export function engineClient({ door, credential, fetchImpl = fetch, rules = sett
       }
       if (response.status === 401) throw refused();
       if (response.status === 404) throw new CommandError(fill(rules.words.missing_route, { which: door.name }), { status: 4, detail: fill(rules.words.details.missing_route, { mcp: door.mcp, route: new URL(door.mcp).pathname }) });
+      // A call larger than the door takes is refused before it runs (trillion-rust src/mcp.rs: 413, its body's `error` the
+      // door's words naming the limit). The same call sent again is refused again, so it is a wrong request (status 2), never
+      // "could not be reached; it may have happened". Dec 1 2026: a workflow's 1.7 MB tool:ask-a-model call was said to be
+      // unreachable, so its step waited for good and its on_failure edge was never taken.
+      if (response.status === 413) {
+        const why = await response.json().then(body => body?.error, () => null);
+        throw new CommandError(fill(rules.words.refused_before_running, { which: door.name, why: typeof why === 'string' ? why : response.statusText }),
+          { status: 2, detail: fill(rules.words.details.refused_before_running, { mcp: door.mcp, status: response.status }) });
+      }
       if (passing || !response.ok) throw new CommandError(fill(rules.words.unreachable, { which: door.name }) + maybe, { status: 4, detail: fill(rules.words.details.answered, { mcp: door.mcp, status: response.status }) });
       return response;
     }

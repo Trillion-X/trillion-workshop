@@ -48,3 +48,13 @@ test('a door that never answers is asked once', async () => {
   assert.equal(sent, 1);
   assert.ok(settings.retry.count > 0);
 });
+
+test('a call the door refuses for its size is refused before it ran (status 2), in the door\'s own words, and is sent once', async () => {
+  let sent = 0;
+  const words = 'This request is larger than the door takes: at most 1114112 bytes in one request. Send the records in smaller writes.';
+  const fetchImpl = async () => { sent += 1; return new Response(JSON.stringify({ error: words, cause: 'c1' }), { status: 413, headers: { 'content-type': 'application/json' } }); };
+  const client = engineClient({ door, credential, fetchImpl, wait: noWait });
+  await assert.rejects(client.rpc('tools/call', { name: 'do_one_thing_in_my_account', arguments: {} }, { idempotent: false }), error =>
+    error.status === 2 && error.message.includes(words) && /before it ran/.test(error.message) && !/may have happened|could not be reached/.test(error.message));
+  assert.equal(sent, 1);
+});
