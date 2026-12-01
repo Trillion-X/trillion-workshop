@@ -211,14 +211,21 @@ function removalProof(root, path, oid) {
 // and named in `unsaved`; it is never touched, and its path is kept by the classification below. Any other failure stops
 // the pass, since a rescue that misses bytes it could have saved is not a rescue.
 function addWorkingState(root, env, result) {
-  const added = spawnSync('git', ['-C', root, 'add', '-A', '--ignore-errors', '--', '.'], { env: { ...BASE_ENV, ...env }, encoding: 'utf8' });
-  if (added.status === 0) return;
-  const lines = (added.stderr ?? '').split('\n').filter(Boolean);
-  const readFailures = /^error: (open|unable to index file|unable to read)/;
-  if (lines.length === 0 || !lines.every((line) => readFailures.test(line) || line === 'fatal: adding files failed')) {
-    throw new Error(`git add failed: ${lines.join(' | ')}`);
+  // A file that disappears between git's listing and its read (a build folder being rewritten) stops `git add` with "unable to
+  // stat"; that file no longer exists, so the add is run again and the next listing no longer names it.
+  for (let attempt = 1; ; attempt += 1) {
+    const added = spawnSync('git', ['-C', root, 'add', '-A', '--ignore-errors', '--', '.'], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 });
+    if (added.status === 0) return;
+    const lines = (added.stderr ?? '').split('\n').filter(Boolean);
+    const vanished = lines.length > 0 && lines.every((line) => /^(fatal|error): unable to stat '/.test(line) || line === 'fatal: adding files failed');
+    if (vanished && attempt < 4) continue;
+    const readFailures = /^error: (open|unable to index file|unable to read)/;
+    if (lines.length === 0 || !lines.every((line) => readFailures.test(line) || line === 'fatal: adding files failed')) {
+      throw new Error(`git add failed: ${lines.join(' | ')}`);
+    }
+    result.unsaved = lines.map((line) => line.match(/^error: open\("(.*)"\)/)?.[1]).filter(Boolean);
+    return;
   }
-  result.unsaved = lines.map((line) => line.match(/^error: open\("(.*)"\)/)?.[1]).filter(Boolean);
 }
 
 // The whole pass. Refusals and a moved HEAD return before anything in the working tree is written.
