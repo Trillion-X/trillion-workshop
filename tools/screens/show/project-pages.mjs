@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
-import { renderPartsScreen } from './saved-screen.mjs';
+import { a2uiDocument } from './saved-screen.mjs';
+import { isA2UIv09 } from './a2ui-messages.mjs';
 
 const cardName = 'what-this-tool-does-and-how-to-run-it.json';
 const toolAddress = /^tool:([a-z0-9][a-z0-9-]*)$/;
@@ -38,7 +39,11 @@ async function documentFor(body, screen, contentType, address, { acceptCustomScr
     new Response(data, { headers: { ...headers, 'content-type': type, 'content-security-policy': policy } });
   if (screen === undefined || screen?.level === 1) return response(body, contentType);
   if (screen?.level === 2 && contentType === 'application/json') {
-    return response(renderPartsScreen(JSON.parse(body), await partsFor?.(address)), htmlType);
+    const messages = JSON.parse(body);
+    if (!isA2UIv09(messages)) return missing();
+    const module = await partsFor?.(address);
+    if (module) return response(a2uiDocument(messages, address.tool, module), htmlType);
+    return response(body, contentType);
   }
   if (screen?.level === 3 && contentType === htmlType
       && typeof screen.made_by === 'string' && screen.made_by.trim() && acceptCustomScreen) {

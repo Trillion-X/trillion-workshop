@@ -4,6 +4,16 @@ The optional screen foundation. Projects own their screen files. A host loads a 
 
 - `show/project-pages.mjs` serves files from the owning tool's declared folder in a Node host.
 - `show/load-screen.mjs` imports one tool's browser module into the current document. The host gives it the answer and the actions it may request. Shared imports keep their own addresses.
-- `show/saved-screen.mjs` registers host-supplied catalog entries and draws a saved spec by looking up each element's type. Each entry has an ID and a renderer. The host can link the catalog's stylesheet by its owner's tool address.
+- `show/a2ui.ts` exposes CopilotKit's `createCatalog` and mounts a saved A2UI v0.9 message array with CopilotKit's React renderer. Each owning tool supplies its own catalog as Zod props, descriptions and drawers. The page handler returns the original JSON or opens a browser document with an owner-supplied boot module through `partsFor`.
 
-Generate the Workshop copy with the projection named in `tools/published-tools.json` and check it with the same program's `--check` option. Project copies update through their registry receipts.
+The upstream renderer files and CopilotKit's license in `show/vendor/a2ui-renderer` were copied from CopilotKit revision `abc6807f35865e043c498398e3080f137ddbdad9`. The local barrel supplies an empty catalog for the upstream optional fallback. The browser uses `@a2ui/web_core` 0.10.4 through its v0.9 entry and React 18 or 19 with Zod 3.
+
+Save a level-2 screen as one A2UI v0.9 message array in the tool's `show/` folder. Give `createSurface.catalogId` the ID passed to `createCatalog` in that tool's own code. Its browser entry passes the saved array, catalog and action handler to `mountA2UIScreen`.
+
+To open the `balance` tool's screen directly, save `balance/show/index.json`. Give the tool card's `invoke.pages` the package `balance`, the folder `show` and `"screens": { "index.json": { "level": 2 } }`. A Node host routes `/pages/tool:balance/index.json` to `openProjectPage(projectTool(toolFolder), 'tool:balance', ['index.json'], { partsFor })`. `partsFor` supplies the address of the boot module in `balance/show/`. When there is no boot module, the route returns the original JSON.
+
+Choose the Screen Look in the host and load its module once as a shared part. A tool's own catalog can draw with the shared Card component. Labels and amounts use the host's `--font-primary` token.
+
+Open a saved screen by its own address when checking its look. The boot module supplied by `partsFor` must link the shared look even when the screen opens on its own. In the browser, check that the displayed text computes to `SF Pro Text` with the default Screen Look and that the shared module is fetched once when two screens are on one page.
+
+Edit this source copy in `trillion-rust`. The Workshop publication workflow uses the projection named in `tools/published-tools.json` to write and check the Workshop copy. Project copies update through their registry receipts.
