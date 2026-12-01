@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { a2uiDocument } from '../show/saved-screen.mjs';
 import { openProjectPage, projectTool } from '../show/project-pages.mjs';
 
 test('a standalone host serves a customer’s built screen and admits their AI-written screen by identity', async () => {
@@ -118,4 +119,14 @@ test('C10–C11: three owning tools can open their screens directly without an a
       assert.equal(wrongOwner.status, 404);
     }
   }
+});
+
+test('a saved label stays JSON text inside its A2UI document', () => {
+  const words = String.fromCharCode(60) + '/template>& balance';
+  const messages = [{ version: 'v0.9', updateDataModel: { value: words } }];
+  const response = a2uiDocument(messages, 'tool:balance', '/pages/tool:balance/boot.mjs');
+  const json = /template id="a2ui-messages">([^<]+)<\/template>/.exec(response)?.[1];
+  assert.ok(json);
+  assert.deepEqual(JSON.parse(json), messages);
+  assert.equal(response.match(/<\/template>/g)?.length, 1);
 });

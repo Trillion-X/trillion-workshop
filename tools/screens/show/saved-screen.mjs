@@ -5,7 +5,7 @@ export function a2uiDocument(messages, tool, module) {
     throw new Error('The A2UI boot module must belong to the screen’s tool.');
   }
   // The template carries JSON text. Escape characters the HTML parser would interpret.
-  const json = JSON.stringify(messages).replaceAll('&', '\u0026').replaceAll('<', '\u003c');
+  const json = JSON.stringify(messages).replaceAll('&', '\\u0026').replaceAll('<', '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tool screen</title></head>

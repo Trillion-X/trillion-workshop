@@ -12,8 +12,18 @@ Save a level-2 screen as one A2UI v0.9 message array in the tool's `show/` folde
 
 To open the `balance` tool's screen directly, save `balance/show/index.json`. Give the tool card's `invoke.pages` the package `balance`, the folder `show` and `"screens": { "index.json": { "level": 2 } }`. A Node host routes `/pages/tool:balance/index.json` to `openProjectPage(projectTool(toolFolder), 'tool:balance', ['index.json'], { partsFor })`. `partsFor` supplies the address of the boot module in `balance/show/`. When there is no boot module, the route returns the original JSON.
 
+A Next.js app can use this page handler in `app/pages/[tool]/[...path]/route.js`. Pass
+`projectTool` the directory holding the copied tool folders. Resolve it from the app's directory.
+Set the route's runtime to Node.js and include the screen owners' `show/` files and cards in
+the deployment's output file tracing. Compile the catalog entry with the automatic JSX
+runtime so that the CopilotKit renderer gets React's JSX helpers. Read the saved array
+from `document.querySelector('#a2ui-messages').content.textContent` and pass it to the renderer.
+
+
 Choose the Screen Look in the host and load its module once as a shared part. A tool's own catalog can draw with the shared Card component. Labels and amounts use the host's `--font-primary` token.
 
 Open a saved screen by its own address when checking its look. The boot module supplied by `partsFor` must link the shared look even when the screen opens on its own. In the browser, check that the displayed text computes to `SF Pro Text` with the default Screen Look and that the shared module is fetched once when two screens are on one page.
+
+A direct tool address can be the first page a visitor opens. Open that address when no arrangement is present.
 
 Edit this source copy in `trillion-rust`. The Workshop publication workflow uses the projection named in `tools/published-tools.json` to write and check the Workshop copy. Project copies update through their registry receipts.
