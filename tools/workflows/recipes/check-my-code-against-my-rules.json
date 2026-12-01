@@ -79,7 +79,9 @@
         "wakes": [
           {
             "id": "hourly",
-            "needs_input": ["kept_in.database"],
+            "needs_input": [
+              "kept_in.database"
+            ],
             "on": {
               "fact": {
                 "kind": "due-time",
@@ -125,7 +127,7 @@
               }
             },
             "budget": {
-              "steps": 4,
+              "steps": 100,
               "wall_ms": 600000
             },
             "input": {
@@ -191,28 +193,32 @@
                         "select": {
                           "from": "loop",
                           "path": "check.recorded"
-                        }
+                        },
+                        "omit_if_missing": true
                       },
                       "under": {
                         "$kind": "binding",
                         "select": {
                           "from": "loop",
                           "path": "check.under"
-                        }
+                        },
+                        "omit_if_missing": true
                       },
                       "subjects_from": {
                         "$kind": "binding",
                         "select": {
                           "from": "loop",
                           "path": "check.subjects_from"
-                        }
+                        },
+                        "omit_if_missing": true
                       },
                       "credential_name": {
                         "$kind": "binding",
                         "select": {
                           "from": "loop",
                           "path": "check.credential_name"
-                        }
+                        },
+                        "omit_if_missing": true
                       }
                     },
                     "context": {
