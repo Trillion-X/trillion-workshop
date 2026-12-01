@@ -341,6 +341,26 @@ fn scope_starts(prefixes: &[&str]) -> (String, Vec<Cell>) {
     (format!("({})", tests.join(" OR ")), params)
 }
 
+/// The same scopes as `scope_starts`, written as ranges of the scope column (`scope >= prefix AND scope < prefix's next`), so an
+/// index on the scope serves them. `substr(scope, 1, n) = prefix` cannot use one: a read of the tombstones after a cursor then read
+/// every tombstone after it and threw away those of other scopes (Dec 1 2026: `list_changes` after each wake read about 1,550
+/// `ns_gone` rows to keep 5; idx_tup_fetch rose 8.5 million rows a day). Scope columns sort by bytes (Dialect::id_type), so a prefix's
+/// scopes are exactly the range from the prefix to the prefix with its last character raised by one.
+fn scope_ranges(prefixes: &[&str]) -> (String, Vec<Cell>) {
+    let mut params = Vec::new();
+    let tests: Vec<&str> = prefixes
+        .iter()
+        .map(|prefix| {
+            let mut end: Vec<char> = prefix.chars().collect();
+            let last = end.pop().and_then(|last| char::from_u32(last as u32 + 1)).unwrap_or(char::MAX);
+            end.push(last);
+            params.extend([Cell::text(prefix), Cell::text(&end.into_iter().collect::<String>())]);
+            "(scope >= ? AND scope < ?)"
+        })
+        .collect();
+    (format!("({})", tests.join(" OR ")), params)
+}
+
 /// The channel a Postgres commit notifies (`NOTIFY`), heard by every store opened `hearing` it.
 const CHANNEL: &str = "ns_changes";
 
@@ -1217,8 +1237,10 @@ impl Rows for SqlStore {
                 found.push(Changed { scope: cells[0].as_text().unwrap_or_default(), id: record.id.clone(), changed: record.changed, version: record.version, record: Some(record), minted: None });
             }
         }
-        let text = format!("SELECT scope, id, version, minted, changed FROM ns_gone{tail}");
-        for cells in link.query(&text, &take(scope_params))? {
+        // The tombstones are asked by scope range, so a scope no deleted row is in costs no tombstone read.
+        let (gone_starts, gone_params) = scope_ranges(prefixes);
+        let text = format!("SELECT scope, id, version, minted, changed FROM ns_gone WHERE changed > ? AND {gone_starts} ORDER BY changed LIMIT ?");
+        for cells in link.query(&text, &take(gone_params))? {
             found.push(Changed {
                 scope: cells[0].as_text().unwrap_or_default(),
                 id: cells[1].as_text().unwrap_or_default(),
@@ -1295,6 +1317,25 @@ mod tests {
     }
     fn chunk(bytes: i64, origin: &str) -> Value {
         json!({"kind": "namespace-chunk", "byte_length": bytes, "origin": origin, "key": "k", "stored_at": "2026-11-16T00:00:00.000Z"})
+    }
+
+    /// The removed rows a change page lists are those of the asked scopes only, by range of the scope column, whatever other scopes
+    /// have removed after the cursor (Dec 1 2026: every wake of a list_changes wait read all of them).
+    #[test]
+    fn a_change_page_lists_the_removals_of_the_asked_scopes_only() {
+        let store = SqlStore::memory().unwrap();
+        for (at, scope) in ["@namespace/names/a/", "@account-files/recent/order", "@namespace/folders/", "@namespace/spans", "@namespace/names/b/"].iter().enumerate() {
+            put(&store, scope, "x", 0, &format!("p{at}"), json!({"n": at})).unwrap();
+            remove(&store, scope, "x", 1, &format!("r{at}")).unwrap();
+        }
+        let page = store.changes(&["@namespace/names", "@namespace/folders"], 0, 10).unwrap();
+        let mut scopes: Vec<&str> = page.items.iter().map(|change| change.scope.as_str()).collect();
+        scopes.sort_unstable();
+        assert_eq!(scopes, ["@namespace/folders/", "@namespace/names/a/", "@namespace/names/b/"]);
+        assert!(page.items.iter().all(|change| change.record.is_none()), "they are removals");
+        let (starts, params) = scope_ranges(&["@namespace/names"]);
+        assert_eq!(starts, "((scope >= ? AND scope < ?))");
+        assert_eq!(params.len(), 2);
     }
 
     /// Several scopes' stamps asked together answer what each `stamp` answers, in the asked order (Rows::stamps).
