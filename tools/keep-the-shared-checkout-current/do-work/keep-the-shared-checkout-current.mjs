@@ -14,6 +14,13 @@ import { fileURLToPath } from 'node:url';
 import { BASE_ENV, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
 
 const RECENT_MS = 120_000;
+const DIFF_GROUP = 20;
+// A checkout with few rescue refs prunes them on every pass. With many, judging them all costs minutes (each holds the working
+// state it saved: ten thousand paths), so the judging is done at most once an hour and stops after PRUNE_BUDGET_MS, newest first;
+// the refs it did not reach wait for the next one. The pass itself then ends inside the 120 s it is given and keeps its state.
+const PRUNE_EVERY_FEW_REFS = 25;
+const PRUNE_EVERY_MS = 3_600_000;
+const PRUNE_BUDGET_MS = 20_000;
 const STATE_FILE = 'keep-the-shared-checkout-current.json';
 const INDEX_FILE = 'keep-the-shared-checkout-current.index';
 const RESCUE_PREFIX = 'refs/rescue/workshop-shared-';
@@ -47,6 +54,16 @@ function readMarker(stateFile) {
     return JSON.parse(readFileSync(stateFile, 'utf8')).skipped ?? {};
   } catch {
     return {};
+  }
+}
+
+// When rescue refs were last judged (milliseconds), or 0.
+function readPrunedAt(stateFile) {
+  if (!existsSync(stateFile)) return 0;
+  try {
+    return Number(JSON.parse(readFileSync(stateFile, 'utf8')).pruned_at_ms) || 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -97,15 +114,17 @@ function gitWithInput(root, args, input) {
   return run.stdout;
 }
 
-// A rescue ref goes only when its commit is origin's own tip plus itself (no commit of its own that origin lacks), and
-// every file it holds is already on origin or in a newer rescue ref that is kept. The newest ref is never removed.
+// A rescue ref goes only when its commit is origin's own tip plus itself (no commit of its own that origin lacks, so its
+// parent is a commit origin's history holds, with every byte that commit's tree has), and every file the working state added
+// to that tree is already on origin or in a newer rescue ref that is kept. The newest ref is never removed.
 // Removing a ref moves no bytes: git keeps the objects until a gc, and nothing here runs one.
-// Every ref is judged from two git processes, not two per ref (hundreds of refs at one process each took the whole pass's
-// time): `rev-list --parents` over all refs at once gives each ref's own commits, and `diff-tree --stdin` against origin gives
-// the blob ids each ref holds that its path on origin does not (given "ref origin", diff-tree names the ref's side second). A blob a ref shares with origin at the same path is on origin.
-function pruneRescueRefs(root, origin) {
-  const listed = git(root, ['for-each-ref', '--sort=-refname', '--format=%(objectname) %(refname)', 'refs/rescue/']).split('\n').filter(Boolean)
-    .map((line) => line.split(' ')).filter(([, ref]) => ref.startsWith(RESCUE_PREFIX));
+// The refs are judged with a few git processes in all, not two per ref (hundreds of refs at one process each took the whole
+// pass's time): `rev-list --parents` over all refs at once gives each ref's own commits, and `diff-tree --stdin` (a group of refs
+// per process) gives the blob ids each ref adds to its parent's tree, which is the working state it saved.
+function pruneRescueRefs(root, origin, { budgetMs = Infinity } = {}) {
+  const deadline = Date.now() + budgetMs;
+  const listed = git(root, ['for-each-ref', '--sort=-refname', '--format=%(objecttype) %(objectname) %(refname)', 'refs/rescue/']).split('\n').filter(Boolean)
+    .map((line) => line.split(' ')).filter(([type, , ref]) => type === 'commit' && ref.startsWith(RESCUE_PREFIX)).map(([, commit, ref]) => [commit, ref]);
   if (listed.length === 0) return;
   const originCommit = git(root, ['rev-parse', `${origin}^{commit}`]).trim();
   const parents = new Map();
@@ -124,30 +143,36 @@ function pruneRescueRefs(root, origin) {
     }
     return seen.size;
   };
-  const added = new Map(listed.map(([commit]) => [commit, new Set()]));
-  let current = null;
-  for (const line of gitWithInput(root, ['diff-tree', '--stdin', '-r', '--no-renames'], `${listed.map(([commit]) => `${commit} ${originCommit}`).join('\n')}\n`).split('\n')) {
-    const header = line.match(/^([0-9a-f]{40,64})$/);
-    if (header) {
-      current = added.get(header[1]) ?? null;
-      continue;
-    }
-    if (!line.startsWith(':')) continue;
-    const [meta] = line.slice(1).split('\t');
-    const [, newMode, , newOid] = meta.split(' ');
-    if ((newMode.startsWith('100') || newMode.startsWith('120')) && !/^0+$/.test(newOid) && current) current.add(newOid);
-  }
   const known = new Set(blobsAt(root, origin).values());
-  listed.forEach(([commit, ref], index) => {
-    const blobs = [...added.get(commit)];
-    if (index === 0) {
-      blobs.forEach((oid) => known.add(oid));
-      return;
+  // A ref whose HEAD was far behind differs from origin in thousands of paths, so the refs are read and judged a group at a
+  // time, newest first (one process per group): no group's answer is kept once its refs are judged.
+  for (let from = 0; from < listed.length; from += DIFF_GROUP) {
+    if (Date.now() > deadline) return;
+    const group = listed.slice(from, from + DIFF_GROUP);
+    const added = new Map(group.map(([commit]) => [commit, new Set()]));
+    let current = null;
+    for (const line of gitWithInput(root, ['diff-tree', '--stdin', '-r', '--no-renames'], `${group.map(([commit]) => commit).join('\n')}\n`).split('\n')) {
+      const header = line.match(/^([0-9a-f]{40,64})$/);
+      if (header) {
+        current = added.get(header[1]) ?? null;
+        continue;
+      }
+      if (!line.startsWith(':')) continue;
+      const [meta] = line.slice(1).split('\t');
+      const [, newMode, , newOid] = meta.split(' ');
+      if ((newMode.startsWith('100') || newMode.startsWith('120')) && !/^0+$/.test(newOid) && current) current.add(newOid);
     }
-    const removable = ownCommits(commit) === 1 && blobs.every((oid) => known.has(oid));
-    if (removable) git(root, ['update-ref', '-d', ref]);
-    else blobs.forEach((oid) => known.add(oid));
-  });
+    group.forEach(([commit, ref], offset) => {
+      const blobs = [...added.get(commit)];
+      if (from + offset === 0) {
+        blobs.forEach((oid) => known.add(oid));
+        return;
+      }
+      const removable = ownCommits(commit) === 1 && blobs.every((oid) => known.has(oid));
+      if (removable) git(root, ['update-ref', '-d', ref]);
+      else blobs.forEach((oid) => known.add(oid));
+    });
+  }
 }
 
 // Every blob id each path had in origin/main's history (each commit that changed it, both sides), as path -> Set of blob
@@ -239,7 +264,9 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       }
     }
   }
-  pruneRescueRefs(root, origin);
+  const prunedAt = readPrunedAt(stateFile);
+  const prune = rescueRefs(root).length <= PRUNE_EVERY_FEW_REFS || now.getTime() - prunedAt >= PRUNE_EVERY_MS;
+  if (prune) pruneRescueRefs(root, origin, { budgetMs: PRUNE_BUDGET_MS });
 
   // Step 2: classify every path that differs between HEAD, origin, the disk, or a skipped path from the last pass.
   const headBlobs = blobsAt(root, head);
@@ -302,7 +329,7 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   }
 
   result.head_after = git(root, ['rev-parse', 'HEAD']).trim();
-  writeFileSync(stateFile, `${JSON.stringify({ at: result.at, skipped: plan.marker, seen: { head: result.head_after, working: workingFingerprint(root) } }, null, 2)}\n`);
+  writeFileSync(stateFile, `${JSON.stringify({ at: result.at, skipped: plan.marker, pruned_at_ms: prune ? now.getTime() : prunedAt, seen: { head: result.head_after, working: workingFingerprint(root) } }, null, 2)}\n`);
   result.behind_after = Number(git(root, ['rev-list', '--count', 'HEAD..origin/main']).trim());
   return result;
 }

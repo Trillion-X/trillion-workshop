@@ -253,3 +253,31 @@ test('a pass with origin at HEAD and the working state as the last full pass lef
   assert.equal(keepCurrent(env.shared, { now: LATER() }).outcome, 'ran');
   assert.equal(read(env, 'a.txt'), 'a origin two\n');
 });
+
+test('with many rescue refs the judging runs at most once an hour, so a pass keeps its state', () => {
+  const env = setup();
+  const head = git(env.shared, ['rev-parse', 'HEAD']);
+  const rescueOf = (name, extra) => {
+    const index = join(env.base, `index-${name}`);
+    const run = (args) => execFileSync('git', [...IDENTITY, '-C', env.shared, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, GIT_INDEX_FILE: index } }).trim();
+    run(['read-tree', head]);
+    if (extra !== null) {
+      const blob = execFileSync('git', ['-C', env.shared, 'hash-object', '-w', '--stdin'], { encoding: 'utf8', input: extra }).trim();
+      run(['update-index', '--add', '--cacheinfo', `100644,${blob},unique-${name}.txt`]);
+    }
+    const commit = execFileSync('git', [...IDENTITY, '-C', env.shared, 'commit-tree', run(['write-tree']), '-p', head, '-m', 'rescue'], { encoding: 'utf8' }).trim();
+    git(env.shared, ['update-ref', `refs/rescue/workshop-shared-2026010${name.startsWith('dup') ? '2' : '1'}-${name}`, commit]);
+  };
+  for (let n = 0; n < 30; n += 1) rescueOf(`u${String(n).padStart(2, '0')}`, `unique bytes ${n}\n`);
+  rescueOf('dup-first', null);
+  write(env.shared, { 'a.txt': 'a mine\n' });
+  const first = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(first.outcome, 'ran');
+  assert.ok(!rescueRefs(env).some((ref) => ref.includes('dup-first')), 'the first pass judged the refs: a ref that holds nothing new is removed');
+  rescueOf('dup-second', null);
+  write(env.shared, { 'b.txt': 'b mine\n' });
+  const second = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(second.outcome, 'ran');
+  assert.ok(rescueRefs(env).some((ref) => ref.includes('dup-second')), 'a second pass inside the hour does not judge 30 or more refs again');
+  assert.equal(rescueRefs(env).filter((ref) => ref.includes('-u')).length, 30, 'refs holding bytes of their own are never removed');
+});
