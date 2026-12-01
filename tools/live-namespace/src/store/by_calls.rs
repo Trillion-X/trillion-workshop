@@ -25,9 +25,9 @@ use std::{
 };
 
 /// Every operation of `Rows`, by the name it crosses under.
-pub const OPERATIONS: [&str; 16] = [
+pub const OPERATIONS: [&str; 17] = [
     "get", "get_many", "get_scoped", "held_record_with_version", "list_page", "ids", "mutate", "stamp", "stamps", "totals", "search", "place",
-    "order", "changes", "minted", "wait_for_order",
+    "order", "names_under", "changes", "minted", "wait_for_order",
 ];
 
 /// One call: the operation's name and its arguments, answered with the JSON `answer` gives (`{"answer": ..}` or
@@ -98,6 +98,13 @@ impl Rows for RowsByCalls {
 
     fn list_page(&self, scope: &str, after: &str, limit: usize) -> Result<Page<Record, String>, Error> {
         let answer = self.ask("list_page", json!({"scope": scope, "after": after, "limit": limit}))?;
+        let items = array(&answer["items"])?.iter().map(record).collect::<Result<Vec<_>, _>>()?;
+        let next = text_or_none(&answer["next"])?;
+        Ok(Page { items, next, serialized_item_bytes: count(&answer["serialized_item_bytes"])? })
+    }
+
+    fn names_under(&self, folder: &str, after: &str, limit: usize, words: &[String]) -> Result<Page<Record, String>, Error> {
+        let answer = self.ask("names_under", json!({"folder": folder, "after": after, "limit": limit, "words": words}))?;
         let items = array(&answer["items"])?.iter().map(record).collect::<Result<Vec<_>, _>>()?;
         let next = text_or_none(&answer["next"])?;
         Ok(Page { items, next, serialized_item_bytes: count(&answer["serialized_item_bytes"])? })
@@ -212,6 +219,11 @@ fn answered(store: &dyn Rows, operation: &str, a: &Value) -> Result<Value, Error
         }
         "list_page" => {
             let page = store.list_page(&scope()?, &text_at(a, "after")?, limit()?)?;
+            json!({"items": page.items, "next": page.next, "serialized_item_bytes": page.serialized_item_bytes})
+        }
+        "names_under" => {
+            let words = array(&a["words"])?.iter().map(text).collect::<Result<Vec<_>, _>>()?;
+            let page = store.names_under(&text_at(a, "folder")?, &text_at(a, "after")?, limit()?, &words)?;
             json!({"items": page.items, "next": page.next, "serialized_item_bytes": page.serialized_item_bytes})
         }
         "ids" => {

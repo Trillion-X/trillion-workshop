@@ -4,13 +4,17 @@
   "tools": [
     {
       "name": "list_files",
-      "description": "List one page of the names and folders in a folder, in name order.",
+      "description": "List a folder in name order. Set recursive to list file paths throughout its subtree in parent-folder and name order.",
       "input_schema": {
         "type": "object",
         "properties": {
           "folder": {
             "type": "string",
             "description": "The folder path, / for the top"
+          },
+          "recursive": {
+            "type": "boolean",
+            "description": "Include files in all descendant folders. This lists file paths, including their parent folders, and pages with next_after."
           },
           "after": {
             "type": "string",
@@ -106,6 +110,35 @@
           }
         },
         "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_files",
+      "description": "Search live file paths throughout a folder. Every query word must start a word of the same path, in any order. Results are paged in parent-folder and name order.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "The folder path. Omit it or use / to search all live file names."
+          },
+          "question": {
+            "type": "string",
+            "description": "The words to look for in the file name and its parent folders."
+          },
+          "after": {
+            "type": "string",
+            "description": "The next_after from the last page of this search."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most matches in this page."
+          }
+        },
+        "required": [
+          "question"
+        ],
         "additionalProperties": false
       }
     },

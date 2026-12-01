@@ -544,6 +544,9 @@ mod tests {
             self.gate()?;
             self.rows.list_page(scope, after, limit)
         }
+        fn names_under(&self, folder: &str, after: &str, limit: usize, words: &[String]) -> Result<Page<Record, String>, Error> {
+            self.rows.names_under(folder, after, limit, words)
+        }
         fn ids(&self, scope: &str, after: Option<&str>, limit: usize) -> Result<(Vec<String>, Option<String>), Error> {
             self.gate()?;
             self.rows.ids(scope, after, limit)

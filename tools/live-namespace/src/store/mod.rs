@@ -205,6 +205,9 @@ pub trait Rows: Send + Sync {
     fn held_record_with_version(&self, scope: &str, id: &str) -> Result<(i64, Option<Record>), Error>;
     /// The rows of a scope in id order, strictly after `after` (empty: from the first), at most `limit` of them.
     fn list_page(&self, scope: &str, after: &str, limit: usize) -> Result<Page<Record, String>, Error>;
+    /// A page of live file names under a folder, in parent-folder and name order.
+    /// When words are given, match them on the same path before applying the page bound.
+    fn names_under(&self, folder: &str, after: &str, limit: usize, words: &[String]) -> Result<Page<Record, String>, Error>;
     /// The ids of a scope in id order, strictly after `after`, at most `limit`, and the cursor to resume at when there are more.
     fn ids(&self, scope: &str, after: Option<&str>, limit: usize) -> Result<(Vec<String>, Option<String>), Error>;
     /// Change one row only if it is still at `expected_version`.
@@ -955,6 +958,78 @@ impl Rows for SqlStore {
             items.push(record);
         }
         let next = more.then(|| items.last().map(|record| record.id.clone())).flatten();
+        Ok(Page { items, next, serialized_item_bytes: bytes })
+    }
+
+    fn names_under(&self, folder: &str, after: &str, limit: usize, words: &[String]) -> Result<Page<Record, String>, Error> {
+        use crate::account_files::{names_scope, parent, words::holds_every};
+
+        let limit = limit.clamp(1, MAX_PAGE_ITEMS);
+        let scope = names_scope(folder);
+        let descendants = if folder == "/" { scope.clone() } else { format!("{scope}/") };
+        let end = format!("{}0", descendants.trim_end_matches('/'));
+        let mut cursor = if after.is_empty() {
+            (scope.clone(), String::new())
+        } else {
+            (names_scope(parent(after)), after.to_owned())
+        };
+        let table = Self::table_of(&scope).ok_or(crate::cause!(Error::Unavailable))?;
+        let mut link = self.link()?;
+        // The (scope, id) index sorts by bytes (Dialect::id_type). The slash prefix bounds descendants
+        // without including a sibling folder whose name merely starts the same way.
+        // Read only paths until there is a page of matches. The reverse alias list can omit live names.
+        let mut batch = if words.is_empty() { limit + 1 } else { (limit + 1).max(256) };
+        let sql = format!(
+            "SELECT scope, id FROM {} WHERE scope >= ? AND scope < ?
+             AND (scope = ? OR scope >= ?) AND (scope, id) > (?, ?)
+             ORDER BY scope, id LIMIT ?",
+            table.table,
+        );
+        let mut matches = Vec::new();
+        while matches.len() <= limit {
+            let rows = link.query(&sql, &[
+                Cell::text(&scope), Cell::text(&end), Cell::text(&scope), Cell::text(&descendants),
+                Cell::text(&cursor.0), Cell::text(&cursor.1), Cell::int(batch as i64),
+            ])?;
+            let scanned = rows.len();
+            for cells in rows {
+                let (Some(parent_scope), Some(id)) = (cells[0].as_text(), cells[1].as_text()) else {
+                    return Err(crate::cause!(Error::Unavailable));
+                };
+                cursor = (parent_scope, id);
+                if words.is_empty() || holds_every(&cursor.1, words) {
+                    matches.push(cursor.clone());
+                    if matches.len() > limit {
+                        break;
+                    }
+                }
+            }
+            if scanned < batch {
+                break;
+            }
+            batch = (batch * 2).min(4096);
+        }
+        drop(link);
+        let more = matches.len() > limit;
+        matches.truncate(limit);
+        let pairs: Vec<(&str, &str)> = matches.iter().map(|(scope, id)| (scope.as_str(), id.as_str())).collect();
+        let mut items = Vec::new();
+        let mut bytes = 0;
+        let mut more = more;
+        let mut last = None;
+        for (record, (_, id)) in self.get_scoped(&pairs)?.into_iter().zip(matches) {
+            if let Some(record) = record {
+                let size = serde_json::to_vec(&record.value).map_err(unavailable)?.len();
+                if !items.is_empty() && bytes + size > MAX_PAGE_BYTES {
+                    more = true;
+                    break;
+                }
+                bytes += size;
+                items.push(record);
+            }
+            last = Some(id);
+        }
+        let next = if more { last } else { None };
         Ok(Page { items, next, serialized_item_bytes: bytes })
     }
 
