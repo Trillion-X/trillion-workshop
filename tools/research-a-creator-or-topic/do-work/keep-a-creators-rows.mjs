@@ -16,8 +16,9 @@
 //   CONNECTION_ADDRESS | node keep-a-creators-rows.mjs --schema public FILE.jsonl...
 // The other tables (inspiration_videos, video_files, analysed_video_screenshots, video_channels) are kept in schema public
 // of the database that holds the creative library (where_each_kind_lives kind creator_research names it).
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 export const PASSAGE_TABLES = new Set(['video_transcripts']);
 
@@ -125,4 +126,4 @@ async function main(argv) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await main(process.argv.slice(2));
+if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) process.exitCode = await main(process.argv.slice(2));
