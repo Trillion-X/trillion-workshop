@@ -172,13 +172,19 @@ const served = run => async (args = {}, context = {}) => {
 
 const assigned = task => (Array.isArray(task.assignees) ? task.assignees : []);
 
-// What the conditions of the rules are judged on, for one caller and one task at one time.
-export function signalsOf(task, as, now, rules = RULED) {
+// The actor a call says it acts for (`acting_for`, a record id), or null when it names none.
+const actingForOf = (input, rules) => (input?.acting_for === undefined || input.acting_for === null ? null : recordId(input.acting_for, 'acting_for', rules));
+
+// What the conditions of the rules are judged on, for one caller and one task at one time. `acting_for` is the one actor
+// the caller says it acts for (a computer's taker acting for the chats, programs and person on that computer): a task
+// addressed to that actor is addressed to the caller too, and the take keeps whom it was taken for (taken_for), so the
+// task shows both who did it and for whom. It is said the way `as` is: the caller's own word.
+export function signalsOf(task, as, now, rules = RULED, actingFor = null) {
   const signals = {
     is_taker: task.taken_by === as,
     is_sender: task.sent_by === as,
     is_assignee: assigned(task).includes(as),
-    addressed_to_me: assigned(task).length === 0 || assigned(task).includes(as),
+    addressed_to_me: assigned(task).length === 0 || assigned(task).includes(as) || (typeof actingFor === 'string' && assigned(task).includes(actingFor)),
     terminal: rules.states.get(stateOf(task.status, rules))?.terminal === true,
     is_continuation_owner: task.continuation?.owner === as,
     is_releaser: task.released?.by === as,
@@ -190,9 +196,9 @@ export function signalsOf(task, as, now, rules = RULED) {
 }
 
 // The declared move of `action` from the task's status that holds for this caller now, or why there is none.
-export function moveFor(task, action, as, now, rules = RULED) {
+export function moveFor(task, action, as, now, rules = RULED, actingFor = null) {
   if (!rules.actions.includes(action)) throw new Error(`action must be one of ${rules.actions.join(', ')}.`);
-  const signals = signalsOf(task, as, now, rules);
+  const signals = signalsOf(task, as, now, rules, actingFor);
   if (action === REMOVE) {
     return conditionHolds(rules.remove_when, signals) ? { edge: null } : { refused: `${as} may not remove a task that is ${task.status}: only whoever gave it may, or anyone once it is finished.` };
   }
@@ -385,7 +391,7 @@ async function moveRead(store, id, before, action, as, input, now, run, rules) {
     }
     return { task_id: id, moved: true, from: replay.from, to: before.status, task: shown(id, before), replayed: true };
   }
-  const { edge, refused } = moveFor(before, action, as, now, rules);
+  const { edge, refused } = moveFor(before, action, as, now, rules, actingForOf(input, rules));
   if (refused) throw new Error(refused);
   if (rules.holder_actions.includes(action) && before.taken_by === as && input.taken_at !== before.taken_at) throw new Error('taken_at must name this exact current claim; an old run may not move a newer take.');
   if (action === 'wait' && stateOf(before.status, rules) === rules.start && before.released?.by === as && input.taken_at !== before.released_taken_at) throw new Error('taken_at must name the claim that released this task.');
@@ -584,7 +590,7 @@ async function takeATaskRun({ input = {}, task: run = {} } = {}, context) {
     for (const record of listedIn(store, status, {}, rules.most_tasks_read, rules)) {
       if (!record.value || (input.only_mine && !assigned(record.value).includes(as))) continue;
       const key = writeKey(run, record.id, 'take');
-      if (takeReplay(record.value, key) || moveFor(record.value, 'take', as, now, rules).edge) candidates.push(record);
+      if (takeReplay(record.value, key) || moveFor(record.value, 'take', as, now, rules, actingForOf(input, rules)).edge) candidates.push(record);
     }
   }
   // An already-held result of this exact request wins before newly arrived work. Otherwise a higher-priority

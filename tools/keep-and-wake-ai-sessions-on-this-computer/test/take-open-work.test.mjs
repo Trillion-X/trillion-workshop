@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { accountCaller, chatOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, withComputerArgs, withWorkMcp } from '../harness/take-open-work.mjs';
+import { accountCaller, actedFor, chatOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, withComputerArgs, withWorkMcp } from '../harness/take-open-work.mjs';
 import { runTriage } from '../harness/triage-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
@@ -123,6 +123,33 @@ test('a computer declaring the engine step shape claims those steps naming nobod
   assert.deepEqual(JSON.parse(ran.start[0].prompt.match(words)[1]), { run_input: run.input, earlier_answers: run.answers });
   const bare = plan({ ...base, agent_id: me, open: [stepTask('s4')], settings: scoped });
   assert.match(bare.start[0].prompt, /earlier steps' answers\): none\. Write the result file/);
+});
+
+test('a step addressed to the actor that started its run is taken by the computer that actor is on, alive or gone; another computer leaves it', () => {
+  const me = 'ai:take-open-work-mac';
+  // tasks.acts_for: the person whose engine runs here, and every chat or program named on this computer.
+  const here = { ...settings, max_concurrent: 10, tasks: { ...settings.tasks, acts_for: [{ id: 'person-account' }, { id_ends_with: '-on-macbook-pro-4' }] } };
+  const addressed = (id, starter) => stepTask(id, { told_as: { source: 'wf-step-answered' } }, { assignees: [starter] });
+  const open = [
+    addressed('s1', 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'),
+    addressed('s2', 'ai:terminal-on-macbook-pro-4'),
+    addressed('s3', 'person-account'),
+    addressed('s4', 'ai:codex-1234567890ab-on-another-mac'),
+    addressed('s5', 'ai:nightly-script'),
+    stepTask('s6', { told_as: { source: 'wf-step-answered' } }),
+  ];
+  const { start, left } = plan({ ...base, agent_id: me, open, settings: here });
+  assert.deepEqual(start.map(item => item.handoff_id), ['s1', 's2', 's3']);
+  assert.deepEqual(left, { 'handed to a named agent': 2, 'handed to nobody': 1 });
+  assert.deepEqual(start.map(item => [item.mode, item.task, item.assignees[0]]), [['claim', true, 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'], ['claim', true, 'ai:terminal-on-macbook-pro-4'], ['claim', true, 'person-account']]);
+  // Acting for nobody (as shipped), the same steps are all left.
+  assert.deepEqual(settingsFile.tasks.acts_for ?? [], []);
+  assert.deepEqual(plan({ ...base, agent_id: me, open, settings: { ...settings, max_concurrent: 10 } }).start, []);
+  assert.equal(actedFor(here, ['ai:other', 'ai:x-on-macbook-pro-4']), 'ai:x-on-macbook-pro-4');
+  assert.equal(actedFor(here, ['ai:x-on-macbook-pro-40']), null, 'the end is matched as written, never as a pattern');
+  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: '' }] } }, ['a']), /each row is/);
+  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', id_ends_with: 'b' }] } }, ['a']), /each row is/);
+  assert.throws(() => actedFor({ tasks: { acts_for: { id: 'a' } } }, ['a']), /must be a list/);
 });
 
 test('a task whose step names checks is left before any claim, assigned or not, so no AI run is spent on an answer the finish would refuse', () => {

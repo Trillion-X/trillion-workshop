@@ -650,3 +650,26 @@ test('the finish row is the finish action of the change row, with the same rules
   applyKeep(fake, done.keep);
   assert.equal(task(fake, id).status, 'Done');
 });
+
+test('a task addressed to an actor is taken by a caller acting for that actor, which keeps whom it was taken for; no one else may', async () => {
+  const { fake, store } = await account();
+  try {
+    // A waiting workflow step addressed to the chat that started its run (ai:south); this computer's taker (ai:north) acts for it.
+    await give({ input: { as: 'ai:east', description: 'Answer the waiting step', assignees: ['ai:south'], key: 'step' } }, { store: store(), now: at(0) });
+    await assert.rejects(take({ input: { as: 'ai:north', id: `${TASK}step` } }, { store: store(), now: at(1) }), /does not hold for ai:north/,
+      'a caller acting for nobody may not take a task addressed to someone else');
+    await assert.rejects(take({ input: { as: 'ai:north', id: `${TASK}step`, acting_for: 'ai:east' } }, { store: store(), now: at(1) }), /does not hold for ai:north/,
+      'acting for an actor the task does not name gives no right to it');
+    await assert.rejects(take({ input: { as: 'ai:north', id: `${TASK}step`, acting_for: '' } }, { store: store(), now: at(1) }), /acting_for/);
+    const taken = await take({ input: { as: 'ai:north', id: `${TASK}step`, acting_for: 'ai:south' } }, { store: store(), now: at(2) });
+    assert.equal(taken.taken.status, 'In progress');
+    assert.deepEqual(pick(task(fake, `${TASK}step`), ['taken_by', 'taken_for', 'assignees']), { taken_by: 'ai:north', taken_for: 'ai:south', assignees: ['ai:south'] });
+    await move({ input: { as: 'ai:north', id: `${TASK}step`, action: 'release', because: 'The run ended.' } }, { store: store(), now: at(3) });
+    assert.equal(task(fake, `${TASK}step`).taken_for, undefined, 'a release clears whom it was taken for with who took it');
+    // A take that names no task picks it from the waiting tasks by the same rule.
+    assert.equal((await take({ input: { as: 'ai:north' } }, { store: store(), now: at(4) })).taken, null, 'not among the tasks it may take for itself');
+    const picked = await take({ input: { as: 'ai:north', acting_for: 'ai:south' } }, { store: store(), now: at(4) });
+    assert.equal(picked.taken.status, 'In progress');
+    assert.deepEqual(pick(task(fake, `${TASK}step`), ['taken_by', 'taken_for']), { taken_by: 'ai:north', taken_for: 'ai:south' });
+  } finally { await fake.close(); }
+});

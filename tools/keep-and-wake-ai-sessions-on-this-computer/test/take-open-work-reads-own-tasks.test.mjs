@@ -123,6 +123,20 @@ test('the store\'s filter is the rule plan() applies: a model of it over varied 
   await db.close();
 });
 
+test('the tasks addressed to the actors this computer acts for are read, and the shared take takes them acting for that actor', async () => {
+  const settings = { ...settingsFor(), tasks: { ...base.tasks, take_unassigned_when: [], acts_for: [{ id: 'person-account' }, { id_ends_with: '-on-macbook-pro-4' }] } };
+  const { db, add, caller } = await store();
+  await crowd(db, 'ai:someone-else-');
+  await add('calendar-task:step-chat', 'To do', { assignees: ['ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'], details: step({ told_as: { source: 'wf-step-answered' } }) });
+  await add('calendar-task:step-person', 'To do', { assignees: ['person-account'], details: step() });
+  await add('calendar-task:step-elsewhere', 'To do', { assignees: ['ai:codex-1234567890ab-on-another-mac'], details: step() });
+  await add('calendar-task:step-nobody', 'To do', { details: step() });
+  const tasks = caller(settings);
+  const { work } = await listOpenWork(tasks);
+  assert.deepEqual(work.map(task => task.handoff_id).sort(), ['calendar-task:step-chat', 'calendar-task:step-person']);
+  await db.close();
+});
+
 test('the alternatives name every way a worker acts on a task, and refuse a shape that is not a list of values, true or false', () => {
   const alternatives = tasksThisWorkerMayTake({ turns: { source_kind: 'chat' }, tasks: { take_unassigned_when: [{ for: ['anyone'] }, {}] } }, ['ai:a', 'ai:a', 'user:a']);
   assert.equal(alternatives.length, 2 * 3 + 1 + 2, 'each distinct id is named once per way, then the turns, then each shape');

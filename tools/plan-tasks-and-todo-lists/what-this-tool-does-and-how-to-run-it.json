@@ -2035,6 +2035,10 @@
               "type": "boolean",
               "description": "Only tasks that name as"
             },
+            "acting_for": {
+              "type": "string",
+              "description": "The record id of the one actor the caller acts for (a computer's taker acting for the chats, programs and person on that computer): a task addressed to it may be taken, and keeps it as taken_for"
+            },
             "records": {
               "type": "array",
               "maxItems": 20000,

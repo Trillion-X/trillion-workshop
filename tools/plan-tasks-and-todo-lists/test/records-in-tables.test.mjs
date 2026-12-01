@@ -109,5 +109,11 @@ test('a list names `matching` alternatives and the store hands over only the rec
   await assert.rejects(ids([{ 'assignees; drop table calendar_tasks': { holds: true } }]), /not a plain table or column name/);
   await assert.rejects(ids([{ taken_by: { contains: ['x'] } }]), /holds text, which contains nothing/);
   await assert.rejects(ids([{ 'taken_by.deeper': { holds: true } }]), /goes into taken_by, which holds text/);
-  await assert.rejects(ids([{ assignees: { holds: true, in: [] } }]), /exactly one of in, contains or holds/);
+  await assert.rejects(ids([{ assignees: { holds: true, in: [] } }]), /exactly one of in, contains, ends_with or holds/);
+  // ends_with: the assignees named on one computer (ai:<who>-on-<computer>), in an array or in a text column.
+  assert.deepEqual(await ids([{ assignees: { ends_with: 'north' } }]), ['a']);
+  assert.deepEqual(await ids([{ assignees: { ends_with: '-south' } }, { assignees: { ends_with: ':south' } }]), ['d']);
+  assert.deepEqual(await ids([{ taken_by: { ends_with: 'ai:north' } }]), ['d']);
+  assert.deepEqual(await ids([{ assignees: { ends_with: '%' } }]), [], 'the text is compared as it is, never as a pattern');
+  await assert.rejects(ids([{ assignees: { ends_with: '' } }]), /ends_with must be text/);
 });
