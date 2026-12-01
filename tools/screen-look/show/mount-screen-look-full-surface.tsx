@@ -1,5 +1,5 @@
 import React from 'react';
-import { mountReactSurface } from '../../ui';
+import { mountReactSurface } from '../../ui/show/react-surface-mount';
 import { ScreenLookFullSurface } from './ScreenLookFullSurface';
 
 type MountArgs = {

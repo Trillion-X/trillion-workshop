@@ -8,7 +8,8 @@
 //   2. Words come from the caller; this file holds none of its own.
 
 import React from 'react';
-import { Switch, Text } from '../../ui';
+import { Switch } from '../../ui/show/switch';
+import { Text } from '../../ui/show/text';
 
 export function ScreenLookSwitch({ label, description, checked, onCheckedChange }: {
   label: string;

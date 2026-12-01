@@ -24,7 +24,10 @@
 // =============================================================================
 
 import React, { useMemo } from 'react';
-import { Button, Input, Text, TuningPanel, type TuningSection, type TuningSetting, type TuningValue } from '../../ui';
+import { Button } from '../../ui/show/button';
+import { Input } from '../../ui/show/input';
+import { Text } from '../../ui/show/text';
+import { TuningPanel, type TuningSection, type TuningSetting, type TuningValue } from '../../ui/show/tuning-panel';
 import LOOK_TUNING from '../../screen-looks/read-data/look-tuning.json';
 import {
   DEFAULT_EDITABLE_SCREEN_LOOK_THEME,

@@ -16,7 +16,11 @@
 
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Check, Download, Pencil, Plus, Upload } from 'lucide-react';
-import { Button, Icon, SegmentedControl, Text, cn } from '../../ui';
+import { Button } from '../../ui/show/button';
+import { cn } from '../../ui/show/cn';
+import { Icon } from '../../ui/show/icon';
+import { SegmentedControl } from '../../ui/show/segmented-control';
+import { Text } from '../../ui/show/text';
 import { notify } from '../../ui/show/coss/notifications';
 import { downloadTextFile } from '../../ui/show/file-download/download-file';
 import { mountFileDropzone } from '../../ui/show/kibo/file-dropzone';

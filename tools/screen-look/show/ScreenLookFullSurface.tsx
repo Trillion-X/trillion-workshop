@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { ChooseScreenLook } from './ChooseScreenLook';
-import { Text } from '../../ui';
+import { Text } from '../../ui/show/text';
 
 export type ScreenLookFullSurfaceProps = {
   subtitle?: string;
