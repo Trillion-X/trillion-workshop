@@ -45,7 +45,7 @@
 //
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, writeSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, constants, existsSync, fstatSync, openSync, writeSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { createInterface } from 'node:readline';
 import { homedir, hostname } from 'node:os';
@@ -1338,45 +1338,111 @@ function openInBrowser(url) {
 
 // ── Local state: the key this program made, and each task this AI took ────────────────────────────────────────────
 
+/** Local state remains JSON. Every mutation is a pure proposal plus expected-current full-byte CAS in a short same-Node
+ * child. Its public --experimental-sqlite flag works at the declared Node22.6 floor; SQLite supplies only process-lifetime
+ * exclusion, with no application rows or second state truth. No state/credentials travel in argv or error messages. */
 export function stateOf({ rules = settings, home = homedir() } = {}) {
   const folder = expand(rules.state_folder, home);
   const path = name => join(folder, name);
-  const read = name => { try { return JSON.parse(readFileSync(path(name), 'utf8')); } catch { return null; } };
-  const write = (name, value) => { mkdirSync(folder, { recursive: true, mode: 0o700 }); writeFileSync(`${path(name)}.new`, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 }); renameSync(`${path(name)}.new`, path(name)); };
+  const fail = (name, why) => new CommandError(`Local command state ${name} ${why}; read it again before retrying.`, { status: 4 });
+  const policy = rules.local_state;
+  if (!policy || !['max_bytes', 'writer_wait_ms', 'helper_timeout_ms', 'cas_attempts'].every(key => Number.isSafeInteger(policy[key]) && policy[key] > 0)
+      || policy.writer_wait_ms > 2_147_483_647 || policy.helper_timeout_ms <= policy.writer_wait_ms)
+    throw fail('policy', 'has invalid byte/wait/helper/retry settings');
+  const prepare = () => {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    if (!lstatSync(folder).isDirectory()) throw fail('folder', 'is not a directory');
+    chmodSync(folder, 0o700);
+  };
+  const snapshot = name => {
+    let fd;
+    try {
+      fd = openSync(path(name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      const info = fstatSync(fd);
+      if (!info.isFile() || info.size > policy.max_bytes) throw fail(name, 'is not a bounded regular file');
+      const bytes = readFileSync(fd);
+      return { bytes, value: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) };
+    } catch (error) {
+      if (error.code === 'ENOENT') return { bytes: null, value: undefined };
+      if (error instanceof CommandError) throw error;
+      throw fail(name, 'cannot be read as JSON');
+    } finally { if (fd !== undefined) closeSync(fd); }
+  };
+  const read = name => snapshot(name).value;
+  const update = (name, propose) => {
+    prepare();
+    for (let attempt = 0; attempt < policy.cas_attempts; attempt++) {
+      const found = snapshot(name), proposal = propose(found.value);
+      if (proposal.unchanged) return proposal.answer;
+      const after = proposal.remove ? null : Buffer.from(`${JSON.stringify(proposal.value, null, 2)}\n`);
+      if (after !== null && after.length > policy.max_bytes) throw fail(name, 'exceeds its byte bound');
+      const request = { file: path(name), expected: found.bytes?.toString('base64') ?? null,
+        replacement: after?.toString('base64') ?? null, max_bytes: policy.max_bytes, writer_wait_ms: policy.writer_wait_ms };
+      const result = spawnSync(process.execPath, ['--experimental-sqlite', join(HERE, 'local-state-transaction.mjs')], {
+        input: JSON.stringify(request), encoding: 'utf8', timeout: policy.helper_timeout_ms, maxBuffer: 4096,
+      });
+      // The helper may have published before its reply was lost/killed. Refuse without reminting/replaying here;
+      // the next command rereads the canonical JSON. Never include helper stderr or state in the refusal.
+      let answer;
+      try { answer = JSON.parse(result.stdout); } catch { throw fail(name, 'has an unknown helper outcome'); }
+      if (result.error || result.status !== 0 || answer.ok !== true)
+        throw fail(name, answer.code === 'busy' ? 'is busy; its active writer was not replaced' : 'could not complete its state transaction');
+      if (answer.exchanged === true) return proposal.answer;
+      if (answer.exchanged !== false) throw fail(name, 'has an unknown helper outcome');
+    }
+    throw fail(name, 'changed too often to publish this proposal');
+  };
+  const write = (name, value) => update(name, () => ({ value }));
+  const remove = name => update(name, () => ({ remove: true }));
+  const map = (name, value) => {
+    if (!object(value)) throw fail(name, 'does not contain an object');
+    return value;
+  };
+  const deadlines = value => {
+    const kept = map(rules.direct_calls.until_file, value === undefined ? {} : value);
+    if (!Object.values(kept).every(Number.isSafeInteger)) throw fail(rules.direct_calls.until_file, 'has an invalid deadline');
+    return kept;
+  };
+  const holds = value => value === undefined ? {} : map(rules.held_file, map(rules.held_file, value).held);
   return {
-    // The `until` a tool run asked under `key` was sent with (`withUntil`), made by `make` the first time and kept, so the same
-    // key asked again sends the same request; the newest `direct_calls.until_most` keys are kept.
+    // make is a PURE candidate factory (withUntil supplies clock arithmetic). Concurrent misses may compute discarded
+    // candidates; CAS chooses one committed value. Cached reads never call it. No side-effect exactly-once is promised.
     untilOf(key, make) {
       if (!key) return make();
-      const kept = read(rules.direct_calls.until_file) ?? {};
-      if (Number.isInteger(kept[key])) return kept[key];
+      const found = deadlines(read(rules.direct_calls.until_file));
+      if (Object.hasOwn(found, key)) return found[key];
       const until = make();
-      write(rules.direct_calls.until_file, Object.fromEntries([...Object.entries(kept).filter(([name]) => name !== key), [key, until]].slice(-rules.direct_calls.until_most)));
-      return until;
+      if (!Number.isSafeInteger(until)) throw fail(rules.direct_calls.until_file, 'was given an invalid deadline');
+      return update(rules.direct_calls.until_file, value => {
+        const kept = deadlines(value);
+        if (Object.hasOwn(kept, key)) return { unchanged: true, answer: kept[key] };
+        return { value: Object.fromEntries([...Object.entries(kept), [key, until]].slice(-rules.direct_calls.until_most)), answer: until };
+      });
     },
-    held: () => read(rules.held_file)?.held ?? {},
-    // Kept per agent and task, so a task is moved as the id that took it, and this AI's record can say what it is doing.
+    held: () => holds(read(rules.held_file)),
     hold(agentId, task) {
-      const held = read(rules.held_file)?.held ?? {};
-      held[`${agentId} ${task.id}`] = { said: short(task.title ?? task.description ?? '', rules.agent_card.doing_chars) };
-      write(rules.held_file, { held: Object.fromEntries(Object.entries(held).slice(-200)) });
+      update(rules.held_file, value => {
+        const held = holds(value);
+        held[`${agentId} ${task.id}`] = { said: short(task.title ?? task.description ?? '', rules.agent_card.doing_chars) };
+        return { value: { ...value, held: Object.fromEntries(Object.entries(held).slice(-200)) } };
+      });
     },
     letGo(agentId, taskId) {
-      const held = read(rules.held_file)?.held ?? {};
-      delete held[`${agentId} ${taskId}`];
-      write(rules.held_file, { held });
+      update(rules.held_file, value => {
+        const held = holds(value); delete held[`${agentId} ${taskId}`];
+        return { value: { ...value, held } };
+      });
     },
-    // The site this command was installed from (`site_file`, written by that site's install line): where `login` signs in.
     site: () => { const origin = read(rules.site_file)?.origin; return typeof origin === 'string' && URL.canParse(origin) ? new URL(origin).origin : null; },
     keepSite: origin => write(rules.site_file, { origin }),
-    connection: () => read(rules.connection.file),
+    connection: () => read(rules.connection.file) ?? null,
     keepConnection: value => write(rules.connection.file, value),
-    forgetConnection: () => rmSync(path(rules.connection.file), { force: true }),
+    forgetConnection: () => remove(rules.connection.file),
     tasksStore: () => { const name = read(rules.tasks.store.file)?.credential_name; return typeof name === 'string' && name ? name : null; },
     keepTasksStore: name => write(rules.tasks.store.file, { credential_name: name }),
-    madeKey: () => read(rules.made_key_file),
+    madeKey: () => read(rules.made_key_file) ?? null,
     keepMade: value => write(rules.made_key_file, value),
-    forgetMade: () => rmSync(path(rules.made_key_file), { force: true }),
+    forgetMade: () => remove(rules.made_key_file),
   };
 }
 
