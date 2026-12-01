@@ -27,6 +27,7 @@ from pathlib import Path
 from PIL import Image
 
 import faces
+import streams
 import graphics
 import media
 from fill import Refused, fill, merged, stdin_json
@@ -83,10 +84,20 @@ class Plan:
         return self.req.get('clips') or {}
 
     def source(self, clip):
+        """the Files identity of the clip's recording; a path is refused naming the field"""
         try:
-            return source_for(clip, self.plan, self._clips().get('words_folder'))
+            found = source_for(clip, self.plan, self._clips().get('words_folder'))
         except LookupError as e:
             raise Refused(f'{self.slug} cuts clip {clip}: the request needs clips.words_folder, the folder of <clip>.words.json') from e
+        named = clip in (self.plan.get('sources') or {})
+        return streams.identity_of(found, f"{self.slug} sources.{clip}.identity" if named else f"{clip}.words.json source (identity)")
+
+    def media(self, clips):
+        """{clip: URL} of each clip's recording read as seekable bytes through the Files stream; every identity is checked before any
+        process starts"""
+        identities = {c: self.source(c) for c in clips}
+        urls = streams.urls_for(self.req, identities.values())
+        return {c: urls[i] for c, i in identities.items()}
 
     def clip_words(self, clip):
         if clip not in self._words:
@@ -152,7 +163,7 @@ def lay_out(p, rules):
     segs = [s for s in p.plan['segments'] if p.rows[s['kind']]['piece'] != 'skip']
     piece = [p.rows[s['kind']]['piece'] for s in segs]
     is_clip = [x == 'clip' for x in piece]
-    srcs = {c: p.source(c) for c in {x['clip'] for i, x in enumerate(segs) if is_clip[i]}}
+    srcs = p.media({x['clip'] for i, x in enumerate(segs) if is_clip[i]})
     sound_only = {c for c, f in srcs.items() if not media.has_picture(f)}
     fr, e = media.frame_s(rules), rules['edges']
     xf_s = e['crossfade_frames'] * fr

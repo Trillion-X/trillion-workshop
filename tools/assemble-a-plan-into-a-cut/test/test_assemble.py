@@ -322,7 +322,7 @@ class Spans(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_a_plan_source_wins_over_the_words_file(self):
-        self.assertEqual(spans.source_for('take-one', {'segments': []}, self.words), '/made/up/take-one.mp4')
+        self.assertEqual(spans.source_for('take-one', {'segments': []}, self.words), '/made/up/take-one.mp4')  # the lookup only reads; cut.Plan.source checks the identity
         self.assertEqual(spans.source_for('take-one', {'sources': {'take-one': '/elsewhere.mov'}}, self.words), '/elsewhere.mov')
         with self.assertRaises(LookupError):
             spans.source_for('take-two', {'segments': []}, None)
@@ -446,6 +446,19 @@ class World(unittest.TestCase):
         self.assertEqual(len(take.stem), 16)
         code, again = run_tool('voice-lines', req)
         self.assertEqual((again['result']['had'], again['result']['made']), (1, []))
+
+    def test_1b_a_clip_named_by_path_is_refused_before_any_process_starts(self):
+        req = self.fresh('by-path')
+        plan = json.loads((self.world['plans'] / 'chain-fixture.json').read_text())
+        plan['sources'] = {'take-one': str(self.world['media'] / 'take-one.mp4')}
+        refused = Path(self.tmp.name) / 'by-path' / 'plans'
+        refused.mkdir(parents=True, exist_ok=True)
+        (refused / 'chain-fixture.json').write_text(json.dumps(plan))
+        req['plans'] = {'folder': str(refused)}
+        req['files_stream'] = {'argv': ['/made/up/never-run']}
+        code, out = run_tool('timeline', req, 'chain-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('chain-fixture sources.take-one.identity must be a Files identity matching ^1f:[0-9a-f]{64}$', out['error'])
 
     def test_2_build_makes_the_cut_checks_it_and_moves_it(self):
         req = self.fresh('build')

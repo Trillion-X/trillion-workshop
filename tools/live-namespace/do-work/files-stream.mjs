@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const identityPattern = /^(?:1f|12):[a-f0-9]{64}$/;
+const refusal = 'A Files identity must match ' + identityPattern.source;
 const blockBytes = 2 * 1024 * 1024;
 const cacheBlocks = 12;
 const retrySeconds = 300;
@@ -106,7 +107,7 @@ function requestedRange(header, size) {
 
 export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
   const records = new Map(identities.map(identity => {
-    if (!identityPattern.test(identity)) throw new Error('A streaming input needs a Files content identity');
+    if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
     return [identity, { identity, total: null, error: null, requested: 0, read: 0 }];
   }));
   const route = '/' + randomUUID() + '/';
@@ -161,6 +162,11 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
     const reported = request.url?.startsWith(route + 'status/');
     const id = request.url?.slice(route.length + (reported ? 'status/'.length : 0));
     const record = request.url?.startsWith(route) && records.get(id);
+    if (!record && request.url?.startsWith(route) && !reported && !identityPattern.test(id) &&
+        request.headers.host === host && !request.headers.origin) {
+      response.writeHead(400, { 'content-type': 'text/plain' }).end(refusal);
+      return;
+    }
     if (!record || request.headers.host !== host ||
         !['HEAD', 'GET'].includes(request.method) || request.headers.origin) {
       response.writeHead(404).end();

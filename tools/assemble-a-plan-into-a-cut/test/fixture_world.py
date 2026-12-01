@@ -1,5 +1,6 @@
 """A made-up world for the tests: recordings drawn by ffmpeg (test patterns and tones), word lists counted out, plans, a piece
 table, devices for a stand-in renderer, and the request that ties them together. Nothing here comes from a real film or person."""
+import hashlib
 import json
 import subprocess
 import sys
@@ -40,6 +41,14 @@ def make_world(root):
         (words / f'{name}.words.json').write_text(json.dumps({'source': str(media / f'{name}.mp4'), 'words': counted_words(secs)}))
     ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=400:duration=8:sample_rate=48000', str(media / 'memo.wav'))
     (words / 'memo.words.json').write_text(json.dumps({'source': str(media / 'memo.wav'), 'words': counted_words(8)}))
+    # Recordings are named by Files identity; the test stream reads each identity from its fixture file (media/identities.json)
+    identities = {}
+    for name in ('take-one', 'take-two', 'memo'):
+        found = media / f'{name}.mp4' if name != 'memo' else media / 'memo.wav'
+        identities[name] = '1f:' + hashlib.sha256(name.encode()).hexdigest()
+        words_file = words / f'{name}.words.json'
+        words_file.write_text(json.dumps({**json.loads(words_file.read_text()), 'source': identities[name]}))
+    (media / 'identities.json').write_text(json.dumps({identities[n]: str(media / (n + ('.wav' if n == 'memo' else '.mp4'))) for n in identities}))
     chain = {'slug': 'chain-fixture', 'id': 'F1', 'title': 'A made-up chain', 'format': {'option': 'chain', 'medium': 'film'},
              'segments': [
                  {'kind': 'opening', 'clip': 'take-one', 'from': 1.0, 'to': 2.9, 'text': 'two three four five.'},
@@ -144,6 +153,7 @@ def request(world, face_x=40, checks=None):
         'checks': checks if checks is not None else [
             {'id': 'first-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '0', 'all fine', {'fill': 'cut'}, {'fill': 'report'}]}],
         'folders': {'work': str(root / 'work'), 'seen': str(root / 'seen'), 'specs': str(root / 'specs'), 'holds_log': str(root / 'seen' / 'holds.json')},
+        'files_stream': {'argv': ['node', str(FIX / 'fake_files_stream.mjs')], 'options': {'map': str(world['media'] / 'identities.json')}},
         'refs': {'cut_relative_to': str(root), 'plan_relative_to': str(root)},
     }
 

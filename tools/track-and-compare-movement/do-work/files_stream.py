@@ -30,7 +30,8 @@ class FilesStreams:
         executable = shutil.which(call[0]) if len(call) == 2 and call[1] == "op" else None
         if not executable:
             raise StreamFailure("Streaming needs the workflow's local account shell")
-        runner = Path(__file__).with_name("files-stream.mjs")
+        # the one owner of the seekable Files stream is the Workshop tool live-namespace, beside this tool in tools/
+        runner = Path(__file__).resolve().parents[2] / "live-namespace" / "do-work" / "files-stream.mjs"
         self.process = subprocess.Popen(
             ["node", str(runner)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
         )
