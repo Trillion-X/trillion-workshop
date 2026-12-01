@@ -75,6 +75,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -111,7 +112,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -548,6 +548,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -584,7 +585,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -935,6 +935,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -971,7 +972,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -1218,6 +1218,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -1254,7 +1255,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -1436,6 +1436,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -1472,7 +1473,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -1724,6 +1724,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -1760,7 +1761,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -1922,6 +1922,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -1958,7 +1959,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -2323,7 +2323,7 @@
               }
             },
             "budget": {
-              "steps": 40,
+              "steps": 160,
               "wall_ms": 2400000
             }
           },
@@ -2457,6 +2457,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -2493,7 +2494,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -2906,8 +2906,28 @@
         "output_schema": {
           "type": "object",
           "required": [
-            "result"
-          ]
+            "event_id",
+            "workflow",
+            "database",
+            "heard_by"
+          ],
+          "properties": {
+            "event_id": {
+              "type": "string"
+            },
+            "workflow": {
+              "type": "string"
+            },
+            "database": {
+              "type": "string"
+            },
+            "heard_by": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
         },
         "invoke": {
           "kind": "container",
@@ -2993,8 +3013,64 @@
         "output_schema": {
           "type": "object",
           "required": [
-            "result"
-          ]
+            "event_id",
+            "runs"
+          ],
+          "properties": {
+            "event_id": {
+              "type": "string"
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "run_key",
+                  "workflow",
+                  "tasks"
+                ],
+                "properties": {
+                  "run_key": {
+                    "type": "string"
+                  },
+                  "workflow": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "step"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "step": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         },
         "invoke": {
           "kind": "container",
@@ -3046,10 +3122,10 @@
       "payload": {
         "kind": "ai-tool-descriptor",
         "id": "tool:workflow-run-cancel",
-        "label": "Stop a run of my workflows for good",
+        "label": "Withdraw waiting tasks from a workflow run",
         "status": "active",
-        "job": "Stop a run for good: its waiting tasks are withdrawn, so a later answer is refused, and its live step is cancelled on the engine",
-        "description": "Give run_key (the run's key, from show), caller (your AI's record id: the run's starter) and database (the person's database the run is in), and why (optional). Answers result {run_key, withdrawn: the number of tasks withdrawn, cancelled: whether the run was cancelled on the engine}. Refused, and nothing changed, when the run does not record its starter or caller is not the starter. Runs on the person's own computer through the run's door.",
+        "job": "Withdraw one workflow run's waiting-step tasks so their later answers are refused",
+        "description": "Give run_key (the run's key, from show), caller (the run's starter), database (the person's database the run is in), and why (optional). Answers result {run_key, withdrawn: the number of waiting tasks withdrawn}. The holder check runs before any change. Only that run's unfinished tasks are withdrawn. No engine cancellation is requested; this tool does not cancel or resume the engine run. Runs on the person's own computer through the run's door.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -3080,8 +3156,17 @@
         "output_schema": {
           "type": "object",
           "required": [
-            "result"
-          ]
+            "run_key",
+            "withdrawn"
+          ],
+          "properties": {
+            "run_key": {
+              "type": "string"
+            },
+            "withdrawn": {
+              "type": "integer"
+            }
+          }
         },
         "invoke": {
           "kind": "container",
