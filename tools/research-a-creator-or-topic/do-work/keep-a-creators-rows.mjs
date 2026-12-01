@@ -13,7 +13,9 @@
 // on the command line; for passages it is the person's own database (where_each_kind_lives kind transcripts names it).
 //
 //   CONNECTION_ADDRESS | node keep-a-creators-rows.mjs --into passages FILE.jsonl...
-//   CONNECTION_ADDRESS | node keep-a-creators-rows.mjs --schema old_store FILE.jsonl...
+//   CONNECTION_ADDRESS | node keep-a-creators-rows.mjs --schema public FILE.jsonl...
+// The other tables (inspiration_videos, video_files, analysed_video_screenshots, video_channels) are kept in schema public
+// of the database that holds the creative library (where_each_kind_lives kind creator_research names it).
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
