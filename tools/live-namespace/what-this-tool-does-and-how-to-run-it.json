@@ -344,24 +344,24 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f101950cfdac27363_d20261201_m094623_c005_v0501011_t0009_u01796118383560",
-                  "version": "0.1.19-folder-stamps",
-                  "blake3": "1647e6f52c0e25b22fd8f63582f69a22e0776da2214fe42fb087894ec7b56ac1",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1019da32da7e48cc_d20261201_m130658_c005_v0501053_t0027_u01796130418331",
+                  "version": "0.1.20-total-marks",
+                  "blake3": "bf0ecf1e99dd1bb50d8623a6a856d9fcc6a76aa346115c7f24f383b453995291",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f113f65805ceabfe1_d20261201_m094623_c005_v0501050_t0056_u01796118383315"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1191b2cccde20202_d20261201_m130701_c005_v0501054_t0014_u01796130421199"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (release live-namespace-v0.1.19-folder-stamps)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.20-total-marks in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1132ccefc492302f_d20261201_m094623_c005_v0501052_t0026_u01796118383834",
-                  "version": "0.1.19-folder-stamps",
-                  "blake3": "492c2af455745f088ed309986288c7e25f314dda9eb601f2a77aa45693729fb7",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1123df0912f5fd78_d20261201_m130703_c005_v0501053_t0045_u01796130423534",
+                  "version": "0.1.20-total-marks",
+                  "blake3": "fa8b1bc59387b1a5ad65ff7b71faa63b6d0ad85ed2a1a66e79317c8ce24b0707",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1177c1f83f56ec59_d20261201_m094623_c005_v0501036_t0014_u01796118383224"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1143cbbd7c0ec287_d20261201_m130709_c005_v0501028_t0048_u01796130429151"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (release live-namespace-v0.1.19-folder-stamps)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.20-total-marks in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -634,24 +634,24 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f101950cfdac27363_d20261201_m094623_c005_v0501011_t0009_u01796118383560",
-                  "version": "0.1.19-folder-stamps",
-                  "blake3": "1647e6f52c0e25b22fd8f63582f69a22e0776da2214fe42fb087894ec7b56ac1",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1019da32da7e48cc_d20261201_m130658_c005_v0501053_t0027_u01796130418331",
+                  "version": "0.1.20-total-marks",
+                  "blake3": "bf0ecf1e99dd1bb50d8623a6a856d9fcc6a76aa346115c7f24f383b453995291",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f113f65805ceabfe1_d20261201_m094623_c005_v0501050_t0056_u01796118383315"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1191b2cccde20202_d20261201_m130701_c005_v0501054_t0014_u01796130421199"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (release live-namespace-v0.1.19-folder-stamps)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.20-total-marks in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1132ccefc492302f_d20261201_m094623_c005_v0501052_t0026_u01796118383834",
-                  "version": "0.1.19-folder-stamps",
-                  "blake3": "492c2af455745f088ed309986288c7e25f314dda9eb601f2a77aa45693729fb7",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1123df0912f5fd78_d20261201_m130703_c005_v0501053_t0045_u01796130423534",
+                  "version": "0.1.20-total-marks",
+                  "blake3": "fa8b1bc59387b1a5ad65ff7b71faa63b6d0ad85ed2a1a66e79317c8ce24b0707",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1177c1f83f56ec59_d20261201_m094623_c005_v0501036_t0014_u01796118383224"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1143cbbd7c0ec287_d20261201_m130709_c005_v0501028_t0048_u01796130429151"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (release live-namespace-v0.1.19-folder-stamps)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.20-total-marks in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
