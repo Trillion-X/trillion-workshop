@@ -1,0 +1,25 @@
+{
+  "pinned-files.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "astral-sh/python-build-standalone",
+        "reason": "Astral publishes the pinned standalone CPython build and its release checksum at this upstream.",
+        "urls": [
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz"
+        ]
+      }
+    ]
+  },
+  "tools/workspace-screens/engine/crates/icu-collation/icu-source.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "unicode-org/icu",
+        "reason": "The Unicode Consortium publishes the versioned ICU source archive that the collation build pins and verifies.",
+        "urls": [
+          "https://github.com/unicode-org/icu/releases/download/release-78.2/icu4c-78.2-sources.tgz"
+        ]
+      }
+    ]
+  }
+}

@@ -1,4 +1,28 @@
 {
+  "third_party_github_release_downloads": [
+    {
+      "repository": "AsamK/signal-cli",
+      "reason": "Signal CLI's maintainer publishes the pinned runtime archive and its detached signature at this upstream.",
+      "urls": [
+        "https://github.com/AsamK/signal-cli/releases/download/v0.14.9/signal-cli-0.14.9.tar.gz",
+        "https://github.com/AsamK/signal-cli/releases/download/v0.14.9/signal-cli-0.14.9.tar.gz.asc"
+      ]
+    },
+    {
+      "repository": "adoptium/temurin25-binaries",
+      "reason": "Eclipse Adoptium publishes the pinned Temurin JRE builds and their checksums at this upstream.",
+      "urls": [
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_aarch64_linux_hotspot_25.0.5_8.tar.gz",
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_aarch64_linux_hotspot_25.0.5_8.tar.gz.sha256.txt",
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_aarch64_mac_hotspot_25.0.5_8.tar.gz",
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_aarch64_mac_hotspot_25.0.5_8.tar.gz.sha256.txt",
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_x64_linux_hotspot_25.0.5_8.tar.gz",
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_x64_linux_hotspot_25.0.5_8.tar.gz.sha256.txt",
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_x64_mac_hotspot_25.0.5_8.tar.gz",
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_x64_mac_hotspot_25.0.5_8.tar.gz.sha256.txt"
+      ]
+    }
+  ],
   "kind": "tool-rows",
   "record_set": "pull-from-connected-accounts-tool-rows",
   "what_this_is": "The Workshop rows for pulling a person's messages and saved items from the services they use and answering them, one row per service, all running one mechanism in tools/pull-from-connected-accounts; plus one row that reads back what an earlier version kept (it has nothing to read once pulls keep nothing). A service is one JSON description in read-data/sources/; the person's token reaches the one process on a private pipe and is never in the request.",

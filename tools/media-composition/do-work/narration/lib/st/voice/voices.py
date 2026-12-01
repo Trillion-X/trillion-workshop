@@ -86,7 +86,6 @@ PIPER_VOICES: Dict[str, Dict[str, object]] = {
                               "attribution": "Piper es_ES-sharvard voice, Sharvard corpus (CC BY 3.0)",
                               "size": 80318184, "sha256": "b30a7a83df0518f0ee1c7039506648cade99f1f9b498fc49ed2ced2e2536bb5a"},
 }
-PIPER_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-%s.tar.bz2"
 
 # Recommended defaults per language (engine-qualified ids).
 DEFAULTS = {"en": "af_heart", "en-us": "af_heart", "en-gb": "bf_emma", "es": "ef_dora", "fr": "ff_siwis",

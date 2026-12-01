@@ -1,4 +1,14 @@
 {
+  "third_party_github_release_downloads": [
+    {
+      "repository": "astral-sh/python-build-standalone",
+      "reason": "Astral publishes the pinned standalone CPython build and its release checksum at this upstream.",
+      "urls": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz"
+      ]
+    }
+  ],
   "kind": "package-set-records",
   "record_set": "audio-transcription-tool-rows",
   "what_this_is": "The Workshop rows for tools/audio-transcription: hearing a recording or a link's video into timed words on the person's computer (computer rows), and the audio-transcription package's own local Whisper transcription with word times, plus finding where Whisper looped and hearing only those windows again.",

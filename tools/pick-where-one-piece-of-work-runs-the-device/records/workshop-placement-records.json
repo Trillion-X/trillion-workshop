@@ -1,4 +1,13 @@
 {
+  "third_party_github_release_downloads": [
+    {
+      "repository": "danielgatis/rembg",
+      "reason": "The rembg project publishes the U2-Net weights the hosted container pins and verifies before use.",
+      "urls": [
+        "https://github.com/danielgatis/rembg/releases/download/v0.0.0/"
+      ]
+    }
+  ],
   "kind": "package-set-records",
   "package_set": "trillion",
   "record_set": "workshop-placement-records",

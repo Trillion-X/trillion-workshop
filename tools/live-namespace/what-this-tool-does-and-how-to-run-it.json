@@ -344,21 +344,21 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://github.com/Trillion-X/trillion-workshop/releases/download/live-namespace-v0.1.19-folder-stamps/live-namespace-0.1.19-folder-stamps-macos-aarch64.tar.gz",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f101950cfdac27363_d20261201_m094623_c005_v0501011_t0009_u01796118383560",
                   "version": "0.1.19-folder-stamps",
                   "blake3": "1647e6f52c0e25b22fd8f63582f69a22e0776da2214fe42fb087894ec7b56ac1",
                   "executable": "live-namespace",
-                  "checked_against": "https://github.com/Trillion-X/trillion-workshop/releases/download/live-namespace-v0.1.19-folder-stamps/live-namespace-0.1.19-folder-stamps-macos-aarch64.tar.gz.b3"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f113f65805ceabfe1_d20261201_m094623_c005_v0501050_t0056_u01796118383315"
                 },
                 "macos-x86_64": {
                   "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (release live-namespace-v0.1.19-folder-stamps)."
                 },
                 "linux-x86_64": {
-                  "url": "https://github.com/Trillion-X/trillion-workshop/releases/download/live-namespace-v0.1.19-folder-stamps/live-namespace-0.1.19-folder-stamps-linux-x86_64.tar.gz",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1132ccefc492302f_d20261201_m094623_c005_v0501052_t0026_u01796118383834",
                   "version": "0.1.19-folder-stamps",
                   "blake3": "492c2af455745f088ed309986288c7e25f314dda9eb601f2a77aa45693729fb7",
                   "executable": "live-namespace",
-                  "checked_against": "https://github.com/Trillion-X/trillion-workshop/releases/download/live-namespace-v0.1.19-folder-stamps/live-namespace-0.1.19-folder-stamps-linux-x86_64.tar.gz.b3"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1177c1f83f56ec59_d20261201_m094623_c005_v0501036_t0014_u01796118383224"
                 },
                 "linux-aarch64": {
                   "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (release live-namespace-v0.1.19-folder-stamps)."
@@ -634,21 +634,21 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://github.com/Trillion-X/trillion-workshop/releases/download/live-namespace-v0.1.19-folder-stamps/live-namespace-0.1.19-folder-stamps-macos-aarch64.tar.gz",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f101950cfdac27363_d20261201_m094623_c005_v0501011_t0009_u01796118383560",
                   "version": "0.1.19-folder-stamps",
                   "blake3": "1647e6f52c0e25b22fd8f63582f69a22e0776da2214fe42fb087894ec7b56ac1",
                   "executable": "live-namespace",
-                  "checked_against": "https://github.com/Trillion-X/trillion-workshop/releases/download/live-namespace-v0.1.19-folder-stamps/live-namespace-0.1.19-folder-stamps-macos-aarch64.tar.gz.b3"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f113f65805ceabfe1_d20261201_m094623_c005_v0501050_t0056_u01796118383315"
                 },
                 "macos-x86_64": {
                   "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (release live-namespace-v0.1.19-folder-stamps)."
                 },
                 "linux-x86_64": {
-                  "url": "https://github.com/Trillion-X/trillion-workshop/releases/download/live-namespace-v0.1.19-folder-stamps/live-namespace-0.1.19-folder-stamps-linux-x86_64.tar.gz",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1132ccefc492302f_d20261201_m094623_c005_v0501052_t0026_u01796118383834",
                   "version": "0.1.19-folder-stamps",
                   "blake3": "492c2af455745f088ed309986288c7e25f314dda9eb601f2a77aa45693729fb7",
                   "executable": "live-namespace",
-                  "checked_against": "https://github.com/Trillion-X/trillion-workshop/releases/download/live-namespace-v0.1.19-folder-stamps/live-namespace-0.1.19-folder-stamps-linux-x86_64.tar.gz.b3"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1177c1f83f56ec59_d20261201_m094623_c005_v0501036_t0014_u01796118383224"
                 },
                 "linux-aarch64": {
                   "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (release live-namespace-v0.1.19-folder-stamps)."

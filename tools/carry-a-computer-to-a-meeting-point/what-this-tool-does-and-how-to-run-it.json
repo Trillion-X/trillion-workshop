@@ -1,4 +1,29 @@
 {
+  "third_party_github_release_downloads": [
+    {
+      "repository": "fatedier/frp",
+      "reason": "The frp maintainers publish the pinned per-platform carrier archives at this upstream.",
+      "urls": [
+        "https://github.com/fatedier/frp/releases/download/v0.72.0/frp_0.72.0_darwin_amd64.tar.gz",
+        "https://github.com/fatedier/frp/releases/download/v0.72.0/frp_0.72.0_darwin_arm64.tar.gz",
+        "https://github.com/fatedier/frp/releases/download/v0.72.0/frp_0.72.0_linux_amd64.tar.gz",
+        "https://github.com/fatedier/frp/releases/download/v0.72.0/frp_0.72.0_linux_arm64.tar.gz",
+        "https://github.com/fatedier/frp/releases/download/v0.72.0/frp_0.72.0_linux_arm_hf.tar.gz",
+        "https://github.com/fatedier/frp/releases/download/v0.72.0/frp_0.72.0_windows_amd64.zip"
+      ]
+    },
+    {
+      "repository": "rathole-org/rathole",
+      "reason": "The rathole maintainers publish the pinned per-platform carrier archives at this upstream.",
+      "urls": [
+        "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-aarch64-unknown-linux-musl.zip",
+        "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-armv7-unknown-linux-musleabihf.zip",
+        "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-x86_64-apple-darwin.zip",
+        "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-x86_64-pc-windows-msvc.zip",
+        "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-x86_64-unknown-linux-gnu.zip"
+      ]
+    }
+  ],
   "kind": "tool-rows",
   "record_set": "carry-a-computer-to-a-meeting-point-tool-rows",
   "what_this_is": "The Workshop row for tools/carry-a-computer-to-a-meeting-point: what a meeting point's host runs for the computers carried to it. The computer's own half (a program kept running by the init row for its kind of computer) is `carry-a-computer.mjs install` on that computer; a kept run that reaches this computer's door is not a row.",
