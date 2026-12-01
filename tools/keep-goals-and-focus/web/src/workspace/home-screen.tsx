@@ -432,6 +432,31 @@ export function mountHomeScreen(element: HTMLElement): () => void {
   return mountHomeCard(element, { surfaceInput: { card: 'greeting' } });
 }
 
+/** The direct Home page uses the same independently loaded parts as arranged Home. */
+export function mountHomePage(element: HTMLElement): () => void {
+  const page = document.createElement('div');
+  page.className = 'home-screen';
+  const release: Array<() => void> = [];
+  for (const cards of [
+    ['greeting'], ['numbers'], ['needle-mover'], ['workstreams'],
+    ['deciding', 'waiting'], ['recent'], ['messages', 'pursuits', 'suggestions'],
+  ]) {
+    const row = document.createElement('div');
+    row.className = `home-screen-row home-screen-row-${cards.length}`;
+    page.append(row);
+    for (const card of cards) {
+      const part = document.createElement('div');
+      row.append(part);
+      release.push(mountHomeCard(part, { surfaceInput: { card } }));
+    }
+  }
+  element.replaceChildren(page);
+  return () => {
+    for (const dispose of release) dispose();
+    page.remove();
+  };
+}
+
 /** One part of Home on its own (in a pane, or anywhere a screen opens): `surfaceInput.card` names which. */
 export function mountHomeCard(element: HTMLElement, { surfaceInput }: ScreenProps = {}): () => void {
   const host = document.createElement('div');

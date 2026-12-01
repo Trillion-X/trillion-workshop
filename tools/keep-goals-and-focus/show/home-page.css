@@ -1,0 +1,21 @@
+.home-screen {
+  display: grid;
+  gap: var(--space-4, 1rem);
+  padding: var(--space-4, 1rem);
+}
+
+.home-screen-row {
+  display: grid;
+  gap: inherit;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .home-screen-row-2 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .home-screen-row-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
