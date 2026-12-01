@@ -5,6 +5,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import rows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
+import laidOut from '../../../package-files.json' with { type: 'json' };
 import { answerOf } from '../../../test-helpers/run-a-row.mjs';
 import { collectAndRefresh } from '../read-data/collect.mjs';
 
@@ -23,6 +24,8 @@ test('direct wake consumer answers its rows through the actual shared process ro
   const config = { id: 'measurement-source-config:default', type: 'measurement_source_config', value: { schema: 'measurement-source-config/1', source_roots: sourceRoots, receipt_roots: [{ id: 'system', source_id: 'system', path: receipts }], meter_book: { path: meters }, price_book: { source_tool: 'tool:refresh-provider-prices', path: prices } } };
   const row = structuredClone(rows.records.find(r => r.payload.id === 'tool:refresh-measurement-history').payload);
   assert.equal(row.invoke.records, undefined);
+  // The engine lays the row out with package-files.json (the declared files and every file its programs import).
+  row.invoke.files.package_files = laidOut['tool:refresh-measurement-history'];
   // The real native computer runner supplies this task grant; the shared test process receives its fixture grant.
   row.invoke.run[2] = root;
   const first = await answerOf(row, { config: config.value });

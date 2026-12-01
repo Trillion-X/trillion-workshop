@@ -17,8 +17,8 @@
 
 import { applyChosenScreenLook } from '../../../../screen-look/show/apply-chosen-screen-look';
 import { applyScreenLookValues, resolveScreenLookCssVariables } from '../../../../screen-look/show/ApplyCurrentScreenLook';
-import { readEditableScreenLookThemes } from 'trillion-workshop/tools/screen-look/read-data/read-editable-screen-look-themes.ts';
-import { LOOK_OVER_TIME, deviceZone, readLookPlan } from 'trillion-workshop/tools/screen-look/read-data/look-over-time.ts';
+import { readEditableScreenLookThemes } from '../../../../screen-look/read-data/read-editable-screen-look-themes.ts';
+import { LOOK_OVER_TIME, deviceZone, readLookPlan } from '../../../../screen-look/read-data/look-over-time.ts';
 import { lookNow } from '../../../../screen-look/read-data/look-now';
 import { listenForShownFile } from '../../../../ui/show/file-view-document/file-view-bridge.mjs';
 import { FILE_VIEW_HOST_ID } from '../../../../ui/show/file-view-document/file-view-document.mjs';

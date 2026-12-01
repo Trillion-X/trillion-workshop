@@ -15,7 +15,7 @@
 // its own fraction. Nodes already on the recursion PATH are skipped (cycle-safe, flagged), so a malformed
 // graph never loops or double-counts within a path.
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 /** The rollup verdict for ONE queried node — enough to render an honest "rolls up to X% · N/M tracked" badge. */
 export interface RollupResult {

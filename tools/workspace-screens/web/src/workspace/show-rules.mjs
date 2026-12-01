@@ -37,9 +37,9 @@
 //      and is not silenced, so an AI or a person can show one thing, for a while, that a broader rule hides.
 //
 
-import { decideRuleEffects } from 'trillion-workshop/tools/set-up-my-account/read-data/rule-decisions.mjs';
-import { factsOf, nextTurn, rulesIn } from 'trillion-workshop/tools/set-up-my-account/read-data/sidebar-rules.mjs';
-import { timeZoneName, wallTimeOf, weekday } from 'trillion-workshop/tools/run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs';
+import { decideRuleEffects } from '../../../../set-up-my-account/read-data/rule-decisions.mjs';
+import { factsOf, nextTurn, rulesIn } from '../../../../set-up-my-account/read-data/sidebar-rules.mjs';
+import { timeZoneName, wallTimeOf, weekday } from '../../../../run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs';
 
 const HOUR_MS = 3_600_000;
 // A path never walks into an object's prototype.

@@ -25,8 +25,8 @@
 //
 // =============================================================================
 
-import { EMPTY_TAB_TITLE, type FloatingLayout, type LayoutState, type SplitTreeNode, type TiledLayout } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/layout-types.ts';
-import { baseGeometryForSurface } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/surface-modes.ts';
+import { EMPTY_TAB_TITLE, type FloatingLayout, type LayoutState, type SplitTreeNode, type TiledLayout } from '../../arrange-screens-in-panes/read-data/layout-types.ts';
+import { baseGeometryForSurface } from '../../arrange-screens-in-panes/read-data/surface-modes.ts';
 
 /** One pane of a layout picture, in a 0..1 frame. */
 export interface LayoutPicturePane {

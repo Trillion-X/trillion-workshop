@@ -53,7 +53,7 @@ import { ScreenInPlace } from './screen-in-place';
 import { guideRefresh } from './guide-refresh.mjs';
 import { heldGetStarted } from './get-started-hold.mjs';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { runWorkshopTool } from './workshop-tool-api';
 // The parts a screen's description may place in a section by name (`part`): each keeps its own state from the person's
 // records, so a re-read of the screen leaves it as it is.

@@ -26,7 +26,7 @@ import {
 import { claimKeyboardEvent, withKeyboardClaim } from '../../../../ui/show/keyboard-claim/keyboard-claim';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { toggleTheme } from '../../../../screen-look/show/theme-toggle';
 import { readJson } from './api';
 import { readWorkspacePreference, subscribeRecordLabel, updateWorkspacePreferenceDurably } from './records';

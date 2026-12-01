@@ -13,10 +13,10 @@
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button } from 'trillion-workshop/tools/ui/show/button/index.ts';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
-import { NamedIcon } from 'trillion-workshop/tools/ui/show/icon/index.ts';
-import { Text } from 'trillion-workshop/tools/ui/show/text/index.ts';
+import { Button } from '../../ui/show/button/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
+import { NamedIcon } from '../../ui/show/icon/index.ts';
+import { Text } from '../../ui/show/text/index.ts';
 import { RecordingRow, type Recording } from './recording-row.tsx';
 import { paintWithWornLook } from './worn-look-page';
 import pageTools from '../page-tools.json' with { type: 'json' };

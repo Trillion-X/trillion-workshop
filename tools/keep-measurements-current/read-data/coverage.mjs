@@ -1,6 +1,6 @@
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 // The largest and the summed reading of a meter, and the total cost, are the list engine's measures (aggregate rows of lists.json).
 // The engine holds decimals: a total too large for one (an overflowing counter) is no number here, and its meter reads as an invalid total.

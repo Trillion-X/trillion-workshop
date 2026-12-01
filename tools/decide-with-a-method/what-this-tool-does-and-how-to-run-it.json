@@ -784,7 +784,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -1881,7 +1881,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -2813,7 +2813,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -3696,7 +3696,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -4894,7 +4894,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -6104,7 +6104,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -7144,7 +7144,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -9662,7 +9662,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -11382,7 +11382,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "records-door",
@@ -11908,7 +11908,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "records-door",
@@ -12693,7 +12693,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -13688,7 +13688,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -14587,7 +14587,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "check-against-a-persons-rules-and-verdicts",
@@ -15426,7 +15426,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "records-door",

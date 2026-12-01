@@ -419,7 +419,7 @@
               {
                 "package": "formula-engine",
                 "paths": ["rules", "built-stored-bytes/formula-engine"],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "run-a-signed-events-effects-once",
@@ -434,7 +434,7 @@
                 "paths": [
                   "read-data/payment-effects.mjs"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/paid-access"
+                "at": "/opt/paid-access"
               },
               {
                 "package": "records-door",

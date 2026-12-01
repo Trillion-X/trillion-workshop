@@ -5,7 +5,7 @@
 //   list, so adding a logo is one DATA row and no caller has to remember to
 //   pass it (a card that was handed an empty list drew a plain letter where
 //   the logo belonged).
-import uiManifest from 'trillion-workshop/tools/ui/things-to-store-and-run.json';
+import uiManifest from '../../things-to-store-and-run.json';
 import type {ProviderIconRegistryRow} from './provider-icon-registry';
 
 export const providerIconRegistry: ProviderIconRegistryRow[] = (uiManifest.things as any[]).filter(row => row.payload?.kind === 'provider-icon');

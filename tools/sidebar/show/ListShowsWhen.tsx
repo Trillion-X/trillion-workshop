@@ -20,7 +20,7 @@
 import * as React from 'react';
 import { Button, Container, NamedIcon, Text } from '../../ui';
 import { countRules, readRuleTree, RuleFilterChips, RuleFilterMenu, type RuleFieldView, type RuleGroup, type RuleOperatorData } from '../../ui/show/rule-filter';
-import operatorData from 'trillion-workshop/tools/formula-engine/rules/rule-operators.json';
+import operatorData from '../../formula-engine/rules/rule-operators.json';
 import { listRules } from '#workspace-list-rules';
 import type { SurfaceCollection } from '../read-data/read-surface-collections';
 import { setSurfaceCollectionRules } from '../do-work/edit-surface-collections';

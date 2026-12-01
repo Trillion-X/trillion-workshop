@@ -6,11 +6,11 @@
 // has, and the event that starts it again. A screen draws these rows in its own words;
 // adding a tour is one DATA definition and this needs no edit.
 
-import { foldWalkthroughProgress, foldWalkthroughRecords, tourFacts } from 'trillion-workshop/tools/tours-screen/read-data/walkthrough-eeaf.ts';
-import { selectTrigger, startEventForWalkthrough, type HostEvent } from 'trillion-workshop/tools/tours-screen/engine/trigger-intake.ts';
+import { foldWalkthroughProgress, foldWalkthroughRecords, tourFacts } from '../../tours-screen/read-data/walkthrough-eeaf.ts';
+import { selectTrigger, startEventForWalkthrough, type HostEvent } from '../../tours-screen/engine/trigger-intake.ts';
 import { commitWalkthroughProgress } from '../do-work/walkthrough-progress';
 import { showOf, type ShowRuleSummary } from '../../ui/show/show-rules/show-of';
-import defaults from 'trillion-workshop/tools/tours-screen/guided-overlay-defaults.json';
+import defaults from '../../tours-screen/guided-overlay-defaults.json';
 import { emitWalkthroughEvent, emitWalkthroughEventWhenShown, toWalkthroughRecords } from './walkthrough-events';
 
 /** The show-rules subject a tour is asked under (src/workspace/show-rules.json `subjects`), the same the host asks. */

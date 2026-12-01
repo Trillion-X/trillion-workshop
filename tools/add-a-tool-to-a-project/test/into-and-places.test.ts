@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { RECORD_FILE } from '../read-data/record.ts';
-import { emptyProject, makeRegistry, makeRepo, rootOfRepo, scratch, standInTool } from './fixtures.ts';
+import { emptyProject, makeRegistry, makeRepo, rootAt, scratch, standInTool } from './fixtures.ts';
 
 const recordOf = (project: string, at = '') => JSON.parse(readFileSync(join(project, at, RECORD_FILE), 'utf8'));
 
@@ -16,7 +16,7 @@ test('a tool added into src/components/ui lives there, and its line says so', as
   const { repo, commit } = makeRepo(standInTool('ui'));
   const registry = makeRegistry(repo, commit, ['ui']);
   const project = emptyProject();
-  const IMPORT_ROOT = rootOfRepo(repo);
+  const IMPORT_ROOT = rootAt('');
   const output = await add({ project, tool: 'ui', from: registry, into: 'src/components/ui' });
   assert.deepEqual(output.refused, []);
   assert.deepEqual(output.added.map(a => a.tool), ['ui']);
@@ -32,7 +32,7 @@ test('a second tool that needs the first finds it at its recorded place', async 
   const registry = makeRegistry(repo, commit, ['ui', 'booking']);
   const project = emptyProject();
   await add({ project, tool: 'ui', from: registry, into: 'src/components/ui' });
-  const IMPORT_ROOT = rootOfRepo(repo);
+  const IMPORT_ROOT = rootAt('');
   const second = await add({ project, tool: 'booking', into: 'lib/tools', clones: [registry] });
   assert.deepEqual(second.refused, []);
   assert.deepEqual(second.already, ['ui']);

@@ -5,7 +5,7 @@ import {flushSync} from 'react-dom';
 import {UploadIcon} from 'lucide-react';
 import {Dropzone,DropzoneEmptyState} from './dropzone';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 export type FileDropzoneOptions={
  onFiles:(files:File[])=>Promise<unknown>|unknown;
  label?:string;description?:string;accept?:Record<string,string[]>;

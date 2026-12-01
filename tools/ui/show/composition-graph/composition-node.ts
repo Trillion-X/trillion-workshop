@@ -22,8 +22,8 @@
 // Member contract (Codex convergence 2026-06-25):
 //   { memberId, nodeRef, order?, role?, presentation? }
 
-import type { NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts'
-import { serializeNodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts'
+import type { NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts'
+import { serializeNodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts'
 
 /** One membership edge: a child NodeRef placed inside a group, with optional ordering/role. */
 export interface GroupMember {

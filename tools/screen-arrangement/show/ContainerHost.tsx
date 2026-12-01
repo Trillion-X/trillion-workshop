@@ -55,7 +55,7 @@ import type { TabMeta } from '../read-data/layout-types'
 import {
   tabShowsPlaceableSurface,
   tabWithCurrentSurfaceLabel,
-} from 'trillion-workshop/tools/arrange-screens-in-panes/show/placeable-surface-tab.ts'
+} from '../../arrange-screens-in-panes/show/placeable-surface-tab.ts'
 import { RegionDropRouter } from '../../ui/show/region-drop-intent';
 import { isOverSelectedRecordDropOwner } from '../../ui/show/selection';
 import { VisualLayerStack, createCapabilityMap, builtinVisualLayerCapabilities } from '../../ui/show/visual-layer-stack';

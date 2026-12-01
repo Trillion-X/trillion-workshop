@@ -37,7 +37,7 @@ import type { VisualLayerCapabilityMap } from './visual-layer-registry';
 import type {
   CapabilityInvocation,
   VisualLayerDescriptor,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+} from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 
 /** Background-affecting CSS keys — these feed the clipped text background stack. */
 const BACKGROUND_KEYS = new Set(['background', 'backgroundImage', 'backgroundColor']);

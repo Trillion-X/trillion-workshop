@@ -11,7 +11,7 @@
 //   3. A screen never closes itself by reaching into the arrangement: it sends one bubbling event from its own
 //      element, and the container it is in decides (its tab closes, and a window holding nothing else with it).
 
-import choices from 'trillion-workshop/tools/decide-when-things-show/read-data/open-choices.json' with { type: 'json' };
+import choices from '../../../decide-when-things-show/read-data/open-choices.json' with { type: 'json' };
 import { controlShown } from '../show-rules/show-of';
 
 export interface OpenChoice {

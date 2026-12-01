@@ -7,7 +7,7 @@
 // percent are the list engine's measures (query-and-change-list-rows list-aggregates: filled, sum, share); this file only
 // says which facts belong to which stage.
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 import { findValueByRef } from './funnel-definition.mjs';
 
 const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);

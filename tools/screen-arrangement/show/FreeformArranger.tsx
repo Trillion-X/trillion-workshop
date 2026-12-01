@@ -24,7 +24,7 @@
 
 import React from 'react'
 import { m as motion } from 'framer-motion'
-import { MotionFeatures } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx'
+import { MotionFeatures } from '../../ui/motion/lazy-motion.tsx'
 import { cn } from '../../ui/show/cn'
 import { DRAGGING_CONTAINER_BORDER, FOCUSED_CONTAINER_BORDER } from './container-selection-look'
 import { LayoutActionsContext, LayoutStateContext, TabDragContext } from './screen-arrangement-context'

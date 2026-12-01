@@ -11,7 +11,7 @@ import { manifestIdentity } from '../../content-identity/read-data/manifest.mjs'
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { RECORD_FILE } from '../read-data/record.ts';
-import { emptyProject, makeRegistry, makeRepo, rootOfRepo, standInTool } from './fixtures.ts';
+import { emptyProject, makeRegistry, makeRepo, rootAt, standInTool } from './fixtures.ts';
 
 /** A relative request as a file's text spells it: built here, so no relative request is spelled out beside from, import() or require() in this test. */
 const q = (specifier: string): string => `'${specifier}'`;
@@ -47,7 +47,7 @@ const uiFiles: Record<string, string> = Object.fromEntries(['show/button/Button.
 
 test('requests of another tool are written by import name; the rest stay; adding again is already', async () => {
   const { repo, commit } = makeRepo({ ...standInTool('ui'), ...uiFiles, ...standInTool('booking'), ...sources });
-  const IMPORT_ROOT = rootOfRepo(repo);
+  const IMPORT_ROOT = rootAt('');
   const registry = makeRegistry(repo, commit, ['ui', 'booking']);
   const project = emptyProject();
   const ui = await add({ project, tool: 'ui', from: registry, into: 'src/components', prepare: false });
@@ -121,7 +121,7 @@ test('two tools that import each other come in one add into an empty project', a
     'tools/ui/show/Button.tsx': 'export const Button = 1;\n',
   });
   const registry = makeRegistry(repo, commit, ['ui', 'ask']);
-  const IMPORT_ROOT = rootOfRepo(repo);
+  const IMPORT_ROOT = rootAt('');
   const project = emptyProject();
   const output = await add({ project, tool: 'ui', from: registry, into: 'src/components', prepare: false });
   assert.deepEqual(output.refused, []);

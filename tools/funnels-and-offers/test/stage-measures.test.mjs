@@ -50,7 +50,7 @@ test('the conversion percent is the list engine share, equal to the rounding it 
 
 test('the counts and the revenue are the list engine measures: no tally is kept in the file', () => {
   const source = readFileSync(new URL('../read-data/stage-measures.mjs', import.meta.url), 'utf8');
-  assert.match(source, /from 'trillion-workshop\/tools\/query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
+  assert.match(source, /from '(?:\.\.\/)+query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
   assert.doesNotMatch(source, /\+= 1|revenue_cents \+=|Math\.round/);
   const funnel = readFileSync(new URL('../do-work/measure-funnel-stages.mjs', import.meta.url), 'utf8');
   assert.match(funnel, /aggregateOf\('sum'\)/);

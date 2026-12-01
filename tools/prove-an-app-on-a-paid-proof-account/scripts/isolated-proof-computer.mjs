@@ -136,7 +136,7 @@ export async function startIsolatedProofComputer({ fixtureBinary, rustRoot, laun
       || !found.ca_pem.startsWith(`-----BEGIN ${'CERTIFICATE'}-----`)) throw new Error('The fixture readiness reply was invalid.');
     const request = fixtureRequest(found.origin, found.ca_pem, { timeoutMs });
     browser = launchBrowser ? await launchBrowser()
-      : await (await import('trillion-workshop/tools/headless-browser/test/workshop-browser-for-tests.mjs')).launchChromium({
+      : await (await import('../../headless-browser/test/workshop-browser-for-tests.mjs')).launchChromium({
         headless: true, timeout: timeoutMs, admission: { timeoutMs },
       });
     context = await browser.newContext();

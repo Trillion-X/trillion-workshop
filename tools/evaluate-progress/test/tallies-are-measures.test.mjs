@@ -133,7 +133,7 @@ test('rollup sums, counts and averages each group through the engine', () => {
 
 test('the files hold none of the arithmetic the engine does', () => {
   for (const name of ['board-habit.ts', 'board-habit-cadence.ts', 'progression.mjs', 'measure-ops.ts']) {
-    assert.match(read(name), /from 'trillion-workshop\/tools\/query-and-change-list-rows\/src\/list-aggregates\.mjs'/, name);
+    assert.match(read(name), /from '(?:\.\.\/)+query-and-change-list-rows\/src\/list-aggregates\.mjs'/, name);
   }
   assert.doesNotMatch(read('board-habit.ts'), /for \(let d = anchor|run = log\[i\]/);
   assert.doesNotMatch(read('measure-ops.ts'), /counts\[i\]\+\+|\(n - mean\)/);

@@ -18,7 +18,7 @@
 // Nothing here decides anything: the moved functions and their data (read-data/lists.json) do.
 import { coldRows, heatNow, rowsNeedingReview, usedHeat } from '../read-data/list-review.mjs';
 import { readFileSync } from 'node:fs';
-import { evaluateFormula, filterRecords, initSync } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { evaluateFormula, filterRecords, initSync } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const need = (ok, sentence) => { if (!ok) throw new Error(sentence); };
@@ -26,7 +26,7 @@ const need = (ok, sentence) => { if (!ok) throw new Error(sentence); };
 let engineReady = false;
 const loadEngine = () => {
   if (engineReady) return;
-  initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+  initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
   engineReady = true;
 };
 const filterRecordsWithEngine = request => { loadEngine(); return filterRecords(request); };

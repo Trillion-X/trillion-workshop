@@ -21,7 +21,7 @@ import {
   filterByVisiblePlaceableSurfaceIds,
   readVisiblePlaceableSurfaceIds,
 } from '../../ui/show/browsing-surface-presentation-value/browsing-surface-presentation-value';
-import { DEFAULT_SIDEBAR_SCOPE, listMadeByPerson, readSurfaceCollections, type SurfaceCollection } from 'trillion-workshop/tools/organize-the-sidebar/read-data/read-surface-collections.ts';
+import { DEFAULT_SIDEBAR_SCOPE, listMadeByPerson, readSurfaceCollections, type SurfaceCollection } from '../../organize-the-sidebar/read-data/read-surface-collections.ts';
 import {
   readCollectionView,
   writeCollectionView,

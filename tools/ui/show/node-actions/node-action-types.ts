@@ -9,7 +9,7 @@
 // {capabilityId,render}: one address-keyed-capability shape across the platform.
 
 import type * as React from 'react';
-import type { NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+import type { NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 
 /** One owner-provided action over a node. The pack is built by the surface and
  *  closes over whatever services its `run`/`appliesTo` need — so the core stays

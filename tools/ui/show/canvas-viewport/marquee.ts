@@ -19,8 +19,8 @@
 // the attribute. No per-canvas hit-testing code ever again.
 // =============================================================================
 
-import type { NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
-import { NODE_REF_ATTR, parseNodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+import type { NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
+import { NODE_REF_ATTR, parseNodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 
 /** A rectangle in viewport-CLIENT pixels (same space as getBoundingClientRect). */
 export interface ClientRect {

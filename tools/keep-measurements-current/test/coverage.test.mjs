@@ -218,6 +218,6 @@ test('a meter totals its readings or takes the largest or the latest, and the co
 
 test('coverage.mjs keeps no fold of its own for the totals the engine measures', async () => {
   const source = await readFile(new URL('../read-data/coverage.mjs', import.meta.url), 'utf8');
-  assert.match(source, /from 'trillion-workshop\/tools\/query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
+  assert.match(source, /from '(?:\.\.\/)+query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
   assert.doesNotMatch(source, /Math\.max\(\.\.\.values\)|values\.reduce|rows\.reduce/);
 });

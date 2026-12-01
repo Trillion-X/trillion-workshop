@@ -38,7 +38,7 @@
 //     paths and dry_run apply to the list-original sources only (list-copy.mjs).
 import data from './list-view.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
-import { evaluateFormula, filterRecords, initSync } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { evaluateFormula, filterRecords, initSync } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { syncRowSource } from './list-copy.mjs';
 import { storeOf } from './store.mjs';
@@ -55,7 +55,7 @@ const SOURCE_MARK = '~';
 let engineReady = false;
 const loadEngine = () => {
   if (engineReady) return;
-  initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+  initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
   engineReady = true;
 };
 const filterRecordsWithEngine = request => { loadEngine(); return filterRecords(request); };

@@ -87,7 +87,7 @@ export function recordPlace(project: string): string | null {
 
 // The import names every copy is reached by, and the paths entries that reach them, are import-names.mjs's (it imports
 // nothing, so the Node resolve hook that applies them carries no other file).
-export { NoImportName, importMapOf, importRootOf, sourceNameOf } from './import-names.mjs';
+export { importMapOf, importRootOf, renamesOf, settingsWithImportMap } from './import-names.mjs';
 
 const ABSENT = 'absent';
 const identityOfText = (text: string | null): string => text === null ? ABSENT : fileDigest(new TextEncoder().encode(text));

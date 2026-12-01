@@ -20,7 +20,7 @@
 // =============================================================================
 
 import type { LayoutState } from './layout-types'
-import { normalizeLayoutState } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
+import { normalizeLayoutState } from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
 import { readProjectedRows } from './read-projected-rows'
 
 const PROP_NAME = 'prop:layout_preset:name'

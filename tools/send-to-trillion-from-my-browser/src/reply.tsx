@@ -21,16 +21,16 @@
 //      Trillion apps' theme row.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button } from 'trillion-workshop/tools/ui/show/button/index.ts';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
-import { ImageBlock } from 'trillion-workshop/tools/ui/show/image-block/ImageBlock.tsx';
-import { NamedIcon } from 'trillion-workshop/tools/ui/show/icon/index.ts';
-import { Text } from 'trillion-workshop/tools/ui/show/text/index.ts';
-import { Textarea } from 'trillion-workshop/tools/ui/show/input/index.ts';
+import { Button } from '../../ui/show/button/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
+import { ImageBlock } from '../../ui/show/image-block/ImageBlock.tsx';
+import { NamedIcon } from '../../ui/show/icon/index.ts';
+import { Text } from '../../ui/show/text/index.ts';
+import { Textarea } from '../../ui/show/input/index.ts';
 import { paintWithWornLook } from './worn-look-page';
 import words from '../words.json' with { type: 'json' };
 import settings from '../settings.json' with { type: 'json' };
-import mountFeel from 'trillion-workshop/tools/feel/show/mount-feel.ts';
+import mountFeel from '../../feel/show/mount-feel.ts';
 import {currentExtensionFeel} from './current-feel.mjs';
 
 type Action = { id: string; label: string; input?: { placeholder?: string; button?: string } };

@@ -27,13 +27,13 @@
 
 import React from 'react';
 import { Badge, Button, ColorDot, Container, Slider } from '../../ui';
-import type { VisualDatabaseFieldDomainValue } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+import type { VisualDatabaseFieldDomainValue } from '../read-data/visual-database.ts';
 import {
   domainValueColor,
   humanize,
   stop,
   type FieldEditorProps,
-} from 'trillion-workshop/tools/keep-lists-of-rows/show/field-editor-kit.ts';
+} from './field-editor-kit.ts';
 
 // -----------------------------------------------------------------------------
 // Scale — bounds + endpoint anchors are DATA: the domain values ARE the scale

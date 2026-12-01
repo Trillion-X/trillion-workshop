@@ -1,6 +1,6 @@
 import { ISO_CSS } from '../../../screen-look/show/anatomy/iso-style.mjs';
 import { SEQUENCE_CSS } from '../../../screen-look/show/anatomy/sequence-style.mjs';
-import { escapeHtml as esc } from 'trillion-workshop/tools/write-a-post-for-each-place/read-data/escape-html.mjs';
+import { escapeHtml as esc } from '../../../write-a-post-for-each-place/read-data/escape-html.mjs';
 export function sequencePage(options) {
  const extra = Object.keys(options).filter(key => !['title', 'layers', 'segments', 'scriptHref', 'stageHref', 'materialCss'].includes(key));
  if (extra.length) throw new TypeError(`Unsupported sequence fields: ${extra.join(', ')}`);

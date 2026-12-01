@@ -27,7 +27,7 @@
 
 import React from 'react';
 import { Check, Circle, ExternalLink, FolderOpen, Info, MoreHorizontal, Paperclip, Plus, X } from 'lucide-react';
-import { LoadingMark } from 'trillion-workshop/tools/ui/show/loading-mark/index.ts';
+import { LoadingMark } from '../../ui/show/loading-mark/index.ts';
 import type { FileContentRendererClassification } from '../../file-content-renderer/show/FileContentRenderer';
 import { later } from '../../ui/show/load-later/later';
 import {
@@ -39,9 +39,9 @@ import { DatePicker } from '../../ui/show/date-picker/DatePicker';
 import type { ColorTagOption } from '../../ui';
 import { OpenSurfaceAction } from '../../ui/show/open-surface-action';
 import { recordSurfaceIntentToOpenSurfaceProps } from '../../ui/show/placeable-surface-intent/record-surface-intent';
-import { buildRecordDeletion, buildRecordWrite, type FieldWrite } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-write-builders.ts';
-import type { RecordWriter } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-writes.ts';
-import type { VisualDatabaseActionContext as VisualDatabaseActionInvocation } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/visual-database-actions.ts';
+import { buildRecordDeletion, buildRecordWrite, type FieldWrite } from '../do-work/record-write-builders.ts';
+import type { RecordWriter } from '../do-work/record-writes.ts';
+import type { VisualDatabaseActionContext as VisualDatabaseActionInvocation } from '../do-work/visual-database-actions.ts';
 import {
   EMPTY_LANE_ID,
   deriveShape,
@@ -62,7 +62,7 @@ import {
   type VisualDatabaseModel,
   type VisualDatabaseRecord,
   type VisualDatabaseViewDescriptor,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+} from '../read-data/visual-database.ts';
 import {
   domainValueColor,
   humanize,
@@ -70,7 +70,7 @@ import {
   type FieldEditorComponent,
   type FieldEditorOwnerCapabilities,
   type FieldEditorProps,
-} from 'trillion-workshop/tools/keep-lists-of-rows/show/field-editor-kit.ts';
+} from './field-editor-kit.ts';
 
 // What a record shows only once opened arrives then (load-later): its notes' block editor and an attachment's reader.
 const NotesDocument = later(() => import('./notes-document'), module => module.NotesDocument);
@@ -80,10 +80,10 @@ import { FloatingPanel } from '../../screen-arrangement/show/FloatingPanel';
 
 // The editor contract + shared pure helpers live in the leaf kit; re-export the
 // contract types so existing consumers keep importing them from here.
-export type { FieldEditorComponent, FieldEditorProps } from 'trillion-workshop/tools/keep-lists-of-rows/show/field-editor-kit.ts';
+export type { FieldEditorComponent, FieldEditorProps } from './field-editor-kit.ts';
 // `toneColor` moved to the leaf kit; re-export it so facade consumers
 // (e.g. VisualDatabaseSurface) keep resolving it from here.
-export { toneColor } from 'trillion-workshop/tools/keep-lists-of-rows/show/field-editor-kit.ts';
+export { toneColor } from './field-editor-kit.ts';
 
 const FieldEditorOwnerCapabilitiesContext = React.createContext<FieldEditorOwnerCapabilities>({});
 

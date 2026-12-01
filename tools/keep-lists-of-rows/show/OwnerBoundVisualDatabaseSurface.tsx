@@ -6,24 +6,24 @@
 
 import React from 'react';
 import { useToastContext } from '../../ui';
-import { selectDescriptorAuthority } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/migrate-descriptor-aggregates.ts';
-import { createRecordWriter } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-writes.ts';
-import { invokeVisualDatabaseAction } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/visual-database-actions.ts';
+import { selectDescriptorAuthority } from '../do-work/migrate-descriptor-aggregates.ts';
+import { createRecordWriter } from '../do-work/record-writes.ts';
+import { invokeVisualDatabaseAction } from '../do-work/visual-database-actions.ts';
 import {
   foldAddressedDescriptorFactsFromPublishedFeed,
   type DescriptorOwnerTarget,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/addressed-descriptors.ts';
-import { visualDatabaseInputsFromAddressedDescriptors } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/descriptor-projection.ts';
+} from '../read-data/addressed-descriptors.ts';
+import { visualDatabaseInputsFromAddressedDescriptors } from '../read-data/descriptor-projection.ts';
 import {
   decodeVisualDatabaseModel,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
-import descriptorReferenceRules from 'trillion-workshop/tools/keep-lists-of-rows/source-data/descriptor-reference-rules.json';
+} from '../read-data/visual-database.ts';
+import descriptorReferenceRules from '../source-data/descriptor-reference-rules.json';
 import { registerMutationNotifier } from './field-editors';
 import {
   VisualDatabaseSurface,
   type VisualDatabaseRecordTarget,
 } from './VisualDatabaseSurface';
-import { useAddressedCellExpressionOwner } from 'trillion-workshop/tools/keep-lists-of-rows/show/use-addressed-cell-expression-owner.ts';
+import { useAddressedCellExpressionOwner } from './use-addressed-cell-expression-owner.ts';
 
 export interface VisualDatabaseConsumerDescriptorTarget {
   addressPrefix: string;

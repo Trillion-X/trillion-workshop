@@ -16,7 +16,7 @@
 //      grouping so the mark and its column never disagree.
 //   3. Appearance belongs to screen-look through `record-kind-mark*` classes.
 import React from 'react';
-import appearance from 'trillion-workshop/tools/screen-look/show/record-kind-appearance.json';
+import appearance from '../../../screen-look/show/record-kind-appearance.json';
 import {resolveNamedIcon} from '../icon/NamedIcon';
 import {Badge} from '../coss/ui/badge';
 

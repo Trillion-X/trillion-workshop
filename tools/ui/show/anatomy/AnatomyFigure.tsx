@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { paintFigure } from './paint-figure.mjs';
 import '../../../screen-look/show/anatomy/figure.css';
-import { ISO_CSS } from 'trillion-workshop/tools/screen-look/show/anatomy/iso-style.mjs';
+import { ISO_CSS } from '../../../screen-look/show/anatomy/iso-style.mjs';
 
 export type AnatomyFigureValue = { svg: string; label?: string };
 const sourceViewBoxes = new WeakMap<SVGSVGElement, string | null>();

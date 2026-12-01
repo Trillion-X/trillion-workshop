@@ -37,7 +37,7 @@
 // You are forbidden from simplifying or removing it.
 // =============================================================================
 
-import { type SurfaceMode, baseGeometryForSurface } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/surface-modes.ts'
+import { type SurfaceMode, baseGeometryForSurface } from '../../arrange-screens-in-panes/read-data/surface-modes.ts'
 import type { MarkTarget } from '../../addressed-marks/read-data/addressed-marks'
 import type { MarkPointerSpace } from '../../addressed-marks/show/MarkInputLayer'
 import { hideMarks, showStrokes, type ShownStroke } from '../../addressed-marks/show/shown-marks'

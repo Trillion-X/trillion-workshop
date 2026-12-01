@@ -18,9 +18,9 @@
 // - A dropped connection, a 5xx, or a reply that is not JSON is sent again a few times. A refusal (`refused: true`:
 //   the storage will not keep the file) is thrown as NamespaceRefused at once and is never retried.
 // - The chunker is handed in (`chunking`: the content-chunks bindings), so this file runs anywhere the wasm loads.
-import sendSettings from 'trillion-workshop/tools/browse-and-upload-my-files/send-settings.json' with { type: 'json' };
-import { outcomeOf, windowOf } from 'trillion-workshop/tools/browse-and-upload-my-files/do-work/send-window.mjs';
-import { canRetrySendFailure, canRetrySendResponse } from 'trillion-workshop/tools/browse-and-upload-my-files/do-work/send-retry.mjs';
+import sendSettings from '../../browse-and-upload-my-files/send-settings.json' with { type: 'json' };
+import { outcomeOf, windowOf } from '../../browse-and-upload-my-files/do-work/send-window.mjs';
+import { canRetrySendFailure, canRetrySendResponse } from '../../browse-and-upload-my-files/do-work/send-retry.mjs';
 
 /** The service's storage refused the file; sending it again cannot help until the store is fixed. */
 export class NamespaceRefused extends Error {

@@ -38,7 +38,7 @@ import { createPortal } from 'react-dom';
 import { MessageSquare, ChevronDown, Wrench } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {AnimatePresence, useReducedMotion} from 'framer-motion';
-import { motion } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx';
+import { motion } from '../../ui/motion/lazy-motion.tsx';
 import { ChatMessage } from './ChatMessage';
 import { AgentActivityRenderer } from './AgentActivityRenderer';
 import { ToolUseBlock } from './ToolUseBlock';

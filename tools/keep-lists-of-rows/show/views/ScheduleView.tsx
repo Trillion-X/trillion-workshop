@@ -13,11 +13,11 @@
 import * as React from 'react';
 import { CalendarRange } from 'lucide-react';
 import { Button, Container, EmptyPlaceholder, GanttChart, SegmentedControl, type GanttChartHandle, type GanttEdge, type GanttRow } from '../../../ui';
-import { extractFieldText, extractFieldValue, type VisualDatabaseModel, type VisualDatabaseRecord, type VisualDatabaseViewDescriptor } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
-import { axisFor, barBox, dayOf, dependencyPath, edgeFields, keptIso, shiftIso, spanOf, type ScheduleLevel, type ScheduleLimits, type ScheduleSpan } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/schedule-bars.ts';
-import type { RecordWriter } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-writes.ts';
-import schedule from 'trillion-workshop/tools/keep-lists-of-rows/source-data/schedule-zoom-levels.json';
-import { toneColor } from 'trillion-workshop/tools/keep-lists-of-rows/show/field-editor-kit.ts';
+import { extractFieldText, extractFieldValue, type VisualDatabaseModel, type VisualDatabaseRecord, type VisualDatabaseViewDescriptor } from '../../read-data/visual-database.ts';
+import { axisFor, barBox, dayOf, dependencyPath, edgeFields, keptIso, shiftIso, spanOf, type ScheduleLevel, type ScheduleLimits, type ScheduleSpan } from '../../read-data/schedule-bars.ts';
+import type { RecordWriter } from '../../do-work/record-writes.ts';
+import schedule from '../../source-data/schedule-zoom-levels.json';
+import { toneColor } from '../field-editor-kit.ts';
 import { canEditRecord, reportFailure, reportRefused, reportSuccess, writeField } from '../field-editors';
 
 const LEVELS = schedule.levels as ScheduleLevel[];

@@ -3,14 +3,14 @@
 // the public compiled formula/effect/DATA owners replace retired imports. Stored policy is never reset by identity.
 import { readFileSync } from 'node:fs';
 import permissions from '../../space-permission-rules/src/space-permission-rules.json' with { type: 'json' };
-import { initSync, compileRules, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, compileRules, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import recordSharing from '../../decide-when-things-show/read-data/record-sharing.json' with { type: 'json' };
 import { decideRuleEffects } from '../../set-up-my-account/read-data/rule-decisions.mjs';
 // The formula engine is loaded on the first rule read, from its bytes beside the built module.
 let engineReady = false;
 const engine = () => {
   if (!engineReady) {
-    initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+    initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
     engineReady = true;
   }
 };

@@ -1,4 +1,4 @@
-import { pageFile, rewrite } from 'trillion-workshop/tools/copy-a-site/do-work/copy-addresses.mjs';
+import { pageFile, rewrite } from '../../../copy-a-site/do-work/copy-addresses.mjs';
 
 const MAX_PAGES = 100_000; // The indexed app import is the shared page and file bound.
 const MAX_ROUTE_RETRIES = 2;

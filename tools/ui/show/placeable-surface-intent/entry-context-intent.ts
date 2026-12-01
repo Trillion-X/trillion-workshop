@@ -7,7 +7,7 @@ import type {
   PlaceableSurfaceRecord,
 } from './placeable-surface-record';
 import { offerableSurfaces } from './placeable-surface-record';
-import { hostWithin } from 'trillion-workshop/tools/http-client/do-work/same-origin.mjs';
+import { hostWithin } from '../../../http-client/do-work/same-origin.mjs';
 
 export interface EntryContext {
   readonly host?: string | null;

@@ -31,10 +31,10 @@ import { previewStore } from './made-previews';
 import documents from './documents-words.json';
 import failureWords from './failure-words.json';
 // The chunker's compiled bytes, served under their content name (scripts/build-workspace.mjs).
-import chunkingBytesAddress from 'trillion-workshop/tools/browse-and-upload-my-files/built-stored-bytes/content-chunks/content_chunks_bg.wasm';
+import chunkingBytesAddress from '../../../../browse-and-upload-my-files/built-stored-bytes/content-chunks/content_chunks_bg.wasm';
 
 import { partsProgress } from './upload-progress.mjs';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { sendProblemKind } from './send-problem-kind.mjs';
 // The chunker, compiled once for this page and shared by every upload and every identity worked out here.
 let chunker: ReturnType<typeof loadChunking> | null = null;

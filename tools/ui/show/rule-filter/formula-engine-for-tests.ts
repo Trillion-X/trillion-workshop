@@ -7,7 +7,7 @@
 //   stand-in. Its comparison rows are the engine's own copy of rules/rule-operators.json.
 
 import fs from 'node:fs'
-import {filterRecords as decideRecords, initSync} from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js'
+import {filterRecords as decideRecords, initSync} from '../../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js'
 import type {RuleNode} from './rule-tree'
 
 initSync({module: fs.readFileSync(new URL('../../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url))})

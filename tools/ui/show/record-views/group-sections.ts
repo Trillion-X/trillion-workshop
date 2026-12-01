@@ -17,7 +17,7 @@
 //   - One builder feeds every view (gallery, table, board), so their sections
 //     can never disagree.
 
-import {calendarBucket, calendarBucketSpan} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/saved-view-engine.mjs'
+import {calendarBucket, calendarBucketSpan} from '../../../keep-lists-of-rows/read-data/saved-view-engine.mjs'
 
 /** `show_empty_choices` (view DATA on the group) adds a section for every choice the field declares in `values`, so a
  *  choice nobody holds yet still shows as an empty section. */

@@ -32,14 +32,14 @@ import {
   type VisualDatabaseFieldDescriptor,
   type VisualDatabaseModel,
   type VisualDatabaseRecord,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+} from '../read-data/visual-database.ts';
 import {
   buildRecordWrite,
   payloadFieldPath,
   type AddressedWrite,
   type FieldWrite,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-write-builders.ts';
-import type { RecordWriter } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-writes.ts';
+} from '../do-work/record-write-builders.ts';
+import type { RecordWriter } from '../do-work/record-writes.ts';
 
 /** Open write-kind key an inspector source carries for a record-field edit. The
  *  mount's dispatch routes on it; it is never a `switch` in `ui`. */

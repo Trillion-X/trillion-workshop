@@ -20,5 +20,5 @@
 // =============================================================================
 
 export { SafeErrorCard, sanitizeErrorText } from './SafeErrorCard';
-export { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+export { errorWords } from './sanitize-error-text.ts';
 export type { SafeErrorCardProps } from './SafeErrorCard';

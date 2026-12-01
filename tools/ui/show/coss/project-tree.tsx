@@ -4,7 +4,7 @@ import {NamedIcon} from '../icon/NamedIcon';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {AnimatePresence,m as motion,useReducedMotion} from 'framer-motion';
-import { MotionFeatures } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx'
+import { MotionFeatures } from '../../motion/lazy-motion.tsx'
 import {ChevronRight,Clapperboard,Folder,FolderInput,FolderOpen,FolderPlus,Pencil,Plus,Search,Trash2,X} from 'lucide-react';
 import {Button} from './ui/button';
 import {Checkbox} from './ui/checkbox';
@@ -15,7 +15,7 @@ import {NestingGuide} from '../nesting-guide';
 import {SurfacePreviewCard} from '../surface-preview/SurfacePreviewCard';
 import {fillSurfaceAction,readGlanceDeclaration,readSurfaceActions,runSurfaceAction} from '../surface-preview/surface-glance';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 export type ProjectTreeItem={
   id:string;
   name:string;

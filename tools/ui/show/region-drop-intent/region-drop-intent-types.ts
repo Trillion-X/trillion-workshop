@@ -7,7 +7,7 @@
 // dispatches to an intent capability {accepts, apply}. Owner-provided map,
 // no closed union (Pattern 81 enum dissolution).
 
-import type { AddressRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+import type { AddressRef } from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 
 /**
  * Handed to an intent at hover and at drop. Readability differs by phase:

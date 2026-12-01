@@ -335,14 +335,14 @@
                 "paths": [
                   "src/list-aggregates.mjs"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+                "at": "/opt/query-and-change-list-rows"
               },
               {
                 "package": "keep-and-wake-ai-sessions-on-this-computer",
                 "paths": [
                   "src/lists.json"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+                "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
               },
               {
                 "package": "formula-engine",
@@ -350,7 +350,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               }
             ]
           },
@@ -996,14 +996,14 @@
                 "paths": [
                   "src/list-aggregates.mjs"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/query-and-change-list-rows"
+                "at": "/opt/query-and-change-list-rows"
               },
               {
                 "package": "keep-and-wake-ai-sessions-on-this-computer",
                 "paths": [
                   "src/lists.json"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer"
+                "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
               },
               {
                 "package": "formula-engine",
@@ -1011,7 +1011,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               }
             ]
           },

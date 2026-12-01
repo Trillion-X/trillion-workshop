@@ -6,14 +6,14 @@ import manifest from '../things-to-store-and-run.json';
 import {
   descriptorAuthorityActivationFromUnknown,
   descriptorMigrationSemanticDigest,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/migrate-descriptor-aggregates.ts';
+} from '../../keep-lists-of-rows/do-work/migrate-descriptor-aggregates.ts';
 import {
   descriptorAddressFor,
   foldAddressedDescriptorFacts,
   type DescriptorFact,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/addressed-descriptors.ts';
-import { visualDatabaseInputsFromAddressedDescriptors } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/descriptor-projection.ts';
-import { decodeVisualDatabaseEvaluatorDescriptors } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+} from '../../keep-lists-of-rows/read-data/addressed-descriptors.ts';
+import { visualDatabaseInputsFromAddressedDescriptors } from '../../keep-lists-of-rows/read-data/descriptor-projection.ts';
+import { decodeVisualDatabaseEvaluatorDescriptors } from '../../keep-lists-of-rows/read-data/visual-database.ts';
 
 const target = {
   addressPrefix: 'visual-database.descriptors::record-audio',

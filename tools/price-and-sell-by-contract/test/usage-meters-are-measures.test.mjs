@@ -33,6 +33,6 @@ test('a day of work is the sum of its dollars; a reading that is not a number ad
 
 test('the file keeps no table or fold of its own for either', () => {
   const source = readFileSync(new URL('../src/usage-meters.mjs', import.meta.url), 'utf8');
-  assert.match(source, /from 'trillion-workshop\/tools\/query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
+  assert.match(source, /from '(?:\.\.\/)+query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
   assert.doesNotMatch(source, /Math\.max\(\.\.\.values\)|Math\.min\(\.\.\.values\)|sum \+ \(Number\.isFinite/);
 });

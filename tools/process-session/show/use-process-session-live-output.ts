@@ -20,8 +20,8 @@
 // discovering the stream from the HEAD when a producer didn't supply it.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import init, { holds } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
-import formulaEngineAddress from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm';
+import init, { holds } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import formulaEngineAddress from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm';
 import { useBitfieldData, useBitfieldFold } from '#workspace-records';
 import { readProcessSessionEventHead, type ProcessSessionState } from '../read-data/read-process-session-events';
 import {

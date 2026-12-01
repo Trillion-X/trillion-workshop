@@ -288,7 +288,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "workflows",

@@ -22,7 +22,7 @@
 // You are forbidden from simplifying or removing it.
 
 import * as React from 'react'
-import { SCROLL_EDGE_STYLE } from 'trillion-workshop/tools/screen-look/show/scroll-edge-style.ts'
+import { SCROLL_EDGE_STYLE } from '../../../screen-look/show/scroll-edge-style.ts'
 
 export type ScrollFadeEdge = 'top' | 'right' | 'bottom' | 'left'
 

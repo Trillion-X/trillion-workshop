@@ -20,7 +20,7 @@
 // controls, machine identity never renders as a heading, one-line composer.
 
 import React from 'react';
-import type { VisualDatabaseSurfaceState } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+import type { VisualDatabaseSurfaceState } from '../read-data/visual-database.ts';
 import { ArrowRight, Pin } from 'lucide-react';
 import { ExpandableTabs } from '../../ui/show/expandable-tabs';
 import { OpenSurfaceAction } from '../../ui/show/open-surface-action/OpenSurfaceAction';
@@ -31,7 +31,7 @@ import { BulkSelectBar } from '../../ui/show/bulk-select-bar';
 import { StatusOverview, type StatusLooks, type StatusOverviewOptions } from '../../ui/show/status-overview/StatusOverview';
 import { DatePicker } from '../../ui/show/date-picker/DatePicker';
 import { NativeColorPickerPanel } from '../../ui/show/native-color-picker';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../../ui/show/clipboard/copy-text.ts';
 import {
   beforeIdForTarget,
   REORDER_DRAG_MIME,
@@ -43,29 +43,29 @@ import {
 import { MetricView } from './MetricView';
 import { later } from '../../ui/show/load-later/later';
 import { FormView } from './views/FormView';
-import { addressedCellValueLabels, applyFieldWrites, buildAddressedCellValueWrites, buildRecordWrite, canonicalRecordIdentity, nextRecordCreateAttempt, type AddressedWrite, type FieldWrite, type RecordCreateAttempt } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-write-builders.ts';
-import { recordHistory, withRecordHistory } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-write-history.ts';
-import type { RecordWriter } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-writes.ts';
+import { addressedCellValueLabels, applyFieldWrites, buildAddressedCellValueWrites, buildRecordWrite, canonicalRecordIdentity, nextRecordCreateAttempt, type AddressedWrite, type FieldWrite, type RecordCreateAttempt } from '../do-work/record-write-builders.ts';
+import { recordHistory, withRecordHistory } from '../do-work/record-write-history.ts';
+import type { RecordWriter } from '../do-work/record-writes.ts';
 import {
   decodeMutationSettlementPolicy,
   MutationSettlementCoordinator,
   type MutationSettlementPolicy,
   type MutationSettlementResult,
   type MutationSettlementTransition,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/mutation-settlement.ts';
+} from '../do-work/mutation-settlement.ts';
 import {
   cellRefKey,
   foldAddressedCellExpressions,
   type AddressedCellExpressionInputs,
   type AddressedCellValueRecord,
   type FoldedCellExpression,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/cell-expression.ts';
+} from '../do-work/cell-expression.ts';
 import {
   buildCellSourceSettlementAttempt,
   cellSourceMutationResultFromSettlement,
   createCellSourceMutationDraft,
   type CellSourceMutationResult,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/cell-source-settlement.ts';
+} from '../do-work/cell-source-settlement.ts';
 import {
   applyColumnState,
   buildFillDownExpressionPlan,
@@ -78,7 +78,7 @@ import {
   setGridStyleKey,
   toggleColumnHidden,
   type GridCell,
-} from 'trillion-workshop/tools/keep-lists-of-rows/show/grid-interaction.ts';
+} from './grid-interaction.ts';
 import {
   elementStyle,
   evaluateCellFormat,
@@ -86,28 +86,28 @@ import {
   ownGridPropertyValue,
   propertiesForScope,
   resolveGridProperty,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/grid-style.ts';
+} from '../read-data/grid-style.ts';
 import {
   resolveAddressedCells,
   resolutionInputsForFoldedCells,
   type AuthoringEvaluationDispatch,
   type DeriveDispatch,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/resolve-derived-fields.ts';
+} from '../do-work/resolve-derived-fields.ts';
 import { AddFieldButton, AddFieldForm } from './add-field';
 import type { CellEvaluationProjection, ExpressionReferenceSelection } from './cell-expression-editor';
 import {
   buildExpressionReferenceCatalog,
   mapExpressionEvaluationReads,
   type ExpressionReferenceCatalog,
-} from 'trillion-workshop/tools/keep-lists-of-rows/show/reference-catalog.ts';
+} from './reference-catalog.ts';
 import {
   expressionEvaluationProvenanceLabels,
   expressionEvaluationProvenanceRef,
   readDurableExpressionSource,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/expression-owner-protocol.ts';
-import { ExpressionOwnerSessionFactory } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/expression-owner-session.ts';
-import { isOrderKey, keyBetween, spreadKeys } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/fractional-order.ts';
-import { planVisualDatabaseDescriptorIntent } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/descriptor-intent.ts';
+} from '../do-work/expression-owner-protocol.ts';
+import { ExpressionOwnerSessionFactory } from '../do-work/expression-owner-session.ts';
+import { isOrderKey, keyBetween, spreadKeys } from '../do-work/fractional-order.ts';
+import { planVisualDatabaseDescriptorIntent } from '../do-work/descriptor-intent.ts';
 import {
   buildDescriptorSettlementAttempt,
   descriptorIntegrityGenerationKey,
@@ -116,7 +116,7 @@ import {
   type DescriptorExpectedProjection,
   type DescriptorMutationConflict,
   type DescriptorMutationDraft,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/descriptor-mutation.ts';
+} from '../do-work/descriptor-mutation.ts';
 import {
   descriptorAddressFor,
   descriptorFactFromUnknown,
@@ -124,7 +124,7 @@ import {
   type AddressedDescriptorSnapshot,
   type DescriptorKey,
   type DescriptorOwnerTarget,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/addressed-descriptors.ts';
+} from '../read-data/addressed-descriptors.ts';
 import {
   DescriptorConflictRecovery,
   descriptorConflictValuesFromMutation,
@@ -188,10 +188,10 @@ import {
   type VisualDatabaseViewDescriptor,
   type VisualDatabaseViewIdentity,
   type VisualDatabaseValueExpression,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
-import { serializePersistableVisualDatabaseFields as serializePersistableFields } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/serialize-fields.ts';
+} from '../read-data/visual-database.ts';
+import { serializePersistableVisualDatabaseFields as serializePersistableFields } from '../read-data/serialize-fields.ts';
 export { serializePersistableFields };
-import { humanizeTimelineBucket, timelineBucketGroups, timelineBucketKey } from 'trillion-workshop/tools/keep-lists-of-rows/show/timeline-grouping.ts';
+import { humanizeTimelineBucket, timelineBucketGroups, timelineBucketKey } from './timeline-grouping.ts';
 import { InspectorSidebar } from '../../ui/show/inspector-sidebar';
 import {
   createInspectionResolverRegistry,
@@ -209,10 +209,10 @@ import {
 import {
   dispatchVisualDatabaseObservation,
   opaqueVisualDatabaseObservationHash,
-} from 'trillion-workshop/tools/keep-lists-of-rows/show/visual-database-observation.ts';
+} from './visual-database-observation.ts';
 import { FloatingPanel } from '../../screen-arrangement/show/FloatingPanel';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text.ts';
 
 // The graph view arrives when a list is first shown as a graph (load-later).
 // A cell's formula editor arrives when a formula cell is first opened.
@@ -281,7 +281,7 @@ export interface VisualDatabaseSurfaceProps {
   /** Complete caller-ready T6 values. Sources, caches and provenance retain
    * independent identities; this surface never reconstructs them from facts. */
   cellExpressionInputs?: AddressedCellExpressionInputs;
-  evaluatorDescriptors?: readonly import('trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts').VisualDatabaseEvaluatorDescriptor[];
+  evaluatorDescriptors?: readonly import('../read-data/visual-database.ts').VisualDatabaseEvaluatorDescriptor[];
   /** The owning surface supplies remote expression evaluation. Public copies
    * draw only their carried values and have no account request transport. */
   dispatchDerived?: DeriveDispatch;
@@ -2418,7 +2418,7 @@ function FieldsMenu({
   onChoiceChange,
 }: {
   model: VisualDatabaseModel;
-  evaluators: readonly import('trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts').VisualDatabaseEvaluatorDescriptor[];
+  evaluators: readonly import('../read-data/visual-database.ts').VisualDatabaseEvaluatorDescriptor[];
   onFieldsChange: (fields: readonly VisualDatabaseFieldDescriptor[], scope: string) => void;
   onPaletteChange: (palette: readonly VisualDatabasePaletteColor[]) => void;
   onChoiceChange: (descriptorId: string, values: readonly VisualDatabaseFieldDomainValue[]) => void;
@@ -2908,7 +2908,7 @@ interface ViewProps {
     gesture: ExpressionReferenceSelection['gesture'],
   ) => void;
   cellExpressions?: ReadonlyMap<string, FoldedCellExpression>;
-  evaluatorDescriptors?: readonly import('trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts').VisualDatabaseEvaluatorDescriptor[];
+  evaluatorDescriptors?: readonly import('../read-data/visual-database.ts').VisualDatabaseEvaluatorDescriptor[];
   expressionReferenceCatalog?: ExpressionReferenceCatalog;
   onRecalculateCell?: (cellRef: { recordRef: string; fieldRef: string }) => void;
   onInvokeAction?: VisualDatabaseSurfaceProps['onInvokeAction'];
@@ -2942,7 +2942,7 @@ function dependencyFreshness(
 
 function durableHumanSource(
   expression: VisualDatabaseValueExpression,
-  evaluators: readonly import('trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts').VisualDatabaseEvaluatorDescriptor[],
+  evaluators: readonly import('../read-data/visual-database.ts').VisualDatabaseEvaluatorDescriptor[],
 ): string | null {
   if (!expression.derive) return null;
   const evaluator = evaluators.find((candidate) => (
@@ -7743,7 +7743,7 @@ export function VisualDatabaseSurface({
       'unmaterialized',
     );
     const observeDescriptorPhase = (
-      phase: import('trillion-workshop/tools/keep-lists-of-rows/show/visual-database-observation.ts')
+      phase: import('./visual-database-observation.ts')
         .VisualDatabaseObservationMap['visual-database:descriptor-mutation']['phase'],
       elapsedMs?: number,
     ) => {

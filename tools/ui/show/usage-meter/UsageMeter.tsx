@@ -16,7 +16,7 @@
 
 import * as React from 'react';
 import { m as motion, useReducedMotion } from 'framer-motion';
-import { MotionFeatures } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx'
+import { MotionFeatures } from '../../motion/lazy-motion.tsx'
 import { cn } from '../cn';
 
 export type UsageSegment = {

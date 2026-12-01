@@ -20,7 +20,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import type { BulkAction } from '../../../../ui/show/record-views/record-views';
 import { files } from './api';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 /** One thing to take out of view: a file or folder by its path, or a recording by its identity (every name it has). */
 export type SetAsideItem = { name: string } | { identity: string; label?: string };
 type Carried = { names?: unknown[]; next_after?: string | null };

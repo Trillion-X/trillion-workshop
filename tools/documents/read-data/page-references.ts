@@ -1,4 +1,4 @@
-import { encodeRefToken, parseInlineRuns, type Ref } from 'trillion-workshop/tools/edit-a-document-together/read-data/inline-tokens.ts';
+import { encodeRefToken, parseInlineRuns, type Ref } from '../../edit-a-document-together/read-data/inline-tokens.ts';
 
 export type ReferenceResolution = 'resolved' | 'missing' | 'unchecked';
 export interface PageReference {

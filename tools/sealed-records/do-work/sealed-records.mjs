@@ -31,7 +31,7 @@ import { argon2id } from '@noble/hashes/argon2.js';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { aessiv } from '@noble/ciphers/aes.js';
-import rules from 'trillion-workshop/tools/keep-records-only-my-devices-can-read/do-work/sealed-records.json' with { type: 'json' };
+import rules from '../../keep-records-only-my-devices-can-read/do-work/sealed-records.json' with { type: 'json' };
 
 export const SEALED_TYPE = 'sealed';
 /** The record id prefix of a sealed file reference; its sealed name follows (sealed-records.json). */

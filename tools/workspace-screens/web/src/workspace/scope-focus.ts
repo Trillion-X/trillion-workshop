@@ -20,7 +20,7 @@
 //      within one), which is exactly an All group of has_any_of rules.
 //   3. No pursuit is named here: each one is a vault connection name (pursuit-list.mjs). No screen or other value is named here.
 
-import operators from 'trillion-workshop/tools/formula-engine/rules/rule-operators.json';
+import operators from '../../../../formula-engine/rules/rule-operators.json';
 import { allOf, FOCUS_CHAIN_LABEL, withNodeRule, type NodeRules, type NodeRuleStore } from '../../../../ui/show/rule-filter/focus-chain';
 import type { RuleFacet, RuleFieldView } from '../../../../ui/show/rule-filter/RuleFilter';
 import type { RuleGroup, RuleNode, RuleOperatorData } from '../../../../ui/show/rule-filter/rule-tree';

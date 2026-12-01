@@ -14,7 +14,7 @@
 //
 // Key concept: `answerForClipboard(answer, { base })` -> { html, text }.
 import rules from './answer-copy.json' with { type: 'json' };
-import { element, serialise, textOf } from 'trillion-workshop/tools/write-a-post-for-each-place/read-data/markup-tree.mjs';
+import { element, serialise, textOf } from '../../../write-a-post-for-each-place/read-data/markup-tree.mjs';
 
 /** Seconds in a clock reading: `1:02` is 62, `1:02:03` is 3723. */
 export function clockSeconds(clock) {

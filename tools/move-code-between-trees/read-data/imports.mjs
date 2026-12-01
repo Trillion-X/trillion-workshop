@@ -9,7 +9,8 @@ const CODE = /\.(?:mjs|cjs|js|jsx|ts|tsx|mts|cts)$/;
 export const isCode = path => CODE.test(path);
 
 // Every module request in the text, with where its specifier sits: static imports and re-exports, imports for effect,
-// dynamic imports of a literal, require of a literal, and `new URL('<relative>', import.meta.url)`. Each is
+// dynamic imports of a literal, require of a literal, `import.meta.resolve('<literal>')`, and
+// `new URL('<relative>', import.meta.url)`. Each is
 // { specifier, start, end, how }, start and end bounding the specifier's characters inside its quotes.
 // Babel owns source syntax and offsets: text in a comment, string, template quasi or regular expression is never
 // executable import syntax. Template expressions are executable and remain traversed. The parser accepts the same
@@ -47,6 +48,9 @@ export function requestsIn(text) {
     else if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression')
       && node.callee?.type === 'Identifier' && node.callee.name === 'require' && node.arguments.length === 1) add(node, node.arguments[0], 'require');
     else if (node.type === 'TSExternalModuleReference') add(node, node.expression, 'require');
+    else if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression') && node.arguments.length === 1
+      && node.callee?.type === 'MemberExpression' && !node.callee.computed && node.callee.property?.name === 'resolve'
+      && node.callee.object?.type === 'MetaProperty' && node.callee.object.meta?.name === 'import' && node.callee.object.property?.name === 'meta') add(node, node.arguments[0], 'resolve');
     else if (node.type === 'TSImportType') add(node, node.argument, 'dynamic');
     else if (node.type === 'NewExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'URL'
       && node.arguments.length === 2 && metaUrl(node.arguments[1]) && isRelative(literal(node.arguments[0]) ?? '')) add(node, node.arguments[0], 'url');

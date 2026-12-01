@@ -22,7 +22,7 @@ import { SCREEN_SUBJECT } from './sidebar-looks';
 //   5. Catalog row changes and rule answers replace the same graph through this owner. A catalog status alone
 //      never clears a rule-filled list; a changed row set retains its current rule memberships until the next answer.
 
-import { decideSidebarRules, hasSidebarRules } from 'trillion-workshop/tools/set-up-my-account/read-data/sidebar-rules.mjs';
+import { decideSidebarRules, hasSidebarRules } from '../../../../set-up-my-account/read-data/sidebar-rules.mjs';
 import { sidebarCollections, type DecidedRules, type ScreenRow, type SidebarList, type SidebarListsData } from './sidebar-lists';
 import { replaceProjectedGraph } from '../../../../sidebar/read-data/live-graph';
 import { readInputValue, subscribe, writeInputValue } from './records';

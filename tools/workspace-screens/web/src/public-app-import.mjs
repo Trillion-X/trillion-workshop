@@ -1,11 +1,11 @@
 // Read a browser-selected site folder into the same source map used by the
 // editor and AI tools. Import reports what the current public host cannot run.
-import { MAX_PUBLIC_APP_BYTES, MAX_PUBLIC_APP_FILE_BYTES, MAX_PUBLIC_APP_FILES, publicAppFilePath, publicAppMediaType } from 'trillion-workshop/tools/shared-code/src/public-app-files.mjs';
+import { MAX_PUBLIC_APP_BYTES, MAX_PUBLIC_APP_FILE_BYTES, MAX_PUBLIC_APP_FILES, publicAppFilePath, publicAppMediaType } from '../../../shared-code/src/public-app-files.mjs';
 import { MAX_INDEX_BYTES, MAX_INDEX_FILES } from './public-app-file-index.mjs';
-import { NotPublicAddress, publicAddress } from 'trillion-workshop/tools/refuse-requests-to-private-addresses/public-address.mjs';
+import { NotPublicAddress, publicAddress } from '../../../refuse-requests-to-private-addresses/public-address.mjs';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { pageFile, rewrite } from 'trillion-workshop/tools/copy-a-site/do-work/copy-addresses.mjs';
+import { pageFile, rewrite } from '../../../copy-a-site/do-work/copy-addresses.mjs';
 
 const EDITABLE = new Set(['html', 'css']);
 const IMPORT_ORIGIN = 'https://imported-site.invalid';

@@ -3,7 +3,7 @@ import {
   detachMeetingContext,
   readMeetingCalendarContext,
   type MeetingCalendarContext,
-} from 'trillion-workshop/tools/record-voice-and-meetings/do-work/meeting-join-recording.ts';
+} from '../../record-voice-and-meetings/do-work/meeting-join-recording.ts';
 
 type RecordingRow = Record<string, unknown>;
 

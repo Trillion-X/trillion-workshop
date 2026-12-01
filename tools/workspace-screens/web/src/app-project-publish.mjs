@@ -3,7 +3,7 @@
 import { appProjectFromImportedSite, checkedAppProject, checkedAppProjectFileImport } from './app-project.mjs';
 import { appProjectForTarget, checkedEditableAppProject } from './app-project-assembly.mjs';
 import { copiedPublicSitePublication } from './public-app-import.mjs';
-import { checkedPublicAppFile, checkedPublicAppFiles, MAX_PUBLIC_APP_BYTES, MAX_PUBLIC_APP_FILES } from 'trillion-workshop/tools/shared-code/src/public-app-files.mjs';
+import { checkedPublicAppFile, checkedPublicAppFiles, MAX_PUBLIC_APP_BYTES, MAX_PUBLIC_APP_FILES } from '../../../shared-code/src/public-app-files.mjs';
 import { assertMountedWebFilesAreSafe, rewriteMountedWebFileContent, rewriteWebCapabilitySlots } from './app-project-output-composition.mjs';
 import { mountedWebFile, webSourceMounts } from './app-project-web-mounts.mjs';
 import { blake3 } from '@noble/hashes/blake3.js';

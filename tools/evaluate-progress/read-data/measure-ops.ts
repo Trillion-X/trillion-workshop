@@ -6,7 +6,7 @@
 import type { MeasureOp, OpMap, SelectedInput, FactRecord } from './derive-measure.ts';
 import { getPath } from './get-path.ts';
 import { bandPayloadOf, type Band } from './band-membership.ts';
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 // The tallies below (sum, count, distinct, mean, variance, standard deviation, min, max, quantile, the histogram's bin counts, the latest value of a band) are the list engine's measures (the aggregate rows of
 // lists.json, run by the formula engine), asked through `measured`; none is worked out here.

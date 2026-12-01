@@ -16,7 +16,7 @@
 
 import * as React from 'react'
 import { buildEngineWriteBatchRequestFromLabels, sendRequestToBitfieldTarget } from '#workspace-records'
-import { starterArrangementOf } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/starter-layouts.ts'
+import { starterArrangementOf } from '../../arrange-screens-in-panes/read-data/starter-layouts.ts'
 import { LayoutStateContext } from './screen-arrangement-context'
 
 /** The record the arrangement on screen is published to, read by src/layouts.mjs (src/layouts.json shown_label). */

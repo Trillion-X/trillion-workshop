@@ -16,7 +16,7 @@
 // 3. Chrome from DATA applies to the new container's region only.
 
 import type { LayoutState, LayoutSurface, OverlayBox, SplitTreeNode, TabMeta } from './layout-types';
-import type { VisualLayerDescriptor, VisualLayerStackRecord } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+import type { VisualLayerDescriptor, VisualLayerStackRecord } from '../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 import { containerRegion, overlayWindowRegions, regionAddressKey } from './region-address';
 
 export interface OverlayPlacement {

@@ -18,7 +18,7 @@
 import * as React from 'react';
 import { ActionMenu, Button, Container, NamedIcon, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Text, Textarea } from '../../../../ui';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { updateWorkspacePreferenceDurably, useWorkspacePreference } from './records';
 import { mailAccountKey, providerOf, providerWords, readMailAccounts, runAsAccount, type MailAccount } from './mail-accounts';
 import { primaryMailAddress, signatureHtml, signatureText, type MailIdentity } from './mail-message';

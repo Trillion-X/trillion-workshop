@@ -39,8 +39,8 @@ import type { ArrangementOperation, LayoutActions, LayoutState } from './layout-
 import type { TabMeta } from '../read-data/layout-types'
 import type { OpenIntentRow } from '../read-data/read-open-intents'
 import { saveArrangementAsGroup } from './save-arrangement-as-group'
-import { tabForPlaceableSurface, tabWithId } from 'trillion-workshop/tools/arrange-screens-in-panes/show/placeable-surface-tab.ts'
-import { baseGeometryForSurface } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/surface-modes.ts'
+import { tabForPlaceableSurface, tabWithId } from '../../arrange-screens-in-panes/show/placeable-surface-tab.ts'
+import { baseGeometryForSurface } from '../../arrange-screens-in-panes/read-data/surface-modes.ts'
 
 export interface PlaceableMember {
   id: string

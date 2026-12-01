@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { gateOf, gateReasons, hearingHere, machineFacts } from 'trillion-workshop/tools/computer-programs/read-data/program-here.mjs';
-import { rowOf } from 'trillion-workshop/tools/run-on-a-persons-computer/listen.mjs';
+import { gateOf, gateReasons, hearingHere, machineFacts } from '../read-data/program-here.mjs';
+import { rowOf } from '../../run-on-a-persons-computer/listen.mjs';
 
-const rows = JSON.parse(readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/bring-in-new-items-from-this-computer/computer/computer-sources.json')), 'utf8'));
+const rows = JSON.parse(readFileSync(new URL(import.meta.resolve('../../bring-in-new-items-from-this-computer/computer/computer-sources.json')), 'utf8'));
 const mac = { arch: 'arm64', macos: '14.4', memory_gb: 16, free_disk_gb: 40 };
 const can = { exists: () => true, run: () => {} };
 

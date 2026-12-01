@@ -24,7 +24,7 @@ import {Spinner} from '../spinner';
 import {Button} from '../coss/ui/button';
 import {Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, MenuTrigger} from '../coss/ui/menu';
 import {chooseShow, removeShowRule, showMenu, useShowChange, type ShowThing} from './show-of';
-import {errorWords} from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import {errorWords} from '../safe-error-card/sanitize-error-text.ts';
 
 type State = {kind: 'ready'} | {kind: 'busy'} | {kind: 'done'} | {kind: 'failed'; words: string};
 const DONE_SHOWN_MS = 1600;

@@ -23,7 +23,7 @@ import { ErrorBoundary, mountReactSurface } from '../../ui';
 import { onHappened } from '../../ui/show/happened/happened';
 import { DelightMomentLayer, type DelightMotion } from '../../ui/show/delight-moment/DelightMoment';
 import {currentPresentationRows} from '../../ui/show/request/current-presentation-rows.mjs';
-import { chooseMoment, longestTypedPhrase, typedMoment } from 'trillion-workshop/tools/make-things-feel-good/read-data/choose-moment.mjs';
+import { chooseMoment, longestTypedPhrase, typedMoment } from '../../make-things-feel-good/read-data/choose-moment.mjs';
 
 type Rows = { motions: Record<string, DelightMotion>; moments: Array<Record<string, unknown>> };
 type Picked = { id: string; motion: string; mark: string; words: string };

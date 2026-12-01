@@ -35,7 +35,7 @@ import {SortableRows} from '../drag-reorder-list/SortableRows'
 import {RuleFilterChips, type RuleFieldView} from '../rule-filter/RuleFilter'
 import type {RuleGroup, RuleNode, RuleOperatorData} from '../rule-filter/rule-tree'
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 /** One value a person can pick, carrying its own typed value. */
 export type RuleBuilderOption = {value: string | number | boolean; label: string; about?: string}
 /** Allow or stop, and how it reads at the start of a rule. */

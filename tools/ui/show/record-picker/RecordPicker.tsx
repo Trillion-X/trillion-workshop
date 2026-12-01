@@ -35,7 +35,7 @@ import { MentionPicker, pickMentions, type MentionOption } from '../mention-pick
 import { RecordChip } from '../record-chip';
 import { Text } from '../text';
 import { hitOf, pickRecords, type PickSort } from './pick-records';
-import { bestGuess, encodeRecord, parseRecord, type RecordFrom, type RecordHit, type RecordNew, type RecordSource, type RecordSuggestion } from 'trillion-workshop/tools/ui/show/record-picker/record-value.ts';
+import { bestGuess, encodeRecord, parseRecord, type RecordFrom, type RecordHit, type RecordNew, type RecordSource, type RecordSuggestion } from './record-value.ts';
 
 export type RecordPickerWords = {
   suggested: string; searching: string; failed: string; retry: string; empty: string; best: string; byName: string;

@@ -10,7 +10,7 @@
 //   2. The wasm is fetched at the first screen that asks, never at page load, and once for every screen of the page.
 //   3. A load that failed leaves the answer false (a screen shows no reading, never a made-up one) and the next screen to ask tries again.
 import { useEffect, useState } from 'react';
-import { loadMeasureEngine, measureEngineReady } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { loadMeasureEngine, measureEngineReady } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 /** `wanted: false` for a screen that has nothing to total this time: it fetches nothing (and still answers whether the engine is held). */
 export function useMeasureEngine(wanted = true): boolean {

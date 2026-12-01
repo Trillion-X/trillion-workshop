@@ -7,16 +7,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { launchChromium } from 'trillion-workshop/tools/headless-browser/test/workshop-browser-for-tests.mjs';
+import { launchChromium } from '../../headless-browser/test/workshop-browser-for-tests.mjs';
 import { progressKey, readConversation, siteFor } from '../src/read-conversation.mjs';
 import sites from '../conversation-sites.json' with { type: 'json' };
 import { lazyChat } from './web-conversations/lazy-chat.mjs';
-import { conversationFrom } from 'trillion-workshop/tools/conversations/read-data/chat-archives.mjs';
-import { messages } from 'trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer/src/messages.mjs';
-import { localStore } from 'trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer/src/local-store.mjs';
-import { importConversation, ownerRecords } from 'trillion-workshop/tools/conversations/read-data/chat-import.mjs';
-import { answering } from 'trillion-workshop/tools/conversations/read-data/rows-in-hand.mjs';
-import { heldStore, runKept } from 'trillion-workshop/tools/conversations/test/support/held-store.mjs';
+import { conversationFrom } from '../../conversations/read-data/chat-archives.mjs';
+import { messages } from '../../keep-and-wake-ai-sessions-on-this-computer/src/messages.mjs';
+import { localStore } from '../../keep-and-wake-ai-sessions-on-this-computer/src/local-store.mjs';
+import { importConversation, ownerRecords } from '../../conversations/read-data/chat-import.mjs';
+import { answering } from '../../conversations/read-data/rows-in-hand.mjs';
+import { heldStore, runKept } from '../../conversations/test/support/held-store.mjs';
 
 const site = id => sites.sites.find(row => row.id === id);
 const fixture = name => readFile(new URL(`./web-conversations/${name}.html`, import.meta.url), 'utf8');

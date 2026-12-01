@@ -23,7 +23,7 @@ import { loadScreen, type EmptyScreenState } from '../../../../ui/show/screen-st
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PlanNeeded } from './api';
 import { planState, refusal } from './failure';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 // Settings a rule or workflow stands behind show its hover card and open it in the Automations editor.
 import './automation-preview-source';
 

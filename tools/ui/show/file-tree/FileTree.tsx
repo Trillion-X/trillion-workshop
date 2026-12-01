@@ -18,7 +18,7 @@
 
 import * as React from 'react';
 import {AnimatePresence, useReducedMotion} from 'framer-motion';
-import { motion } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx';
+import { motion } from '../../motion/lazy-motion.tsx';
 import { NamedIcon } from '../icon/NamedIcon';
 import { Button } from '../coss/ui/button';
 import { cn } from '../cn';

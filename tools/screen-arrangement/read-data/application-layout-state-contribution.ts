@@ -2,7 +2,7 @@
 // an opaque address label and supplies ordinary LayoutState JSON; the generic
 // mount reads and persists that address without learning a product identity.
 
-import { normalizeLayoutState } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/read-screen-arrangement.ts';
+import { normalizeLayoutState } from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts';
 import type { LayoutState } from './layout-types';
 
 type Plain = Record<string, unknown>;

@@ -11,7 +11,7 @@ import { projectTopology, type TopologyRecord } from '../../../ui/show/node-grap
 import type {
   VisualDatabaseRecord,
   VisualDatabaseViewDescriptor,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+} from '../../read-data/visual-database.ts';
 
 export interface NodeGraphViewProps {
   records: readonly VisualDatabaseRecord[];

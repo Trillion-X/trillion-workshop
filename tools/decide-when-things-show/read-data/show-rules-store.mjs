@@ -28,9 +28,9 @@
 
 import { readFileSync } from 'node:fs';
 import data from '../../set-up-my-account/read-data/show-rules.json' with { type: 'json' };
-import operators from 'trillion-workshop/tools/formula-engine/rules/rule-operators.json' with { type: 'json' };
+import operators from '../../formula-engine/rules/rule-operators.json' with { type: 'json' };
 import { changedRecord, everyRule, givenEditRules, givenRules, profileRules, ruleProblem, showDecision, typeProblem, typesOf } from '../../set-up-my-account/read-data/show-rules.mjs';
-import { initSync, compileRules as compileRulesInEngine } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, compileRules as compileRulesInEngine } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import setupSettings from '../../set-up-my-account/read-data/setup-steps.json' with { type: 'json' };
 import { DECLARED_CONTROLS } from './declared-controls.mjs';
 import { ACCOUNT_RULE_FIELDS, accountFacts, accountRuleFields, createdAtFor, declaredAccountTags } from './account-facts.mjs';
@@ -40,7 +40,7 @@ import { failureOf } from '../../set-up-my-account/read-data/failure.mjs';
 // The Rust formula engine compiles every rule this store checks: its bytes are read and compiled on the first check.
 let engineReady = false;
 function compileRules({ tree, fields }) {
-  if (!engineReady) { initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) }); engineReady = true; }
+  if (!engineReady) { initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) }); engineReady = true; }
   return compileRulesInEngine({ tree, fields });
 }
 

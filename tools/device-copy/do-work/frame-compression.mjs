@@ -24,7 +24,7 @@
 import { Inflate, deflateSync } from 'fflate';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import settings from 'trillion-workshop/tools/keep-my-records-on-this-device/do-work/frame-dictionaries.json' with { type: 'json' };
+import settings from '../../keep-my-records-on-this-device/do-work/frame-dictionaries.json' with { type: 'json' };
 
 export class FrameError extends Error {
   constructor(message, status = 400) { super(message); this.name = 'FrameError'; this.status = status; }

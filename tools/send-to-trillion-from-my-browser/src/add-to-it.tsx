@@ -16,8 +16,8 @@
 //      closing the popup never stops them; this view only starts them and shows their state.
 
 import React from 'react';
-import { AddToIt as AddWays } from 'trillion-workshop/tools/ui/show/add-to-it/index.ts';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
+import { AddToIt as AddWays } from '../../ui/show/add-to-it/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
 import { RecordingRow, type Recording } from './recording-row.tsx';
 import { reloadIfUpdated } from './loaded-current.mjs';
 import pageTools from '../page-tools.json' with { type: 'json' };

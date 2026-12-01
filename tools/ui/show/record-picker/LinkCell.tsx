@@ -19,7 +19,7 @@ import { Container } from '../container';
 import { NamedIcon } from '../icon';
 import { RecordChip } from '../record-chip';
 import { RecordPicker, recordPickerWords, type RecordPickerWords } from './RecordPicker';
-import { parseRecord, type RecordFrom, type RecordSource } from 'trillion-workshop/tools/ui/show/record-picker/record-value.ts';
+import { parseRecord, type RecordFrom, type RecordSource } from './record-value.ts';
 
 export type LinkedRow = { id: string; title: string };
 export type LinkCellProps = {

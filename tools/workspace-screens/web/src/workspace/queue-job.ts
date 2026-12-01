@@ -21,7 +21,7 @@ import { followWork } from './person-notifications';
 import queued from '../queued-work.json';
 import ownerRoutes from './owner-routes.json';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 /** Sends one press to the person's store; resolves with its answer. */
 export function sendQueuedJob(press: QueueJobPress): Promise<{ asked_id: string; said: string }> {
   return postJson<{ asked_id: string; said: string }>('/work/api/queue', { ...press, steps: recentSteps() });

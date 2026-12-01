@@ -36,7 +36,7 @@ import {ActionPrompt,type ActionPromptOptions} from './action-prompt';
 import {CalendarGrid,type CalendarGridCell,type CalendarGridDensity} from '../calendar-grid';
 import {HourGrid,type HourGridLane} from '../hour-grid';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 export {mountProjectTree,mountProjectTreePicker,ProjectTree} from './project-tree';
 export type {ProjectTreeCreateKind,ProjectTreeItem,ProjectTreeOptions,ProjectTreeWords} from './project-tree';
 

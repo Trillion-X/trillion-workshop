@@ -19,20 +19,20 @@ import type {
   VisualDatabaseDependencyRef,
   VisualDatabaseEvaluatorDescriptor,
   VisualDatabaseValueExpression,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
-import type { DeriveDispatch } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/resolve-derived-fields.ts';
-import type { CellSourceMutationResult } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/cell-source-mutation.ts';
-import { cellRefKey } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/cell-expression.ts';
+} from '../read-data/visual-database.ts';
+import type { DeriveDispatch } from '../do-work/resolve-derived-fields.ts';
+import type { CellSourceMutationResult } from '../do-work/cell-source-mutation.ts';
+import { cellRefKey } from '../do-work/cell-expression.ts';
 import {
   buildDurableExpressionOwnerRequest,
   expressionEvaluationProvenanceLabels,
   readDurableExpressionSource,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/expression-owner-protocol.ts';
+} from '../do-work/expression-owner-protocol.ts';
 import { restoreControlledTextSelection } from '../../ui/show/input/useControlledTextSelection';
 import {
   ExpressionOwnerSessionFactory,
   ExpressionOwnerStaleReplyError,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/expression-owner-session.ts';
+} from '../do-work/expression-owner-session.ts';
 import {
   formatExpressionReferenceSelection,
   indexExpressionReferences,
@@ -40,7 +40,7 @@ import {
   type ExpressionReferenceCandidate,
   type ExpressionReferenceCatalog,
   type MappedExpressionEvaluationReads,
-} from 'trillion-workshop/tools/keep-lists-of-rows/show/reference-catalog.ts';
+} from './reference-catalog.ts';
 
 export interface ExpressionReferenceSelection {
   id: string;

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Button, Container, errorWords, Input, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Switch, Text, WeeklyAvailability,
   type CalendarAccount, type CalendarControlPreferences, type WeeklyAvailabilityDay, type WeeklyAvailabilitySchedule, type WeeklyAvailabilityWords } from '../../ui';
-import { zonedWallClockToUtcMs } from 'trillion-workshop/tools/booking-slots-and-invitations/do-work/derive-open-slots.ts';
+import { zonedWallClockToUtcMs } from '../../booking-slots-and-invitations/do-work/derive-open-slots.ts';
 import { ArrangedContents } from '../../screen-arrangement/show/ArrangedContents';
 import words from '../read-data/availability-link-screen.json';
 

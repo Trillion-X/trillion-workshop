@@ -8,7 +8,7 @@
 
 import React from 'react';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 import { hearKept, KEPT_KEY } from '../placement-kept/placement-kept';
 export type SourceBytesScreenMountElement = HTMLDivElement & {
   _thingToPutOnScreenCleanup?: () => void;

@@ -45,7 +45,7 @@ test('the join totals what each visitor did per version: a count of one per occu
 test('neither file holds a sum of its own: both ask the list engine', () => {
   for (const file of ['scoreboard.ts', 'attribute-outcomes.ts']) {
     const source = readFileSync(resolve(import.meta.dirname, '../read-data', file), 'utf8');
-    assert.match(source, /from 'trillion-workshop\/tools\/query-and-change-list-rows\/src\/list-aggregates\.mjs'/, file);
+    assert.match(source, /from '(?:\.\.\/)+query-and-change-list-rows\/src\/list-aggregates\.mjs'/, file);
     assert.doesNotMatch(source, /current \+ value|total \+= amount|totalEvents\+\+/, file);
   }
 });

@@ -31,8 +31,8 @@ export {
 } from './read-data/document-value.ts';
 export type { DocumentNode, DocumentValue, Edited, EditingRules, Focus, Mint } from './read-data/document-value.ts';
 export type { InputShortcut, AutoformatRule } from './read-data/documents.ts';
-export { encodeInlineLinkOpen, safeInlineLinkUrl, applyInlineLinkToText, selectedInlineLink, encodeRefToken, parseInlineRuns, hasRefToken, runsToText } from 'trillion-workshop/tools/edit-a-document-together/read-data/inline-tokens.ts';
-export type { InlineMark, Ref, Run } from 'trillion-workshop/tools/edit-a-document-together/read-data/inline-tokens.ts';
+export { encodeInlineLinkOpen, safeInlineLinkUrl, applyInlineLinkToText, selectedInlineLink, encodeRefToken, parseInlineRuns, hasRefToken, runsToText } from '../edit-a-document-together/read-data/inline-tokens.ts';
+export type { InlineMark, Ref, Run } from '../edit-a-document-together/read-data/inline-tokens.ts';
 export { pageReferencesToCheck } from './read-data/page-references.ts';
 // A document's pages from plain sections of words (each `{ text, heading?, level? }`), the shape Write keeps.
 export { sectionsToContent } from './do-work/imported-document.mjs';

@@ -14,7 +14,7 @@ import words from './send-choices.json';
 import route from './send-routed.json';
 import { deviceOutbox, fill, listed } from './send-choices';
 import type { Delivered as OutboxResult } from './share-outbox';
-import type { RunRef } from 'trillion-workshop/tools/hand-work-to-ais/web/src/workspace/job-run.tsx';
+import type { RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
 
 /** What to tell the person about one delivery: kept on this device, kept by the account, connected to pursuits, or sent to places. */
 export function routedWords(result: OutboxResult): string {

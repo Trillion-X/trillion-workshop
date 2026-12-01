@@ -1,5 +1,5 @@
 import { plateHtml, pageHtml } from './iso-kit.mjs';
-import { escapeHtml as esc } from 'trillion-workshop/tools/write-a-post-for-each-place/read-data/escape-html.mjs';
+import { escapeHtml as esc } from '../../../write-a-post-for-each-place/read-data/escape-html.mjs';
 import { CONTROLLED_FIGURE_CSS } from '../../../screen-look/show/anatomy/controlled-figure-style.mjs';
 
 // The controls live beside the figure. Its body remains a single validated SVG.

@@ -9,12 +9,12 @@
 //   - Every call is synchronous; a refusal is thrown with the engine's own words.
 
 import { readFileSync } from 'node:fs';
-import { compileRules as compile, filterRecords as filter, initSync } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { compileRules as compile, filterRecords as filter, initSync } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 let ready = false;
 const engine = () => {
   if (ready) return;
-  initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+  initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
   ready = true;
 };
 

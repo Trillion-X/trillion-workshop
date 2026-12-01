@@ -33,7 +33,7 @@ import type { DockFit } from '../../ui/show/dockable-placement/dockable-placemen
 import { CollapsibleSection, NavItem, type NavItemData, type NavSectionData } from './SidebarContent';
 import bar from '../read-data/sidebar-bar.json';
 import { rowsShown, splitBarEntries, type BarEntry } from '../read-data/bar-fit';
-import { SPACE_ROW_LOOK } from 'trillion-workshop/tools/organize-the-sidebar/read-data/space-row.ts';
+import { SPACE_ROW_LOOK } from '../../organize-the-sidebar/read-data/space-row.ts';
 
 /** One thing the bar can show: a screen's row, or a list's own panel opened from its icon. */
 type BarRow =

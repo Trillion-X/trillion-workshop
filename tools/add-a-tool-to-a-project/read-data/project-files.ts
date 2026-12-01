@@ -5,8 +5,10 @@
 //   each other by relative paths (../../ui/show/...), which hold only while every tool sits beside the others. A project
 //   places each copy wherever its record line's `at` says, so at copy time (tool:add-a-tool-to-a-project) and at sync time
 //   (tool:offer-changes-between-a-copied-tool-and-its-source) every module request that leaves the file's own tool for another tool is written by its
-//   import name, the source's import root + <record line> + the rest of the path (the name the record's import map reaches, read-data/
-//   record.ts importMapOf), so a copy never depends on where another copy is. A file path a module builds from its own
+//   import name, the project's import root (its tools folder, read-data/import-names.mjs importRootOf) + <record line> + the
+//   rest of the path (the name the record's import map reaches, importMapOf), so a copy never depends on where another copy
+//   is, and no name depends on where a copy came from. renameRequests writes any file's requests of copies by a new name
+//   (the one rewrite of a project's own code when names change). A file path a module builds from its own
 //   address (`new URL('../../<tool>/...', import.meta.url)`) is no module request and no import map reaches it: it is written
 //   as the relative path from the copy's place to the other copy's place.
 //
@@ -34,12 +36,12 @@ import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
 import type { Fetched, FileMap } from './fetch-folder.ts';
-import { importRootOf } from './import-names.mjs';
 
 /** One copy the project records: its record line's name, its place (`at`) and its folder in the source repository. */
 export type CopyPlace = { name: string; at: string; source: string };
-/** The copy being written: its place, its folder in the source repository and that repository's address (its import root). */
-export type OwnPlace = { at: string; source: string; repo: string };
+/** The copy being written: its place, its folder in the source repository, and the project's import root (importRootOf of
+ *  the folder its record is in). */
+export type OwnPlace = { at: string; source: string; root: string };
 
 /** A request of a tool the project has no copy of (or more than one copy of): the file, the request as written in the
  *  source, and the tool folder it reaches. */
@@ -155,7 +157,7 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
     reached.add(copy.name);
     const slash = path.endsWith('/') && !rest.endsWith('/') && !isLooseFile(folder) ? '/' : '';
     const inFolder = isLooseFile(folder) ? `/${insideOf(folder)}` : rest;
-    const named = request.how === 'url' ? relativeFrom(projectDir, posix.join(copy.at, inFolder)) : `${importRootOf({ repo: own.repo, path: own.source })}${copy.name}${inFolder}`;
+    const named = request.how === 'url' ? relativeFrom(projectDir, posix.join(copy.at, inFolder)) : `${own.root}${copy.name}${inFolder}`;
     const quote = text[request.start - 1];
     let written = JSON.stringify(named + slash + request.specifier.slice(path.length)).slice(1, -1);
     if (quote !== '"') written = written.replaceAll(quote, `\\${quote}`);
@@ -163,6 +165,28 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
     if (written !== text.slice(request.start, request.end)) edits.push({ start: request.start, end: request.end, specifier: written });
   }
   return { bytes: edits.length ? Buffer.from(replaceRequests(text, edits)) : bytes, unplaced, reached: [...reached].sort() };
+}
+
+/** `bytes` of `file` with every module request of an old name written by its new name: `renames` is [old, new] pairs of import
+ *  names (import-names.mjs renamesOf; a `/*` entry names the same rename). A request is renamed when it is the old name or
+ *  starts with it and a slash; only the specifier's characters change (invariant 3). A file that is not code, or not text,
+ *  is returned as it is. */
+export function renameRequests(file: string, bytes: Buffer, renames: Array<[string, string]>): Buffer {
+  const names = [...new Map(renames.map(([from, to]) => [from.replace(/\/\*$/u, ''), to.replace(/\/\*$/u, '')])).entries()];
+  if (!isCode(file) || bytes.includes(0) || !names.length) return bytes;
+  const text = bytes.toString('utf8');
+  if (!Buffer.from(text).equals(bytes) || !names.some(([from]) => text.includes(from))) return bytes;
+  let found: ReturnType<typeof requestsIn>;
+  try { found = requestsIn(text); } catch (error) {
+    if (/\.d\.[cm]?ts$/u.test(file)) return bytes;
+    throw error;
+  }
+  const edits: Array<{ start: number; end: number; specifier: string }> = [];
+  for (const request of found) {
+    const rename = names.find(([from]) => request.specifier === from || request.specifier.startsWith(`${from}/`));
+    if (rename) edits.push({ start: request.start, end: request.end, specifier: rename[1] + request.specifier.slice(rename[0].length) });
+  }
+  return edits.length ? Buffer.from(replaceRequests(text, edits)) : bytes;
 }
 
 const relativeFrom = (from: string, to: string): string => {

@@ -12,7 +12,7 @@
 
 import type { MentionOption } from '../mention-picker';
 import type { RecordChipKinds } from '../record-chip';
-import type { RecordHit, RecordSuggestion } from 'trillion-workshop/tools/ui/show/record-picker/record-value.ts';
+import type { RecordHit, RecordSuggestion } from './record-value.ts';
 
 export const SUGGESTED = 'suggested';
 export type PickSort = 'best' | 'name';

@@ -34,8 +34,8 @@ import { StatusOverview, type StatusLooks } from '../../ui/show/status-overview/
 import { mountSharedContent } from '../../ui/show/coss/shared-content';
 import { loadScreen } from '../../ui/show/screen-state';
 import workLooks from '../../screen-look/show/work-state-looks.json';
-import { branchOf, joinRecords, valueAt } from 'trillion-workshop/tools/see-what-is-being-worked-on/read-data/join-records.mjs';
-import settings from 'trillion-workshop/tools/see-what-is-being-worked-on/read-data/work-map-sources.json';
+import { branchOf, joinRecords, valueAt } from '../../see-what-is-being-worked-on/read-data/join-records.mjs';
+import settings from '../../see-what-is-being-worked-on/read-data/work-map-sources.json';
 import providerNames from '#workspace/activity-providers.json';
 import { readJson } from '#workspace/api.ts';
 import { refusal } from '#workspace/failure.ts';

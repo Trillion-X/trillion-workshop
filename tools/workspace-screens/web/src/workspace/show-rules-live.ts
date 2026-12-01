@@ -27,8 +27,8 @@
 //      own facts (a notice, a tour, a control asked with a fact a rule reads) is decided once and kept until the rules
 //      change or its `next_change_at` passes; a thing is known by its subject and fields.
 
-import data from 'trillion-workshop/tools/set-up-my-account/read-data/show-rules.json';
-import { shippedOff, shippedUnder } from 'trillion-workshop/tools/starting-set/read-data/shipped-default.mjs';
+import data from '../../../../set-up-my-account/read-data/show-rules.json';
+import { shippedOff, shippedUnder } from '../../../../starting-set/read-data/shipped-default.mjs';
 import { changedRecord, deviceOf, everyRule, quickRule, rulesInForce, showDecision, withChanges } from './show-rules.mjs';
 import { decideEvery } from './show-rules-map.mjs';
 import { selfStartingToursMayShow } from './first-use-tour.mjs';

@@ -2,7 +2,7 @@
 // original sharing owner authorize every read/write for the UI and AI alike.
 import {readJson} from './api';
 import {notify} from '../../../../ui/show/coss/notifications';
-import type {ConfigurationRecord, ConfigurationSource} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/configuration-controller.mjs';
+import type {ConfigurationRecord, ConfigurationSource} from '../../../../keep-lists-of-rows/read-data/configuration-controller.mjs';
 
 const ROOT = '/work/api/configurations';
 const post = <T,>(path: string, body: unknown) => readJson<T>(path, {method: 'POST', body: JSON.stringify(body)});

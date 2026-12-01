@@ -41,6 +41,6 @@ test('each group counts its visitors and buyers and sums their value through the
 
 test('the file holds no sum or count of its own: it asks the list engine', () => {
   const source = readFileSync(resolve(import.meta.dirname, '../read-data/aggregate-by-dimension.ts'), 'utf8');
-  assert.match(source, /from 'trillion-workshop\/tools\/query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
+  assert.match(source, /from '(?:\.\.\/)+query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
   assert.doesNotMatch(source, /\bsum \+= |\.size;|\.size \?\? 0/);
 });

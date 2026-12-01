@@ -73,7 +73,7 @@ function useChange(wanted: boolean): [WalkthroughListing | null, (tour: Walkthro
   React.useEffect(() => {
     if (!wanted) return undefined;
     let live = true;
-    void Promise.all([import('trillion-workshop/tools/tours-screen/web/src/workspace/tours-screen.ts').then(module => module.readProgress()), import('trillion-walkthroughs').then(module => module.default)])
+    void Promise.all([import('../../../../tours-screen/web/src/workspace/tours-screen.ts').then(module => module.readProgress()), import('trillion-walkthroughs').then(module => module.default)])
       .then(([progress, walkthroughs]) => { if (live) setTours(listWalkthroughs(walkthroughs, progress)); }, () => undefined);
     return () => { live = false; };
   }, [wanted]);

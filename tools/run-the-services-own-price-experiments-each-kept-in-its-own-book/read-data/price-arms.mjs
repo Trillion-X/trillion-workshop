@@ -6,7 +6,7 @@
 // score-candidates.ts, owner of scoreCandidates), over `<experiment id>:<observer>`. The experiments are DATA
 // (live-experiments.json, the live published record); an arm whose offer cannot take payment now is never served, and the
 // caller says which arms are open.
-import { scoreCandidates } from 'trillion-workshop/tools/funnels-screen/read-data/score-candidates.ts';
+import { scoreCandidates } from '../../funnels-screen/read-data/score-candidates.ts';
 
 /** The offer an arm stands for: its offer id, else its price id, else its own id. */
 export const armKey = arm => arm.offer_id ?? arm.price_id ?? arm.id;

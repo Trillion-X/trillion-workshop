@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptedBatch, batchAt, drainTranscript, holdLock, messagesOf, personSpeaksIn, recordNew, recordSubmittedPrompt, recordSubmittedPromptWhenTranscriptArrives, sendToTrillion, sessionOfTranscript, settings, harnessOf, transcriptsBehind, wordsOf } from 'trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer/harness/record-every-message.mjs';
+import { acceptedBatch, batchAt, drainTranscript, holdLock, messagesOf, personSpeaksIn, recordNew, recordSubmittedPrompt, recordSubmittedPromptWhenTranscriptArrives, sendToTrillion, sessionOfTranscript, settings, harnessOf, transcriptsBehind, wordsOf } from '../harness/record-every-message.mjs';
 import * as keepEveryMessage from '../harness/wake-handlers/keep-every-message.mjs';
 import { sweeper } from '../harness/wake-handlers/keep-every-message.mjs';
 

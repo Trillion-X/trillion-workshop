@@ -413,7 +413,7 @@
                   "read-data/blake3.mjs",
                   "read-data/identity.mjs"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
+                "at": "/opt/content-identity"
               },
               {
                 "package": "run-work-later-or-on-a-repeat",

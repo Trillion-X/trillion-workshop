@@ -1,7 +1,7 @@
 // Source-first port; configuration is supplied by authenticated list rows.
-import { makeHashCodeHexFromBytes, makeKeyedHashHexFromBytes } from 'trillion-workshop/tools/content-identity/read-data/identity.mjs';
+import { makeHashCodeHexFromBytes, makeKeyedHashHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 const bytesFromHex = hex => Uint8Array.from(hex.match(/../g), byte => Number.parseInt(byte, 16));
-import { classOf, sends } from 'trillion-workshop/tools/gate-telemetry-by-privacy/read-data/telemetry-gate.mjs';
+import { classOf, sends } from '../../gate-telemetry-by-privacy/read-data/telemetry-gate.mjs';
 
 export function createInteractions(settings, consent) {
 // src/interactions.mjs

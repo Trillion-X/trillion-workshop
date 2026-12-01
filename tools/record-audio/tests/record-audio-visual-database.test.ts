@@ -3,16 +3,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { foldAddressedDescriptorFacts } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/addressed-descriptors.ts';
-import { visualDatabaseInputsFromAddressedDescriptors } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/descriptor-projection.ts';
+import { foldAddressedDescriptorFacts } from '../../keep-lists-of-rows/read-data/addressed-descriptors.ts';
+import { visualDatabaseInputsFromAddressedDescriptors } from '../../keep-lists-of-rows/read-data/descriptor-projection.ts';
 import {
   decodeVisualDatabaseModel,
   projectVisualDatabaseView,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+} from '../../keep-lists-of-rows/read-data/visual-database.ts';
 import {
   descriptorMigrationSemanticDigest,
   selectDescriptorAuthority,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/migrate-descriptor-aggregates.ts';
+} from '../../keep-lists-of-rows/do-work/migrate-descriptor-aggregates.ts';
 import contract from '../things-to-store-and-run.json';
 
 type Thing = Record<string, unknown>;

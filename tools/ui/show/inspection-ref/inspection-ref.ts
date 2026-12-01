@@ -5,7 +5,7 @@ import {
   parseNodeRef,
   serializeNodeRef,
   type NodeRef,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+} from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 import {
   createBlindRegistry,
   type BlindRegistry,

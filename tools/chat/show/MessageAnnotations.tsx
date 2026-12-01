@@ -57,7 +57,7 @@ import type {
 import { plainChatError } from './ChatErrorBanner';
 import { Badge, Button, Container, HoverRevealItem, Text } from '../../ui';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text.ts';
 // ---------------------------------------------------------------------------
 // MESSAGE-STATE ENVELOPE HELPERS (generic — no key/symbol enumeration)
 // ---------------------------------------------------------------------------

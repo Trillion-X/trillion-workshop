@@ -31,7 +31,7 @@
 
 import { installTitleTooltips } from '../../../../ui/show/tooltip/title-tooltips';
 import { installCopyGuard } from '../../../../ui/show/clipboard/copy-guard';
-import { personalHoldApplies } from 'trillion-workshop/tools/set-up-my-account/read-data/personal-hold.mjs';
+import { personalHoldApplies } from '../../../../set-up-my-account/read-data/personal-hold.mjs';
 import { installMenuRows } from './menu-rows';
 import { registerSoundTargets } from '../../../../ui/show/sound-signal/sound-targets';
 import { markPageOpen, whenPageOpen } from '../../../../ui/show/page-backdrop';
@@ -83,7 +83,7 @@ import { readSignedOutScreenLook } from '../../../../screen-look/read-data/read-
 import inputs from './inputs.json';
 import failureWords from './failure-words.json' with { type: 'json' };
 import takeMeThere from '../take-me-there.json';
-import { keepCatchUp } from 'trillion-workshop/tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
+import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { keepMeetingRecordingTriggers } from './meeting-recording-runtime';
 import { keepShowRules, type AppliedShowRules } from './show-rules-live';
 import { notify } from '../../../../ui/show/coss/notifications';

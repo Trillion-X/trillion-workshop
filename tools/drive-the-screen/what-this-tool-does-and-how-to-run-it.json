@@ -258,7 +258,7 @@
               {
                 "package": "formula-engine",
                 "paths": ["rules", "built-stored-bytes/formula-engine"],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "drive-the-screen",
@@ -610,7 +610,7 @@
               {
                 "package": "formula-engine",
                 "paths": ["rules", "built-stored-bytes/formula-engine"],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "drive-the-screen",
@@ -1001,7 +1001,7 @@
               {
                 "package": "formula-engine",
                 "paths": ["rules", "built-stored-bytes/formula-engine"],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "drive-the-screen",
@@ -1323,7 +1323,7 @@
               {
                 "package": "formula-engine",
                 "paths": ["rules", "built-stored-bytes/formula-engine"],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "drive-the-screen",
@@ -1724,7 +1724,7 @@
                   "rules",
                   "built-stored-bytes/formula-engine"
                 ],
-                "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+                "at": "/opt/formula-engine"
               },
               {
                 "package": "drive-the-screen",

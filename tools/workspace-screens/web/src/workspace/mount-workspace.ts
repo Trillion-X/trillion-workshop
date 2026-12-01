@@ -138,7 +138,7 @@ export function mountWorkspace(root: HTMLElement, offered: Row[], options: { cat
   // the first lists already narrow; the switcher's code is fetched after the workspace is drawn, so the first open does
   // not carry the rule editor.
   const focusRead = loadScopeFocus();
-  void Promise.all([import('../../../../ui/show/rule-filter/FocusEditor'), import('trillion-workshop/tools/formula-engine/rules/rule-operators.json')]).then(([{ mountFocusEditorInto }, operators]) => {
+  void Promise.all([import('../../../../ui/show/rule-filter/FocusEditor'), import('../../../../formula-engine/rules/rule-operators.json')]).then(([{ mountFocusEditorInto }, operators]) => {
     const opens = focusWords.opens.map(row => ({ id: row.id, label: row.label, icon: row.icon, open: () => { window.dispatchEvent(new CustomEvent(PLACEABLE_SURFACE_MIME, { cancelable: true, detail: { id: row.screen } })); } }));
     const focus = mountFocusEditorInto(surfaces.sidebar_header_content_host, { nodeId: APP_FOCUS_NODE, operators: operators.default as never, store: scopeFocus, fields: [], words: focusWords.words, opens });
     void focusRead.then(chosen => focus.update(chosen), () => {});

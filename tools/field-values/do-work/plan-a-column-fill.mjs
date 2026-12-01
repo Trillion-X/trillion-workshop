@@ -19,12 +19,12 @@
 import { canonicalJson, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { isEmpty, readAt } from './row-paths.mjs';
 import { readFileSync } from 'node:fs';
-import { initSync, filterRecords as engineFilterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords as engineFilterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 // The formula engine is loaded on the first rule read, from its bytes beside the built module.
 let engineReady = false;
 const filterRecords = request => {
   if (!engineReady) {
-    initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+    initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
     engineReady = true;
   }
   return engineFilterRecords(request);

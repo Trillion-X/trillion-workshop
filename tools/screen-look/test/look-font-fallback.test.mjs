@@ -2,7 +2,7 @@
 // so a face that is not loaded never falls to the browser's serif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveScreenLookPalette, screenLookFontFamily } from 'trillion-workshop/tools/screen-look/read-data/resolve-screen-look-palette.js';
+import { resolveScreenLookPalette, screenLookFontFamily } from '../read-data/resolve-screen-look-palette.js';
 
 test('a raw font variable carries the sans fallback and a generic family is left alone', () => {
   const palette = resolveScreenLookPalette({ tokens: [

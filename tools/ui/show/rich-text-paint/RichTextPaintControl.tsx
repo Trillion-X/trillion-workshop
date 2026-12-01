@@ -41,7 +41,7 @@ import type {
   AddressRef,
   CapabilityInvocation,
   VisualLayerDescriptor,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+} from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 import {
   ensurePaintTarget,
   setSpanPaint,

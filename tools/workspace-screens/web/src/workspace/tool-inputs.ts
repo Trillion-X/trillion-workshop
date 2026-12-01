@@ -22,7 +22,7 @@
 
 import type { GuideField } from '../../../../ui/show/coss/guide';
 import { boundToolInput, referenceFileValues, toolInputBindings } from './file-input-bindings.mjs';
-import { recordPart, validRecordField, type RecordFrom, type RecordNew } from 'trillion-workshop/tools/ui/show/record-picker/record-value.ts';
+import { recordPart, validRecordField, type RecordFrom, type RecordNew } from '../../../../ui/show/record-picker/record-value.ts';
 
 type RecordPart = 'id' | 'title' | 'list_id';
 /** An input that names a thing: where its rows come from, where a new one is made, the part of the chosen row the tool

@@ -18,7 +18,7 @@
 // cannot be read is reported in `problems` and skipped, where the package refused the whole batch.
 
 import { readFileSync } from 'node:fs';
-import { initSync, holds } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, holds } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
@@ -44,7 +44,7 @@ export function eventOfPaymentEvent(record) {
 // Whether a rule reads a fact is decided by the formula engine (tools/formula-engine rule-operators.json): the rule's
 // `relation`, `objects` and `required_attributes` are its rows of a rule group, and the fact is the facts it reads. This file
 // keeps no comparison; it only says which of a fact's values count as given (a blank text is not).
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 const given = value => (present(value) ? value : null);
 const test = (field, operator, params = {}) => ({ kind: 'rule', field, operator, params });
 const texts = list => (Array.isArray(list) ? list.map(text).filter(Boolean) : []);

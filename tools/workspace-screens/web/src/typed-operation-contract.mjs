@@ -1,5 +1,5 @@
 // Shared typed-operation identity and schema contract; independent of execution placement or carrier.
-import { blake3 } from 'trillion-workshop/tools/keep-and-wake-ai-sessions-on-this-computer/parts/live-namespace/do-work/blake3.mjs';
+import { blake3 } from '../../../keep-and-wake-ai-sessions-on-this-computer/parts/live-namespace/do-work/blake3.mjs';
 import { bytesToHex } from '@noble/hashes/utils.js';
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;

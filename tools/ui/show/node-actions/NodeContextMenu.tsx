@@ -13,7 +13,7 @@
 import * as React from 'react';
 import { ActionMenu, type ActionMenuItem } from '../action-menu';
 import { AnchoredOverlay } from '../anchored-overlay';
-import { closestNodeRef, type NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+import { closestNodeRef, type NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 import {
   acceptedNodeActions,
   indexNodeActions,

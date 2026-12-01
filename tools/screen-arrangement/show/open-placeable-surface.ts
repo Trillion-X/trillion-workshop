@@ -14,7 +14,7 @@ import {
   sameValue,
   tabShowsPlaceableSurface,
   tabWithId,
-} from 'trillion-workshop/tools/arrange-screens-in-panes/show/placeable-surface-tab.ts';
+} from '../../arrange-screens-in-panes/show/placeable-surface-tab.ts';
 
 export type PlaceableSurfaceOpenActions = Pick<
   LayoutActions,

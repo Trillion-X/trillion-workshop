@@ -37,7 +37,7 @@ import type {
   CapabilityInvocation,
   VisualLayerDescriptor,
   VisualLayerStackRecord,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+} from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 
 /**
  * Merge opaque CSS fragments (from data-selected geometry/style operators) onto a

@@ -20,12 +20,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveScreenLookButton, resolveScreenLookPalette } from 'trillion-workshop/tools/screen-look/read-data/resolve-screen-look-palette.js';
-import { channels, paletteTokens } from 'trillion-workshop/tools/screen-look/read-data/device-look-tokens.js';
+import { resolveScreenLookButton, resolveScreenLookPalette } from '../read-data/resolve-screen-look-palette.js';
+import { channels, paletteTokens } from '../read-data/device-look-tokens.js';
 
-export const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.resolve('trillion-workshop/tools/workspace-screens/web/src/workspace/looks.json')))));
+export const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.resolve('../../workspace-screens/web/src/workspace/looks.json')))));
 // The device rows moved with screen-look to the Workshop tool (tools/screen-look/device-hosts.json).
-export const DEVICE_HOSTS = JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('trillion-workshop/tools/screen-look/device-hosts.json')), 'utf8'));
+export const DEVICE_HOSTS = JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('../device-hosts.json')), 'utf8'));
 const looks = JSON.parse(readFileSync(join(ROOT, 'src/workspace/looks.json'), 'utf8'));
 const themes = looks.themes.map(row => row.payload);
 

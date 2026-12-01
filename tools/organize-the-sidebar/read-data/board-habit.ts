@@ -7,7 +7,7 @@
 // DATA (L069/L090). The item carries `extra.habitLog` (an array of UTC-day-start ms). Pure +
 // deterministic: `now` is INJECTED (no clock lives here); day math uses UTC-day boundaries.
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 const DAY_MS = 86_400_000;
 

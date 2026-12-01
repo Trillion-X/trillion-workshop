@@ -24,7 +24,7 @@
 
 import React, { useMemo } from 'react';
 import {useReducedMotion, type TargetAndTransition, type Transition} from 'framer-motion';
-import { motion } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx';
+import { motion } from '../../motion/lazy-motion.tsx';
 
 /** How a moment moves: the card's and the mark's motion, and the sparks that fly from the mark. */
 export type DelightMotion = {

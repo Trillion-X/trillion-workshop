@@ -3,7 +3,7 @@ import {DatePicker} from '../date-picker/DatePicker'
 import {TimePicker} from '../date-picker/TimePicker'
 import {Button} from '../coss/ui/button'
 import {Input} from '../coss/ui/input'
-import units from 'trillion-workshop/tools/keep-lists-of-rows/source-data/view-time-units.json'
+import units from '../../../keep-lists-of-rows/source-data/view-time-units.json'
 
 export type SavedViewTime = {field: string; after?: {value?: string; binding?: unknown; refs?: unknown[]}; before?: {value?: string; binding?: unknown; refs?: unknown[]}} | null
 type TimeField = {id: string; label: string}

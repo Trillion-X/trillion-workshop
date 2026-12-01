@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {useMotionValue, useTransform, animate, useReducedMotion, useDragControls} from 'framer-motion';
-import { motion } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx';
+import { motion } from '../../motion/lazy-motion.tsx';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
 import {Button} from '../coss/ui/button';
 

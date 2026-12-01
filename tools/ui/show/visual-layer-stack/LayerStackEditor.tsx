@@ -64,7 +64,7 @@ import type {
   AddressRef,
   CapabilityInvocation,
   VisualLayerDescriptor,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+} from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 
 // ============================== pure helpers =================================
 // Each returns a NEW array; the host persists it. No I/O, no React.

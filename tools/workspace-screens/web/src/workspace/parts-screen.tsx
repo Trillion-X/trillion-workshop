@@ -29,7 +29,7 @@ import { ScreenState } from '../../../../ui/show/screen-state';
 import {
   boundPath, checkElement, conditionHolds, declaredParts, pointerGet, pointerSet, readsState, resolveValue,
   screenSpecLimits, screenSpecWords, specStream,
-} from 'trillion-workshop/tools/build-a-screen-from-patches/read-data/screen-spec.mjs';
+} from '../../../../build-a-screen-from-patches/read-data/screen-spec.mjs';
 import { declaredComponents } from './declared-parts';
 import { failedState } from './failure';
 import { loadScreenConditions } from './record-filter';

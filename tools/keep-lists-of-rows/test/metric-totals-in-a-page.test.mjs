@@ -12,7 +12,7 @@ import vm from 'node:vm';
 import { build } from 'esbuild';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const wasm = readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm')));
+const wasm = readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm')));
 
 // The page: the metric math and the list engine's loader, bundled for a browser and run where `process` does not exist.
 async function openPage() {

@@ -15,12 +15,12 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button } from 'trillion-workshop/tools/ui/show/button/index.ts';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
-import { NamedIcon } from 'trillion-workshop/tools/ui/show/icon/index.ts';
-import { Spinner } from 'trillion-workshop/tools/ui/show/spinner/index.ts';
-import { Text } from 'trillion-workshop/tools/ui/show/text/index.ts';
-import { Dropzone, DropzoneEmptyState } from 'trillion-workshop/tools/ui/show/kibo/dropzone.tsx';
+import { Button } from '../../ui/show/button/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
+import { NamedIcon } from '../../ui/show/icon/index.ts';
+import { Spinner } from '../../ui/show/spinner/index.ts';
+import { Text } from '../../ui/show/text/index.ts';
+import { Dropzone, DropzoneEmptyState } from '../../ui/show/kibo/dropzone.tsx';
 import { paintWithWornLook } from './worn-look-page';
 import { keepFile, signedInAccount, SignInNeeded } from './trillion.mjs';
 import { addToTray } from './tray.mjs';

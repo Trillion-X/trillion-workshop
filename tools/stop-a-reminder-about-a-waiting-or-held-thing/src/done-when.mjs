@@ -37,9 +37,9 @@
 
 import data from './done-when-facts.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
-import { compileRules, initSync, listComparisons } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { compileRules, initSync, listComparisons } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 const words = (key, values = {}) => data.words[key].replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));
 /** One of the DATA's words with its blanks filled (the owner's reasons: Checked: ..., already done: ...). */
 export const doneWords = words;

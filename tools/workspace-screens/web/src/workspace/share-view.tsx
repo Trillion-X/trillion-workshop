@@ -5,7 +5,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserMediaPlayer, type TimedTextSegment } from '../../../../media-playback/show/MediaPlaybackSurface';
-import { screenLookScheme } from 'trillion-workshop/tools/screen-look/read-data/look-scheme.ts';
+import { screenLookScheme } from '../../../../screen-look/read-data/look-scheme.ts';
 import { drawSharedListViews } from './shared-list-views';
 import { drawSealedLinks } from './sealed-link-view';
 

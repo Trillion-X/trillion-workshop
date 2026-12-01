@@ -17,7 +17,7 @@
 //      named its reading or unit size are read as the storage terms they were.
 //
 import settings from '../../shared-code/src/usage-meters.json' with { type: 'json' };
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 const fill = (template, parts) => template.replace(/\{(\w+)\}/g, (_, name) => String(parts[name] ?? ''));
 const at = (value, path) => path.reduce((inner, key) => (inner == null ? undefined : inner[key]), value);

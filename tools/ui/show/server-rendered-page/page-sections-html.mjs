@@ -26,15 +26,15 @@
 // IT LIVES IN THE SHARED UI PART because it is the HTML sink. Application
 // and process code hands this data and copy; only this owner writes the tags.
 
-import { escapeHtml } from 'trillion-workshop/tools/write-a-post-for-each-place/read-data/escape-html.mjs';
+import { escapeHtml } from '../../../write-a-post-for-each-place/read-data/escape-html.mjs';
 import { SHARE_ROW_CSS, SHARE_ROW_SCRIPT, shareRowHtml } from '../share-row/share-row-html.mjs';
-import { loadingMarkHtml } from 'trillion-workshop/tools/ui/show/loading-mark/loading-mark-html.mjs';
+import { loadingMarkHtml } from '../loading-mark/loading-mark-html.mjs';
 import { threadCoverHtml } from '../thread-cover/thread-cover.mjs';
 import { markdownHtml } from '../document-page/document-page-html.mjs';
 import { planCardHtml } from '../plan-card/plan-card-html.mjs';
 import { PICTURE_READINESS_SCRIPT } from '../media-preview/picture-readiness.mjs';
-import { PLAN_CARD_CSS } from 'trillion-workshop/tools/screen-look/show/plan-card-style.mjs';
-import { browserChromeColour } from 'trillion-workshop/tools/screen-look/read-data/browser-chrome-colour.mjs';
+import { PLAN_CARD_CSS } from '../../../screen-look/show/plan-card-style.mjs';
+import { browserChromeColour } from '../../../screen-look/read-data/browser-chrome-colour.mjs';
 
 export { escapeHtml };
 

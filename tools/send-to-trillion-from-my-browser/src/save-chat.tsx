@@ -15,10 +15,10 @@
 //      messages have been read so far is shown, read from the tab under read-conversation.mjs's progressKey.
 
 import React from 'react';
-import { Button } from 'trillion-workshop/tools/ui/show/button/index.ts';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
-import { NamedIcon } from 'trillion-workshop/tools/ui/show/icon/index.ts';
-import { Text } from 'trillion-workshop/tools/ui/show/text/index.ts';
+import { Button } from '../../ui/show/button/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
+import { NamedIcon } from '../../ui/show/icon/index.ts';
+import { Text } from '../../ui/show/text/index.ts';
 import { progressKey, readConversation, siteFor } from './read-conversation.mjs';
 import { SignInNeeded, signedInAccount, tool } from './trillion.mjs';
 import sites from '../conversation-sites.json' with { type: 'json' };

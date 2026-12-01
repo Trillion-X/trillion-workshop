@@ -18,7 +18,7 @@
 //      Physics (2D space), so `Side` is a legitimate closed set (not a Society
 //      enum). `placement.prefer` is OPEN DATA mapped to a side, defaulting safely.
 
-import { NODE_REF_ATTR, serializeNodeRef, type NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+import { NODE_REF_ATTR, serializeNodeRef, type NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 import { createBlindRegistry } from '../blind-registry/blind-registry';
 
 // ─────────────────────────────────────────────────────────────────────────────

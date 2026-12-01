@@ -56,7 +56,7 @@ import {
   type SidebarSeam,
   type SidebarPoint,
   type SidebarFit,
-} from 'trillion-workshop/tools/organize-the-sidebar/read-data/read-sidebar-placement.ts'
+} from '../../organize-the-sidebar/read-data/read-sidebar-placement.ts'
 
 export type {
   SidebarSeam,
@@ -67,7 +67,7 @@ export type {
   SidebarMode,
   SidebarPlacementState,
   SidebarPosition,
-} from 'trillion-workshop/tools/organize-the-sidebar/read-data/read-sidebar-placement.ts'
+} from '../../organize-the-sidebar/read-data/read-sidebar-placement.ts'
 
 export interface SidebarPlacementController extends SidebarPlacementState {
   setPosition: (position: SidebarPosition) => void

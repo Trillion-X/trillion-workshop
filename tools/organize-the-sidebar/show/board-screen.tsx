@@ -73,7 +73,7 @@ import { createGroupBoardStore } from '../read-data/read-group-board.ts';
 import { foldGroupRecords } from '../read-data/group-eeaf.ts';
 import { buildGroupWriteBatch } from '../do-work/group-mutation-writes.ts';
 import type { GroupBoardStore } from '../read-data/read-group-board.ts';
-import type { GroupGraph } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/group-graph.ts';
+import type { GroupGraph } from '../../turn-frames-into-slides/read-data/group-graph.ts';
 import { addInkPlace } from '../../addressed-marks/show/keep-marks.ts';
 import { boardWorldMarkTarget } from './BoardMarkLayers.tsx';
 import { Container } from '../../ui/index.ts';

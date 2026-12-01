@@ -18,10 +18,10 @@
 //   3. A line joins two records of this list only, never a record to itself, and each pair once per kind.
 //   4. A done count is never guessed: a card with no stated record under it says none.
 
-import {nestedByIdentity} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/group-graph.ts'
+import {nestedByIdentity} from '../../../../turn-frames-into-slides/read-data/group-graph.ts'
 import {rollUp} from '../../node-graph/roll-up'
-import {doneValuesOf} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database-input-from-list.ts'
-import offeredToEveryList from 'trillion-workshop/tools/keep-lists-of-rows/source-data/views-offered-to-every-list.json'
+import {doneValuesOf} from '../../../../keep-lists-of-rows/read-data/visual-database-input-from-list.ts'
+import offeredToEveryList from '../../../../keep-lists-of-rows/source-data/views-offered-to-every-list.json'
 import {recordLinks, slotFields, valueOf, wordsOf, type DesignedViewRow} from '../view-designs'
 import type {FieldDescriptor, RecordViewContext} from '../record-views'
 

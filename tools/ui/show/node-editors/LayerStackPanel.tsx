@@ -29,7 +29,7 @@ import { DragReorderList } from '../drag-reorder-list/DragReorderList';
 import { Dropdown } from '../dropdown/Dropdown';
 import { ExpandableTabs } from '../expandable-tabs';
 import { NamedIcon } from '../icon';
-import type { VisualLayerDescriptor } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+import type { VisualLayerDescriptor } from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 
 export interface LayerRowInfo {
   readonly label: string;

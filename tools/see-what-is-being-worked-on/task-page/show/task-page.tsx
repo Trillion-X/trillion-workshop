@@ -5,7 +5,7 @@
 // `choice` (from the mount, when the host offers several sets of work, such as pursuits) is drawn above the views with
 // the same control and in the same column, so a host never places or styles it.
 import React, { useEffect, useMemo, useState } from 'react';
-import { SegmentedControl } from 'trillion-workshop/tools/ui/show/segmented-control/SegmentedControl';
+import { SegmentedControl } from '../../../ui/show/segmented-control/SegmentedControl';
 import { momentsOf, standing, treeOf, type Data } from '../read-data/task-rows';
 import { MARK_CSS } from './task-marks';
 import { NowView } from './now-view';

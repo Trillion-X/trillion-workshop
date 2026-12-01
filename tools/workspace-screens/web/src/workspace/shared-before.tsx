@@ -30,7 +30,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import { postJson, readJson } from './api';
 import type { DeliverAnswer } from './share-outbox';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 // One thing shared, as deliver_share took it: its kind and whatever fields that kind carries.
 type Item = { kind?: string; url?: string; page_url?: string } & Record<string, unknown>;
 type Place = { id: string; label: string };

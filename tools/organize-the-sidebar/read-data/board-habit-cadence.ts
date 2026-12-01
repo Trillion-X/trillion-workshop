@@ -11,7 +11,7 @@
 // UTC month) so buckets are timezone-independent. Fixes the moralizing bug: a met "3x/week" reads healthy,
 // and a non-daily habit no longer looks "broken" for skipping a day.
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 import { currentStreak, dayStart, type HabitLog } from './board-habit.ts';
 
 const DAY_MS = 86_400_000;

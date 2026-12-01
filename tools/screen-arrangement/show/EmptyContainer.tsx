@@ -55,7 +55,7 @@ import {
   VisiblePlaceableSurfaceIdsContext,
 } from './screen-arrangement-context';
 import { filterByVisiblePlaceableSurfaceIds } from '../../ui/show/browsing-surface-presentation-value/browsing-surface-presentation-value';
-import { tabForPlaceableSurface, tabShowsPlaceableSurface, tabWithId } from 'trillion-workshop/tools/arrange-screens-in-panes/show/placeable-surface-tab.ts';
+import { tabForPlaceableSurface, tabShowsPlaceableSurface, tabWithId } from '../../arrange-screens-in-panes/show/placeable-surface-tab.ts';
 import { packageEntryBytesAddressLabel } from '../../ui/show/placeable-surface-host';
 import { sendRequestToBitfieldTarget } from '#workspace-records';
 import { listsPresentHere } from '../read-data/read-tab-collections';
@@ -68,7 +68,7 @@ import { ComponentMaterialSurface } from '../../arrange-screens-in-panes/show/Co
 import { EmptyContainerSourcesContext, useStartSurfaceForEmptyTab } from './empty-container-sources';
 import { controlShown, showListed, useShowChange } from '../../ui/show/show-rules/show-of';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text.ts';
 // The places (surface DATA `sidebar_place`) whose screens stick to the bottom of an empty pane, as the sidebar keeps
 // them at its foot (tools/sidebar/show/AppSidebar.tsx PLACES).
 const STICKS_TO_BOTTOM = new Set(['bottom']);

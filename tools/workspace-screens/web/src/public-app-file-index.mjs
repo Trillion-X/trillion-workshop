@@ -2,7 +2,7 @@
 // existing BLAKE3 blob store; an installation points at one completed root.
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { checkedPublicAppFile } from 'trillion-workshop/tools/shared-code/src/public-app-files.mjs';
+import { checkedPublicAppFile } from '../../../shared-code/src/public-app-files.mjs';
 
 const SCHEMA = 'trillion.public-app-file-index';
 const PAGE_KEY = 'public-app/file-index/v1/';

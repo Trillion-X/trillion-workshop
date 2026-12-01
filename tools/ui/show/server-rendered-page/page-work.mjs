@@ -20,7 +20,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import LOADING_MARK_CSS from '../../../screen-look/show/loading-mark.css' with { type: 'text' };
-import { NEEDLE_BODY, NEEDLE_EYE, STITCH_PATH } from 'trillion-workshop/tools/ui/show/loading-mark/stitch.ts';
+import { NEEDLE_BODY, NEEDLE_EYE, STITCH_PATH } from '../loading-mark/stitch.ts';
 import { onAskedAgain, stillWorkingAt } from '../still-working/still-working.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';

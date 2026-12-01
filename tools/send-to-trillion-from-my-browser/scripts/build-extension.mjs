@@ -15,13 +15,13 @@ import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, statSync, writeF
 import { dirname, join, relative, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-import { checkBundlePartBoundaries, describeFinding } from 'trillion-workshop/tools/check-bundle-package-boundaries/scripts/check-bundle-part-boundaries.mjs';
-import { buttonLookCss } from 'trillion-workshop/tools/screen-look/scripts/make-device-looks.mjs';
+import { checkBundlePartBoundaries, describeFinding } from '../../check-bundle-package-boundaries/scripts/check-bundle-part-boundaries.mjs';
+import { buttonLookCss } from '../../screen-look/scripts/make-device-looks.mjs';
 import { namedIconsPlugin } from './named-icons.mjs';
 import { movedFilesPlugin } from './resolve-moved-files.mjs';
-import { partSideEffectsPlugin } from 'trillion-workshop/tools/check-bundle-package-boundaries/scripts/part-side-effects.mjs';
-import { barrelImportsPlugin } from 'trillion-workshop/tools/check-bundle-package-boundaries/scripts/barrel-imports.mjs';
-import { lightThemeCss } from 'trillion-workshop/tools/check-bundle-package-boundaries/scripts/light-theme.mjs';
+import { partSideEffectsPlugin } from '../../check-bundle-package-boundaries/scripts/part-side-effects.mjs';
+import { barrelImportsPlugin } from '../../check-bundle-package-boundaries/scripts/barrel-imports.mjs';
+import { lightThemeCss } from '../../check-bundle-package-boundaries/scripts/light-theme.mjs';
 import { fileURLToPath } from 'node:url';
 
 const source = resolve(dirname(fileURLToPath(new URL(import.meta.url))), '..');

@@ -16,7 +16,7 @@ import {
   type InspectionWriteDescriptor,
 } from '../inspection-ref';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 export interface InspectorFieldEditorProps {
   readonly value: unknown;
   readonly pending: boolean;

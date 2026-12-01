@@ -16,11 +16,11 @@
 //   3. Buy is never opened while this browser is signed out of Trillion, so a payment never makes a second account.
 
 import React from 'react';
-import { Button } from 'trillion-workshop/tools/ui/show/button/index.ts';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
-import { Text } from 'trillion-workshop/tools/ui/show/text/index.ts';
-import { PlanCards, type PricingOverlayOffer } from 'trillion-workshop/tools/ui/show/pricing-overlay/PricingOverlay.tsx';
-import { needsPlanTitle } from 'trillion-workshop/tools/workspace-screens/web/src/plan-needs.mjs';
+import { Button } from '../../ui/show/button/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
+import { Text } from '../../ui/show/text/index.ts';
+import { PlanCards, type PricingOverlayOffer } from '../../ui/show/pricing-overlay/PricingOverlay.tsx';
+import { needsPlanTitle } from '../../workspace-screens/web/src/plan-needs.mjs';
 import { buyAddress, ORIGIN, readPlans, signedInOnTrillion } from './trillion.mjs';
 import words from '../words.json' with { type: 'json' };
 

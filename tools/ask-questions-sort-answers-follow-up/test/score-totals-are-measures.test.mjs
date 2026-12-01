@@ -37,6 +37,6 @@ test('the results count each segment (and those with none) with the list engine\
 
 test('the file holds no sum of its own: it asks the list engine', () => {
   const source = readFileSync(resolve(import.meta.dirname, '../read-data/score-and-segment.ts'), 'utf8');
-  assert.match(source, /from 'trillion-workshop\/tools\/query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
+  assert.match(source, /from '(?:\.\.\/)+query-and-change-list-rows\/src\/list-aggregates\.mjs'/);
   assert.doesNotMatch(source, /score \+= pts|\?\? 0\) \+ pts/);
 });

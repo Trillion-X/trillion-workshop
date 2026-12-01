@@ -14,10 +14,10 @@
 
 import * as React from 'react';
 import { VisualDatabaseSurface } from './VisualDatabaseSurface';
-import { decodeVisualDatabaseModel } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
-import { visualDatabaseInputFromList, type ListContext, type OfferedViewRow } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database-input-from-list.ts';
-import { listKeeper } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/list-record-writer.ts';
-import listSettlement from 'trillion-workshop/tools/keep-lists-of-rows/source-data/list-mutation-settlement.json';
+import { decodeVisualDatabaseModel } from '../read-data/visual-database.ts';
+import { visualDatabaseInputFromList, type ListContext, type OfferedViewRow } from '../read-data/visual-database-input-from-list.ts';
+import { listKeeper } from '../do-work/list-record-writer.ts';
+import listSettlement from '../source-data/list-mutation-settlement.json';
 import { registerMutationNotifier } from './field-editors';
 import { notify } from '../../ui/show/coss/notifications';
 

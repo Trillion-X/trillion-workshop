@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { build } from 'esbuild';
-import { workshopShellImportsPlugin } from 'trillion-workshop/tools/workspace-pieces/scripts/workshop-shell-imports.mjs';
+import { workshopShellImportsPlugin } from '../tools/workspace-pieces/scripts/workshop-shell-imports.mjs';
 
 function fixture(t, extra = {}) {
   const base = realpathSync(tempFolder(join(tmpdir(), 'runtime-build-paths-')));

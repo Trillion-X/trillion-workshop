@@ -16,7 +16,7 @@
 //   account does not have yet (appsThatBring); it names the thing, never an app.
 import rows from './devices.json' with { type: 'json' };
 import { renderSVG } from 'uqr';
-import { logoOf } from 'trillion-workshop/tools/set-up-my-account/read-data/site-icon-url.mjs';
+import { logoOf } from '../../../set-up-my-account/read-data/site-icon-url.mjs';
 import { observedInstallWays } from './device-distribution.mjs';
 
 const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (whole, name) => (values[name] ?? whole));

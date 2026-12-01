@@ -93,7 +93,7 @@ import { startPointing } from '../../ui/show/point-at-anything'
 import { FloatingWindowContext } from './floating-window-context'
 import { OverlayWindowContext } from './OverlayArranger'
 import type { PlaceableSurfaceRecord } from '../read-data/read-published-records'
-import { EMPTY_TAB_TITLE, newEmptyTab, type OverlayLayout, type TabMeta } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/layout-types.ts'
+import { EMPTY_TAB_TITLE, newEmptyTab, type OverlayLayout, type TabMeta } from '../../arrange-screens-in-panes/read-data/layout-types.ts'
 import { visibleTabIds } from '../read-data/surface-visibility'
 import { LocalSurfaceVisibilityContext } from './embedded-surface-content'
 import { regionZoneVisible, zoneControl } from '../read-data/region-chrome'
@@ -101,13 +101,13 @@ import { controlShown, useShowChange } from '../../ui/show/show-rules/show-of'
 import { pictureInPictureShown } from '../read-data/placement-choices'
 import ArrangementSurfaceControl from './ArrangementSurfaceControl'
 import { LayoutPicker } from './LayoutPicker'
-import { surfaceShownByTab, tabWithCurrentSurfaceLabel } from 'trillion-workshop/tools/arrange-screens-in-panes/show/placeable-surface-tab.ts'
+import { surfaceShownByTab, tabWithCurrentSurfaceLabel } from '../../arrange-screens-in-panes/show/placeable-surface-tab.ts'
 import { placeableSurfaceTabForFiles } from './placeable-surface-drag'
-import { TAB_BAR_PLACEMENT_DEFAULT, TAB_BAR_VIEWS, readTabBarView, writeTabBarView } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/tab-bar-placement.ts'
+import { TAB_BAR_PLACEMENT_DEFAULT, TAB_BAR_VIEWS, readTabBarView, writeTabBarView } from '../../arrange-screens-in-panes/read-data/tab-bar-placement.ts'
 import { prewarmPackageEntryBytes } from '../../ui/show/placeable-surface-host'
 import { selectDockIsVertical, type DockablePlacementController } from '../../ui/show/dockable-placement/dockable-placement'
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text.ts';
 // The ⋯ popover's rows for marking and changing the screen: `area` names where strokes go (mark-targets.ts); `point`
 // picks one thing on the screen to change it (tools/ui/show/point-at-anything); the rest show or hide what was drawn.
 const DRAW_ROWS = [

@@ -14,7 +14,7 @@
 
 import { readJson } from './api';
 import { runWorkshopTool } from './workshop-tool-api';
-import providerFile from 'trillion-workshop/tools/read-and-write-mail/read-data/mail-providers.json' with { type: 'json' };
+import providerFile from '../../../../read-and-write-mail/read-data/mail-providers.json' with { type: 'json' };
 
 export type MailProvider = (typeof providerFile)['providers'][number];
 export const mailProviders: readonly MailProvider[] = providerFile.providers;

@@ -4,7 +4,7 @@
 //   { facts: [records], stage_ids: [text], group_by: "field holding a stage id", amount_field: "field holding whole cents" }
 // Prints one JSON line { stages: { <stage id>: { visits, conversions, conversion_rate, revenue_cents } }, facts_read, facts_unplaced }.
 // A fact that names no stage in the list is counted in facts_unplaced, not dropped silently.
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 import { reduceStageMeasures } from '../read-data/stage-measures.mjs';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';

@@ -26,9 +26,9 @@ import { hasArrangementConstraints } from '../read-data/arrangement-constraints'
 import { askScreenArrangement } from './ask-screen-arrangement'
 import { recordVisits } from './node-history-operations'
 import { paneSizesNow } from '../read-data/pane-sizes'
-import { normalizeLayoutState } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
-import { type SurfaceMode, baseGeometryForSurface } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/surface-modes.ts'
-import { arrangementHistoryLabel, recordArrangementChange, redoArrangement, restoreArrangementAt, undoArrangement } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/arrangement-history.ts'
+import { normalizeLayoutState } from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
+import { type SurfaceMode, baseGeometryForSurface } from '../../arrange-screens-in-panes/read-data/surface-modes.ts'
+import { arrangementHistoryLabel, recordArrangementChange, redoArrangement, restoreArrangementAt, undoArrangement } from '../../arrange-screens-in-panes/read-data/arrangement-history.ts'
 
 export interface LayoutActionContext {
   state: LayoutState

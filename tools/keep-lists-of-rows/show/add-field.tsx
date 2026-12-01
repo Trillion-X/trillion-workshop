@@ -12,8 +12,8 @@ import React from 'react';
 import { Plus } from 'lucide-react';
 import { Button, Card, Container, Dropdown, Icon, Input, Text } from '../../ui';
 import { fieldEditorRegistry } from './field-editors';
-import { humanize } from 'trillion-workshop/tools/keep-lists-of-rows/show/field-editor-kit.ts';
-import type { VisualDatabaseEvaluatorDescriptor, VisualDatabaseFieldDescriptor } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+import { humanize } from './field-editor-kit.ts';
+import type { VisualDatabaseEvaluatorDescriptor, VisualDatabaseFieldDescriptor } from '../read-data/visual-database.ts';
 
 export function buildFieldDescriptor(options: {
   label: string;

@@ -15,7 +15,7 @@
 // (blended, organic customers included). A figure
 // these numbers cannot give is null, and `unknown` says what would give it.
 // Every count and sum is the list engine's own measure (query-and-change-list-rows list-aggregates `measure`, the `sum` row).
-import { aggregateOf, measure as measureOf } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure as measureOf } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 import settings from '../read-data/ad-return.json' with { type: 'json' };
 import { buildTrackedProjectRecord } from '../read-data/registry.ts';
 import { isClickIdSignal } from '../read-data/click-ids.ts';

@@ -16,7 +16,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { isDeepStrictEqual } from 'node:util';
 import { readFileSync } from 'node:fs';
-import { initSync, filterRecords as filterRecordsWithEngine } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords as filterRecordsWithEngine } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import vocabulary from '../read-data/action-policy-vocabulary.json' with { type: 'json' };
 
@@ -25,7 +25,7 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 let engineReady = false;
 const filterRecords = request => {
   if (!engineReady) {
-    initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+    initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
     engineReady = true;
   }
   return filterRecordsWithEngine(request);

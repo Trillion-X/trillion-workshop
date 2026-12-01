@@ -22,10 +22,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { m as motion, useReducedMotion } from 'framer-motion';
-import { MotionFeatures } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx'
+import { MotionFeatures } from '../../motion/lazy-motion.tsx'
 import { Button } from '../coss/ui/button';
 import { Tooltip } from '../tooltip';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../clipboard/copy-text.ts';
 
 export type CopyStatus = 'idle' | 'pending' | 'copied' | 'failed';
 

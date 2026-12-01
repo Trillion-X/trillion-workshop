@@ -35,7 +35,7 @@ import {
   marksToSvg,
   type MarksSvgResult,
   type MarksToSvgOptions,
-} from 'trillion-workshop/tools/draw-lists-on-a-canvas/read-data/marks-to-svg.ts';
+} from '../../draw-lists-on-a-canvas/read-data/marks-to-svg.ts';
 
 export interface BoardInkToSvgArgs {
   /** Operations from the live log feed (useMarkOperations). */

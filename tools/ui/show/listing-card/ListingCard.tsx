@@ -55,7 +55,7 @@ import { AvatarGroup, type AvatarGroupItem } from '../avatar-group/AvatarGroup';
 import { PersonTag } from '../person-tag/PersonTag';
 import { RecordChip } from '../record-chip/RecordChip';
 import { FactChips, type FactChipsProps } from '../fact-chips';
-import { LoadingMark } from 'trillion-workshop/tools/ui/show/loading-mark/index.ts';
+import { LoadingMark } from '../loading-mark/index.ts';
 import { LazyShippedProviderMark } from '../provider-mark/lazy-provider-mark';
 
 /** A labelled fact on a card, like where it runs or what it costs. The icon says what it is; the label is read aloud. */

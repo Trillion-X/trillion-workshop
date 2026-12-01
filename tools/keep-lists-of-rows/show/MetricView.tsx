@@ -48,13 +48,13 @@ import {
   computeMetricValues,
   metricRowTone,
   type MetricComputation,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/metric-aggregation.ts';
+} from '../read-data/metric-aggregation.ts';
 import { useMeasureEngine } from './use-measure-engine';
 import type {
   VisualDatabaseMetricDescriptor,
   VisualDatabaseModel,
   VisualDatabaseRecord,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+} from '../read-data/visual-database.ts';
 
 // ---------------------------------------------------------------------------
 // Atom capability map (L090: DATA key selects renderer; injected, not an enum)

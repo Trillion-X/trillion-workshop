@@ -1,7 +1,7 @@
 // The task rows read once for both views (Now and History): the moments of change, every task as it stood at a
 // moment, the task tree in one fixed order, and how a goal and its work items count. What a status means (done,
 // closed, its mark and colour) is a row of task_statuses, never a name in code.
-import type { StepMarkState } from 'trillion-workshop/tools/ui/show/step-mark/StepMark';
+import type { StepMarkState } from '../../../ui/show/step-mark/StepMark';
 
 export type Task = { id: string; title: string; parent: string | null; status: string; plain_title?: string | null; plain_detail?: string | null; waiting_on?: string | null; evidence?: string | null; assignees?: string[]; taken_by?: string | null };
 export type Change = { task: string; at: string; kind: string; status: string | null; title?: string | null };

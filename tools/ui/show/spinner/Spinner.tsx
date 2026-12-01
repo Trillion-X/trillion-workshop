@@ -4,7 +4,7 @@
 //   animation, the needle and thread (../loading-mark), at a size that sits beside words. There is no other spinner.
 
 import React from 'react';
-import { LoadingMark, type LoadingMarkSize } from 'trillion-workshop/tools/ui/show/loading-mark/index.ts';
+import { LoadingMark, type LoadingMarkSize } from '../loading-mark/index.ts';
 
 export interface SpinnerProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children' | 'role'> {
   /** sm beside words in a button, md in a panel, lg over a canvas. */

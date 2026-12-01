@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolveScreenLookPalette, resolveScreenLookButton } from '../read-data/resolve-screen-look-palette.js';
 import { deviceLook } from '../read-data/device-look-tokens.js';
-import { initSync, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import { blendLookValues, lookAtTime, readLookPlan } from '../read-data/look-over-time.mjs';
 import { timeZoneName } from '../../run-work-later-or-on-a-repeat/do-work/timed-action.mjs';
 
@@ -21,7 +21,7 @@ const AHEAD_BLEND_STEPS = 10;
 let engineReady = false;
 const engine = () => {
   if (!engineReady) {
-    initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+    initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
     engineReady = true;
   }
 };

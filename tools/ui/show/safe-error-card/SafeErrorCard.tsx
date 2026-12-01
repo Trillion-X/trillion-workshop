@@ -34,7 +34,7 @@ import { Card } from '../card';
 import { Container } from '../container';
 import { Icon } from '../icon';
 import { Text } from '../text';
-import { sanitizeErrorText } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { sanitizeErrorText } from './sanitize-error-text.ts';
 
 // ---------------------------------------------------------------------------
 // SANITATION: the one gate lives in ./sanitize-error-text.ts.

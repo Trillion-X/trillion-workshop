@@ -32,10 +32,10 @@ import {
   isBrowserLocalLayoutStatePersistence,
   TOP_LEVEL_LAYOUT_STATE_PERSISTENCE,
   type LayoutStatePersistence,
-} from 'trillion-workshop/tools/arrange-screens-in-panes/do-work/save-layout-state.ts';
+} from '../../arrange-screens-in-panes/do-work/save-layout-state.ts';
 import LayoutEngine from './LayoutEngine';
 import { EmbeddedScreenArrangement } from './EmbeddedScreenArrangement';
-import { readStarterLayouts } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/starter-layouts.ts';
+import { readStarterLayouts } from '../../arrange-screens-in-panes/read-data/starter-layouts.ts';
 import type { ChromeVisibilityMap } from '../read-data/chrome-visibility';
 import { createBrowserLocalDestinationRef } from './surface-intent-destination-ref';
 import { readSurfaceIntentReaderConfig, ViewerAccessRefsProvider } from '../../ui/show/placeable-surface-intent';

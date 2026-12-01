@@ -8,7 +8,7 @@
 // branches on a mode id to find its label or icon. Presets and history are
 // browser-local preferences; unreadable storage reads as empty.
 
-import { SURFACE_MODES } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/surface-modes.ts'
+import { SURFACE_MODES } from '../../arrange-screens-in-panes/read-data/surface-modes.ts'
 import { controlShown } from '../../ui/show/show-rules/show-of'
 import type { ArrangementLayer, LayoutState, SplitTreeNode } from './layout-types'
 

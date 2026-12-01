@@ -35,7 +35,7 @@ import {
   type DockablePlacementState,
 } from '../../ui/show/dockable-placement/dockable-placement'
 import { LayoutActionsContext, LayoutStateContext } from './screen-arrangement-context'
-import { readTabBarPlacement, TAB_BAR_PLACEMENT_DEFAULT, writeTabBarPlacement } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/tab-bar-placement.ts'
+import { readTabBarPlacement, TAB_BAR_PLACEMENT_DEFAULT, writeTabBarPlacement } from '../../arrange-screens-in-panes/read-data/tab-bar-placement.ts'
 import { controlShown, useShowChange } from '../../ui/show/show-rules/show-of'
 
 export function useTabBarPlacement(containerId: string): DockablePlacementController {

@@ -1,5 +1,5 @@
 import type { LayoutState } from './layout-types';
-import { normalizeLayoutState } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/read-screen-arrangement.ts';
+import { normalizeLayoutState } from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts';
 import type { PlaceableSurfaceRecord } from './read-published-records';
 
 function isRecord(value: unknown): value is Record<string, unknown> {

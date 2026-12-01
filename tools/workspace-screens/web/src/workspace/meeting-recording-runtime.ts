@@ -2,7 +2,7 @@ import { decodeMeetingCaptureStartPolicy, decideMeetingCaptureStart } from '../.
 import { configureMeetingActivity, pauseMeetingActivity } from '../../../../record-audio/do-work/native-meeting-activity';
 import { isCurrentMeetingApplicationRecordingInvocation, type MeetingApplicationRecordingInvocation } from '../../../../record-audio/do-work/meeting-application-recording';
 import { currentLiveRecording } from '../../../../record-audio/show/live-recording';
-import settings from 'trillion-workshop/tools/record-voice-and-meetings/read-data/meeting-start-settings.json';
+import settings from '../../../../record-voice-and-meetings/read-data/meeting-start-settings.json';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { readSavedLabels, readSavedRecordFromOwner, readWorkspacePreference, subscribeRecordLabel } from './records';
 import { openScreenOn } from './open-screen';

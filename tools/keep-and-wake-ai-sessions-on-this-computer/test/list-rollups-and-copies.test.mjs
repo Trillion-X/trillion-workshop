@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { localStore } from '../src/local-store.mjs';
 import { handleListsRequest, makeLists, ListsError } from '../../keep-lists-of-rows/lists.mjs';
 import settings from '../src/lists.json' with { type: 'json' };
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 import { evaluateBinding, filterRows, ruleKindOf } from './formula-views-for-tests.mjs';
 
 const views = { filterRows, ruleKindOf, evaluateBinding };

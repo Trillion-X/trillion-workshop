@@ -69,9 +69,9 @@
 // seam is exact: bands compute a candidate signal, transitions decide whether the move is legal.
 
 import { readFileSync } from 'node:fs';
-import { initSync, holds } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, holds } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 
 /** Every declared state, by key.
  *

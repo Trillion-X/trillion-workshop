@@ -36,7 +36,7 @@
 import { closeSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { initSync, testsHold } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, testsHold } from '../../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 const RULES_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'wake-stopped-chats.json');
 export const readRules = () => JSON.parse(readFileSync(RULES_FILE, 'utf8'));
@@ -44,7 +44,7 @@ export const readRules = () => JSON.parse(readFileSync(RULES_FILE, 'utf8'));
 const at = (row, path) => path.reduce((value, key) => (value == null ? undefined : value[key]), row);
 
 // The formula engine decides every test, from the bytes the Workshop ships.
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 
 /** One test of the rules' shape: { path, equals | one_of | present | starts_with }, decided by the formula engine. */
 export function holds(row, test) {

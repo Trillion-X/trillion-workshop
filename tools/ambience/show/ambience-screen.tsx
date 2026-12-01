@@ -29,7 +29,7 @@
 import React from 'react';
 import { openAddress } from '#workspace/open-screen.ts';
 import { askBehindPanes, useBehindPanes } from '../../screen-arrangement/show/behind-the-panes';
-import { colourOf, contrast, type Rgba } from 'trillion-workshop/tools/screen-look/read-data/look-over-time.ts';
+import { colourOf, contrast, type Rgba } from '../../screen-look/read-data/look-over-time.ts';
 import { Button, ChoiceTiles, Container, Input, NamedIcon, Text } from '../../ui';
 import { mountSharedContent } from '../../ui/show/coss/shared-content';
 import {

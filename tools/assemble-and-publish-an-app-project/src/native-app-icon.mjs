@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { checkedPublicAppFile, publicAppFilePath } from 'trillion-workshop/tools/shared-code/src/public-app-files.mjs';
+import { checkedPublicAppFile, publicAppFilePath } from '../../shared-code/src/public-app-files.mjs';
 
 const MAX_ICON_BYTES = 5_000_000;
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/svg+xml']);

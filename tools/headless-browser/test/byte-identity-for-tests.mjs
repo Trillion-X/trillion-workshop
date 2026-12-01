@@ -6,9 +6,9 @@
 import { readFileSync } from 'node:fs';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { Identity, initSync } from 'trillion-workshop/tools/browse-and-upload-my-files/built-stored-bytes/content-chunks/content_chunks.js';
+import { Identity, initSync } from '../../browse-and-upload-my-files/built-stored-bytes/content-chunks/content_chunks.js';
 
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/browse-and-upload-my-files/built-stored-bytes/content-chunks/content_chunks_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../browse-and-upload-my-files/built-stored-bytes/content-chunks/content_chunks_bg.wasm'))) });
 
 // Fed a window at a time, so the compiled memory grows by one window, never by the whole input.
 const WINDOW = 1024 * 1024;

@@ -28,7 +28,7 @@ import { randomBytes } from 'node:crypto';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import data from '../../set-up-my-account/read-data/show-rules.json' with { type: 'json' };
-import { initSync, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import sharing from '../read-data/record-sharing.json' with { type: 'json' };
 import { shippedFor, shippedOff, shippedUnder } from '../../starting-set/read-data/shipped-default.mjs';
 import { typesOf, heldTypes } from '../../set-up-my-account/read-data/show-rules.mjs';
@@ -45,7 +45,7 @@ const asRecord = row => (row && typeof row === 'object' ? row : {});
 let loaded = null;
 async function rowFilter() {
   if (!loaded) loaded = (async () => {
-    initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+    initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
     return ({ tree, fields, rows }) => filterRecords({ records: rows.map(asRecord), fields, tree });
   })();
   return loaded;

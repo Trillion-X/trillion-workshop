@@ -28,7 +28,7 @@ import {
   createRegionDropNestStore,
   type RegionDropNestContextValue,
 } from './region-drop-nest';
-import type { AddressRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+import type { AddressRef } from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 
 export interface RegionDropRouterProps {
   /** The region the dropped subject targets (addressed). */

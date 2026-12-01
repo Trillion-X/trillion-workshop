@@ -11,8 +11,8 @@
 import { lazyPart } from '../../ui/show/load-later/later';
 import * as React from 'react';
 import { registerEveryListView } from '../../ui/show/record-views/every-list-views';
-import offered from 'trillion-workshop/tools/keep-lists-of-rows/source-data/views-offered-to-every-list.json';
-import { listCanDraw, type OfferedViewRow } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database-input-from-list.ts';
+import offered from '../source-data/views-offered-to-every-list.json';
+import { listCanDraw, type OfferedViewRow } from '../read-data/visual-database-input-from-list.ts';
 
 const ListAsVisualDatabase = lazyPart(() => import('./list-as-visual-database'), module => module.default);
 

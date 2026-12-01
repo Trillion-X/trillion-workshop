@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { conditionHolds, extractStreamText, setStreamConditionEngine, streamConditionsLoaded } from '../read-data/stream-output-text.ts';
-import { holds, initSync } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
-import { interpretStream } from 'trillion-workshop/tools/messages-screen/read-data/stream-parse-spec.ts';
+import { holds, initSync } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { interpretStream } from '../../messages-screen/read-data/stream-parse-spec.ts';
 
 test('a condition throws until the engine is loaded, never guessing', () => {
   assert.equal(streamConditionsLoaded(), false);
@@ -15,7 +15,7 @@ test('a condition throws until the engine is loaded, never guessing', () => {
 });
 
 test('conditions hold as the hand-written interpreter held them', () => {
-  initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+  initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
   setStreamConditionEngine(holds);
   assert.equal(streamConditionsLoaded(), true);
   const event = { type: 'delta', delta: { kind: 'text', n: 0, off: false }, nothing: null };

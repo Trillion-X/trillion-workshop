@@ -31,7 +31,7 @@
 
 import * as React from 'react'
 import { useBitfieldData } from '#workspace-records'
-import { starterLayoutState, readStarterLayouts } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/starter-layouts.ts'
+import { starterLayoutState, readStarterLayouts } from '../../arrange-screens-in-panes/read-data/starter-layouts.ts'
 import type { GroupSavedLayout } from '../do-work/save-arrangement-as-group'
 import {
   SAVED_LAYOUTS_CHANGED_EVENT,

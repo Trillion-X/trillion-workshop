@@ -29,7 +29,7 @@
 
 import React from 'react';
 import {AnimatePresence} from 'framer-motion';
-import { motion } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx';
+import { motion } from '../../ui/motion/lazy-motion.tsx';
 import { X } from 'lucide-react';
 import { Button, Card, Container, Icon, StatusDot, Text } from '../../ui';
 import type { PlanStep } from './plan-parser';

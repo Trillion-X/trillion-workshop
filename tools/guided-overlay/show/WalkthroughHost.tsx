@@ -19,15 +19,15 @@ import { addressLabelForInput, readSavedLabels, subscribeSavedChanges, useBitfie
 import { useAskedNow } from '../../ui/show/asked-now/use-asked-now';
 import { sayHappened } from '../../ui/show/happened/happened';
 import { showOf, showReady, useShowChange } from '../../ui/show/show-rules/show-of';
-import { OWN_WALKTHROUGHS_INPUT, WALKTHROUGH_SHOW_ASKED_INPUT } from 'trillion-workshop/tools/tours-screen/read-data/tour-library.ts';
+import { OWN_WALKTHROUGHS_INPUT, WALKTHROUGH_SHOW_ASKED_INPUT } from '../../tours-screen/read-data/tour-library.ts';
 import {
   foldWalkthroughRecords,
   foldWalkthroughProgress,
   selectWalkthroughForEvent,
   tourFacts,
-} from 'trillion-workshop/tools/tours-screen/read-data/walkthrough-eeaf.ts';
-import type { HostEvent } from 'trillion-workshop/tools/tours-screen/engine/trigger-intake.ts';
-import { eventMatchesTrigger } from 'trillion-workshop/tools/tours-screen/engine/trigger-intake.ts';
+} from '../../tours-screen/read-data/walkthrough-eeaf.ts';
+import type { HostEvent } from '../../tours-screen/engine/trigger-intake.ts';
+import { eventMatchesTrigger } from '../../tours-screen/engine/trigger-intake.ts';
 import { WALKTHROUGH_DEFINITIONS_OFFERED, WALKTHROUGH_DISMISS_REQUESTED, WALKTHROUGH_EVENT, WALKTHROUGH_HOST_AVAILABLE, announceWalkthroughEnded, toWalkthroughRecords } from './walkthrough-events';
 import { commitWalkthroughProgress, consumeWalkthroughProgressKey } from '../do-work/walkthrough-progress';
 import { WalkthroughSurface, type WalkthroughExitReason, type OwnerSignalBridge, type WalkthroughWords } from '../../tours-screen/show/WalkthroughSurface';
@@ -40,7 +40,7 @@ import type { StepProgressComponent } from '../../ui/show/step-progress/StepProg
 import type { StepProgressRegistry } from '../../ui/show/step-progress/step-progress';
 import type { AnchorResolverRegistry } from '../../ui/show/anchor-resolver/anchor-resolver';
 import type { WalkthroughPresentationRegistry } from '../../tours-screen/show/presentation-registry';
-import defaults from 'trillion-workshop/tools/tours-screen/guided-overlay-defaults.json';
+import defaults from '../../tours-screen/guided-overlay-defaults.json';
 
 const HOST_OWNER_ATTRIBUTE = 'data-guided-overlay-host-owner';
 const HOST_AVAILABLE_EVENT = WALKTHROUGH_HOST_AVAILABLE;

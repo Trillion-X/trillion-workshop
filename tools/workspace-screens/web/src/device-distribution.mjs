@@ -3,7 +3,7 @@
 // workspace records keep one current observation and bounded history per source. Consumers only
 // read that operator-owned projection; account preferences never manufacture provider evidence.
 import settings from './devices.json' with { type: 'json' };
-import { workspaceValueIdentity } from 'trillion-workshop/tools/set-up-my-account/read-data/conflicts.mjs';
+import { workspaceValueIdentity } from '../../../set-up-my-account/read-data/conflicts.mjs';
 
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' ? value : '';

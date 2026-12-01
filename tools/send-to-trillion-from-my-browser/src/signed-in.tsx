@@ -5,9 +5,9 @@
 //   (trillion.mjs finishSignIn), says so, and closes the tab.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
-import { NamedIcon } from 'trillion-workshop/tools/ui/show/icon/index.ts';
-import { Text } from 'trillion-workshop/tools/ui/show/text/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
+import { NamedIcon } from '../../ui/show/icon/index.ts';
+import { Text } from '../../ui/show/text/index.ts';
 import { finishSignIn } from './trillion.mjs';
 import { paintWithWornLook } from './worn-look-page';
 import words from '../words.json' with { type: 'json' };

@@ -2,7 +2,7 @@
 
 import React, { useRef } from 'react';
 import {useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionStyle, type SpringOptions} from 'framer-motion';
-import { motion } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx';
+import { motion } from '../../motion/lazy-motion.tsx';
 
 export type TiltProps = {
   children: React.ReactNode;

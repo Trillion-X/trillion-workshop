@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { launchChromium } from 'trillion-workshop/tools/headless-browser/test/workshop-browser-for-tests.mjs';
+import { launchChromium } from '../../headless-browser/test/workshop-browser-for-tests.mjs';
 import { makeBrowserSessions } from '../src/browser-session.mjs';
 import settings from '../browser-session.json' with { type: 'json' };
 import runs from '../browser-runs.json' with { type: 'json' };

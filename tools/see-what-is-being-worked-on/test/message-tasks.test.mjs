@@ -7,9 +7,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NOT_BROKEN, NO_PURSUIT, doneOfAsked, messageTasks } from 'trillion-workshop/tools/see-what-is-being-worked-on/message-task-canvas.mjs';
-import { initSync, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+import { NOT_BROKEN, NO_PURSUIT, doneOfAsked, messageTasks } from '../message-task-canvas.mjs';
+import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 const filterRowsByRules = ({ tree, fields, rows }) => filterRecords({ records: rows, fields, tree });
 
 const launch = { id: 'message:launch', speaker: 'person', app: 'Codex', text: 'Ship the landing page and write the welcome email.', at: '2026-10-06T09:00:00Z', about: [{ kind: 'pursuit', id: 'pursuit:launch' }] };

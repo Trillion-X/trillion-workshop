@@ -56,7 +56,7 @@ import { feltFrom } from './felt-speed';
 import { registerVerb } from './keymap-runtime';
 import { bonusFor, readKept, recordPick, type FrecencyRules, type Store } from './frecency';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Source = { id: string; read: string; group?: string; blank: boolean; limit: number; typed_kinds?: string[]; ask?: Record<string, string> };
 type Action = { id: string; run: string; group: string; icon: string; title: string; description: string; done?: string };
 const SOURCES: readonly Source[] = settings.sources;

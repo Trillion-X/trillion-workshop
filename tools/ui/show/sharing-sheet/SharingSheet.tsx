@@ -41,7 +41,7 @@ import { DatePicker } from '../date-picker/DatePicker';
 import { Badge } from '../coss/ui/badge';
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '../coss/ui/select';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 export type SharingPreview = {
   image?: { src: string; alt: string; width?: number; height?: number };
   title?: string | null;

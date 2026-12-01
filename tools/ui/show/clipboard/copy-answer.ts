@@ -3,7 +3,7 @@
 // source's moments (answer-copy.mjs). Falls back to the plain form through copyTextToClipboard when the browser cannot write
 // both. Returns whether anything was copied; never throws.
 import { answerForClipboard } from './answer-copy.mjs';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from './copy-text.ts';
 
 /** Copies `answer` for pasting elsewhere; `base` is the source's address, so each citation opens it at that second. */
 export async function copyAnswerToClipboard(answer: string, options: { base?: string | null } = {}): Promise<boolean> {

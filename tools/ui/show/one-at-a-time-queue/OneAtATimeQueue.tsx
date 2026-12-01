@@ -61,7 +61,7 @@ import { NamedIcon } from '../icon';
 import { AudioClipPlayer } from '../audio-clip-player/AudioClipPlayer';
 import { ListingCard, type ListingFact, type ListingChip, type ListingFactChips } from '../listing-card';
 import { HoverFormBody, type HoverForm } from '../record-views/hover-form';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 
 export type QueueAction = { label: string; run: () => unknown | Promise<unknown> };
 /** How one thing is finished. */

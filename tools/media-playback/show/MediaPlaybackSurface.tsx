@@ -21,7 +21,7 @@ const PICTURE_IN_PICTURE_CONTROL = 'open.picture-in-picture';
 const EMBED_ALLOWS = ['accelerometer', 'autoplay', 'clipboard-write', 'encrypted-media', 'fullscreen', 'gyroscope', 'picture-in-picture', 'web-share'];
 const embedAllows = () => EMBED_ALLOWS.filter(allow => allow !== 'picture-in-picture' || controlShown(PICTURE_IN_PICTURE_CONTROL)).join('; ');
 import { PlaybackControls } from './PlaybackControls';
-import { hostWithin } from 'trillion-workshop/tools/http-client/do-work/same-origin.mjs';
+import { hostWithin } from '../../http-client/do-work/same-origin.mjs';
 import type { MediaEmbedControl, MediaSourceRecord } from '../../show-any-file-as-itself/read-data/read-media-playback';
 import { privateObjectControl, privateObjectView } from '../../show-any-file-as-itself/read-data/private-object-request';
 import type { PrivateObjectCopy, PrivateObjectReply } from '../../show-any-file-as-itself/read-data/private-object-request';

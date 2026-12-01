@@ -28,7 +28,7 @@ import {mergeNativeHomePages} from '../native-own-home-projection.mjs';
 import { sayAskedAgain } from '../../../../ui/show/still-working/still-working.ts';
 import { retryQuietly } from '../../../../ui/show/request/quiet-retry.ts';
 import { signInAddress } from './addresses.mjs';
-import { sanitizeErrorText, errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { sanitizeErrorText, errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import filesOwner from './files-owner.json' with { type: 'json' };
 import failureWords from './failure-words.json' with { type: 'json' };
 import firstAnswers from './first-answers.json' with { type: 'json' };

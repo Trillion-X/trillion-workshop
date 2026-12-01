@@ -26,8 +26,8 @@ import {
   type VisualDatabaseModel,
   type VisualDatabaseRecord,
   type VisualDatabaseViewDescriptor,
-} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
-import type { RecordWriter } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/record-writes.ts';
+} from '../../read-data/visual-database.ts';
+import type { RecordWriter } from '../../do-work/record-writes.ts';
 
 // Roles a form never asks: the record's identity, its place in an order, and the name it is asked by.
 const NOT_ASKED: readonly string[] = ['id', 'sort', 'title', 'nesting'];

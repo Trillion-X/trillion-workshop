@@ -2,7 +2,7 @@
 // drawn by show-any-file-as-itself (ShowRef), which chooses the way it is shown, so nothing here names a kind of thing.
 // Opened only: a closed row mounts none of them, so nothing loads until the person opens the task.
 import React from 'react';
-import { ShowRef } from 'trillion-workshop/tools/show-any-file-as-itself/show/ShowRef';
+import { ShowRef } from '../../../show-any-file-as-itself/show/ShowRef';
 import type { Show } from '../read-data/task-rows';
 
 export function OpenedShows({ shows }: { shows: Show[] }) {

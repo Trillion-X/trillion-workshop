@@ -6,8 +6,8 @@
 //
 //   holds({ tree, facts }) -> boolean   whether a rule tree holds over facts (read-data/question-descriptor.ts answerFacts)
 import { readFileSync } from 'node:fs';
-import { initSync, holds as engineHolds } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, holds as engineHolds } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 
 export const holds = request => engineHolds(request);

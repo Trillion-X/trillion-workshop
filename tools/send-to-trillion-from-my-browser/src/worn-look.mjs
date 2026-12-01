@@ -14,9 +14,9 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { deviceLook } from 'trillion-workshop/tools/screen-look/read-data/device-look-tokens.js';
-import { resolveScreenLookButton, resolveScreenLookPalette } from 'trillion-workshop/tools/screen-look/read-data/resolve-screen-look-palette.js';
-import looks from 'trillion-workshop/tools/choose-and-publish-screen-looks/src/workspace/looks.json' with { type: 'json' };
+import { deviceLook } from '../../screen-look/read-data/device-look-tokens.js';
+import { resolveScreenLookButton, resolveScreenLookPalette } from '../../screen-look/read-data/resolve-screen-look-palette.js';
+import looks from '../../choose-and-publish-screen-looks/src/workspace/looks.json' with { type: 'json' };
 import settings from '../settings.json' with { type: 'json' };
 
 export const KEY = 'worn-look';

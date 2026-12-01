@@ -16,13 +16,13 @@
 //   Tokens live in chrome.storage.local, readable only by this extension. PKCE S256 is what the OAuth protocol
 //   requires of a public client, computed with the browser's own crypto.
 
-import { needsPlanTitle } from 'trillion-workshop/tools/workspace-screens/web/src/plan-needs.mjs';
-import { planCards } from 'trillion-workshop/tools/workspace-screens/web/src/plan-cards.mjs';
+import { needsPlanTitle } from '../../workspace-screens/web/src/plan-needs.mjs';
+import { planCards } from '../../workspace-screens/web/src/plan-cards.mjs';
 import { cancelFileUpload, uploadFile } from './file-upload.mjs';
 import settings from '../settings.json' with { type: 'json' };
 import words from '../words.json' with { type: 'json' };
 import { retryableStatus, Unreachable } from './outbox.mjs';
-import { sanitizeErrorText } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { sanitizeErrorText } from '../../ui/show/safe-error-card/sanitize-error-text.ts';
 
 /** A refusal as an error a person may read: the service's words through the one failure-words gate (words written for
  *  an AI, an id or a status code become words.refused), the service's own words kept as `said` for their AI. */

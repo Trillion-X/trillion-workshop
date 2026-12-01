@@ -33,7 +33,7 @@ import {
   type InputShortcut,
   type ScenePatch,
 } from './documents.ts';
-import { encodeInlineLinkOpen, encodeRefToken, insertRefTokenIntoText, parseEmphasisRuns, safeInlineLinkUrl, type InlineMark, type Ref } from 'trillion-workshop/tools/edit-a-document-together/read-data/inline-tokens.ts';
+import { encodeInlineLinkOpen, encodeRefToken, insertRefTokenIntoText, parseEmphasisRuns, safeInlineLinkUrl, type InlineMark, type Ref } from '../../edit-a-document-together/read-data/inline-tokens.ts';
 import { normalizeAuthoredDocument } from './normalize-authored-document.ts';
 import { markdownCodeFence } from '../../edit-a-document-together/read-data/markdown-code-fence.ts';
 import { readSelectionOps, selectionOpPatches, type SelectionOp } from './selection-ops.ts';

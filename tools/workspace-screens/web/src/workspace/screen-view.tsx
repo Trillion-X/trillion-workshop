@@ -70,7 +70,7 @@ import { answerTargets } from './targets';
 import { installResourcePresentationHost, requestResourcePresentationHost } from './resource-presentation-host.mjs';
 import type { PartsScreenHandle } from './parts-screen';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Words = typeof settings.words & { origin: string };
 type Asked = { id: string; input?: Record<string, unknown>; address?: string; whole?: boolean; presentation?: 'focused' };
 type ReadAnswer = { status: number; content_type?: string; text?: string; base64?: string; identity?: string; patch?: unknown };

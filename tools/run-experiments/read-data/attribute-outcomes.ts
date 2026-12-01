@@ -4,7 +4,7 @@
 // per-candidate observation facts, configured entirely by an attribution-join
 // record. No I/O. Skipped records are reported in findings.
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 import type { ObserveOptions } from '../do-work/observe.ts';
 
 /** Keep a record only when the value at `path` strictly equals `equals`. */

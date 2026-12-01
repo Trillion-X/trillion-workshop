@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { messageTaskGraph, mergeMessagePage, messageSourceSpan } from 'trillion-workshop/tools/see-what-is-being-worked-on/message-task-canvas.mjs';
+import { messageTaskGraph, mergeMessagePage, messageSourceSpan } from '../message-task-canvas.mjs';
 
 const source = { id: 'message:one', app: 'Codex', conversation_id: 'chat-1', speaker: 'person', text: 'Make a useful thing', at: '2026-09-29T10:00:00Z' };
 const arrival = { id: 'arrival:one', message_id: source.id, job: source.text, route: 'Codex', at: source.at };

@@ -67,7 +67,7 @@ import {
 import byWidth from '../read-data/sidebar-settings-by-width.json';
 import { readSidebarWidthRows, sidebarAllows, sidebarSettingsAtWidth, SIDEBAR_SWITCHES } from '../read-data/sidebar-settings';
 import { dockedListFit } from '../read-data/docked-list-fit';
-import { clampSidebarWidth, DEFAULT_SIDEBAR_PLACEMENT_STATE, SIDEBAR_DEFAULT_W, SIDEBAR_MAX_W as MAX_W, SIDEBAR_MIN_W as MIN_W } from 'trillion-workshop/tools/organize-the-sidebar/read-data/read-sidebar-placement.ts';
+import { clampSidebarWidth, DEFAULT_SIDEBAR_PLACEMENT_STATE, SIDEBAR_DEFAULT_W, SIDEBAR_MAX_W as MAX_W, SIDEBAR_MIN_W as MIN_W } from '../../organize-the-sidebar/read-data/read-sidebar-placement.ts';
 import sidebarWords from '../read-data/sidebar-words.json';
 import bar from '../read-data/sidebar-bar.json';
 import { SidebarBar, SidebarMoveGrip } from './SidebarBar';

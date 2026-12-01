@@ -14,7 +14,7 @@
 //   2. A price experiment joins a funnel only when it names the funnel (funnel_id) or one of its nodes (node_ref).
 //   3. A file that cannot be drawn answers its problem in words; a reader that fails throws.
 //
-import { funnelStages } from 'trillion-workshop/tools/funnels-screen/read-data/stage-projection.ts';
+import { funnelStages } from '../../../funnels-screen/read-data/stage-projection.ts';
 
 export const FUNNELS_FOLDER = '/Funnels';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);

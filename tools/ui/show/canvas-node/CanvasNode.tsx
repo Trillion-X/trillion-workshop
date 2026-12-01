@@ -33,7 +33,7 @@
 
 import React, { forwardRef, useEffect, useRef } from 'react';
 import { RESIZE_EDGES, RESIZE_CURSOR, type ResizeEdge } from './resize-geometry';
-import { NODE_REF_ATTR, serializeNodeRef, type NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+import { NODE_REF_ATTR, serializeNodeRef, type NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 
 // ---------------------------------------------------------------------------
 // PROPS

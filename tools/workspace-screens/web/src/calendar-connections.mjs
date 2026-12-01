@@ -8,7 +8,7 @@ import {
   listSelectableCalendars as listSharedSelectableCalendars,
   validateCalendarRouteChoice,
   validateCalendarSelections as validateSharedCalendarSelections,
-} from 'trillion-workshop/tools/connect-a-service-and-seal-its-key/read-data/calendar-connection-options.ts';
+} from '../../../connect-a-service-and-seal-its-key/read-data/calendar-connection-options.ts';
 
 const providersOf = (configured = settings) => (configured?.sources ?? [])
   .filter(source => source.calendar_connection)

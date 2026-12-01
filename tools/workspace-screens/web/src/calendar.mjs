@@ -24,8 +24,8 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import settings from './calendar.json' with { type: 'json' };
-import { MEETING_ATTENDEES_MOST } from 'trillion-workshop/tools/record-voice-and-meetings/do-work/meeting-join-recording.ts';
-import { readCalendarEventColors, withCalendarEventColors } from 'trillion-workshop/tools/connect-a-service-and-seal-its-key/read-data/calendar-connection-options.ts';
+import { MEETING_ATTENDEES_MOST } from '../../../record-voice-and-meetings/do-work/meeting-join-recording.ts';
+import { readCalendarEventColors, withCalendarEventColors } from '../../../connect-a-service-and-seal-its-key/read-data/calendar-connection-options.ts';
 
 const DAY_MS = 86_400_000;
 const pick = (value, path) => path.reduce((at, key) => (at && typeof at === 'object' ? at[key] : undefined), value);

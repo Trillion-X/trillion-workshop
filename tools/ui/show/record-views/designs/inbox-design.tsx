@@ -30,7 +30,7 @@ import {Thread, type ThreadAction, type ThreadPost} from '../../coss/thread'
 import {Button} from '../../coss/ui/button'
 import {NamedIcon} from '../../icon'
 import {bindContainerSize} from '../../container-size/container-size'
-import {nestedByIdentity} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/group-graph.ts'
+import {nestedByIdentity} from '../../../../turn-frames-into-slides/read-data/group-graph.ts'
 import {slotFields, wordsOf, type ViewDesignProps} from '../view-designs'
 import type {FieldDescriptor} from '../record-views'
 

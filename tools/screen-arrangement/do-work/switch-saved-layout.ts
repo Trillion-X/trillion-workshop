@@ -41,7 +41,7 @@
 
 import { sendRequestToBitfieldTarget } from '#workspace-records'
 import type { LayoutState } from '../read-data/layout-types'
-import { normalizeLayoutState } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
+import { normalizeLayoutState } from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
 import { readNewTabCollections } from '../read-data/read-tab-collections'
 import { layoutNameFromScreens } from '../read-data/layout-picture'
 import keptLayouts from '../kept-layouts.json'

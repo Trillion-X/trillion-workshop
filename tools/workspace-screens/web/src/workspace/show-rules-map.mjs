@@ -20,7 +20,7 @@
 //      fields than the rows did may use the answer only when no rule reads one of them.
 //   5. A strict subject is not decided here (`strict` comes back true): its caller decides each thing as before.
 
-import { timeZoneName, wallTimeOf, weekday } from 'trillion-workshop/tools/run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs';
+import { timeZoneName, wallTimeOf, weekday } from '../../../../run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs';
 
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const timeOf = value => (typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) : NaN);

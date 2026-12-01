@@ -30,8 +30,8 @@
 // =============================================================================
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
-import { serializeNodeRef, parseNodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+import type { NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
+import { serializeNodeRef, parseNodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 
 export interface SelectionApi {
   /** Serialized-key set — the SSOT artifact. */

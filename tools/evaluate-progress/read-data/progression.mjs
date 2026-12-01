@@ -11,7 +11,7 @@
 // `weighted_count` (each input's count times its weight) and `capped_count` (per-period, total and minimum limits, so a
 // reward cannot be gamed) are the ops added to the vendored pack, injected the way derive-measure expects ops to be. Levels are one band table over one measure; rewards name a measure and the
 // amount it must reach; a streak names a cadence ({ period: day | week | month, times }) and which facts count.
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 import { deriveMeasure } from './derive-measure.ts';
 import { measureOps } from './measure-ops.ts';
 import { bandIndexOf } from './band-membership.ts';

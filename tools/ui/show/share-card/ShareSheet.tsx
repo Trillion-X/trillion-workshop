@@ -16,7 +16,7 @@
 
 import React, { useRef } from 'react';
 import { notify } from '../coss/notifications';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../clipboard/copy-text.ts';
 import { downloadBlob } from '../file-download/download-file';
 import { SharingSheet, type SharingPlace } from '../sharing-sheet/SharingSheet';
 import { cardPng, shareCardSrc, type ShareCard } from './share-card';

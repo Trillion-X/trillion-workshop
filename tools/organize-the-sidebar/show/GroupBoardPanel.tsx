@@ -31,7 +31,7 @@ import { SelectionBoundsOverlay } from '../../ui/show/selection-bounds/index.ts'
 import { CropOverlay } from '../../ui/show/crop-overlay/index.ts';
 import { svgToPngBlob } from '../../ui/show/raster/svg-to-png.ts';
 import { copyImageBlobToClipboard } from '../../ui/show/clipboard/copy-blob.ts';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../../ui/show/clipboard/copy-text.ts';
 import { Notice } from '../../ui/show/notice/Notice.tsx';
 import { withKeyboardClaim } from '../../ui/show/keyboard-claim/keyboard-claim.ts';
 import { MediaFrame } from '../../ui/show/media-frame/MediaFrame.tsx';
@@ -40,9 +40,9 @@ import type { NodeActionPack, NodeRef, BatchActionCapability } from '../../ui/sh
 import type { CanvasToolApi } from '../../ui/show/canvas-tools/index.ts';
 import type { FrameDef } from '../../ui/show/visual-layer-stack/index.ts';
 import { FolderPlus, Plus, Bookmark, Lock, ArrowLeft, Check, EyeOff, AppWindow, Sparkles, MessageSquare, ThumbsUp, Flame, Target, GitBranch, FileText, SlidersHorizontal } from 'lucide-react';
-import type { VisualLayerDescriptor, VisualLayerStackRecord } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
-import type { AddressRef, GroupGraph } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/group-graph.ts';
-import { emptyGraph, membersOf } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/group-graph.ts';
+import type { VisualLayerDescriptor, VisualLayerStackRecord } from '../../turn-frames-into-slides/read-data/visual-layer-types.ts';
+import type { AddressRef, GroupGraph } from '../../turn-frames-into-slides/read-data/group-graph.ts';
+import { emptyGraph, membersOf } from '../../turn-frames-into-slides/read-data/group-graph.ts';
 import {
   addBoard,
   addBoardEntry,
@@ -248,7 +248,7 @@ import { sendRequestToBitfieldTarget } from '#workspace-records';
 import { createGroupBoardStore, type GroupBoardStore } from '../read-data/read-group-board.ts';
 import { chooseLocalFiles } from '../../local-files/do-work/choose-local-files.ts';
 import { materializeBrowserBytes } from '../../ui/show/action-affordance/materialize-browser-artifact.ts';
-import { groupKey } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/group-graph.ts';
+import { groupKey } from '../../turn-frames-into-slides/read-data/group-graph.ts';
 import { openExternalHref } from '../do-work/open-external.ts';
 import { submitProducerRequest, type ProducerSubmitDescriptor } from '../do-work/submit-producer-request.ts';
 import { applyProducerOutput, applyPartialProducerOutput } from '../do-work/apply-producer-output.ts';
@@ -419,7 +419,7 @@ import {
 } from '../do-work/attribute-bundle-palette.ts';
 import { FloatingPanel } from '../../screen-arrangement/show/FloatingPanel.tsx';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text.ts';
 /** Alignment-snap radius in SCREEN pixels — divided by zoom for a constant feel. */
 // What the person has been told about shortcuts, kept on this device (shortcut-coaching.ts decides from it).
 const TIPS_KEY = 'trillion-shortcut-tips';

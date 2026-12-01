@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pythonForTests } from 'trillion-workshop/test-helpers/python-environment.mjs';
-import { gitReaders } from 'trillion-workshop/tools/check-a-port-against-its-source/do-work/read-from-repositories.mjs';
-import { makeHashCodeHexFromBytes } from 'trillion-workshop/tools/content-identity/read-data/identity.mjs';
+import { gitReaders } from '../../check-a-port-against-its-source/do-work/read-from-repositories.mjs';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
 const folder = fileURLToPath(new URL('..', import.meta.url));
 const root = dirname(fileURLToPath(import.meta.resolve('trillion-workshop/package.json')));

@@ -50,7 +50,7 @@ import {
   type CommandHistory,
   type HistoryCommand,
   type HistoryOutcome,
-} from 'trillion-workshop/tools/ui/show/canvas-history/command-history.ts';
+} from './command-history.ts';
 
 // The pure stack and the React-free owner live in ./command-history; re-exported
 // here so existing imports keep one path.
@@ -61,8 +61,8 @@ export {
   popRedo,
   popUndo,
   pushCommand,
-} from 'trillion-workshop/tools/ui/show/canvas-history/command-history.ts';
-export type { CommandHistory, HistoryCommand, HistoryOutcome, HistoryState } from 'trillion-workshop/tools/ui/show/canvas-history/command-history.ts';
+} from './command-history.ts';
+export type { CommandHistory, HistoryCommand, HistoryOutcome, HistoryState } from './command-history.ts';
 
 export interface CanvasHistory {
   /** Record a just-applied command (clears the redo branch). */

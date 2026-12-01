@@ -1,6 +1,6 @@
 // PORTED FROM: bitfield-packages/packages/chat/do-work/execute-chat-work-requests.ts @ e99ac5976
 import { sendRequestToBitfieldTarget } from '#workspace-records';
-import { selectDeclaredValue as selectDeclaredToolOutput } from 'trillion-workshop/tools/ui/read-data/declared-selector.ts';
+import { selectDeclaredValue as selectDeclaredToolOutput } from '../../ui/read-data/declared-selector.ts';
 import { sameCapabilityRef, type CapabilityRef, type ChatWorkflowAction } from '../read-data/read-chat-work-actions';
 import type { DiscoveredCapability } from './discover-capabilities';
 

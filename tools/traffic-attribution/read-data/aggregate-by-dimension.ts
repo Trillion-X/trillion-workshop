@@ -17,7 +17,7 @@
 // The counts and sums are the list engine's own measures (`filled`, `sum`: query-and-change-list-rows
 // src/list-aggregates.mjs `measure`); only the grouping of entities and the ratio of two figures are done here.
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 /** One fact with its full address segments and raw value. */
 export interface AddressedFact {

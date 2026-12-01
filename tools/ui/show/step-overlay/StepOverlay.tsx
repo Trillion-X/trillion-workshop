@@ -19,7 +19,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { LAYER_ORDER } from '../layer-order/layer-order';
-import { LoadingMark } from 'trillion-workshop/tools/ui/show/loading-mark/LoadingMark.tsx';
+import { LoadingMark } from '../loading-mark/LoadingMark.tsx';
 
 export type StepOverlayProps = {
   title: string;

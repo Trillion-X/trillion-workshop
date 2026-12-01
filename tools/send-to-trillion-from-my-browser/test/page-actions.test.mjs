@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { launchChromium } from 'trillion-workshop/tools/headless-browser/test/workshop-browser-for-tests.mjs';
+import { launchChromium } from '../../headless-browser/test/workshop-browser-for-tests.mjs';
 import { actOnPage as runActions } from '../src/browser-runs.mjs';
 import settings from '../browser-runs.json' with { type: 'json' };
 

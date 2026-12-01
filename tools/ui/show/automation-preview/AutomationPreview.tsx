@@ -22,7 +22,7 @@ import {safeEdgePadding} from '../visible-viewport/safe-area-insets'
 import {CARD_CONTROLS, cardShown} from '../hover-preview/card-shown'
 import {useShowChange} from '../show-rules/show-of'
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 /** What a card draws: a title, one line of plain words, and a graph in the app's own graph shape. */
 export type AutomationPreviewGraph = {title: string; says?: string; source: unknown}
 

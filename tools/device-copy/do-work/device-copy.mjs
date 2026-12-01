@@ -18,7 +18,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import { recordLogStore } from '../../record-log/do-work/record-log-store.mjs';
-import { settleWith } from 'trillion-workshop/tools/record-log/do-work/record-sync.mjs';
+import { settleWith } from '../../record-log/do-work/record-sync.mjs';
 
 function stateTable(sql) {
   sql.exec('CREATE TABLE IF NOT EXISTS device_copy_state (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID');

@@ -13,7 +13,7 @@
 
 import React from 'react';
 import { notify } from '../coss/notifications';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../clipboard/copy-text.ts';
 import { SharingSheet, type SharingPlace } from '../sharing-sheet/SharingSheet';
 import type { SharePlace } from './ShareSheet';
 

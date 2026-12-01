@@ -1,5 +1,5 @@
 import { describe, expect, it } from '../../../../../test-helpers/vitest-shim.mjs';
-import { addPending, applyPending, hasPending, optimistic } from 'trillion-workshop/tools/social-posts/web/src/workspace/pending-changes.ts';
+import { addPending, applyPending, hasPending, optimistic } from '../../../../social-posts/web/src/workspace/pending-changes.ts';
 
 describe('pending changes laid over a read', () => {
   it('apply in order to the named read only, until taken off', () => {

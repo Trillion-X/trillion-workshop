@@ -34,7 +34,7 @@ import { Button, Container, NamedIcon, Text } from '../../../../ui';
 import { Composer, type ComposerDraft } from '../../../../ui/show/composer';
 import { postJson, readItemJson, readJson } from './api';
 import { reasonOf } from './failure';
-import { JobRuns, type RunRef } from 'trillion-workshop/tools/hand-work-to-ais/web/src/workspace/job-run.tsx';
+import { JobRuns, type RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
 import { keepFiles, postToAllAis, wordsWithLinks } from './send-message';
 import { AI_MESSAGES, onStoreChange } from './store-changes';
 import { momentInWords } from '../../../../ui/show/relative-time/relative-time';

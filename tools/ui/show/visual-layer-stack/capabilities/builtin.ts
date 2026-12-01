@@ -35,7 +35,7 @@ import { composeMeshBackground, readMeshValue } from '../../mesh-editor/mesh-val
 import type { VisualLayerCapability, VisualLayerRenderContext } from '../visual-layer-registry';
 import { effectSound } from './sound';
 import { later } from '../../load-later/later';
-import type { AddressRef, VisualLayerDescriptor } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+import type { AddressRef, VisualLayerDescriptor } from '../../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 
 // Editors arrive when a layer is first opened to change it (../../load-later/later.ts); renders draw from the first paint.
 const ColorWheel = later(() => import('../../color-wheel/ColorWheel'), module => module.ColorWheel);

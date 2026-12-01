@@ -10,9 +10,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blockOf, change, findBlock, harnessIds, instructionPath, harnessRow, keepInstructions, standing } from '../do-work/standing-instructions.mjs';
 import { keep } from '../do-work/keep-standing-instructions.mjs';
-import { runOnAgent } from 'trillion-workshop/tools/hand-off-jobs-between-agents/src/agent-tool-runs.mjs';
-import { selectDeclaredValue } from 'trillion-workshop/tools/ui/read-data/declared-selector.ts';
-import macTools from 'trillion-workshop/tools/run-on-a-persons-computer/mac-tools.json' with { type: 'json' };
+import { runOnAgent } from '../../hand-off-jobs-between-agents/src/agent-tool-runs.mjs';
+import { selectDeclaredValue } from '../../ui/read-data/declared-selector.ts';
+import macTools from '../../run-on-a-persons-computer/mac-tools.json' with { type: 'json' };
 
 const tempHome = t => { const dir = realpathSync(tempFolder(join(tmpdir(), 'standing-'))); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
 const env = {};

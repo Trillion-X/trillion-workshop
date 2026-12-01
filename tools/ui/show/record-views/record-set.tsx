@@ -36,17 +36,17 @@ import { useNarrowViewport } from '../use-narrow-viewport/useNarrowViewport';
 import { RecordViews, type FieldDescriptor, type RecordViewsOptions } from './record-views';
 import type { GroupLevel } from './group-sections';
 import { emptyGroup, type RuleGroup } from '../rule-filter/rule-tree';
-import { metricAggregateRow, reduceMetric } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/metric-aggregation.ts';
-import { measureEngineReady } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
-import { useMeasureEngine } from 'trillion-workshop/tools/keep-lists-of-rows/show/use-measure-engine.ts';
+import { metricAggregateRow, reduceMetric } from '../../../keep-lists-of-rows/read-data/metric-aggregation.ts';
+import { measureEngineReady } from '../../../query-and-change-list-rows/src/list-aggregates.mjs';
+import { useMeasureEngine } from '../../../keep-lists-of-rows/show/use-measure-engine.ts';
 import { ChartsOver } from '../chart/ChartPlacement';
 import type { ChartPlacement } from '../chart/chart-types';
 import { openViewFor } from './open-views';
 import { sendRequestToBitfieldTarget } from '#workspace-records';
-import { recordActionsFromRows, runRecordAction } from 'trillion-workshop/tools/keep-lists-of-rows/do-work/run-record-action.ts';
-import type { VisualDatabaseActionDescriptor } from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database.ts';
+import { recordActionsFromRows, runRecordAction } from '../../../keep-lists-of-rows/do-work/run-record-action.ts';
+import type { VisualDatabaseActionDescriptor } from '../../../keep-lists-of-rows/read-data/visual-database.ts';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 import { HoverFormCell, type HoverForm } from './hover-form';
 type Path = string[];
 /** One column, as DATA. */

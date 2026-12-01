@@ -44,7 +44,7 @@ import {
   ArrangementHostDataContext,
   type FrameEdge,
 } from './screen-arrangement-context'
-import { tabsToCloseForCatalog } from 'trillion-workshop/tools/arrange-screens-in-panes/show/placeable-surface-tab.ts'
+import { tabsToCloseForCatalog } from '../../arrange-screens-in-panes/show/placeable-surface-tab.ts'
 import { ViewerAccessRefsContext, replayPendingPlaceableSurfaceIntents } from '../../ui/show/placeable-surface-intent'
 import { MarkSessionProvider, useMarkSession } from '../../addressed-marks/show/MarkSessionContext'
 import { MarkInputLayer } from '../../addressed-marks/show/MarkInputLayer'
@@ -98,12 +98,12 @@ import type {
   FloatingLayout,
   OverlayLayout,
 } from '../read-data/layout-types'
-import { usableLayerId } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
+import { usableLayerId } from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
 import { OpenAskedLayout } from './open-asked-layout'
 import { InsideArrangement, NestedArrangement, TakeBehindPanesAsks } from './behind-the-panes'
 import { setPageBackdrop, usePageBackdrop } from '../../ui/show/page-backdrop'
 import { PublishShownArrangement } from './publish-shown-arrangement'
-import { type SurfaceMode, baseGeometryForSurface } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/surface-modes.ts'
+import { type SurfaceMode, baseGeometryForSurface } from '../../arrange-screens-in-panes/read-data/surface-modes.ts'
 import { controlShown, useShowChange } from '../../ui/show/show-rules/show-of'
 
 /** The control focus mode is decided under (../controls.json): a show rule hiding it never draws one pane over all. */

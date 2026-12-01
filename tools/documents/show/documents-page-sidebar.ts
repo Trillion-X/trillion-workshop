@@ -3,12 +3,12 @@
 // The Documents page-rail projection. Page scene nodes remain the SSOT; this adapter emits the shared sidebar's own
 // sections (the recursive rows every embedded list draws, as Messages and Record do) and the same rows as catalog items.
 
-import { projectedNavItemsToCatalogItems } from 'trillion-workshop/tools/organize-the-sidebar/show/ProjectedCollectionNav.ts';
+import { projectedNavItemsToCatalogItems } from '../../organize-the-sidebar/show/ProjectedCollectionNav.ts';
 import type { ActionMenuItem } from '../../ui';
-import pageActionRows from 'trillion-workshop/tools/edit-a-document-together/data/page-actions.json' with { type: 'json' };
+import pageActionRows from '../../edit-a-document-together/data/page-actions.json' with { type: 'json' };
 import type { NavItemActionData, NavSectionData } from '../../sidebar/show/SidebarContent';
 import type { DocumentPageBacklink, PageReference } from '../read-data/page-references';
-import { parseInlineRuns } from 'trillion-workshop/tools/edit-a-document-together/read-data/inline-tokens.ts';
+import { parseInlineRuns } from '../../edit-a-document-together/read-data/inline-tokens.ts';
 import { headingLevel } from '../../edit-a-document-together/read-data/heading-semantics.ts';
 import type { DocumentIndexEntry } from '../../edit-a-document-together/read-data/document-index.ts';
 

@@ -33,9 +33,9 @@ import type {FileFieldSource} from '../file-field'
 import {AudioClipPlayer} from '../audio-clip-player/AudioClipPlayer'
 import {RecordPicker} from '../record-picker/RecordPicker'
 import {Text} from '../text'
-import type {RecordFrom, RecordNew, RecordSource, RecordSuggestion} from 'trillion-workshop/tools/ui/show/record-picker/record-value.ts'
+import type {RecordFrom, RecordNew, RecordSource, RecordSuggestion} from '../record-picker/record-value.ts'
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 // The file box (the person's files, their folders tree) is fetched the first time a form asks for a file, so every
 // record list that can draw a form does not carry it until one does.
 const FileField = lazyPart(() => import('../file-field'), module => module.FileField)

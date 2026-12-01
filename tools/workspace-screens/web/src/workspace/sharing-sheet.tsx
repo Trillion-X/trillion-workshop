@@ -25,7 +25,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, Container, Dropdown, Input, NamedIcon, Text, Textarea } from '../../../../ui';
 import { SharingSheet, type SharingPreview } from '../../../../ui/show/sharing-sheet/SharingSheet';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts';
 import type { BulkAction } from '../../../../ui/show/record-views/record-views';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { openWorkPanel } from '../../../../screen-arrangement/show/mount-floating-panel';
@@ -39,7 +39,7 @@ import noteShare from './note-share.json' with { type: 'json' };
 import noteList from './note-list-menu.json' with { type: 'json' };
 import { readAccess, shareThing, stopSharing, thingOf, typeOf, type Access, type ShareEntry, type ShareThing } from './share-anything';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { isOpenToEveryone, openChoices, openedRules } from '../space-open.mjs';
 
 const WORDS = {

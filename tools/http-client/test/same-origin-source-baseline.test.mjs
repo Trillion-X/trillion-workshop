@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { gitReaders } from 'trillion-workshop/tools/check-a-port-against-its-source/do-work/read-from-repositories.mjs';
-import { makeHashCodeHexFromBytes } from 'trillion-workshop/tools/content-identity/read-data/identity.mjs';
+import { gitReaders } from '../../check-a-port-against-its-source/do-work/read-from-repositories.mjs';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
 test('committed host and selected cookie captures bind declared identities before adaptation', () => {
   const contract = JSON.parse(readFileSync(new URL('../ports/same-origin.json', import.meta.url), 'utf8'));

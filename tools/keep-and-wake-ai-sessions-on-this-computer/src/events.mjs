@@ -47,7 +47,7 @@ import { withoutSecrets } from './scheduler.mjs';
 import { hasRouteCollection, makeRouteListeners } from './event-route-listeners.mjs';
 import { failureOf } from '../../shared-code/src/failure.mjs';
 import { readFileSync } from 'node:fs';
-import * as formula from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import * as formula from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 const MAX_DELIVERY_BYTES = 1_000_000;
 // One alarm reads at most this many due sources (each read waits on the service), and reads at most this many new
@@ -67,7 +67,7 @@ const HEALTH_EVENTS = 200;
 const MAX_GATHERED = 200;
 // The formula engine (its Rust module, loaded here from the bytes the Workshop ships) decides every condition: a source's
 // `where`, a rule's `skip`, a source row's tests.
-formula.initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+formula.initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 const json = (value, status = 200) => Response.json(value, { status });

@@ -47,7 +47,8 @@ export function projectAround(copy) {
 /** The names of a record's copies and where each points, absolute: [name or name prefix, target, wildcard]. */
 export function namesOf(record, top) {
   const { tools } = JSON.parse(readFileSync(record, 'utf8'));
-  return Object.entries(importMapOf({ tools })).map(([key, [target]]) => {
+  const recordAt = relative(top, dirname(record)).split(sep).join('/');
+  return Object.entries(importMapOf({ tools }, recordAt)).map(([key, [target]]) => {
     const wild = key.endsWith('/*');
     const at = resolvePath(top, wild ? target.slice(0, -1) : target);
     if (at !== top && !at.startsWith(top + sep)) throw new Error(`${record}: ${key} points outside the project (${target}).`);

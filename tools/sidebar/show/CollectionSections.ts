@@ -27,8 +27,8 @@ import type { NavItemData, NavSectionData } from './SidebarContent'
 import { mergeSidebarSettings, readSidebarSettings } from '../read-data/sidebar-settings'
 import type { SurfaceCollection } from '../read-data/read-surface-collections'
 import type { CollectionViewState } from '../do-work/collection-view-preference'
-import { isSpaceRow, SPACE_ROW_ID, SPACE_ROW_LOOK, SPACE_ROW_WORDS } from 'trillion-workshop/tools/organize-the-sidebar/read-data/space-row.ts'
-import { repeatsRows } from 'trillion-workshop/tools/organize-the-sidebar/read-data/merge-surface-collections.ts'
+import { isSpaceRow, SPACE_ROW_ID, SPACE_ROW_LOOK, SPACE_ROW_WORDS } from '../../organize-the-sidebar/read-data/space-row.ts'
+import { repeatsRows } from '../../organize-the-sidebar/read-data/merge-surface-collections.ts'
 
 /**
  * Build collection sections from the membership rows + the catalog items the

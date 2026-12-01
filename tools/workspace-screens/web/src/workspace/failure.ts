@@ -25,8 +25,8 @@ import { NotForPersonError } from './api';
 import type { OpenableChoice } from '../../../../ui/show/choice-tiles/OpenChoice';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { PlanNeeded, type UpgradeNeeded } from './api';
-import { sanitizeErrorText } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
-import { askChoices, CHOSEN_AI } from 'trillion-workshop/tools/set-up-my-account/read-data/ask-your-ai.mjs';
+import { sanitizeErrorText } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
+import { askChoices, CHOSEN_AI } from '../../../../set-up-my-account/read-data/ask-your-ai.mjs';
 import words from './failure-words.json';
 
 // The Plan screen (src/workspace/surfaces.json).

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {makeConfigurationController, type ConfigurationSource} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/configuration-controller.mjs';
+import {makeConfigurationController, type ConfigurationSource} from '../../../keep-lists-of-rows/read-data/configuration-controller.mjs';
 
 export type RecordConfigurationBinding = {source: ConfigurationSource; initialId?: string; sharedCode?: string; sharedOffer?: string};
 export function useRecordConfigurations(binding: RecordConfigurationBinding | undefined, target: string | undefined, openPath: string | undefined, fields: {id: string}[]) {

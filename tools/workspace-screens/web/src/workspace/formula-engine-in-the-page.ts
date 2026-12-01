@@ -11,8 +11,8 @@
 //   2. formulaEngine() refuses until loadFormulaEngine() has resolved; it never answers without the engine.
 //   3. A failed load is forgotten, so the next caller tries again.
 
-import init, * as engine from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
-import engineAddress from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm';
+import init, * as engine from '../../../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import engineAddress from '../../../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm';
 
 let loaded: Promise<void> | null = null;
 let ready = false;

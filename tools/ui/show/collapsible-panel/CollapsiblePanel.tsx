@@ -26,7 +26,7 @@
 // =============================================================================
 
 import * as React from 'react';
-import { motion } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx';
+import { motion } from '../../motion/lazy-motion.tsx';
 
 // ============================================================================
 // CONSTANTS

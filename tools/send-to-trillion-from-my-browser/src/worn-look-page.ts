@@ -11,8 +11,8 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { applyChosenScreenLook } from 'trillion-workshop/tools/screen-look/show/apply-chosen-screen-look.ts';
-import looks from 'trillion-workshop/tools/choose-and-publish-screen-looks/src/workspace/looks.json' with { type: 'json' };
+import { applyChosenScreenLook } from '../../screen-look/show/apply-chosen-screen-look.ts';
+import looks from '../../choose-and-publish-screen-looks/src/workspace/looks.json' with { type: 'json' };
 import settings from '../settings.json' with { type: 'json' };
 import { KEY, kept } from './worn-look.mjs';
 

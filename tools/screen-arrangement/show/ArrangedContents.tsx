@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Button, Container, NamedIcon } from '../../ui';
-import { readStarterLayouts } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/starter-layouts.ts';
+import { readStarterLayouts } from '../../arrange-screens-in-panes/read-data/starter-layouts.ts';
 import { EmbeddedScreenArrangement } from './EmbeddedScreenArrangement';
 import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from '../../ui/show/coss/ui/menu';
 

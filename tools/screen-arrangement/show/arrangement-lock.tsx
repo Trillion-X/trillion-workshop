@@ -41,9 +41,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Button, LAYER_ORDER, NamedIcon } from '../../ui';
 import { PLACEABLE_SURFACE_MIME } from '../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { useNarrowViewport } from '../../ui/show/use-narrow-viewport/useNarrowViewport';
-import { BROWSER_LOCAL_LAYOUT_STATE_UNAVAILABLE } from 'trillion-workshop/tools/arrange-screens-in-panes/do-work/save-layout-state.ts';
+import { BROWSER_LOCAL_LAYOUT_STATE_UNAVAILABLE } from '../../arrange-screens-in-panes/do-work/save-layout-state.ts';
 import { immersiveChrome } from '../read-data/chrome-visibility';
-import { readStarterLayouts } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/starter-layouts.ts';
+import { readStarterLayouts } from '../../arrange-screens-in-panes/read-data/starter-layouts.ts';
 import { EmbeddedScreenArrangement } from './EmbeddedScreenArrangement';
 import { LOCKED_ATTRIBUTE } from '../../ui/show/locked-region';
 

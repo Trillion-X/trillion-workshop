@@ -1,6 +1,6 @@
 // One semantic plan card for server pages and React hosts. The caller supplies
 // the offer facts; this part alone writes the plan's HTML.
-import { escapeHtml } from 'trillion-workshop/tools/write-a-post-for-each-place/read-data/escape-html.mjs';
+import { escapeHtml } from '../../../write-a-post-for-each-place/read-data/escape-html.mjs';
 
 // The marks are drawn, not typed: a check and a cross are not in every page's text face.
 const MARK = {

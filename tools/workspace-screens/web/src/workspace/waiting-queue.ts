@@ -37,8 +37,8 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { recordPart, recordText, suggestionsIn, validRecordField, type RecordFrom, type RecordNew, type RecordSuggestion } from 'trillion-workshop/tools/ui/show/record-picker/record-value.ts';
-import { STEP_LINE, batchCard, thingKeyOf } from 'trillion-workshop/tools/hold-one-thing-until-done/read-data/needs-you-hold.mjs';
+import { recordPart, recordText, suggestionsIn, validRecordField, type RecordFrom, type RecordNew, type RecordSuggestion } from '../../../../ui/show/record-picker/record-value.ts';
+import { STEP_LINE, batchCard, thingKeyOf } from '../../../../hold-one-thing-until-done/read-data/needs-you-hold.mjs';
 
 export type Spec = { card: string } | { field: string; part?: RecordPart } | { value: unknown } | { template: string };
 /** Which part of a record field's chosen row a run reads: its title (a tool taking a plain name), its id or its list. */

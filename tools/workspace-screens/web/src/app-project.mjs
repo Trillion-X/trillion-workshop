@@ -1,15 +1,15 @@
 // One app project describes its source, pages and capabilities without choosing
 // a web, iPhone or Mac build. Presenters state what they really render.
-import { checkedPublicAppEditorSource, publicAppEditorRoute, publicAppEditorRoutePages } from 'trillion-workshop/tools/edit-a-site-visually/src/public-app-editor-model.mjs';
-import { checkedPublicAppFiles, MAX_PUBLIC_APP_FILES, publicAppFilePath, publicAppMediaType } from 'trillion-workshop/tools/shared-code/src/public-app-files.mjs';
-import { checkedPublicCardPresentation } from 'trillion-workshop/tools/edit-a-site-visually/src/public-app-capabilities.mjs';
-import { publicPublishedCapabilityAdapter } from 'trillion-workshop/tools/edit-a-site-visually/src/public-app-published-contract.mjs';
+import { checkedPublicAppEditorSource, publicAppEditorRoute, publicAppEditorRoutePages } from '../../../edit-a-site-visually/src/public-app-editor-model.mjs';
+import { checkedPublicAppFiles, MAX_PUBLIC_APP_FILES, publicAppFilePath, publicAppMediaType } from '../../../shared-code/src/public-app-files.mjs';
+import { checkedPublicCardPresentation } from '../../../edit-a-site-visually/src/public-app-capabilities.mjs';
+import { publicPublishedCapabilityAdapter } from '../../../edit-a-site-visually/src/public-app-published-contract.mjs';
 import { checkedPublicSiteUrl } from './public-app-import.mjs';
 import { MAX_INDEX_BYTES, MAX_INDEX_FILES } from './public-app-file-index.mjs';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { checkedSourceBuildInputs } from './source-build-inputs.mjs';
-import { privateHost } from 'trillion-workshop/tools/refuse-requests-to-private-addresses/public-address.mjs';
+import { privateHost } from '../../../refuse-requests-to-private-addresses/public-address.mjs';
 
 const ID = /^[a-z][a-z0-9-]{1,79}$/;
 const REVISION = /^1f:[a-f0-9]{64}$/;

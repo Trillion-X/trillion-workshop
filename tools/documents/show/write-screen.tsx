@@ -24,12 +24,12 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import manifest from 'trillion-workshop/tools/edit-a-document-together/things-to-store-and-run.json';
+import manifest from '../../edit-a-document-together/things-to-store-and-run.json';
 import mountDocuments from '../../edit-a-document-together/show/mount-documents';
 import { partManifestFeeds } from '#workspace/part-records.ts';
 import { showMissing } from '#workspace-records';
-import settings from 'trillion-workshop/tools/edit-a-document-together/show/write-screen.json';
-import { writeScreenInput } from 'trillion-workshop/tools/edit-a-document-together/show/write-screen-input.mjs';
+import settings from '../../edit-a-document-together/show/write-screen.json';
+import { writeScreenInput } from '../../edit-a-document-together/show/write-screen-input.mjs';
 import { yourFiles, readNamespaceText } from '../../workspace-screens/web/src/workspace/your-files';
 import { uploadFiles } from '../../workspace-screens/web/src/workspace/upload';
 // Ask AI hands what the person asks to their own AI and places its answer (#workspace/ask-my-ai.ts answers the

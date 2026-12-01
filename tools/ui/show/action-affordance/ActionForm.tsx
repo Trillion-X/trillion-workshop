@@ -31,7 +31,7 @@ import type { ActionConfigurationSchema, AskField, AskFieldOption } from './acti
 import { getPath, setPath } from './read-action-affordances';
 import { FloatingPanel } from '../../../screen-arrangement/show/FloatingPanel';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 /** What every control renderer receives. Pure props — the renderer never reads
  *  anything but the field descriptor, its current value, its resolved options,
  *  and the setter. */

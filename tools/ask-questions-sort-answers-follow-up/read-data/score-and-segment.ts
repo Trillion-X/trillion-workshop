@@ -8,7 +8,7 @@
 // `readKey` / `scoreLabel` / `segmentId`. Adding a score signal or a segment =
 // one more data row; this code never changes (L063/L090).
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 /** How a rule decides whether (and how much) to contribute for an answer. */
 export interface MatchSpec {

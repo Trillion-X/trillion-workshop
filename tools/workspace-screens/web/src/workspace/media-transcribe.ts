@@ -16,10 +16,10 @@
 //      `wordsOfRecording` says which of these a recording is in, so a screen never offers to start what is running.
 
 import { notify } from '../../../../ui/show/coss/notifications';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts';
 import { readJson, fileResults } from './api';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 export type TimedWord = { word: string; start: number; end: number };
 export type TimedPassage = { start: number; end: number; text: string; speaker?: string; words?: TimedWord[] };
 export type Transcript = { text: string; segments: TimedPassage[] };

@@ -33,7 +33,7 @@
 // =============================================================================
 
 import type { AgentMessage, AgentMessageType } from './chat-message-types';
-import { conditionHolds } from 'trillion-workshop/tools/process-session/read-data/stream-output-text.ts';
+import { conditionHolds } from '../../process-session/read-data/stream-output-text.ts';
 
 // ---------------------------------------------------------------------------
 // THE DATA SHAPE (carried on a participant's way-to-reach record)

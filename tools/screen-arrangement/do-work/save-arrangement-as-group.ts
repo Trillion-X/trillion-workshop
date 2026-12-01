@@ -30,7 +30,7 @@
 
 import { sendRequestToBitfieldTarget } from '#workspace-records'
 import type { LayoutState } from '../read-data/layout-types'
-import { normalizeLayoutState } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
+import { normalizeLayoutState } from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
 
 // The group door — dispatched by address, never imported as code (the op list
 // is pure DATA; the target executes in the group package).

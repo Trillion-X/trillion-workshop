@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { gitReaders } from 'trillion-workshop/tools/check-a-port-against-its-source/do-work/read-from-repositories.mjs';
-import { validateReferenceAdaptationContract } from 'trillion-workshop/tools/check-a-port-against-its-source/do-work/validate-reference-adaptation-contract.mjs';
+import { gitReaders } from '../../check-a-port-against-its-source/do-work/read-from-repositories.mjs';
+import { validateReferenceAdaptationContract } from '../../check-a-port-against-its-source/do-work/validate-reference-adaptation-contract.mjs';
 
 for (const name of ['starting-action', 'share-destinations']) {
   test(`${name} has a real committed full-source baseline before active adaptation`, () => {

@@ -1,5 +1,5 @@
 import type { ComponentDefinitionRecord } from './resolve-component-instances';
-import { activeTokenAt, type InlineMark } from 'trillion-workshop/tools/edit-a-document-together/read-data/inline-tokens.ts';
+import { activeTokenAt, type InlineMark } from '../../edit-a-document-together/read-data/inline-tokens.ts';
 
 export type CanvasCamera = {
   pan_x: number;

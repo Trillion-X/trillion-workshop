@@ -24,7 +24,7 @@
 // =============================================================================
 
 import type * as React from 'react';
-import type { NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+import type { NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 
 /** Services a batch action may need, supplied by the surface (kept opaque to the core). */
 export interface BatchRunContext {

@@ -89,7 +89,7 @@ import { ChoiceField, PickList, type PickOption } from './pick-field';
 import type { FileFieldSource } from '../file-field';
 // Record selection arrives only when a guide opens a field that asks for it.
 const RecordPicker = lazyPart(() => import('../record-picker/RecordPicker'), module => module.RecordPicker);
-import type { RecordFrom, RecordNew, RecordSource, RecordSuggestion } from 'trillion-workshop/tools/ui/show/record-picker/record-value.ts';
+import type { RecordFrom, RecordNew, RecordSource, RecordSuggestion } from '../record-picker/record-value.ts';
 import { NamedIcon } from '../icon/NamedIcon';
 import { AutomationPreview } from '../automation-preview/AutomationPreview';
 import { CopyButton } from '../copy-button/CopyButton';

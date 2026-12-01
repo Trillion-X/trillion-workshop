@@ -1,7 +1,7 @@
 // The marks both views draw: a work item's StepMark in its status's colour, a goal's ring of work items done, the
 // open/closed chevron, and the status word. Colours come from the status rows; the only motion is a 250 ms fill.
 import React from 'react';
-import { StepMark } from 'trillion-workshop/tools/ui/show/step-mark/StepMark';
+import { StepMark } from '../../../ui/show/step-mark/StepMark';
 import { muted, type Fact, type FactKind, type Show, type Status } from '../read-data/task-rows';
 import { OpenedShows } from './task-shows';
 

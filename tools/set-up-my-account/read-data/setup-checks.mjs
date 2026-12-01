@@ -31,7 +31,7 @@
 import { readFileSync } from 'node:fs';
 import capabilityPolicy from './setup-policy.json' with { type: 'json' };
 import { logoOf } from './site-icon-url.mjs';
-import { initSync, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 const FEW = 3;
 const at = (root, path) => String(path).split('.').reduce((here, key) => here == null ? undefined : here[key], root);
@@ -95,7 +95,7 @@ export function plainWords(words, facts = null, { plain = PLAIN, calm = '' } = {
 // since a time that is not in the future. A test naming none of these keeps no row.
 let engineReady = false;
 const engine = () => {
-  if (!engineReady) { initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) }); engineReady = true; }
+  if (!engineReady) { initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) }); engineReady = true; }
 };
 function testRule(test, field) {
   if ('is' in test) return { rule: { kind: 'rule', field, operator: 'equals', params: { value: test.is } }, fact: value => value ?? null };

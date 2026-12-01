@@ -20,7 +20,7 @@ import { CanvasView } from '../../graph-canvas/show/CanvasView';
 import { useGraphCanvas } from '../../graph-canvas/show/use-graph-canvas';
 import type { CanvasNodeFrame, EdgeRoute } from '../../graph-canvas/show/types';
 import { CanvasArrowMarker, WorkflowEdge } from '../../workflow-canvas/show/WorkflowEdge';
-import { layoutTornado, type Funnel, type FunnelStage } from 'trillion-workshop/tools/funnels-screen/read-data/stage-projection.ts';
+import { layoutTornado, type Funnel, type FunnelStage } from '../../funnels-screen/read-data/stage-projection.ts';
 
 const money = (cents: number, recurring?: string, currency = 'USD') => `${cents === 0 ? 'Free' : (cents / 100).toLocaleString(undefined, { style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0 })}${recurring && cents ? ` / ${recurring}` : ''}`;
 

@@ -19,7 +19,7 @@ import React from 'react';
 
 import { NamedIcon } from '../icon';
 import { safeLinkedIdentityUrl } from '../linked-identity';
-import { parseInlineRuns } from 'trillion-workshop/tools/edit-a-document-together/read-data/inline-tokens.ts';
+import { parseInlineRuns } from '../../../edit-a-document-together/read-data/inline-tokens.ts';
 import { mentionRuns, type KeptMention, type MentionRun } from './mention-runs';
 
 /** How one kind of thing looks: its name, a named icon and a screen-look colour id. */

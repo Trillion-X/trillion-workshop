@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { gitReaders } from 'trillion-workshop/tools/check-a-port-against-its-source/do-work/read-from-repositories.mjs';
-import { validateReferenceAdaptationContract } from 'trillion-workshop/tools/check-a-port-against-its-source/do-work/validate-reference-adaptation-contract.mjs';
+import { gitReaders } from '../../check-a-port-against-its-source/do-work/read-from-repositories.mjs';
+import { validateReferenceAdaptationContract } from '../../check-a-port-against-its-source/do-work/validate-reference-adaptation-contract.mjs';
 
 test('both actual original sources, their captures and published retirement are verified without deferral', () => {
   const contract = JSON.parse(readFileSync(new URL('../ports/same-origin.json', import.meta.url), 'utf8'));

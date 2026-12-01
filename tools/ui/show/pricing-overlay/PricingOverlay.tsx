@@ -2,7 +2,7 @@
 // (also used on their own, compact, where a dialog does not fit). The caller owns offer facts and checkout.
 import { ComparisonTable } from '../comparison-table/ComparisonTable';
 import { planCardHtml } from '../plan-card/plan-card-html.mjs';
-import { PLAN_CARD_CSS } from 'trillion-workshop/tools/screen-look/show/plan-card-style.mjs';
+import { PLAN_CARD_CSS } from '../../../screen-look/show/plan-card-style.mjs';
 
 export type PlanLine = { id: string; label: string; included: boolean; value?: string };
 import { StepOverlay } from '../step-overlay/StepOverlay';

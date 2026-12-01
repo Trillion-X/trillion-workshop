@@ -21,8 +21,8 @@ import {ProgressBar} from '../../progress-bar'
 import {DesignCard, PlacedCells, type CellPlace, type PlacedRow} from './design-parts'
 import {instantOf, slotFields, valueOf, wordsOf, writable, type ViewDesignProps} from '../view-designs'
 import {addDays, dayDropTime, dayKey, dayOf as dayOfWhen, dayStart, isWholeDay, shiftWhen, weekStart} from '../../schedule-calendar/schedule-placement.mjs'
-import {doneValuesOf} from 'trillion-workshop/tools/keep-lists-of-rows/read-data/visual-database-input-from-list.ts'
-import offeredToEveryList from 'trillion-workshop/tools/keep-lists-of-rows/source-data/views-offered-to-every-list.json'
+import {doneValuesOf} from '../../../../keep-lists-of-rows/read-data/visual-database-input-from-list.ts'
+import offeredToEveryList from '../../../../keep-lists-of-rows/source-data/views-offered-to-every-list.json'
 import type {FieldDescriptor} from '../record-views'
 
 type SprintOptions = {period_days?: number; week_starts_on?: number; undated?: string; unset?: string; done?: string; moving?: string; empty?: string}

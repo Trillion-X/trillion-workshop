@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { initSync, classifyRecord as classifyByRules } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, classifyRecord as classifyByRules } from '../built-stored-bytes/formula-engine/formula_engine.js';
 
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 
 const NOW = Date.parse('2026-07-05T12:00:00Z');
 const facts = [

@@ -1,4 +1,4 @@
-import { requiredCover } from 'trillion-workshop/tools/hold-one-thing-until-done/read-data/required-cover.mjs';
+import { requiredCover } from '../../../../hold-one-thing-until-done/read-data/required-cover.mjs';
 
 // The required-setup gate retries only while incomplete. Once complete, the existing live store socket and page
 // visibility event keep it current without a timer. The read latch preserves a change that arrives during a read.

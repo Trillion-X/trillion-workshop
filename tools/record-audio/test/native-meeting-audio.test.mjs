@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { endNativeSystemAudioTrack, excludedApps, listenToNativeSystemAudio, nativeStartMessage } from 'trillion-workshop/tools/record-voice-and-meetings/show/native-system-audio-session.mjs';
+import { endNativeSystemAudioTrack, excludedApps, listenToNativeSystemAudio, nativeStartMessage } from '../../record-voice-and-meetings/show/native-system-audio-session.mjs';
 import { importSource } from 'trillion-workshop/test-helpers/import-source-for-tests.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -49,7 +49,7 @@ test('native events are session-scoped and detached listeners cannot receive lat
 });
 
 test('aborting while the post-start policy read is pending promptly closes the native opener', { timeout: 5000 }, async () => {
-  const entry = fileURLToPath(import.meta.resolve('trillion-workshop/tools/record-audio/show/record-in-the-browser.ts'));
+  const entry = fileURLToPath(import.meta.resolve('../show/record-in-the-browser.ts'));
   const bundled = await build({
     entryPoints: [entry], bundle: true, write: false, format: 'esm', platform: 'browser', target: 'es2022',
     logLevel: 'silent',

@@ -61,7 +61,7 @@ export function useDeadShares() {
 }
 // What sends the files and words (the recorder, the uploader and its preview makers) is fetched when something is sent.
 const sending = () => import('./send-message');
-import type { RunRef } from 'trillion-workshop/tools/hand-work-to-ais/web/src/workspace/job-run.tsx';
+import type { RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
 import words from './send-choices.json';
 import ownerRoutes from './owner-routes.json';
 import { actionPicker, type Action, type Folder } from './action-picker';

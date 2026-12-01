@@ -4,7 +4,7 @@
 // no transport of its own, so a caller that passes none is refused.
 import packageContract from '../records.json' with { type: 'json' };
 // Whether a rule reads a fact is one question with one owner: the rule's rows decided by the formula engine (tools/paid-access).
-import { ruleMatches } from 'trillion-workshop/tools/paid-access/read-data/payment-effects.mjs';
+import { ruleMatches } from '../../paid-access/read-data/payment-effects.mjs';
 
 class SignedEventEffectsRejectedError extends Error {
   constructor(message) {

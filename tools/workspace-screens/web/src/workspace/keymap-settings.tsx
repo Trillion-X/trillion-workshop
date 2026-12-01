@@ -19,7 +19,7 @@
 import * as React from 'react';
 import { Button, Card, Container, Kbd, Text } from '../../../../ui';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { claimKeyboardEvent } from '../../../../ui/show/keyboard-claim/keyboard-claim';
 import { chordOfEvent, shownChord } from './keymap.mjs';
 import { KEYMAP, currentRows, onMac, resetRows, setRowChord, subscribeKeymap, type EffectiveRow } from './keymap-runtime';

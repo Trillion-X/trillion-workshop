@@ -53,7 +53,7 @@ import { InlineEditText } from '../../ui/show/inline-edit-text/InlineEditText'
 import { NameAndCreate } from '../../ui/show/name-and-create'
 import { Text } from '../../ui/show/text'
 import type { LayoutState } from '../read-data/layout-types'
-import { canRedoArrangement, canRestoreArrangement, canUndoArrangement } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/arrangement-history.ts'
+import { canRedoArrangement, canRestoreArrangement, canUndoArrangement } from '../../arrange-screens-in-panes/read-data/arrangement-history.ts'
 import { layoutPicture } from '../read-data/layout-picture'
 import { readLayoutPresets } from '../read-data/read-layout-presets'
 import { migrateLayoutPresetsToGroups } from '../do-work/migrate-layout-presets-to-groups'
@@ -68,9 +68,9 @@ import {
 } from '../do-work/switch-saved-layout'
 import { LayoutActionsContext, LayoutStateContext } from './screen-arrangement-context'
 import { OWN_LAYOUTS_INPUT, useLayoutChoices } from './use-layout-choices'
-import { LAYOUT_LIBRARY } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/layout-library.ts'
+import { LAYOUT_LIBRARY } from '../../arrange-screens-in-panes/read-data/layout-library.ts'
 import { libraryCategories, type LibraryCategory } from '../../organize-the-sidebar/read-data/kept-library.ts'
-import type { GroupGraph } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/group-graph.ts'
+import type { GroupGraph } from '../../turn-frames-into-slides/read-data/group-graph.ts'
 
 const boxesOf = (layout: LayoutState) => layoutPicture(layout).map((pane) => ({
   id: pane.id, x: pane.x, y: pane.y, w: pane.w, h: pane.h, icon: pane.icon, label: pane.title,

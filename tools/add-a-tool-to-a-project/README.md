@@ -51,6 +51,9 @@ A record line (keyed by the folder's name):
    record keeps is always an address: a local folder is recorded as its git `origin` address (`read-data/registry.ts`
    `addressOf`), and a local registry or direct repo with no origin is refused `bad-from`, as is an https address
    carrying a user or password. A registry address that a folder in `clones` has as its origin is read from that folder.
+   A pointer's `repo` is any repository at all: another repository, or the registry's own repository when the registry
+   also holds a tool's files (its pointer names the registry's own address, the folder and the commit that holds it).
+   Every pointer is read the same way, whatever it names.
 2. Each folder of the set is taken once per (repo, commit). When a folder named in `clones` (a local git clone inside the
    granted folder) already holds the commit (`git cat-file -e`), the run's own repository borrows that clone's objects
    (git alternates) and nothing goes over the network; the clone is only read. Otherwise, or when the clone lacks some
@@ -74,10 +77,11 @@ A record line (keyed by the folder's name):
    the project, by one rule (`read-data/project-files.ts` `projectModule`, which tool:offer-changes-between-a-copied-tool-and-its-source imports):
    a relative request that leaves the file's own tool for another tool (static import, export from, dynamic `import()`,
    `require`, a type's `import()`) is written by import name, `../../ui/show/x.tsx` becoming
-   `<import root>ui/show/x.tsx` (the root is the copy's own source, `importRootOf` in `read-data/record.ts`: the source repository's
-   name and its tools folder, `trillion-workshop/tools/` for a Workshop tool, `trillion-rust/tools/` for one of trillion-rust; a
-   line with no `source` address has no import name), so a copy works wherever each copy
-   is placed. A file path built with `new URL('../../<tool>/...', import.meta.url)` is no module request, so it is written
+   `<import root>ui/show/x.tsx`. The root is where the copies sit in the project, never where they came from
+   (`importRootOf` in `read-data/import-names.mjs`): the folder the record is in, so `kept/ui/show/x.tsx` in a project
+   whose record is `kept/where-each-tool-comes-from.json`, and the line name alone for a record at the project's top.
+   A source move (a pointer that now names another repository holding the same files) changes no name and no file. So a
+   copy works wherever each copy is placed. A file path built with `new URL('../../<tool>/...', import.meta.url)` is no module request, so it is written
    as the relative path to that copy's `at`. Requests inside the tool, requests that leave every tool folder and words in
    comments stay. A copy whose file reaches a tool with no record line (in the record or in this add) is refused
    `import-reaches-no-copy`, naming `missing_tool`, and nothing is written: add that tool too, or take a pointer whose
@@ -88,9 +92,15 @@ A record line (keyed by the folder's name):
 5. Each new folder's card `prepare` (a list of words: a program and its arguments) runs in the folder, needs first.
    What it makes is never in `files`.
 6. The answer's `import_map` is the TypeScript `paths` entries that reach every recorded copy by its import name:
-   `"<source name>/tools/<folder>": ["./<at>"]` and `"<source name>/tools/<folder>/*": ["./<at>/*"]` (for example
-   `trillion-workshop/tools/ui`)
-   (`read-data/record.ts` `importMapOf`). A bundler (Next.js,
+   `"<root><line>": ["./<at>"]` and `"<root><line>/*": ["./<at>/*"]` (for example `kept/ui`)
+   (`read-data/import-names.mjs` `importMapOf`). The add writes them into the project's `tsconfig.json` at its top
+   (`settingsWithImportMap`): every `paths` entry that points at a recorded copy, under whatever name, is replaced by the
+   map, and every other entry stays, so nothing is pasted by hand and no old name stays as an alias. Then
+   `writeImportNames` writes every request of a copy under another name by the map's name: a copy's rewritten files
+   (`projected_files`) again from their source bytes by `projectModule`, keeping the line true, and the project's own code
+   by `renameRequests`; a copy file edited by hand is left and named in `import_names.left`. The `names` verb
+   (`node do-work/add.ts names GRANTED-FOLDER < {"project", "clones"?}`) does only this, once, for a project whose code
+   still names its copies otherwise. A bundler (Next.js,
    tsc) resolves a copy anywhere through them. Node itself resolves a bare import only through a package's `exports`,
    whose targets must stay inside that package's folder (`ERR_INVALID_PACKAGE_TARGET` otherwise), so Node takes the same
    map through this tool's resolve hook: `read-data/resolve-hook.mjs` applies `importMapOf` (`read-data/import-names.mjs`,
@@ -132,7 +142,7 @@ reason; `edited-copy` also carries `diff`.
 | `read-data/registry.ts` | `readRegistry(from, clones)`, `checkPointer`: the pointer shape; `addressOf`, `isReachableAddress`: the address a record keeps |
 | `read-data/fetch-folder.ts` | `FetchedCommit`: one commit per (repo, commit), borrowed from a local clone that holds it or fetched; `folder(path, paths)`; `objectsHolding(clone, commit)` |
 | `read-data/record.ts` | `readProjectRecord`, `writeProjectRecord` (lock, compare-and-set, rename); `recordPlace`, `recordPlaceIn` (the project's one record); `placeOf` (a place inside the project) |
-| `read-data/import-names.mjs` | `IMPORT_ROOT`, `importMapOf`: the one rule for the copies' import names (tsconfig paths and the Node hook) |
+| `read-data/import-names.mjs` | `importRootOf`, `importMapOf`, `settingsWithImportMap`, `renamesOf`: the one rule for the copies' import names (tsconfig paths and the Node hook) |
 | `read-data/resolve-hook.mjs`, `read-data/register-resolve-hook.mjs` | the Node resolve hook a project copies and starts Node with |
 | `read-data/card.ts` | `cardFacts`: `prepare` from the card |
 | `read-data/diff-text.ts` | `unifiedDiff` for the edited-copy refusal |

@@ -9,11 +9,11 @@ import { realpathSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
 import { setupStepsWithRules } from '../read-data/setup-steps.mjs';
 import { getStartedFacts } from '../read-data/get-started-screen.mjs';
-import { initSync, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 // The show rules' row filter is the Rust formula engine (tools/formula-engine): a row's field value is row[field.id]; a
 // missing value is null; an empty tree keeps every row; an unfinished rule is left out and named in `incomplete`.
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 // A row the caller hands over that is not an object reads as no facts, as the row filter always read it.
 const asRecord = row => (row && typeof row === 'object' ? row : {});
 export function filterRowsByRules({ tree, fields, rows }) {

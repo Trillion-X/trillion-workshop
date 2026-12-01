@@ -31,7 +31,7 @@ export type {
 export { builtinVisualLayerCapabilities } from './capabilities/builtin';
 export {
   isVisualLayerStackRecord,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+} from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 export type {
   AddressRef,
   CapabilityRef,
@@ -41,4 +41,4 @@ export type {
   VisualLayerOrder,
   VisualLayerFrame,
   VisualLayerComposite,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+} from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';

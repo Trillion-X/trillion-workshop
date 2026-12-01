@@ -17,17 +17,17 @@
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button } from 'trillion-workshop/tools/ui/show/button/index.ts';
-import { ColorDot } from 'trillion-workshop/tools/ui/show/color-dot/index.ts';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
-import { ImageBlock } from 'trillion-workshop/tools/ui/show/image-block/ImageBlock.tsx';
-import { NamedIcon } from 'trillion-workshop/tools/ui/show/icon/index.ts';
-import { Text } from 'trillion-workshop/tools/ui/show/text/index.ts';
+import { Button } from '../../ui/show/button/index.ts';
+import { ColorDot } from '../../ui/show/color-dot/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
+import { ImageBlock } from '../../ui/show/image-block/ImageBlock.tsx';
+import { NamedIcon } from '../../ui/show/icon/index.ts';
+import { Text } from '../../ui/show/text/index.ts';
 import { paintWithWornLook } from './worn-look-page';
-import { AddressedMarkLayer } from 'trillion-workshop/tools/addressed-marks/show/AddressedMarkLayer.tsx';
-import { materializeMarkRecords, readMarkOperationRecords, readMarkStyles, readMarkTools, type MarkStyleRecord } from 'trillion-workshop/tools/addressed-marks/read-data/addressed-marks.ts';
-import type { MarkOperationWrite } from 'trillion-workshop/tools/addressed-marks/do-work/record-mark-operation.ts';
-import starting from 'trillion-workshop/tools/addressed-marks/starting-marks.json' with { type: 'json' };
+import { AddressedMarkLayer } from '../../addressed-marks/show/AddressedMarkLayer.tsx';
+import { materializeMarkRecords, readMarkOperationRecords, readMarkStyles, readMarkTools, type MarkStyleRecord } from '../../addressed-marks/read-data/addressed-marks.ts';
+import type { MarkOperationWrite } from '../../addressed-marks/do-work/record-mark-operation.ts';
+import starting from '../../addressed-marks/starting-marks.json' with { type: 'json' };
 import words from '../words.json' with { type: 'json' };
 
 const said = words.markup;

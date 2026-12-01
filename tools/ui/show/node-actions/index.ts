@@ -5,8 +5,8 @@ export {
   parseNodeRef,
   sameNodeRef,
   closestNodeRef,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
-export type { NodeRef } from 'trillion-workshop/tools/turn-frames-into-slides/read-data/node-ref.ts';
+} from '../../../turn-frames-into-slides/read-data/node-ref.ts';
+export type { NodeRef } from '../../../turn-frames-into-slides/read-data/node-ref.ts';
 export {
   acceptedNodeActions,
   indexNodeActions,

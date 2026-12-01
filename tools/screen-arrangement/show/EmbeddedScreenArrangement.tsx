@@ -4,7 +4,7 @@ import type { ChromeVisibilityMap } from '../read-data/chrome-visibility';
 import { mergeChromeMaps } from '../read-data/chrome-visibility';
 import type { LayoutState } from '../read-data/layout-types';
 import type { LayoutStatePersistence } from '../do-work/save-layout-state';
-import { holdsAnyTab, starterLayoutState, type StarterLayout } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/starter-layouts.ts';
+import { holdsAnyTab, starterLayoutState, type StarterLayout } from '../../arrange-screens-in-panes/read-data/starter-layouts.ts';
 import { readPlaceableSurfaces, surfaceInputOverridesReadInput } from '../read-data/read-published-records';
 import { LayoutEngineView } from './LayoutEngine';
 import { ArrangementHostDataContext, LayoutOwnerProvider, LayoutOwnerProviderView, type ArrangementHostData } from './screen-arrangement-context';

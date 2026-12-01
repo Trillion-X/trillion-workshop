@@ -3,8 +3,8 @@
 // Case: source:bGVhZC02NiAyMDI2LTExLTAzIDIxOjAwIE1TVDogcmVzdG9yZSBsYW5lcyBhZnRlciB0aGUgYWNjb3VudCByZXN0b3JlIChvbmUgZGVjaXNpb24tZW5naW5lIHRyZWUsIHZvaWNlLCBtZW1vcmllcywgbG9zdCBsaXN0cyk.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { handoffIdFor, makeAgents } from 'trillion-workshop/tools/shared-code/src/agents.mjs';
-import { agentStoreForTests } from 'trillion-workshop/tools/shared-code/test/agent-store-for-tests.mjs';
+import { handoffIdFor, makeAgents } from '../../shared-code/src/agents.mjs';
+import { agentStoreForTests } from '../../shared-code/test/agent-store-for-tests.mjs';
 import { handleShareDestinationsRequest, makeShareDestinations, memoryShareHistory } from '../read-data/share-destinations.mjs';
 import { actionForAddress, routingAction, siteAction, startingAction } from '../read-data/share-starting-action.mjs';
 

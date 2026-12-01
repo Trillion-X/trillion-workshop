@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { initSync, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 export type AnyRecord = Record<string, unknown>;
 
@@ -7,7 +7,7 @@ export type AnyRecord = Record<string, unknown>;
 let engineReady = false;
 const engine = () => {
   if (!engineReady) {
-    initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+    initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
     engineReady = true;
   }
 };

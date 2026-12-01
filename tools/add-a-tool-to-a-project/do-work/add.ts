@@ -12,9 +12,13 @@
 //   record's folder. A needed folder the record already names is found at its recorded `at`.
 //
 //   node do-work/add.ts add GRANTED-FOLDER   < {"project", "tool", "from"?, "as"?, "into"?, "record_at"?, "prepare"?, "clones"?}
-//     prints {"added", "already", "refused", "prepared", "not_prepared", "import_map"} once; exits 1 when anything was
-//     refused. import_map is the TypeScript paths entries that reach every recorded copy by its source's import name
-//     (<source repo name>/<source tools folder>/<folder>, e.g. trillion-workshop/tools/ui).
+//     prints {"added", "already", "refused", "prepared", "not_prepared", "import_map", "import_names"} once; exits 1 when
+//     anything was refused. import_map is the TypeScript paths entries that reach every recorded copy by its import name,
+//     where it sits in the project: the record's folder + the line (read-data/import-names.mjs; kept/ui in a project
+//     whose record is in kept/), never where it came from. import_names says what writeImportNames wrote.
+//   node do-work/add.ts names GRANTED-FOLDER < {"project"}
+//     writes the project's import names without adding anything (writeImportNames): once for a project whose code still
+//     names its copies otherwise, e.g. by the source they came from.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. All or nothing: when any folder of the set is refused, no folder is placed and the record is not written.
@@ -40,6 +44,12 @@
 //   9. The record holds no file path: a registry and a direct pointer's repo are recorded by an address every computer
 //      can reach (read-data/registry.ts `addressOf`: a local folder is recorded as its git origin address, and one with
 //      none is refused bad-from), and each folder's locator is its `at`, relative to the project's top.
+//  11. After every add the project's import names are written (writeImportNames): the record's import map into the
+//      project's TypeScript settings (tsconfig.json at its top), and every request of a copy under another name by the
+//      map's name, with no old name kept as an alias. A copy's written files are written again from their source bytes by
+//      the one rule (projectModule), so a request the source itself spells by a bare name stays as the source has it, and
+//      the line stays true (projected_files is the new bytes'); the project's own code is written by renameRequests. A
+//      copy file edited by hand is left as it is and named in `left`.
 //  10. Every copied file is written as it belongs in the project (read-data/project-files.ts projectModule): a request of
 //      another tool is written by its import name, so a copy works wherever each copy is placed. A copy whose file reaches a
 //      tool with no record line (in the record or in this add) is refused (import-reaches-no-copy, naming missing_tool) and
@@ -49,7 +59,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
@@ -57,9 +67,10 @@ import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 import { BadFrom, TOOL_NAME, addressOf, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-data/fetch-folder.ts';
 import { BadCard, cardFacts } from '../read-data/card.ts';
-import { BadPlace, RecordChanged, importMapOf, placeOf, readProjectRecord, recordPlace, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
+import { BadPlace, RecordChanged, importMapOf, importRootOf, placeOf, readProjectRecord, recordPlace, renamesOf, settingsWithImportMap, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
-import { foldersReached, isTestFile, missingTargets, needName, projectCopy, testReach } from '../read-data/project-files.ts';
+import { foldersReached, isTestFile, missingTargets, needName, projectCopy, projectModule, renameRequests, testReach } from '../read-data/project-files.ts';
+import { gitEnv, runGit } from '../read-data/git-access.ts';
 
 /** The address a record keeps for a pointer's repository: as given when it is one every computer can reach, a local folder's git
  *  origin address when it has one, else as given (a line whose source is no reachable address keeps no `source`). */
@@ -83,7 +94,12 @@ export type AddOutput = { added: Added[]; already: string[]; refused: Refusal[];
   /** Every test file of a new copy that stays out because something it imports is not in the closure, each with that import. */
   tests_left_out: LeftOut[];
   /** When nothing was refused: the TypeScript paths entries for every recorded copy (read-data/record.ts importMapOf). */
-  import_map?: Record<string, string[]> };
+  import_map?: Record<string, string[]>;
+  /** When nothing was refused: what writeImportNames wrote. */
+  import_names?: ImportNames };
+/** The settings file the import map was written into (null when the project has no tsconfig.json at its top, or it is not
+ *  plain JSON) and the project files whose requests of a copy were written by a new name. */
+export type ImportNames = { settings: string | null; renamed: string[]; left: string[] };
 
 // One folder of the set being added: where it comes from and, when it is new, its fetched files and card facts.
 type Wanted = { folder: string; from: Exclude<FromWhere, 'made-here'>; repo: string; path: string; commit: string;
@@ -341,12 +357,14 @@ export async function add(input: AddInput): Promise<AddOutput> {
     const needsOf = new Map([...members.values()].map(member => [member.folder, member.needs]));
     const closureOf = (folder: string): Hex64 => identityOfDigests(reach(folder, needsOf).map((f): [string, string] => [f, members.get(f)!.files_blake3]));
     const fresh = [...members.values()].filter(member => member.fetched !== null);
-    if (fresh.length === 0) return { added: [], already, refused: [], prepared: [], not_prepared: [], tests_left_out: [], import_map: importMapOf(record) };
+    if (fresh.length === 0) return { added: [], already, refused: [], prepared: [], not_prepared: [], tests_left_out: [], import_map: importMapOf(record, recordAt), import_names: await writeImportNames(project, recordAt, clones) };
 
     const lines: Record<string, ToolRecord> = {};
+    // Where each recorded copy's source is now: its pointer's place (a registry line's pointer as the registry names it now, so
+    // a pointer that moved to another repository places its copy there), never where it was copied from.
     const known = new Map(Object.entries(record.tools).flatMap(([name, line]) => {
-      const source = line.source ?? (typeof line.from === 'object' && 'repo' in line.from ? line.from :
-        typeof line.from === 'object' && registry?.address === line.from.registry ? registry?.tools[line.from.tool] : undefined);
+      const pointer = typeof line.from === 'object' && 'registry' in line.from && registry?.address === line.from.registry ? registry.tools[line.from.tool] : undefined;
+      const source = typeof line.from === 'object' && 'repo' in line.from ? line.from : pointer ? { repo: recordedAddress(pointer.repo), path: pointer.path } : undefined;
       return source ? [[name, { at: line.at, source }] as const] : [];
     }));
     for (const member of members.values()) known.set(member.folder, member);
@@ -391,7 +409,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
           said: `${missing.length === 1 ? '1 request' : `${missing.length} requests`} of ${member.folder} name a file its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}, which is ${missing[0].target}); nothing was written.` });
         continue;
       }
-      const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at, repo: member.source.repo }, places);
+      const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at, root: importRootOf(recordAt) }, places);
       if (copy.unplaced.length) {
         for (const missing of [...new Set(copy.unplaced.map(one => one.missing_tool))].sort()) {
           const reaching = copy.unplaced.filter(one => one.missing_tool === missing);
@@ -439,12 +457,78 @@ export async function add(input: AddInput): Promise<AddOutput> {
     return {
       added: fresh.map(member => ({ tool: member.folder, commit: member.commit, files: member.fetched!.files.length, files_blake3: member.files_blake3,
         closure_blake3: lines[member.folder].closure_blake3! })),
-      already, refused: [], prepared, not_prepared: notPrepared, tests_left_out: testsLeftOut, import_map: importMapOf(next),
+      already, refused: [], prepared, not_prepared: notPrepared, tests_left_out: testsLeftOut, import_map: importMapOf(next, recordAt),
+      import_names: await writeImportNames(project, recordAt, clones),
     };
   } finally {
     rmSync(staging, { recursive: true, force: true });
     if (madeRecordFolder && !placed) rmSync(recordFolder, { recursive: true, force: true });
   }
+}
+
+/** The project's TypeScript settings, at its top. */
+const SETTINGS_FILE = 'tsconfig.json';
+
+/** Writes the project's import names (invariant 11): the record's import map into tsconfig.json at the project's top, and every
+ *  request of a copy under another name (a name the settings sent to a copy's place before) by the map's name. A copy's
+ *  written files (projected_files) are written again from their source bytes at copied_at_commit (read from a clone in
+ *  `clones` that holds it, else fetched) by projectModule, and their digests in the line become the new bytes'; every other
+ *  file git lists in the project (tracked, or new and not ignored) outside the copies is written by renameRequests. Nothing
+ *  is written for a project with no settings file, or one that is not plain JSON. */
+export async function writeImportNames(project: string, recordAt: string, clones: string[] = []): Promise<ImportNames> {
+  const settingsFile = join(project, SETTINGS_FILE);
+  if (!existsSync(settingsFile)) return { settings: null, renamed: [], left: [] };
+  const text = readFileSync(settingsFile, 'utf8');
+  const recordFolder = join(project, recordAt);
+  const { expected, record } = readProjectRecord(recordFolder);
+  const written = settingsWithImportMap(text, record, recordAt);
+  if (written === null) return { settings: null, renamed: [], left: [] };
+  const renames = renamesOf(text, record, recordAt);
+  const renamed: string[] = [];
+  const left: string[] = [];
+  if (renames.length) {
+    const lines = Object.entries(record.tools);
+    const root = importRootOf(recordAt);
+    const places = lines.flatMap(([name, line]) => (line.source ? [{ name, at: line.at, source: line.source.path }] : []));
+    let recordChanged = false;
+    const staging = mkdtempSync(join(recordFolder, '.naming-'));
+    try {
+      const commits = new Map<string, FetchedCommit>();
+      for (const [, line] of lines) {
+        const projected = Object.keys(line.projected_files ?? {});
+        if (!projected.length || !line.source || !line.copied_at_commit || !line.files) continue;
+        const key = `${line.source.repo}\n${line.copied_at_commit}`;
+        if (!commits.has(key)) commits.set(key, new FetchedCommit(staging, line.source.repo, line.copied_at_commit, commits.size, clones));
+        for (const [path, raw] of commits.get(key)!.folder(line.source.path, projected).files) {
+          const file = join(project, line.at, path);
+          const now = lstatExists(file) ? readFileSync(file) : null;
+          if (fileDigest(raw) !== line.files[path] || now === null || fileDigest(now) !== line.projected_files![path]) { left.push(`${line.at}/${path}`); continue; }
+          const next = projectModule(path, raw, { source: line.source.path, at: line.at, root }, places).bytes;
+          if (next.equals(now)) continue;
+          writeFileSync(file, next);
+          renamed.push(`${line.at}/${path}`);
+          line.projected_files = { ...line.projected_files, [path]: fileDigest(next) };
+          recordChanged = true;
+        }
+      }
+    } finally { rmSync(staging, { recursive: true, force: true }); }
+    const listed = runGit(['-C', project, 'ls-files', '-z', '-c', '-o', '--exclude-standard'], { env: gitEnv(), maxBuffer: 1 << 28 });
+    if (listed.error || listed.status !== 0) throw new Error(`git could not list the files of ${project}.`);
+    for (const path of [...new Set(listed.stdout.toString('utf8').split('\0').filter(Boolean))]) {
+      // A copy is written above; a folder an add is still staging in is no file of the project.
+      if (lines.some(([, line]) => path.startsWith(`${line.at}/`)) || path.split('/').some(part => part.startsWith('.adding-'))) continue;
+      const file = join(project, path);
+      if (!lstatExists(file) || !lstatSync(file).isFile()) continue;
+      const bytes = readFileSync(file);
+      const next = renameRequests(path, bytes, renames);
+      if (next === bytes) continue;
+      writeFileSync(file, next);
+      renamed.push(path);
+    }
+    if (recordChanged) writeProjectRecord(recordFolder, record, expected, () => {});
+  }
+  if (written !== text) writeFileSync(settingsFile, written);
+  return { settings: SETTINGS_FILE, renamed: renamed.sort(), left: left.sort() };
 }
 
 function fetchRefusal(folder: string, error: unknown): Refusal {
@@ -464,8 +548,16 @@ export function projectInGrant(granted: string, project: string): string {
 
 async function main(): Promise<void> {
   const [verb, granted] = process.argv.slice(2);
-  if (verb !== 'add' || !granted) throw new Error('Usage: node do-work/add.ts add GRANTED-FOLDER < input.json');
+  if ((verb !== 'add' && verb !== 'names') || !granted) throw new Error('Usage: node do-work/add.ts (add | names) GRANTED-FOLDER < input.json');
   const input = JSON.parse(readFileSync(0, 'utf8')) as AddInput;
+  if (verb === 'names') {
+    const project = projectInGrant(granted, input.project ?? '.');
+    const recordAt = recordPlace(project);
+    if (recordAt === null) throw new Error(`${project} holds no where-each-tool-comes-from.json.`);
+    const clones = Array.isArray(input.clones) ? input.clones.map(clone => projectInGrant(granted, clone)) : [];
+    process.stdout.write(`${JSON.stringify({ import_names: await writeImportNames(project, recordAt, clones) })}\n`);
+    return;
+  }
   // Git addresses keep their transport. File URLs and local paths still have to stay inside the same grant.
   let from = input.from;
   if (typeof from === 'string' && !isReachableAddress(from)) {

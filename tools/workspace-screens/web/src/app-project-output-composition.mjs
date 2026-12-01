@@ -5,8 +5,8 @@ import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { checkedAppProject } from './app-project.mjs';
 import { mountedWebFile, mountedWebRoute, webSourceMounts } from './app-project-web-mounts.mjs';
-import { rewriteElementAttributeValues } from 'trillion-workshop/tools/shared-code/src/public-app-element-addresses.mjs';
-import { mapCssResourceUrls } from 'trillion-workshop/tools/edit-a-site-visually/parts/ui/read-data/css-resource-urls.mjs';
+import { rewriteElementAttributeValues } from '../../../shared-code/src/public-app-element-addresses.mjs';
+import { mapCssResourceUrls } from '../../../edit-a-site-visually/parts/ui/read-data/css-resource-urls.mjs';
 
 export function webCapabilityId(key, project, id) {
   return key === 'site' && project?.source?.kind === 'public-app-installation' ? id : `${key}-${id}`;

@@ -16,7 +16,7 @@
 //      textContent path.
 //   5. Only createElement / createTextNode / textContent build anything: no markup strings.
 
-import { parseEmphasisRuns, encodeInlineLinkOpen, encodeRefToken, safeInlineLinkUrl, sanitizeInlineStyle, type InlineMark, type Ref, type Run } from 'trillion-workshop/tools/edit-a-document-together/read-data/inline-tokens.ts';
+import { parseEmphasisRuns, encodeInlineLinkOpen, encodeRefToken, safeInlineLinkUrl, sanitizeInlineStyle, type InlineMark, type Ref, type Run } from '../../edit-a-document-together/read-data/inline-tokens.ts';
 import { applySceneStyleToElement } from '../../ui/show/composition-scene-style/index.ts';
 
 export const CHIP_CLASS = 'document-chip';

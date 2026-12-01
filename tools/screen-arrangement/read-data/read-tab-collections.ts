@@ -20,7 +20,7 @@ import {
   foldGroupToLayoutState,
   type GroupSavedLayout,
 } from '../do-work/save-arrangement-as-group'
-import { listMadeByPerson, type SurfaceCollection } from 'trillion-workshop/tools/organize-the-sidebar/read-data/read-surface-collections.ts'
+import { listMadeByPerson, type SurfaceCollection } from '../../organize-the-sidebar/read-data/read-surface-collections.ts'
 
 export interface NewTabCollections {
   presets: GroupSavedLayout[]

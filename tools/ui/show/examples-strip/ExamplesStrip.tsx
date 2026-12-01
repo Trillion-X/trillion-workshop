@@ -41,11 +41,11 @@ import { Container } from '../container';
 import { Text } from '../text';
 import { Icon } from '../icon';
 import { ListingGrid, type Listing } from '../listing-card';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../clipboard/copy-text.ts';
 import { notify } from '../coss/notifications';
 import { claimNode, releaseNode } from '../one-owner-per-node';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 export type ExampleItem = {
   id: string;
   title: string;

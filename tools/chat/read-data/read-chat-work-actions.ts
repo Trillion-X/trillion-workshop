@@ -1,6 +1,6 @@
 // PORTED FROM: bitfield-packages/packages/chat/read-data/read-chat-work-actions.ts @ e99ac5976
 import type { PublishedRecord } from '../../ui/show/placeable-surface-intent';
-import { canonicalCapabilityRef, validatedSelector } from 'trillion-workshop/tools/ai-tool-catalog/read-data/read-ai-tool-catalog.ts';
+import { canonicalCapabilityRef, validatedSelector } from '../../ai-tool-catalog/read-data/read-ai-tool-catalog.ts';
 
 /** The only identity which can authorize a workflow definition. */
 export interface CapabilityRef {

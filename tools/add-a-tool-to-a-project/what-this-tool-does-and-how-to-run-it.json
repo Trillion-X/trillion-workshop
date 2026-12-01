@@ -243,12 +243,21 @@
             },
             "import_map": {
               "type": "object",
-              "description": "When nothing was refused: the TypeScript paths entries that reach every recorded copy by its import name, trillion-workshop/tools/<folder> to ./<at> and trillion-workshop/tools/<folder>/* to ./<at>/*, for the project's tsconfig paths. A bundler resolves a copy anywhere through them; a copy Node loads natively stays inside the folder of the package whose exports map it.",
+              "description": "When nothing was refused: the TypeScript paths entries that reach every recorded copy by its import name, where it sits in the project (the record's folder + the line, e.g. kept/ui to ./<at> and kept/ui/* to ./<at>/*), never where it came from. The add writes them into the project's tsconfig.json itself; a bundler resolves a copy anywhere through them, and Node through the resolve hook.",
               "additionalProperties": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
+              }
+            },
+            "import_names": {
+              "type": "object",
+              "description": "When nothing was refused: what the add wrote of the project's import names: settings (tsconfig.json, or null when the project has none or it is not plain JSON), renamed (project files whose requests of a copy were written by the map's name) and left (copy files edited by hand, left as they are).",
+              "properties": {
+                "settings": { "type": ["string", "null"] },
+                "renamed": { "type": "array", "items": { "type": "string" } },
+                "left": { "type": "array", "items": { "type": "string" } }
               }
             }
           }

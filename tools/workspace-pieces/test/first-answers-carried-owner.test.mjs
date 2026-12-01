@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { build } from 'esbuild';
-import { workshopShellHomes, workshopShellImportsPlugin } from 'trillion-workshop/tools/workspace-pieces/scripts/workshop-shell-imports.mjs';
+import { workshopShellHomes, workshopShellImportsPlugin } from '../scripts/workshop-shell-imports.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const relative = 'src/workspace/first-answers.json';

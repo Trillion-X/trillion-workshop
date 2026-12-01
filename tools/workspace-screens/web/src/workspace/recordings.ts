@@ -28,7 +28,7 @@ import { postJson, fileResults } from './api';
 import { keptNames, recordingJob, transcriptFileText, type scriptFor } from './recording.mjs';
 import settings from './recording.json';
 import { currentLiveRecording, subscribeToLiveRecording } from '../../../../record-video/show/live-recording';
-import { MEETING_RESULT_KIND, meetingResultOf, readMeetingCalendarContext, type MeetingCalendarContext } from 'trillion-workshop/tools/record-voice-and-meetings/do-work/meeting-join-recording.ts';
+import { MEETING_RESULT_KIND, meetingResultOf, readMeetingCalendarContext, type MeetingCalendarContext } from '../../../../record-voice-and-meetings/do-work/meeting-join-recording.ts';
 import { readMeetingApplicationInputContext } from '../../../../record-audio/do-work/meeting-application-recording';
 import { updateRecordingMeetingContextRows } from '../../../../record-audio/do-work/recording-meeting-context-update';
 // Static, never fetched at save time: a deploy during a recording replaces the content-named chunks, and a save that

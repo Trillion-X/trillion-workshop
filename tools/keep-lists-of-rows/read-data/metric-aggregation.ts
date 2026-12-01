@@ -44,7 +44,7 @@ import {
   type VisualDatabaseModel,
   type VisualDatabaseRecord,
 } from './visual-database';
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 
 /** The glanceable "no reading" glyph the shared ui/show atoms use for an absent
  *  value. Built from its code point so this source carries no literal em-dash. */

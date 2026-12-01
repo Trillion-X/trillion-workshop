@@ -25,7 +25,7 @@ import { observeHandling } from '../../ui/show/happened/observe-handling';
 import { playFeel, wakeFeelSound, type FeelLogEntry } from '../../ui/show/feel/play-feel';
 import { showChanged, showOf } from '../../ui/show/show-rules/show-of';
 import {currentPresentationRows} from '../../ui/show/request/current-presentation-rows.mjs';
-import { chooseFeel } from 'trillion-workshop/tools/make-things-feel-good/read-data/choose-feel.mjs';
+import { chooseFeel } from '../../make-things-feel-good/read-data/choose-feel.mjs';
 
 /** The rows of records/feel-moments.json. */
 export type FeelRows = {

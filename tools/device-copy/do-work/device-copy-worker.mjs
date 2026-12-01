@@ -37,7 +37,7 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import sqliteBytesUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm';
 import { openDeviceDatabase } from './wasm-sqlite-host.mjs';
 import { deviceCopy } from './device-copy.mjs';
-import { accountCopyLocation, accountCopySender } from 'trillion-workshop/tools/keep-my-records-on-this-device/do-work/account-copy.mjs';
+import { accountCopyLocation, accountCopySender } from '../../keep-my-records-on-this-device/do-work/account-copy.mjs';
 import { findSealed, hasSealing, openFileOnCopy, openOnCopy, sealFileOnCopy, sealOnCopy, unlockSealing, unsealOnCopy } from '../../sealed-records/do-work/sealed-copy.mjs';
 import { openFromLink } from '../../sealed-records/do-work/sealed-records.mjs';
 

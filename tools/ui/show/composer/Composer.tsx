@@ -55,7 +55,7 @@ import { linkInPaste } from './link-in-paste';
 import { retryDraft } from './retry-draft';
 import { liftAboveFloating } from '../floating-occlusion/lift-above-floating';
 import defaultWords from './composer-words.json';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 
 // The next step a refusal names (`next: { label, href }`, kept by the app's request helper), or null.
 const nextStepOf = (error: unknown) => {

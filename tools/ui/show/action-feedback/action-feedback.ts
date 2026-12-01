@@ -31,7 +31,7 @@
 import type {NotificationCenter} from '../notifications/notification-center';
 import {sayHappened} from '../happened/happened';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 export type CommandRecord = {label: string; surface?: string; outcome: 'done' | 'failed'; detail?: string};
 export type ActionFeedbackSink = {
   center: NotificationCenter;

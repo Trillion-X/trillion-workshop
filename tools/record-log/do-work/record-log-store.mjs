@@ -70,18 +70,18 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import { keptRuns, repairKeptRunsCatalog, KeptRangeBudgetExceeded, KEPT_RANGE_PROGRESS, KEPT_RUNS_DEFAULTS } from './kept-runs.mjs';
-import { slotTable } from 'trillion-workshop/tools/slot-table/do-work/slot-table.mjs';
-import { jsonExpansionBytes } from 'trillion-workshop/tools/json-expansion.mjs';
-import { sqlStatementWasNotExecuted } from 'trillion-workshop/tools/sql-statement-execution.mjs';
-import { jsonMembers } from 'trillion-workshop/tools/record-log/do-work/json-members.mjs';
-import pacing from 'trillion-workshop/tools/record-log/do-work/maintenance-pacing.json' with { type: 'json' };
+import { slotTable } from '../../slot-table/do-work/slot-table.mjs';
+import { jsonExpansionBytes } from '../../json-expansion.mjs';
+import { sqlStatementWasNotExecuted } from '../../sql-statement-execution.mjs';
+import { jsonMembers } from './json-members.mjs';
+import pacing from './maintenance-pacing.json' with { type: 'json' };
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { storeSums, lanesFrom, bucketOf, textHash, BUCKETS } from 'trillion-workshop/tools/record-log/do-work/record-digest.mjs';
-import { stateOf, stateFrom, merge, keptFrom, stampAfter, tieByContent, envelopeOfKept, sameKept } from 'trillion-workshop/tools/record-log/do-work/record-stamps.mjs';
-import { recordModel, declarationIndexesOf, partsOf, setsOf, refusalOf, undeclaredOf, factsOf, valueKindOf, ModelRefused, ModelUndeclared } from 'trillion-workshop/tools/record-log/do-work/record-model.mjs';
+import { storeSums, lanesFrom, bucketOf, textHash, BUCKETS } from './record-digest.mjs';
+import { stateOf, stateFrom, merge, keptFrom, stampAfter, tieByContent, envelopeOfKept, sameKept } from './record-stamps.mjs';
+import { recordModel, declarationIndexesOf, partsOf, setsOf, refusalOf, undeclaredOf, factsOf, valueKindOf, ModelRefused, ModelUndeclared } from './record-model.mjs';
 import { recordTables } from '../../keep-and-wake-ai-sessions-on-this-computer/parts/record-log/do-work/record-tables.mjs';
-import { erasableKeys, erasureQueue, seal, open as openSealed, isSealed, keyIdOf, SEALED_MARK } from 'trillion-workshop/tools/record-log/do-work/erasable.mjs';
+import { erasableKeys, erasureQueue, seal, open as openSealed, isSealed, keyIdOf, SEALED_MARK } from './erasable.mjs';
 export { ModelRefused, ModelUndeclared };
 
 const SEP = '\u0000';

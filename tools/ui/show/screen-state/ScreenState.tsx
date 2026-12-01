@@ -32,7 +32,7 @@
 import React from 'react';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../shadcn/empty';
 import { Skeleton } from '../shadcn/skeleton';
-import { LoadingMark } from 'trillion-workshop/tools/ui/show/loading-mark/index.ts';
+import { LoadingMark } from '../loading-mark/index.ts';
 import { useStillWorking } from '../still-working/use-still-working';
 import { Button } from '../coss/ui/button';
 import { OpenChoice, openChoice, type OpenableChoice, type OpenChoiceWords } from '../choice-tiles/OpenChoice';

@@ -18,7 +18,7 @@ import {
   defaultLayoutState,
   normalizeLayoutState,
   readLayoutStateChangedCells,
-} from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
+} from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
 import {
   createLayoutActions,
   type LayoutActions,
@@ -41,7 +41,7 @@ import {
   type BrowserLocalLayoutStatePersistence,
   type LayoutStatePersistence,
   type EngineLayoutStatePersistence,
-} from 'trillion-workshop/tools/arrange-screens-in-panes/do-work/save-layout-state.ts'
+} from '../../arrange-screens-in-panes/do-work/save-layout-state.ts'
 
 function stableLayoutEntryIdentity(value: unknown): string {
   if (value === undefined) return 'undefined'

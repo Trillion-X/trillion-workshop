@@ -106,7 +106,7 @@ import { later } from '../../ui/show/load-later/later';
 const RecordFacts = later(() => import('../../ui/show/record-views/record-views'), module => module.RecordFacts);
 import { useMadePreview, type MadePreviewStore } from '../../ui/show/media-preview';
 import { downloadAddress } from '../../ui/show/file-download/download-file';
-import { starterFilledFrom, type StarterLayout } from 'trillion-workshop/tools/arrange-screens-in-panes/read-data/starter-layouts.ts';
+import { starterFilledFrom, type StarterLayout } from '../../arrange-screens-in-panes/read-data/starter-layouts.ts';
 import type { NavSectionData } from '../../sidebar/show/SidebarContent';
 import { emitPlaceableSurfaceIntent, findPlaceableSurfaces, readPublishedRecords } from '../../ui/show/placeable-surface-intent';
 import { MediaFrame } from '../../ui/show/media-frame/MediaFrame';
@@ -141,9 +141,9 @@ import {
 import { RECORDING_PAGE_LAYOUT_STATE_INPUT, recordingPageLayoutAddress } from '../../record-video-with-teleprompter/read-data/recording-page-arrangement';
 import { Mic, Pause, Play, Square } from 'lucide-react';
 import { hasNativeSpeechBridge, listen as listenForWords, listeningContext, type Heard, type Listener } from '../../record-audio/show/record-in-the-browser';
-import { loopFreeWords, withoutLoops } from 'trillion-workshop/tools/record-voice-and-meetings/read-data/heard-words.mjs';
+import { loopFreeWords, withoutLoops } from '../../record-voice-and-meetings/read-data/heard-words.mjs';
 
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text.ts';
 type SurfaceCatalogEntry = ReturnType<typeof findPlaceableSurfaces>[number];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {

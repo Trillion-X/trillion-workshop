@@ -13,7 +13,7 @@
 //   2. The rows are the page's own offered rows, the ones the sidebar draws.
 
 import surfaces from './screens.mjs';
-import { decideSidebarRules } from 'trillion-workshop/tools/set-up-my-account/read-data/sidebar-rules.mjs';
+import { decideSidebarRules } from '../../../../set-up-my-account/read-data/sidebar-rules.mjs';
 import { filterRowsByRules } from './record-filter';
 import { readInputValue } from './records';
 import type { DecidedListRules, RuleList } from '../../../../organize-the-sidebar/read-data/apply-list-rules';

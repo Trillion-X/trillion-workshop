@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { platformPlanRefusalFor, PlanPolicyUnavailable } from '../read-data/platform-plan-refusal.mjs';
 import { withheldFeature } from './platform-policy-fixture.mjs';
 import comparison from '../src/plan-comparison.json' with { type: 'json' };
-import { readToolData } from 'trillion-workshop/tools/ai-tool-catalog/read-data/read-ai-tool-catalog.ts';
+import { readToolData } from '../../ai-tool-catalog/read-data/read-ai-tool-catalog.ts';
 
 const workshop = comparison.features.find(row => row.id === 'workshop');
 const paid = () => ({ capabilities: [workshop.access], limits: {} });

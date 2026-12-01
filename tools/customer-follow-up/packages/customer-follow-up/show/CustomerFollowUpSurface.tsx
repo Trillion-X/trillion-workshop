@@ -7,7 +7,7 @@ import {
   buildRecordCustomerStepInput,
   recordCustomerStep,
 } from '../do-work/record-customer-step';
-import { useMeasureEngine } from 'trillion-workshop/tools/keep-lists-of-rows/show/use-measure-engine.ts';
+import { useMeasureEngine } from '../../../../keep-lists-of-rows/show/use-measure-engine.ts';
 import {
   customerFollowUpViews,
   readCustomerFollowUpState,

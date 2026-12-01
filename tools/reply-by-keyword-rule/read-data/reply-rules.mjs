@@ -17,14 +17,14 @@
 //      This file names no keyword, no customer, no account and no place.
 import { expandReplyTemplate } from '../../reply-templates/read-data/expand.mjs';
 import { readFileSync } from 'node:fs';
-import { initSync, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 // The formula engine decides whether a rule's words are in the text (tools/formula-engine, built to WebAssembly), loaded
 // on the first rule matched.
 let engineReady = false;
 const engine = () => {
   if (!engineReady) {
-    initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+    initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
     engineReady = true;
   }
 };

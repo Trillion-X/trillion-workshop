@@ -1,5 +1,5 @@
 // Source-first port; configuration is supplied by authenticated list rows.
-import { makeHashCodeHexFromBytes } from 'trillion-workshop/tools/content-identity/read-data/identity.mjs';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
 export function createHandToAccount(reports, { reportKindOf }) {
 // src/hand-to-an-account.mjs

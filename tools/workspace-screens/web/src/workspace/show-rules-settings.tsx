@@ -23,13 +23,13 @@ import * as React from 'react';
 import { Button, Card, Container, InlineEditText, SegmentedControl, Switch, Text } from '../../../../ui';
 import { countRules, emptyGroup, RuleFilterChips, RuleFilterMenu, type RuleFieldView, type RuleGroup, type RuleOperatorData } from '../../../../ui/show/rule-filter';
 import { useShowChange } from '../../../../ui/show/show-rules/show-of';
-import operatorData from 'trillion-workshop/tools/formula-engine/rules/rule-operators.json';
-import data from 'trillion-workshop/tools/set-up-my-account/read-data/show-rules.json';
+import operatorData from '../../../../formula-engine/rules/rule-operators.json';
+import data from '../../../../set-up-my-account/read-data/show-rules.json';
 import { changeShowRules, profilesNow, showRulesNow } from './show-rules-live';
 import { readInputValue } from './records';
 import { readJson } from './api';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 
 type Choice = string | { id: string; label: string };
 type Fact = { id: string; label: string; kind: string; choices?: Choice[]; values_from?: { input?: string; route?: string; list?: string[]; id: string[]; label: string[]; parent?: string[] } };

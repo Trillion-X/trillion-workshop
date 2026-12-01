@@ -12,7 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {AnimatePresence} from 'framer-motion';
-import { motion } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx';
+import { motion } from '../../ui/motion/lazy-motion.tsx';
 import * as Popover from '@radix-ui/react-popover';
 import { classNames } from '../../show-any-file-as-itself/show/class-names';
 

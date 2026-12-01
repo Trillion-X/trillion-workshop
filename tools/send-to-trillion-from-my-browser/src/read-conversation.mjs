@@ -32,7 +32,7 @@
 //   earlier: { pane?: [CSS selectors], wait_ms, quiet_rounds, step_ms, max_messages, max_seconds }. With no pane
 //   found, the pane is the nearest scrolling element around the messages.
 
-import { hostWithin } from 'trillion-workshop/tools/http-client/do-work/same-origin.mjs';
+import { hostWithin } from '../../http-client/do-work/same-origin.mjs';
 
 /** Where readConversation keeps how many messages it has read so far, for the popup to show while it reads. */
 export const progressKey = 'trillionConversationRead';

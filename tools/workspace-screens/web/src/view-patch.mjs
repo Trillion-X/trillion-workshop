@@ -13,7 +13,7 @@
 //   3. The limits are DATA (./view-patch.json). The cache key names the person, so one person's answer is never a base for another's.
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import settings from 'trillion-workshop/tools/build-a-screen-from-patches/read-data/view-patch.json' with { type: 'json' };
+import settings from '../../../build-a-screen-from-patches/read-data/view-patch.json' with { type: 'json' };
 
 const encoder = new TextEncoder();
 /** The identity of an answer's text. */

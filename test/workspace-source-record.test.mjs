@@ -7,7 +7,7 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
-import { SOURCE_RECORD_FILE, buildCommit, refuseUnrecordedSource, sourceRecord } from 'trillion-workshop/tools/native-space-source-release/scripts/workspace-source-record.mjs';
+import { SOURCE_RECORD_FILE, buildCommit, refuseUnrecordedSource, sourceRecord } from '../tools/native-space-source-release/scripts/workspace-source-record.mjs';
 
 const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[name];

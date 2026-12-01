@@ -10,7 +10,7 @@
 //   2. A send is told as sent only when the delivery road lists the place in `delivered` and stopped nowhere.
 //   3. Nothing here reads or writes; it returns the request and the words.
 
-import { publicAddressOrNull } from 'trillion-workshop/tools/refuse-requests-to-private-addresses/public-address.mjs';
+import { publicAddressOrNull } from '../../../../refuse-requests-to-private-addresses/public-address.mjs';
 
 const fill = (words, values) => words.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;

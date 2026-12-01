@@ -10,11 +10,11 @@
 
 import React from 'react';
 import { later } from '../../../../ui/show/load-later/later';
-import type { RunRef } from 'trillion-workshop/tools/hand-work-to-ais/web/src/workspace/job-run.tsx';
+import type { RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
 
-const Loaded = later(() => import('trillion-workshop/tools/hand-work-to-ais/web/src/workspace/job-run.tsx'), module => module.JobRuns);
+const Loaded = later(() => import('../../../../hand-work-to-ais/web/src/workspace/job-run.tsx'), module => module.JobRuns);
 /** One job, the same component and props as job-run.tsx JobRun, fetched the first time it is drawn. */
-export const JobRun = later(() => import('trillion-workshop/tools/hand-work-to-ais/web/src/workspace/job-run.tsx'), module => module.JobRun);
+export const JobRun = later(() => import('../../../../hand-work-to-ais/web/src/workspace/job-run.tsx'), module => module.JobRun);
 
 export function JobRuns({ runs }: { runs: RunRef[] }) {
   return runs.length ? <Loaded runs={runs} /> : null;

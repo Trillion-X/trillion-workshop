@@ -12,12 +12,12 @@
 //      it never records anything.
 
 import React from 'react';
-import { Button } from 'trillion-workshop/tools/ui/show/button/index.ts';
-import { Container } from 'trillion-workshop/tools/ui/show/container/index.ts';
-import { formatElapsed } from 'trillion-workshop/tools/ui/show/capture-control/CaptureControl.tsx';
-import { LiveWaveform } from 'trillion-workshop/tools/ui/show/live-waveform/index.ts';
-import { NamedIcon } from 'trillion-workshop/tools/ui/show/icon/index.ts';
-import { Text } from 'trillion-workshop/tools/ui/show/text/index.ts';
+import { Button } from '../../ui/show/button/index.ts';
+import { Container } from '../../ui/show/container/index.ts';
+import { formatElapsed } from '../../ui/show/capture-control/CaptureControl.tsx';
+import { LiveWaveform } from '../../ui/show/live-waveform/index.ts';
+import { NamedIcon } from '../../ui/show/icon/index.ts';
+import { Text } from '../../ui/show/text/index.ts';
 import pageTools from '../page-tools.json' with { type: 'json' };
 
 export type Recording = { state: 'recording' | 'keeping' | 'kept' | 'failed'; row_id?: string; started_at?: number; problem?: string; tab_id?: number };

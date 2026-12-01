@@ -19,7 +19,7 @@
 
 import * as React from 'react'
 import {Thread, type ThreadAction, type ThreadPost} from '../../coss/thread'
-import {nestedByIdentity} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/group-graph.ts'
+import {nestedByIdentity} from '../../../../turn-frames-into-slides/read-data/group-graph.ts'
 import {composeOf, slotFields, wordsOf, type ViewDesignProps} from '../view-designs'
 import type {FieldDescriptor} from '../record-views'
 

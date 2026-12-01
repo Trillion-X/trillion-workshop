@@ -2,7 +2,7 @@ import React from 'react';
 import { Button, Card, Container, SchemaValueView, Text } from '../../ui';
 import type {
   DescriptorMutationConflict,
-} from 'trillion-workshop/tools/keep-lists-of-rows/do-work/descriptor-mutation.ts';
+} from '../do-work/descriptor-mutation.ts';
 
 export type DescriptorConflictChoice = 'mine' | 'saved';
 

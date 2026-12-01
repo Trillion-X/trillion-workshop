@@ -45,14 +45,14 @@ if (selected) {
   launcher = await import(pathToFileURL(exactPaths[0]).href);
 } else {
   // Normal tests exercise the installed public package and expose its genuine import/runtime errors.
-  launcher = await import('trillion-workshop/tools/headless-browser/launch.mjs');
+  launcher = await import('../launch.mjs');
   const require = createRequire(import.meta.url);
   const packagePath = require.resolve('trillion-workshop/package.json');
   const packageInfo = JSON.parse(readFileSync(packagePath, 'utf8'));
   workshopRoot = dirname(packagePath);
   const lock = JSON.parse(readFileSync(new URL('package-lock.json', pathToFileURL(`${process.cwd()}/`)), 'utf8'));
   const lockedPackage = lock.packages?.['node_modules/trillion-workshop'];
-  console.info(`[Workshop browser source] installed ${packageInfo.name} at ${packagePath}; lock ${lockedPackage?.resolved ?? 'unrecorded'}; launcher ${import.meta.resolve('trillion-workshop/tools/headless-browser/launch.mjs')}`);
+  console.info(`[Workshop browser source] installed ${packageInfo.name} at ${packagePath}; lock ${lockedPackage?.resolved ?? 'unrecorded'}; launcher ${import.meta.resolve('../launch.mjs')}`);
 }
 export const launchChromium = launcher.launchChromium;
 export const launchPersistentChromium = launcher.launchPersistentChromium;

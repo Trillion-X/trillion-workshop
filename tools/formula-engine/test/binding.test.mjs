@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { initSync, evaluateFormula, filterRows as engineFilterRows } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, evaluateFormula, filterRows as engineFilterRows } from '../built-stored-bytes/formula-engine/formula_engine.js';
 
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL(import.meta.resolve('../built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
 const evaluateBinding = (binding, input) => { const { values, errors } = evaluateFormula({ binding, rows: [input] }); return { value: values[0], error: errors[0]?.error ?? null }; };
 const filterRows = (rows, binding) => { const answer = engineFilterRows({ rows, binding }); return { matches: answer.matches, errorRows: answer.error_rows, firstError: answer.first_error }; };
 

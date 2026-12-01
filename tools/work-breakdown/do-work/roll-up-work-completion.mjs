@@ -36,7 +36,7 @@
 //   node roll-up-work-completion.mjs --tree <path> [--as checklist|json]
 //     [--only <id>] [--depth <n>]
 
-import {aggregateOf, measure as measureOf} from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs'
+import {aggregateOf, measure as measureOf} from '../../query-and-change-list-rows/src/list-aggregates.mjs'
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
 

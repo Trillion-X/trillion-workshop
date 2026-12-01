@@ -24,8 +24,8 @@ export function withOrigin(folder: string): string {
   return address;
 }
 
-/** The import root of the tools of a stand-in repository (read-data/record.ts importRootOf): its name and its tools folder. */
-export const rootOfRepo = (repo: string): string => importRootOf({ repo: originAddress(repo), path: 'tools/x' });
+/** The import root of a project's copies whose record is at `recordAt` (read-data/record.ts importRootOf): the record's folder. */
+export const rootAt = (recordAt: string): string => importRootOf(recordAt);
 
 /** The git origin address of a stand-in folder: what a project record names it by. */
 export const originAddress = (folder: string): string =>

@@ -49,7 +49,7 @@
 
 import * as React from 'react'
 import { AnimatePresence, m as motion, useReducedMotion } from 'framer-motion'
-import { MotionFeatures } from 'trillion-workshop/tools/ui/motion/lazy-motion.tsx'
+import { MotionFeatures } from '../../motion/lazy-motion.tsx'
 import { cn } from '../cn'
 import { NamedIcon } from '../icon'
 import { controlTargetAttributes, controlTargetClass, type ControlTargetRole } from '../control-target/control-target'

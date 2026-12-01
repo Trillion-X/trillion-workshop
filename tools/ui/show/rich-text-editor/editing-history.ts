@@ -2,7 +2,7 @@ import {
   createCommandHistory,
   type CommandHistory,
   type HistoryOutcome,
-} from 'trillion-workshop/tools/ui/show/canvas-history/command-history.ts';
+} from '../canvas-history/command-history.ts';
 
 export type EditorHistory<T> = {
   record: (before: T, after: T, group?: string) => void;

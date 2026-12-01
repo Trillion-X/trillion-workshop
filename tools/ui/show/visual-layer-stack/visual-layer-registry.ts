@@ -33,7 +33,7 @@ import type {
   AddressRef,
   CapabilityRef,
   VisualLayerDescriptor,
-} from 'trillion-workshop/tools/turn-frames-into-slides/read-data/visual-layer-types.ts';
+} from '../../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 
 /**
  * Everything a capability needs to paint its layer, supplied by the generic

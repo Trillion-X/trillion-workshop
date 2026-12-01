@@ -14,7 +14,7 @@
 
 import words from './progress-words.json' with { type: 'json' };
 import { duration } from './check-uses.mjs';
-import { logoOf } from 'trillion-workshop/tools/set-up-my-account/read-data/site-icon-url.mjs';
+import { logoOf } from '../../../set-up-my-account/read-data/site-icon-url.mjs';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => (values[name] ?? whole));
 const percent = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0);

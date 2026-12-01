@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { branchOf, joinRecords, valueAt } from '../../../read-data/join-records.mjs';
 
-const data = JSON.parse(readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/see-what-is-being-worked-on/read-data/work-map-sources.json')), 'utf8'));
+const data = JSON.parse(readFileSync(new URL(import.meta.resolve('../../../read-data/work-map-sources.json')), 'utf8'));
 const answers = {
   goals: {
     pursuits: [

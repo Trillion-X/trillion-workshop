@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
-import { evaluate as formulaEvaluate, initSync } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { evaluate as formulaEvaluate, initSync } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const manifest = JSON.parse(readFileSync(resolve(directory, '../things-to-store-and-run.json'), 'utf8'));
-const formulaEngineWasm = fileURLToPath(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'));
+const formulaEngineWasm = fileURLToPath(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'));
 const descriptor = manifest.things.find((thing) => thing.payload?.key?.id === 'recording-condition');
 const binding = descriptor?.payload?.value?.defaultExpression?.derive?.request?.binding;
 

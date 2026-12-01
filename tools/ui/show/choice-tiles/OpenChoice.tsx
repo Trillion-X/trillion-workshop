@@ -27,7 +27,7 @@ import { Button } from '../coss/ui/button';
 import { Logo } from '../coss/logo';
 import { NamedIcon } from '../icon/NamedIcon';
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from '../coss/ui/popover';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../clipboard/copy-text.ts';
 import { ChoiceTiles, type ChoiceTile } from './ChoiceTiles';
 import { useRememberedChoice } from './remembered-choice';
 

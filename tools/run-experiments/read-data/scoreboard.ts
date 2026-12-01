@@ -13,7 +13,7 @@
 //   4. Absent metric → undefined (caller interprets as 0/cold-start).
 //   5. No side effects — pure projection.
 
-import { aggregateOf, measure } from 'trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs';
+import { aggregateOf, measure } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
 import type { ObserverFact } from './score-candidates.ts';
 
 // ---------------------------------------------------------------------------

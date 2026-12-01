@@ -1,5 +1,5 @@
 // PORTED FROM: bitfield-packages/packages/chat/show/receipt-surface-intent.ts @ e99ac5976
-import { declaredSelectorPath } from 'trillion-workshop/tools/ui/read-data/declared-selector.ts';
+import { declaredSelectorPath } from '../../ui/read-data/declared-selector.ts';
 import {
   emitAddressedSurfaceIntentRequest,
   type AddressedSurfaceIntentRequest,

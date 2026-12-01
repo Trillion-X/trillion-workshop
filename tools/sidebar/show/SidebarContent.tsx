@@ -74,7 +74,7 @@ import { SIDEBAR_SWITCHES, mergeSidebarSettings, sidebarAllows, type SidebarSett
 import { SIDEBAR_BADGE_MARK_TABLE, sidebarBadgeMark, sidebarDotStatus, type SidebarBadgeMark } from '../read-data/sidebar-badge-marks';
 import type { SidebarPlacementController } from './useSidebarPlacement';
 import { foldAtPatch, placeAtPatch } from '../../ui/show/dockable-placement/dockable-placement';
-import { SPACE_ROW_LOOK } from 'trillion-workshop/tools/organize-the-sidebar/read-data/space-row.ts';
+import { SPACE_ROW_LOOK } from '../../organize-the-sidebar/read-data/space-row.ts';
 import { itemContainsSelection, itemsWithinSelectionCap, sectionContainsSelection } from '../../organize-the-sidebar/read-data/selection-visibility';
 
 const SIDEBAR_COLLECTION_DRAG_MIME = 'application/x-bitfield-sidebar-collection-member+json';

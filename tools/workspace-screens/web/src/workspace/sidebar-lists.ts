@@ -23,8 +23,8 @@
 //      formula engine decides both (sidebar-rules.mjs) and hands the answer in as `decided`. A list whose settings
 //      say `repeats_rows` (New) shows rows that also sit in their own lists: it takes no row from any other list.
 
-import { buildProjectedCollectionsNav } from 'trillion-workshop/tools/organize-the-sidebar/show/ProjectedCollectionNav.ts';
-import { orderRows, type OrderBy } from 'trillion-workshop/tools/organize-the-sidebar/read-data/apply-list-rules.ts';
+import { buildProjectedCollectionsNav } from '../../../../organize-the-sidebar/show/ProjectedCollectionNav.ts';
+import { orderRows, type OrderBy } from '../../../../organize-the-sidebar/read-data/apply-list-rules.ts';
 
 /** A list that holds rows by what they are rather than by name: the rows whose value at `path` is `equals`, or the
  * rows a rule tree over their facts holds for (sidebar-rules.mjs). */

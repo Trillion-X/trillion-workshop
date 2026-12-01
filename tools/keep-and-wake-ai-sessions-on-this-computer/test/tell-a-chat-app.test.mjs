@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { launchChromium } from 'trillion-workshop/tools/headless-browser/launch.mjs';
+import { launchChromium } from '../../headless-browser/launch.mjs';
 import { tellChatApp } from '../harness/tell-a-chat-app.mjs';
 import rules from '../harness/work-consumer.json' with { type: 'json' };
 

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Button, Container, Text } from '../../../../ui';
 import { SharingSheet } from '../../../../ui/show/sharing-sheet/SharingSheet';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { copyTextToClipboard } from 'trillion-workshop/tools/ui/show/clipboard/copy-text.ts';
+import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { openWorkPanel } from '../../../../screen-arrangement/show/mount-floating-panel';
 import { files } from './api';

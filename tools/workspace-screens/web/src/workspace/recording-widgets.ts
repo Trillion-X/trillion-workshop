@@ -33,7 +33,7 @@ const problem = (error: unknown) => notify(errorWords(error, 'The recording coul
 /** Where a note opens: a kept recording's file, else the screen that shows the recording being made. */
 async function openNote(recordedFileId: string, kept: boolean) {
   if (!kept) { openScreenOn('trillion.record-audio', {}); return; }
-  const { openSavedRecording } = await import('trillion-workshop/tools/record-voice-and-meetings/web/src/workspace/record-audio-screen.tsx');
+  const { openSavedRecording } = await import('../../../../record-voice-and-meetings/web/src/workspace/record-audio-screen.tsx');
   openSavedRecording(recordedFileId);
 }
 

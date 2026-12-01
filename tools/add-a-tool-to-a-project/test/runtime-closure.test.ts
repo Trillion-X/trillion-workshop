@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
-import { emptyProject, makeRepo, rootOfRepo, standInTool } from './fixtures.ts';
+import { emptyProject, makeRepo, rootAt, standInTool } from './fixtures.ts';
 
 /** A relative request as a file's text spells it: built here, so no relative request is spelled out beside from, import() or require() in this test. */
 const q = (specifier: string): string => `'${specifier}'`;
@@ -30,12 +30,12 @@ test('a loose file of the tools folder that runtime code imports is copied as a 
   assert.deepEqual(output.refused, []);
   assert.deepEqual(output.added.map(one => one.tool).sort(), ['greet', 'helper']);
   assert.equal(readFileSync(join(project, 'helper', 'helper.mjs'), 'utf8'), 'export const helped = 1;\n');
-  assert.match(readFileSync(join(project, 'greet', 'do-work', 'x.mjs'), 'utf8'), new RegExp(`from '${rootOfRepo(repo)}helper/helper\\.mjs'`, 'u'));
+  assert.match(readFileSync(join(project, 'greet', 'do-work', 'x.mjs'), 'utf8'), new RegExp(`from '${rootAt('')}helper/helper\\.mjs'`, 'u'));
   const record = JSON.parse(readFileSync(join(project, 'where-each-tool-comes-from.json'), 'utf8'));
   assert.deepEqual(record.tools.greet.needs_tools, ['helper']);
   assert.equal(record.tools.helper.source.path, 'tools/helper.mjs');
   assert.deepEqual(Object.keys(record.tools.helper.files), ['helper.mjs']);
-  assert.deepEqual(output.import_map![`${rootOfRepo(repo)}helper/*`], ['./helper/*']);
+  assert.deepEqual(output.import_map![`${rootAt('')}helper/*`], ['./helper/*']);
 });
 
 test('adding again finds a loose file\'s copy where the record says it is, and writes nothing', async () => {
@@ -106,5 +106,5 @@ test('a test that imports a loose file or data of a tool already in the closure 
   assert.deepEqual(output.refused, []);
   assert.deepEqual(output.tests_left_out, []);
   assert.deepEqual(output.added.map(one => one.tool).sort(), ['greet', 'helper', 'other']);
-  assert.match(readFileSync(join(project, 'greet', 'test', 'loose.test.mjs'), 'utf8'), new RegExp(`from '${rootOfRepo(repo)}helper/helper\\.mjs'`, 'u'));
+  assert.match(readFileSync(join(project, 'greet', 'test', 'loose.test.mjs'), 'utf8'), new RegExp(`from '${rootAt('')}helper/helper\\.mjs'`, 'u'));
 });

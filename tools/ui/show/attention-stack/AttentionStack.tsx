@@ -35,7 +35,7 @@ import { Badge } from '../coss/ui/badge';
 import { NamedIcon } from '../icon';
 import { AudioClipPlayer } from '../audio-clip-player/AudioClipPlayer';
 import { HoverFormCell, type HoverForm } from '../record-views/hover-form';
-import { errorWords } from 'trillion-workshop/tools/ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../safe-error-card/sanitize-error-text.ts';
 
 export type AttentionAction = { label: string; run?: () => unknown | Promise<unknown> };
 export type AttentionThing = {
