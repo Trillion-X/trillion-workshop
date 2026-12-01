@@ -61,9 +61,9 @@ Why (Dec 1 2026): each pursuits server took about 134k new logins a day from sho
 
 ## A renewed certificate without a restart
 
-A server that reads the computer's certificate (kept by the front door) reads copies of it. A `run-a-script-with-its-credentials` job runs `scripts/copy-files-for-a-reader-then-reload.sh` as root. It copies each `FROM:TO` pair of `COPIES` to where `OWNER` may read it, with `MODE`. When a copy changed and `RELOAD` is running, it reloads `RELOAD`. PostgreSQL (`ssl_cert_file`, `ssl_key_file`) and PgBouncer (`client_tls_*`) read their TLS files again at a reload, so open connections stay up.
+A server that reads the computer's certificate (kept by the front door) reads copies of it. A `run-a-script-with-its-credentials` job runs `scripts/copy-files-for-a-reader-then-reload.sh` as root. It copies each `FROM:TO` pair of `COPIES` (separated by commas) to where `OWNER` may read it, with `MODE`. When a copy changed and `RELOAD` is running, it reloads `RELOAD`. PostgreSQL (`ssl_cert_file`, `ssl_key_file`) and PgBouncer (`client_tls_*`) read their TLS files again at a reload, so open connections stay up.
 
-A `watch-a-file` path unit on the certificate starts the job. The server's drop-in `reads-copies-first.conf` (its `reads_copies_from` names the job) starts the job before the server, so the copies are there at its first start.
+A `watch-a-file` path unit on the certificate starts the job. A job whose certificate is kept in a home folder (an ACME client's under /root) also names the drop-in `tools/start-a-computer/read-data/unit-templates/reads-home-folders.conf`, because its template hides the home folders. The server's drop-in `reads-copies-first.conf` (its `reads_copies_from` names the job) starts the job before the server, so the copies are there at its first start.
 
 Why (Dec 1 2026): the server read the certificate only at start (systemd LoadCredential), so every renewal of a short-lived certificate restarted PostgreSQL and dropped its connections. Proved in a container with PostgreSQL 18 and PgBouncer 1.26.1: after a renewal and the job, a new TLS connection to each got the new certificate, and a session opened before the renewal ran to its end. The postmaster started once.
 
