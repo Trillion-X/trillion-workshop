@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { ENGINE_REPOSITORY } from '../../build-engine-modules-for-web-hosts/build/build-crate-for-a-web-host.mjs';
@@ -92,9 +92,17 @@ test('the engine manifest adds no database dependency', {
   const enginePackages = metadata.packages.filter(pkg => members.has(pkg.id));
   assert.ok(enginePackages.length, `Cargo metadata did not contain any workspace packages for ${path}`);
 
-  // Find the journal by the storage source it owns, and the native host's check by its test target
-  // and its direct dependency on that owner. A checkout with another layout can name both members.
-  const ownerPackages = enginePackages.filter(pkg => existsSync(join(dirname(pkg.manifest_path), 'src/wake/store.rs')));
+  // The current runtime still compiles the relocated wake module. Follow that
+  // declaration when locating the existing journal and its native-host test.
+  const movedWake = join(metadata.workspace_root, 'tools/wake/src/mod.rs');
+  const ownerPackages = enginePackages.filter(pkg => {
+    if (existsSync(join(dirname(pkg.manifest_path), 'src/wake/store.rs'))) return true;
+    const library = pkg.targets.find(target => target.kind.includes('lib'));
+    if (!library || !existsSync(join(dirname(movedWake), 'store.rs'))) return false;
+    const module = readFileSync(library.src_path, 'utf8')
+      .match(/#\[path\s*=\s*"([^"]+)"\]\s*pub mod wake;/);
+    return module && resolve(dirname(library.src_path), module[1]) === movedWake;
+  });
   const configuredJournal = process.env.ENGINE_STORAGE_BOUNDARY_JOURNAL_MANIFEST;
   assert.ok(configuredJournal || ownerPackages.length <= 1, 'More than one package declares the wake journal source');
   const journal = configuredJournal ? realpathSync(configuredJournal) : ownerPackages[0]?.manifest_path;
