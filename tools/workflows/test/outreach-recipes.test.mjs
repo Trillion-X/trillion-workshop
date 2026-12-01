@@ -11,7 +11,7 @@ import { awaitingRepair } from './awaiting-repair.mjs';
 import { publicRecipes } from '../read-data/public-recipes.mjs';
 import { askedSteps } from '../read-data/asked-steps.mjs';
 
-const tools = new URL('../../', import.meta.url).pathname;
+const tools = new URL('tools/', new URL('../../../package.json', import.meta.url)).pathname;
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 // Every recipe file; a step's words are its asked step's (read-data/asked-steps.mjs).
 const recipes = new Map(publicRecipes().map(payload => [payload.id, payload]));

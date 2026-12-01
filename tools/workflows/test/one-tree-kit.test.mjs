@@ -40,7 +40,7 @@ test('the kit defines each list it writes with a row type and fields, and the wo
 });
 
 test('the three workflows name no tool the Workshop lacks', () => {
-  const known = new Set(workshopRows(fileURLToPath(new URL('../../', import.meta.url))).map(({ payload }) => payload.id));
+  const known = new Set(workshopRows(fileURLToPath(new URL('tools/', new URL('../../../package.json', import.meta.url)))).map(({ payload }) => payload.id));
   for (const id of kit.workflows) assert.deepEqual(recipeToolGaps(byId.get(id), { known }), [], `${id} has no tool gaps`);
 });
 

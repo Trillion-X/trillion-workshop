@@ -11234,7 +11234,7 @@
     "rules",
     "built-stored-bytes/formula-engine"
    ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+   "at": "/opt/formula-engine"
   },
   {
    "package": "browse-and-upload-my-files",
@@ -14099,6 +14099,8 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/rule-operators.json",
     "rules/variants.json"
    ],
@@ -14313,6 +14315,7 @@
   {
    "package": "workflows",
    "paths": [
+    "ask-rights.json",
     "branches/fires-when.json",
     "citation-resolvers.json",
     "host-tools.json",
@@ -14346,13 +14349,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "packages": [
@@ -34122,6 +34118,14 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
+   ],
+   "at": "/opt/tools/formula-engine"
+  },
+  {
    "package": "workflows",
    "paths": [
     "read-data/ask-step-ids.mjs",
@@ -40062,6 +40066,7 @@
   {
    "package": "workflows",
    "paths": [
+    "ask-rights.json",
     "branches/fires-when.json",
     "citation-resolvers.json",
     "host-tools.json",
@@ -40095,13 +40100,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "packages": [
@@ -45525,6 +45523,8 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/rule-operators.json",
     "rules/variants.json"
    ],
@@ -45716,6 +45716,7 @@
   {
    "package": "workflows",
    "paths": [
+    "ask-rights.json",
     "branches/fires-when.json",
     "citation-resolvers.json",
     "host-tools.json",
@@ -45749,13 +45750,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   }
  ],
  "tool:read-ai-setups": [
@@ -46527,6 +46521,8 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/rule-operators.json",
     "rules/variants.json"
    ],
@@ -46733,6 +46729,7 @@
   {
    "package": "workflows",
    "paths": [
+    "ask-rights.json",
     "branches/fires-when.json",
     "citation-resolvers.json",
     "host-tools.json",
@@ -46766,13 +46763,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "packages": [
@@ -47244,6 +47234,8 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/rule-operators.json",
     "rules/variants.json"
    ],
@@ -47450,6 +47442,7 @@
   {
    "package": "workflows",
    "paths": [
+    "ask-rights.json",
     "branches/fires-when.json",
     "citation-resolvers.json",
     "host-tools.json",
@@ -47483,13 +47476,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   }
  ],
  "tool:read-live-matches": [
@@ -49835,6 +49821,8 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/rule-operators.json",
     "rules/variants.json"
    ],
@@ -50040,6 +50028,7 @@
   {
    "package": "workflows",
    "paths": [
+    "ask-rights.json",
     "branches/fires-when.json",
     "citation-resolvers.json",
     "host-tools.json",
@@ -50073,13 +50062,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "packages": [
@@ -61540,6 +61522,8 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "rules/rule-operators.json",
     "rules/variants.json"
    ],
@@ -61746,6 +61730,7 @@
   {
    "package": "workflows",
    "paths": [
+    "ask-rights.json",
     "branches/fires-when.json",
     "citation-resolvers.json",
     "host-tools.json",
@@ -61779,13 +61764,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "packages": [
@@ -62176,6 +62154,7 @@
   {
    "package": "workflows",
    "paths": [
+    "ask-rights.json",
     "branches/fires-when.json",
     "citation-resolvers.json",
     "host-tools.json",
@@ -62209,13 +62188,6 @@
     "read-data/identity.mjs"
    ],
    "at": "/opt/node_modules/trillion-workshop/tools/content-identity"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine"
-   ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
   },
   {
    "packages": [
@@ -68387,6 +68359,14 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -70779,7 +70759,7 @@
     "rules",
     "built-stored-bytes/formula-engine"
    ],
-   "at": "/opt/node_modules/trillion-workshop/tools/formula-engine"
+   "at": "/opt/formula-engine"
   },
   {
    "package": "browse-and-upload-my-files",

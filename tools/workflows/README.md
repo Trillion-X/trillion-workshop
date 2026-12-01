@@ -1,6 +1,6 @@
 # workflows
 
-Shared playbooks that any person's AI can follow step by step. Each playbook is a row of the `workflow_recipes` table in the person's own database, the original of every workflow; the Workshop ships one recipe file per workflow under `recipes/`, rendered from its row by `tools/render-a-workflow-file-from-its-row`, and readers of what the Workshop ships read those files (`read-data/public-recipes.mjs`); only the every-recipe-valid loop (`test/every-workflow-row-is-valid.test.mjs`) reads the rows themselves, through `read-data/workflow-rows.mjs`. A row's kit lives in its `kit` column; `tools/render-a-workflow-file-from-its-row` renders it into `kits/<slug>.json`, which is never edited by hand. The one workflow engine that runs them, and `wf`, the harness built on it, are in trillion-rust (`tools/workflows/crates`, `tools/workflow-host`); this folder holds the workflows tool's card, recipes, kits, readers and SQL, never an engine.
+Shared playbooks that any person's AI can follow step by step. Each playbook is a row of the `workflow_recipes` table in the person's own database, the original of every workflow; the Workshop ships one recipe file per workflow under `recipes/`, rendered from its row by `tools/render-a-workflow-file-from-its-row`, and readers of what the Workshop ships read those files (`read-data/public-recipes.mjs`); only the every-recipe-valid loop (`test/every-workflow-row-is-valid.test.mjs`) reads the rows themselves, through `read-data/workflow-rows.mjs`. A row's kit lives in its `kit` column; `tools/render-a-workflow-file-from-its-row` renders it into `kits/<slug>.json`, which is never edited by hand. This folder in trillion-rust is the one editable source of the workflows tool: the workflow engine's Rust crates (`crates/`, see Engine below) and the tool's card, recipes, kits, readers and SQL. The Workshop publishes all of it except `crates/` at the same path, generated from here by `tools/notice-when-something-shows-up/source-projection/workshop.mjs` (its entry in `tools/published-tools.json`) and never edited there; `ask-rights.json`, `ask-words.json` and `run-end.json` are published from `crates/workflow-component/data/`, which the component compiles in, so the engine and the Workshop's readers read one file. `wf`, the harness built on the engine, is in `tools/workflow-host`. A recipe or kit file is rendered by `tools/render-a-workflow-file-from-its-row` into this folder (its paths are the same here and in the Workshop) and reaches the Workshop through the projection. `moved-from.json` names each file that came here byte for byte from the Workshop, and `workshop-imports.json` the Workshop files the tool reads, requested here as `trillion-workshop/<path>`.
 
 ## Files
 
@@ -99,6 +99,44 @@ A person's checklist is a JSON document `{ delivery_stages, default_delivery_sta
 Rows are lines in the piece's answers file: `{ check_id, option_id, answer, evidence, by, at, definition_pin, file_pins, check_pin }`. `definition_pin` is the BLAKE3 of the stable canonical JSON for that exact checklist definition; missing or changed definition pins require a fresh answer. `file_pins` is the BLAKE3 of the files judged; a row on other bytes is stale. A check a checker or gate answers counts only on that checker's own row with the reviewed `check_pin`, never on a person's row. `definition_pin` and machine `check_pin` bind independent things: the criterion and the checker code/rules. An `advisory` answer passes only at the delivery stages its check lists. A failed judgment rule on an item that rebuilds a picked item waits for the person's ruling and does not block.
 
 The schema (JSON, `--schema`) names everything: `checklist`, `lock`, `piece` (header file and tag fields, answers file, record file, `on_first_gate` command, per-piece `config` and its defaults), `answers` (words, minimum evidence), `items` (folder patterns, media suffixes, lanes, rounds and moments, rebuild key, ruling words, proven flags, watch folders), `checkers` (answerer name, report keys and check-to-rule mapping, reviewed pins, `current_pins_command`, the sweep), `gates` (answerer name and the files that pin each), `runs` (the command per run mode; it prints as its last line `{ rows: [{ gate, answer, evidence }] }`, `{ problem }` or `{ not_measured }`), `audit` and `checklist_source` (the regular expressions that read the person's checklist text). Any value may be a `$ref`. A section a command needs and the schema lacks is refused by name.
+
+## Engine (`crates/`)
+
+This optional Cargo workspace contains the workflow implementation. It builds on its own. Running the base engine program does not build or require it.
+
+- `crates/workflow-core` walks workflow definitions and interprets their steps.
+- `crates/workflow-engine` exposes the runner to Rust callers and WebAssembly hosts.
+- `crates/workflow-component` runs the same engine as a WASI component with JSON on stdin and stdout.
+
+Tool cards and published recipes live with their distributors. A caller supplies the workflow definition or describes how the component should ask for it. The workspace contains no account's workflow definitions.
+
+A `tool:` ask that names no computer runs where its tool can run: `wf` sends it
+unpinned (or pinned to `$WF_PIN` when the person sets it), and when this computer
+refuses it before it ran because its credential is kept on another computer, the
+door sends it once to that computer. A step that must run on one computer sets
+`config.computer` to that computer's pin; in `wf` the pin uses the account's
+meeting point and only that computer may answer. The tool receives the same input
+and the next step receives the same result shape. `wf runs RUN` shows each tool
+step's receipt: the computer that answered it, its timing, and a pinned step's
+request key. Scheduled workflow components refuse a pin until
+there is an authenticated route for their standing grants.
+
+```sh
+cargo test --locked --manifest-path tools/workflows/crates/Cargo.toml
+cargo build --locked --release --target wasm32-wasip2 --manifest-path tools/workflows/crates/Cargo.toml -p workflow-component
+```
+
+The component tests include local fixtures. Set `WORKFLOW_WORKSHOP_TEST_ROOT` to the exact Workshop checkout you intend to distribute against to exercise its real tool card and recipe folder with the same tests.
+
+## Tests
+
+The Node tests run on a tree that holds this folder at `tools/workflows` with a Git export of the Workshop revision `workshop-imports.json` names at `node_modules/trillion-workshop` (and the Workshop's own packages beside it):
+
+```sh
+node --test --test-concurrency=4 tools/workflows/test/*.test.mjs tools/workflows/test/*.test.ts tools/workflows/use-case-catalog/test/*.test.mjs
+```
+
+The Workshop's copy runs the same tests in the Workshop (`npm test`).
 
 ## Dependencies
 

@@ -44,10 +44,10 @@
 // judged back onto the workflow's row.
 
 import { readFileSync } from 'node:fs';
-import { initSync, filterRecords } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import { conditionProblems, FIRES_WHEN } from './fires-when.mjs';
 import { publicRecipes } from './public-recipes.mjs';
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
 
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const parsed = (value, where) => {

@@ -190,7 +190,10 @@ test('on a blank account a message that needs an answer starts the installed inb
   const answer = await chooseTheWorkflowsThatFire({ parts, ...handedIn([]) });
   assert.equal(answer.chosen.find(choice => choice.part === 0 && choice.rank === 1)?.workflow, 'workflow:handle-every-inbox-daily');
   const inbox = installed.find(recipe => recipe.id === 'workflow:handle-every-inbox-daily');
-  const text = JSON.stringify(inbox.steps.map(step => step.do));
+  // A recipe keeps its steps under definition (7a3841044, Nov 29 2026), and an ai step's words at config.context.do.
+  const words = (inbox.definition?.steps ?? inbox.steps ?? []).map(step => step.do ?? step.config?.context?.do).filter(Boolean);
+  assert.ok(words.length > 0, 'the inbox workflow has steps that say what to do');
+  const text = JSON.stringify(words);
   for (const type of ['mailbox', 'inbox-summary', 'calendar-task']) assert.doesNotMatch(text, new RegExp(`type \\\\?"${type}\\\\?"|\\\\"type\\\\":\\\\"${type}\\\\"`), `${type} is read and written as record:${type}`);
   assert.match(text, /mailboxes/);
   assert.doesNotMatch(text, /record:mailbox|person's own store/);

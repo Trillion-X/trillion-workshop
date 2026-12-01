@@ -4,10 +4,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { initSync, evaluateFormula } from 'trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+import { initSync, evaluateFormula } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import { checkBindings } from '../read-data/check-bindings.mjs';
 
-initSync({ module: readFileSync(new URL(import.meta.resolve('trillion-workshop/tools/formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+initSync({ module: readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
 
 const generated = checkBindings({ kind: 'exists', catalog: 'record', path: ['this', 'ids', '*'] }, 'reported');
 const rejected = rows => {

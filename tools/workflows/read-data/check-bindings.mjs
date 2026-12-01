@@ -20,8 +20,8 @@
 //   - withCorrections gives every checked step one correction round: a refused answer becomes a task anyone takes,
 //     checked by the same rules, and later steps read the answer that held (S#answer).
 //   - withModelFirst asks the person's own computer's model first for every ask marked word_only (one handed every value
-//     its words need, naming no tool): its answer is checked by the step's own rules, and anything short of an answer
-//     that holds makes the ask the task it is today.
+//     its words need, naming no tool), handed only the values the ask references (modelValues): its answer is checked
+//     by the step's own rules, and anything short of an answer that holds makes the ask the task it is today.
 import { readFileSync } from 'node:fs';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -297,19 +297,52 @@ export function wordOnly(step) {
   return [...input.do.matchAll(/\binput\.([A-Za-z_][\w]*)/g)].every(([, key]) => handed.includes(key));
 }
 
+/** A handed value that is a whole earlier answer or the whole run input, as a definition hands one to every ask alike
+ *  (answer_of_<step>, request): carried along, not a part of an answer chosen for this ask. */
+const carried = value => object(value) && value.$kind === 'binding' && !value.transform?.length
+  && ((value.select?.from === 'steps' && value.select.path === 'output') || (value.select?.from === 'input' && !value.select.path));
+
+/** The values an ask's model is handed: every value S is handed, except that an ask which binds a chosen part of an earlier
+ *  answer references that part, so a carried value (a whole earlier answer, the whole run input) is left out unless S's
+ *  words name it (its key, or input.<key>). An ask that chooses no part is handed everything it carries. Derived from the
+ *  definition alone, for every workflow. Dec 1 2026: review-questions binds questions (read-quotes' windows) and was
+ *  also carried the whole answers of read-records and describe-library (1.7 MB, ~3,800 library rows); its model call was
+ *  larger than the door takes, so it was refused every time. */
+export function modelValues(input) {
+  const { do: words = '', submit: _submit, checks: _checks, refused: _refused, ...handed } = input;
+  const named = key => new RegExp(`(?<![\\w-])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(words);
+  const entries = Object.entries(handed);
+  if (entries.every(([, value]) => carried(value))) return handed;
+  return Object.fromEntries(entries.filter(([key, value]) => !carried(value) || named(key)));
+}
+
+/** The messages S#model asks tool:ask-a-model: S's answer shape, then S's words and the values modelValues hands it as JSON. */
+function modelMessages(input) {
+  const { do: words, submit } = input;
+  const values = Object.entries(modelValues(input)).flatMap(([key, value], index) => [`${index ? ',' : '{'}${JSON.stringify(key)}:`,
+    { $kind: 'binding', select: { from: 'literal', value: 0 }, resolve_nested_bindings: true, transform: [op('coalesce', { values: [value, null] }), op('stringify', { format: 'json' })] }]);
+  const said = { $kind: 'binding', select: { from: 'literal', value: 0 }, resolve_nested_bindings: true,
+    transform: [op('concat', { values: [`${words}\n\nInput:\n`, ...(values.length ? values : ['{']), '}'] })] };
+  return [
+    { role: 'system', content: `Do the task. Answer with one JSON object only: an object holding the fields this JSON schema describes, never the schema itself. ${JSON.stringify(submit ?? { type: 'object' })}` },
+    { role: 'user', content: said },
+  ];
+}
+
 /**
  * The person's own computer's model first, for every ask S of a definition whose context says word_only (the mark of
  * whoever wrote or judged the ask: its words ask only for words made from what it is handed) and that wordOnly allows
  * (run after withCorrections):
  *   - S#model asks tool:ask-a-model (job do-a-task-step: the computer's own models, an answer as one JSON object) with
- *     S's words, its answer shape and the values S is handed; S's incoming edges now reach S#model.
+ *     S's words, its answer shape and the values modelValues hands it; S's incoming edges now reach S#model.
  *   - S#parse reads the object in that answer as JSON (a fence or words around it are left out), and S#parse#checks judges it: each field the shape requires is present, and
  *     S's own rules hold.
  *   - When the model does not answer, its answer is not JSON or the checks refuse it, S is asked as it is today (with
  *     its own checks and correction round); when they hold, S is never asked.
  *   - S#answer is the answer that held: S#again's, else S's, else S#parse's; made here (and every later reader of S
  *     made to read it) when S has no correction round.
- * An ask that already has S#model is left as it is, so this runs again over a stored definition without change.
+ * An ask that already has S#model keeps its steps and edges; only its messages are made again from S as it is now, so
+ * this runs again over a stored definition without change, and a stored definition made before modelValues is corrected.
  * Answers { definition, subjects }.
  */
 export function withModelFirst(definition) {
@@ -319,21 +352,13 @@ export function withModelFirst(definition) {
     .map(step => step.id);
   for (const subject of subjects) {
     const step = out.steps.find(candidate => candidate.id === subject);
-    const { do: words, submit, checks: _says, refused: _refused, ...handed } = step.config.input;
+    const { submit } = step.config.input;
     const context = step.config.context;
     const model = `${subject}#model`;
     const parse = `${subject}#parse`;
     const answer = `${subject}#answer`;
     const own = id => id === subject || id.startsWith(`${subject}#`);
-    // Every value S is handed, as JSON the model reads after its words.
-    const values = Object.entries(handed).flatMap(([key, value], index) => [`${index ? ',' : '{'}${JSON.stringify(key)}:`,
-      { $kind: 'binding', select: { from: 'literal', value: 0 }, resolve_nested_bindings: true, transform: [op('coalesce', { values: [value, null] }), op('stringify', { format: 'json' })] }]);
-    const said = { $kind: 'binding', select: { from: 'literal', value: 0 }, resolve_nested_bindings: true,
-      transform: [op('concat', { values: [`${words}\n\nInput:\n`, ...values, '}'] })] };
-    const ask = { id: model, kind: 'ask', config: { name: MODEL_TOOL, input: { job: MODEL_JOB, messages: [
-      { role: 'system', content: `Do the task. Answer with one JSON object only: an object holding the fields this JSON schema describes, never the schema itself. ${JSON.stringify(submit ?? { type: 'object' })}` },
-      { role: 'user', content: said },
-    ] }, context: { step_id: model, title: `${context.title ?? subject}: asked of this computer's own model first`, model_first_for: subject } } };
+    const ask = { id: model, kind: 'ask', config: { name: MODEL_TOOL, input: { job: MODEL_JOB, messages: modelMessages(step.config.input) }, context: { step_id: model, title: `${context.title ?? subject}: asked of this computer's own model first`, model_first_for: subject } } };
     // The object in the reply, also when a model wraps it in a fence or words.
     const read = { id: parse, kind: 'return', config: { value: binding({ from: 'steps', key: model, path: 'output.choices.0.message.content' },
       [op('regex_extract', { pattern: '(?s)\\{.*\\}' }), op('first'), op('json_parse')]) } };
@@ -364,6 +389,10 @@ export function withModelFirst(definition) {
     } else {
       out.edges.push({ from: parse, to: answer, kind: 'always' });
     }
+  }
+  for (const model of out.steps.filter(step => step.config?.name === MODEL_TOOL && step.id === `${step.config.context?.model_first_for}#model` && !subjects.includes(step.config.context.model_first_for))) {
+    const subject = out.steps.find(step => step.id === model.config.context.model_first_for);
+    if (subject && object(subject.config?.input)) model.config.input.messages = modelMessages(subject.config.input);
   }
   return { definition: out, subjects };
 }

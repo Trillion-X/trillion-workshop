@@ -14,10 +14,11 @@
 
 import { readFileSync } from 'node:fs';
 import { definitionOf } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import ASK_RIGHTS_FILE from '../ask-rights.json' with { type: 'json' };
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
 const FIRES_WHEN = read('../branches/fires-when.json');
-const ASK_RIGHTS = read('../ask-rights.json').asks;
+const ASK_RIGHTS = ASK_RIGHTS_FILE.asks;
 const TOOL = /^tool:[a-z0-9][a-z0-9-]*$/;
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const parsed = value => (typeof value === 'string' ? JSON.parse(value) : value);

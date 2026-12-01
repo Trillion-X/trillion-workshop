@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { checkSteps, withCorrections, withModelFirst, wordOnly } from '../read-data/check-bindings.mjs';
+import { checkSteps, modelValues, withCorrections, withModelFirst, wordOnly } from '../read-data/check-bindings.mjs';
 import { runWorkflow } from '../../write-a-job-done-in-several-steps-have/read-data/run-a-workflow.mjs';
 
 const rule = { kind: 'distinct-at-least', path: ['this', 'items', '*', 'id'], count: 3, says: 'At least three separate items are listed' };
@@ -90,4 +90,32 @@ test('an unchecked word-only ask gets an answer step of its own, checked for the
   assert.deepEqual(short.waiting.map(item => item.step_id), ['list']);
   const asked = await run(definition, { ...read, 'list#model': said('{}'), list: items('y') });
   assert.deepEqual(asked.waiting[0].input.items.map(item => item.id), ['y'], 'the person\'s answer is the one read');
+});
+
+// read's whole answer carried to list beside the part list chooses (notes), as answer_of_<step> and request are carried.
+const whole = { $kind: 'binding', select: { from: 'steps', key: 'read', path: 'output' } };
+const request = { $kind: 'binding', select: { from: 'input' } };
+
+test('an ask that binds a chosen part of an earlier answer hands its model that part, not the whole answers carried beside it', async () => {
+  const { definition } = compiled({ input: { notes, answer_of_read: whole, request } });
+  const first = await run(definition, { read: { notes: 'apples, pears and plums', library: 'x'.repeat(5000) } });
+  assert.deepEqual(first.waiting.map(item => item.step_id), ['list#model']);
+  assert.equal(first.waiting[0].input.messages[1].content, 'List the items the notes name.\n\nInput:\n{"notes":"apples, pears and plums"}');
+  assert.deepEqual(definition.steps.find(step => step.id === 'list').config.input.answer_of_read, whole, 'the ask itself keeps everything it is handed');
+});
+
+test('a carried value the words name is handed, and an ask that chooses no part is handed everything it carries', () => {
+  assert.deepEqual(Object.keys(modelValues({ do: 'Answer the request from the notes.', notes, answer_of_read: whole, request })), ['notes', 'request']);
+  assert.deepEqual(Object.keys(modelValues({ do: 'Sort input.answer_of_read.', notes, answer_of_read: whole })), ['notes', 'answer_of_read']);
+  assert.deepEqual(Object.keys(modelValues({ do: 'Write the next step.', answer_of_read: whole, request })), ['answer_of_read', 'request']);
+});
+
+test('a stored definition whose model was handed every carried value is corrected when compiled again, and only its messages change', () => {
+  const { definition } = compiled({ input: { notes, answer_of_read: whole, request } });
+  const stale = structuredClone(definition);
+  const model = stale.steps.find(step => step.id === 'list#model');
+  model.config.input.messages[1].content.transform[0].args.values.push(',"answer_of_read":', whole);
+  const again = withModelFirst(stale);
+  assert.deepEqual(again.subjects, []);
+  assert.deepEqual(again.definition, definition);
 });
