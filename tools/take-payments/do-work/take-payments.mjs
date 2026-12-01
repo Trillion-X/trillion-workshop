@@ -44,7 +44,7 @@ import { verifyStripeWebhookSignature } from './admit-a-webhook.mjs';
 import { invoiceNeedingPaymentIntent, mapStripeWebhookEvent, paymentEventNamedBy } from './map-webhook-event.mjs';
 import { invoicePaymentIntent } from './invoice-payment-intent.mjs';
 import { listStripeEvents } from './list-stripe-events.mjs';
-import { heldKey, makeStripeSender } from './stripe-send.mjs';
+import { heldKey, makeStripeSender, StripeError } from './stripe-send.mjs';
 import { assertTestKey, rehearseAPaymentSchedule } from './rehearse-a-payment-schedule.mjs';
 import { rehearseABillingPage } from './rehearse-a-billing-page.mjs';
 import { readStripeObjects } from './read-stripe-objects.mjs';
@@ -73,7 +73,15 @@ function adjustmentsOf(input) {
   return readCheckoutCodeAdjustments((input.adjustments ?? []).map(row => ({ kind: 'checkout-code-adjustment', ...row })));
 }
 
-function sender(context) {
+// The inputs a row mounts the Stripe key for (the row's `key` entries are each `only_when` one of them is present). With
+// none of them the row mounts nothing on descriptor 4, and reading an unmounted descriptor can wait forever on whatever the
+// host left there, so a call that names no key is refused here before any descriptor is read.
+const KEY_SOURCE_INPUTS = ['secret_name', 'account', 'seller_connection'];
+
+function sender(context, input) {
+  if (!context.send && !context.readKey && !KEY_SOURCE_INPUTS.some(name => typeof input?.[name] === 'string' && input[name].trim())) {
+    throw new StripeError(`No Stripe key was named: give exactly one of ${KEY_SOURCE_INPUTS.join(', ')} so the run can mount the key.`, 400);
+  }
   return context.send ?? makeStripeSender({ key: heldKey(STRIPE_KEY_DESCRIPTOR, context.readKey), fetchImpl: context.fetch });
 }
 
@@ -105,7 +113,7 @@ export async function startAStripeCheckout(input, context = {}) {
   const adjustments = adjustmentsOf(input);
   const quote = serializeQuote(buildCheckoutQuote(offers, input, adjustments));
   const intent = sessionIntentFromQuote(quote, { success_url: input.success_url, cancel_url: input.cancel_url }, input.metadata);
-  const send = sender(context);
+  const send = sender(context, input);
   const discount = intent.session.first_invoice_discount;
   const discounts = discount
     ? [{ coupon: (await call(send, 'operation:create-coupon', {
@@ -131,7 +139,7 @@ export async function giveACustomerCredit(input, context = {}) {
   if (typeof currency !== 'string' || !/^[a-z]{3}$/i.test(currency)) throw new Error('currency must be a three-letter code.');
   if (typeof description !== 'string' || !description.trim() || description.length > 350) throw new Error('description says what the credit is for, in up to 350 characters.');
   if (typeof key !== 'string' || !key.trim() || key.length > 255) throw new Error('idempotency_key is required, up to 255 characters, so a repeated ask makes one credit.');
-  const booked = await call(sender(context), 'operation:create-customer-balance-transaction', {
+  const booked = await call(sender(context, input), 'operation:create-customer-balance-transaction', {
     amount: -amount,
     currency: currency.toLowerCase(),
     description: description.trim(),
@@ -151,30 +159,30 @@ export async function startAPayeeCheckout(input, context = {}) {
     offer, option, payee_account: input.payee_account ?? null, fee: input.fee ?? null,
     payer_ref: input.payer_ref, success_url: input.success_url, cancel_url: input.cancel_url, metadata: input.metadata ?? {},
   });
-  const session = await call(sender(context), 'operation:create-session', subject, { idempotencyKey: input.idempotency_key });
+  const session = await call(sender(context, input), 'operation:create-session', subject, { idempotencyKey: input.idempotency_key });
   return { providerSessionId: session.id, redirectUrl: session.url, platform_fee_cents: subject.metadata.platform_fee_cents ?? '0' };
 }
 
-export const lookUpAStripeCheckout = async (input, context = {}) => readHostedSession(input, { send: sender(context) });
-export const findACompletedStripeCheckout = async (input, context = {}) => findCompletedHostedSession(input, { send: sender(context) });
-export const scheduleLaterPayments = async (input, context = {}) => createSubscriptionSchedule(input, { send: sender(context) });
-export const countAPaidInstallment = async (input, context = {}) => advanceInstallment(input, { send: sender(context) });
-export const cancelAStripeSubscription = async (input, context = {}) => cancelSubscription(input, { send: sender(context) });
-export const openABillingPage = async (input, context = {}) => openBillingPage(input, { send: sender(context) });
-export const showOnePurchaseBilling = async (input, context = {}) => readBillingPage(input, { send: sender(context) });
+export const lookUpAStripeCheckout = async (input, context = {}) => readHostedSession(input, { send: sender(context, input) });
+export const findACompletedStripeCheckout = async (input, context = {}) => findCompletedHostedSession(input, { send: sender(context, input) });
+export const scheduleLaterPayments = async (input, context = {}) => createSubscriptionSchedule(input, { send: sender(context, input) });
+export const countAPaidInstallment = async (input, context = {}) => advanceInstallment(input, { send: sender(context, input) });
+export const cancelAStripeSubscription = async (input, context = {}) => cancelSubscription(input, { send: sender(context, input) });
+export const openABillingPage = async (input, context = {}) => openBillingPage(input, { send: sender(context, input) });
+export const showOnePurchaseBilling = async (input, context = {}) => readBillingPage(input, { send: sender(context, input) });
 /** Every completed checkout since a time, and every subscription that ended since a time: what a seller follows up. */
-export const listCompletedStripeCheckouts = async (input, context = {}) => listCompletedHostedSessions(input, { send: sender(context) });
-export const listEndedStripeSubscriptions = async (input, context = {}) => listEndedSubscriptions(input, { send: sender(context) });
+export const listCompletedStripeCheckouts = async (input, context = {}) => listCompletedHostedSessions(input, { send: sender(context, input) });
+export const listEndedStripeSubscriptions = async (input, context = {}) => listEndedSubscriptions(input, { send: sender(context, input) });
 
 /**
  * Stripe events of the kinds the event map names, from a time, as the payment rows the webhook check would keep for the
  * same events (see list-stripe-events.mjs). Nothing is kept here; the caller keeps each row once by its id.
  */
 export const listStripeEventsAsPaymentEvents = async (input, context = {}) => listStripeEvents(input, {
-  send: sender(context),
+  send: sender(context, input),
   eventMap: input.event_map ?? webhookEventMap,
 });
-export const tagAStripeSubscription = async (input, context = {}) => updateSubscriptionMetadata(input, { send: sender(context) });
+export const tagAStripeSubscription = async (input, context = {}) => updateSubscriptionMetadata(input, { send: sender(context, input) });
 
 /** One lasting payment link per priced option of every offer, the plan-management page, and the percent-off codes. */
 export async function setUpStripePaymentLinks(input, context = {}) {
@@ -188,7 +196,7 @@ export async function setUpStripePaymentLinks(input, context = {}) {
     retireLinksWhere: input.retire_links_where ?? [],
     portal: input.portal ?? 'keep',
     apply: input.apply === true,
-    send: sender(context),
+    send: sender(context, input),
   });
 }
 
@@ -209,7 +217,7 @@ export async function checkAStripeEvent(input, context = {}) {
   });
   if (!checked.admitted) return { admitted: false, reason: checked.reason, payment_event: null };
   const invoice = invoiceNeedingPaymentIntent(checked.stripeEvent);
-  const paymentIntent = invoice ? await invoicePaymentIntent(invoice, sender(context)) : null;
+  const paymentIntent = invoice ? await invoicePaymentIntent(invoice, sender(context, input)) : null;
   const mapped = mapStripeWebhookEvent(checked.stripeEvent, input.event_map ?? webhookEventMap, paymentIntent);
   if (!mapped) return { admitted: false, reason: 'unmapped-event-type', payment_event: null };
   return {
@@ -253,7 +261,7 @@ function checkoutAsStripeEvent(checkout) {
  * `pursuit_ids` of the offer it was bought under (the request's `offers` rows, matched by id or `earlier_ids`).
  */
 export async function listCompletedCheckoutsAsPaymentEvents(input, context = {}) {
-  const listed = await listCompletedHostedSessions(input, { send: sender(context) });
+  const listed = await listCompletedHostedSessions(input, { send: sender(context, input) });
   const eventMap = input.event_map ?? webhookEventMap;
   const offerRows = input.offers ?? [];
   const pursuitsOf = new Map(offerRows.filter(row => Array.isArray(row.pursuit_ids) && row.pursuit_ids.length)
@@ -266,7 +274,7 @@ export async function listCompletedCheckoutsAsPaymentEvents(input, context = {})
     const event = checkoutAsStripeEvent(checkout);
     // A subscription Checkout that charged is keyed by its first invoice's PaymentIntent, read here; a failed read throws.
     const invoice = invoiceNeedingPaymentIntent(event);
-    const mapped = mapStripeWebhookEvent(event, eventMap, invoice ? await invoicePaymentIntent(invoice, sender(context)) : null);
+    const mapped = mapStripeWebhookEvent(event, eventMap, invoice ? await invoicePaymentIntent(invoice, sender(context, input)) : null);
     if (!mapped) { left.not_mapped += 1; continue; }
     const pursuits = pursuitsOf.get(checkout.offer_id);
     const row = paymentEventNamedBy(mapped);
@@ -302,7 +310,7 @@ export function showOffersForABuyer(input) {
 
 /** A person to pay through Stripe: their account (made when none is named), what Stripe still needs, and the onboarding page. */
 export async function setUpSomeoneIPay(input, context = {}) {
-  const send = sender(context);
+  const send = sender(context, input);
   const account = input.account
     ? await call(send, 'operation:read-connected-account', null, { ref: input.account })
     : await call(send, 'operation:create-connected-account', payeeAccountSubject({
@@ -322,7 +330,7 @@ export async function paySomeoneAShare(input, context = {}) {
   if (input.confirm_moves_money !== true) {
     throw new Error('This pays real money out of your Stripe balance. Send confirm_moves_money: true to go ahead.');
   }
-  const transfer = await call(sender(context), 'operation:create-transfer', shareTransferSubject(input), { idempotencyKey: input.idempotency_key });
+  const transfer = await call(sender(context, input), 'operation:create-transfer', shareTransferSubject(input), { idempotencyKey: input.idempotency_key });
   return { transfer: transfer.id, amount_cents: transfer.amount, currency: transfer.currency, destination: transfer.destination };
 }
 
@@ -347,7 +355,7 @@ export async function rehearseABillingPageInTestMode(input, context = {}) {
 const readInputOf = ({ seller_connection: _connection, secret_name: _named, ...input }) => input;
 
 /** The promotion codes of the account (one by its code, or those active or not), with the coupon each gives. Reads only. */
-export const readStripePromotionCodes = async (input, context = {}) => readStripeObjects('read:promotion-codes', readInputOf(input), { send: sender(context) });
+export const readStripePromotionCodes = async (input, context = {}) => readStripeObjects('read:promotion-codes', readInputOf(input), { send: sender(context, input) });
 /** The same read against the person's Stripe test account; a key that is not a test key is refused first. */
 export const readStripePromotionCodesInTestMode = async (input, context = {}) => readStripeObjects('read:promotion-codes', readInputOf(input), { send: testSender(context) });
 
