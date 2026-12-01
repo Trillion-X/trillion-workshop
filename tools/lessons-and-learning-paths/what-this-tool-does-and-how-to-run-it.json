@@ -2033,7 +2033,7 @@
     "id": "tool:read-a-course",
     "label": "Read a course",
     "job": "Read one course with its lessons in order and which the learner has done",
-    "description": "Answers the course named by course: its title and description, its lessons in order each with its address (from lesson_path) and a done mark when person is named, and how many are done. An unknown course is refused by name. The answer is the props of show/Course.tsx.",
+    "description": "Answers the course named by course: its title and description, its lessons in order each with its address (from lesson_path), the address of the video it plays (with #t=start,end when it is one stretch of a longer video) and that video's or stretch's length in seconds, and a done mark when person is named, and how many are done. A lesson belongs to the course whose id its course column names. An unknown course is refused by name. The answer is the props of show/Course.tsx.",
     "status": "active",
     "read_only": true,
     "result_selector": "$",
@@ -2081,9 +2081,19 @@
       },
       "tables": {
        "type": "object",
-       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons, words, links, done); each a plain lower-case table name.",
+       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons, videos, words, done); each a plain lower-case table name.",
        "additionalProperties": {
         "type": "string"
+       }
+      },
+      "columns": {
+       "type": "object",
+       "description": "Names of the pursuit columns to read in place of the defaults, by table (courses, lessons, videos, words, done) and then by what the column is, such as {\"courses\": {\"order\": \"page_place\"}}; each a plain lower-case column name. A course whose order column is empty is not offered.",
+       "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
        }
       },
       "lesson_path": {
@@ -2509,9 +2519,19 @@
       },
       "tables": {
        "type": "object",
-       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons, words, links, done); each a plain lower-case table name.",
+       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons, videos, words, done); each a plain lower-case table name.",
        "additionalProperties": {
         "type": "string"
+       }
+      },
+      "columns": {
+       "type": "object",
+       "description": "Names of the pursuit columns to read in place of the defaults, by table (courses, lessons, videos, words, done) and then by what the column is, such as {\"courses\": {\"order\": \"page_place\"}}; each a plain lower-case column name. A course whose order column is empty is not offered.",
+       "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
        }
       },
       "lesson_path": {
@@ -2957,9 +2977,19 @@
       },
       "tables": {
        "type": "object",
-       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons, words, links, done); each a plain lower-case table name.",
+       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons, videos, words, done); each a plain lower-case table name.",
        "additionalProperties": {
         "type": "string"
+       }
+      },
+      "columns": {
+       "type": "object",
+       "description": "Names of the pursuit columns to read in place of the defaults, by table (courses, lessons, videos, words, done) and then by what the column is, such as {\"courses\": {\"order\": \"page_place\"}}; each a plain lower-case column name. A course whose order column is empty is not offered.",
+       "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
        }
       }
      }
@@ -3350,9 +3380,19 @@
       },
       "tables": {
        "type": "object",
-       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons, words, links, done); each a plain lower-case table name.",
+       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons, videos, words, done); each a plain lower-case table name.",
        "additionalProperties": {
         "type": "string"
+       }
+      },
+      "columns": {
+       "type": "object",
+       "description": "Names of the pursuit columns to read in place of the defaults, by table (courses, lessons, videos, words, done) and then by what the column is, such as {\"courses\": {\"order\": \"page_place\"}}; each a plain lower-case column name. A course whose order column is empty is not offered.",
+       "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
        }
       }
      }
@@ -3706,7 +3746,7 @@
     "id": "tool:read-the-courses",
     "label": "Read the courses",
     "job": "Read every course the pursuit offers, in its own order, for a catalogue page",
-    "description": "Answers every course of the pursuit database in sort order: slug, title, short description, category and the id of its picture. tables may rename the courses table to a plain lower-case name. The answer is the props of show/CourseList.tsx; image_template there turns a picture id into an address.",
+    "description": "Answers every course of the pursuit database that has a place in its order (a course whose order is empty is not offered), in that order: slug, title, short description, category and the id of its picture. tables may rename the courses table to a plain lower-case name. The answer is the props of show/CourseList.tsx; image_template there turns a picture id into an address.",
     "status": "active",
     "read_only": true,
     "result_selector": "$",
@@ -3743,9 +3783,19 @@
       },
       "tables": {
        "type": "object",
-       "description": "Names of the pursuit tables to read in place of the defaults (courses); each a plain lower-case table name.",
+       "description": "Names of the pursuit tables to read in place of the defaults (courses, lessons); each a plain lower-case table name.",
        "additionalProperties": {
         "type": "string"
+       }
+      },
+      "columns": {
+       "type": "object",
+       "description": "Names of the pursuit columns to read in place of the defaults, by table (courses, lessons, videos, words, done) and then by what the column is, such as {\"courses\": {\"order\": \"page_place\"}}; each a plain lower-case column name. A course whose order column is empty is not offered.",
+       "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
        }
       }
      }

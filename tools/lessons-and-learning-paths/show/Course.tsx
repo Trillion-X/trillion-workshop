@@ -12,8 +12,7 @@
 //      guessed here.
 //   2b. The membership button is the shared CheckoutButton: a plain post to the page row's action with its hidden fields; the
 //      screen knows nothing of price or payment.
-//   3a. A title whose id starts with "page:" is one the course page names but no lesson holds: it is drawn as text, never as a
-//      link, because its address would land on a lesson page that refuses it.
+//   3a. Every lesson the answer lists is a lesson row, so every one is drawn as a link to its address.
 //   3b. A done mark is drawn only for a lesson the answer marks done, and the count is the answer's own doneCount.
 //   3c. The page fits the narrowest screen: a lesson's title wraps inside its row (the Button's `wrap`), never one line
 //       wider than the page, which widened the whole course column and cut the title and buttons off at 390 wide (Nov 30
@@ -97,20 +96,11 @@ export function View({ course, lessons, doneCount, action, join, landing = false
       <Text as="ol" className="m-0 grid list-none gap-2 p-0">
         {lessons.map(lesson => (
           <Text as="li" key={lesson.id} data-lesson={lesson.id} data-done={lesson.done ? 'true' : 'false'}>
-            {lesson.id.startsWith('page:')
-              ? (
-                <Text as="span" className="flex w-full items-center justify-start gap-3 px-3 py-2" data-lesson-text-only>
-                  <Text as="span" color="muted">{lesson.position}</Text>
-                  <Text as="span">{lesson.title}</Text>
-                </Text>
-              )
-              : (
-                <Button variant="ghost" wrap href={lesson.href} className="h-auto w-full justify-start gap-3 py-2 text-start">
-                  <Text as="span" color="muted">{lesson.position}</Text>
-                  <Text as="span">{lesson.title}</Text>
-                  {lesson.done ? <Text as="span" variant="label" color="success">{doneLabel}</Text> : null}
-                </Button>
-              )}
+            <Button variant="ghost" wrap href={lesson.href} className="h-auto w-full justify-start gap-3 py-2 text-start">
+              <Text as="span" color="muted">{lesson.position}</Text>
+              <Text as="span">{lesson.title}</Text>
+              {lesson.done ? <Text as="span" variant="label" color="success">{doneLabel}</Text> : null}
+            </Button>
           </Text>
         ))}
       </Text>
