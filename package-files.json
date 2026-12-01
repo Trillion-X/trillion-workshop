@@ -68296,6 +68296,13 @@
    "at": "/opt/ui"
   },
   {
+   "package": "screens",
+   "paths": [
+    "show/visual-layer-intent/visual-layer-types.ts"
+   ],
+   "at": "/opt/screens"
+  },
+  {
    "packages": [
     "node_modules/@noble/hashes"
    ],
