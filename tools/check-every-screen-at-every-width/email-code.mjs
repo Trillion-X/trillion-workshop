@@ -61,6 +61,15 @@ export async function readAgentMailKey({ fd = AGENTMAIL.descriptor } = {}) {
   return key;
 }
 
+// Why a fetch threw, in the error's own words (and its cause's: Node's fetch says only "fetch failed" and keeps the reason, such as the
+// host the engine's proxy refused, in `cause`). The request's headers, which carry the key, are never part of an error's message.
+function whyFetchFailed(caught) {
+  const words = error => String(error?.message ?? error ?? '').replace(/\s+/g, ' ').trim();
+  const own = words(caught);
+  const cause = caught?.cause ? words(caught.cause) : '';
+  return [own, cause && cause !== own ? cause : ''].filter(Boolean).join(': ').slice(0, 300) || 'no reason given';
+}
+
 // One tools/call on AgentMail's MCP server, under the session the server opened for this run.
 async function mcpCall({ apiKey, session, method, params, id, signal }, fetchImpl) {
   const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'x-api-key': apiKey, ...(session ? { 'mcp-session-id': session } : {}) };
@@ -68,9 +77,9 @@ async function mcpCall({ apiKey, session, method, params, id, signal }, fetchImp
   try {
     response = await fetchImpl(AGENTMAIL.mcp, { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }), signal });
     if (response.ok) text = (await response.text()).trim();
-  } catch {
+  } catch (caught) {
     if (signal.aborted) throw refuse('agentmail_scan_incomplete', 'The AgentMail scan ran out of time.');
-    throw refuse('agentmail_unavailable', `Could not read AgentMail's reply to ${method}.`);
+    throw refuse('agentmail_unavailable', `Could not read AgentMail's reply to ${method}: ${whyFetchFailed(caught)}`);
   }
   if (!response.ok) throw refuse('agentmail_refused', `AgentMail answered ${response.status} to ${method}.`);
   if (id === undefined && !text) return;

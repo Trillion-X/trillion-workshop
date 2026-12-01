@@ -272,11 +272,11 @@ test('a buffered JSON page that crosses the deadline during parsing is rejected 
   assert.equal(calls.length, 1);
 });
 
-test('a transport failure is reported without leaking the underlying error', async () => {
+test('a transport failure names its own reason (the refused host) and never the key', async () => {
   const sentAt = Date.parse('2026-11-21T12:00:00Z');
-  const { fetchImpl } = mailbox([() => { throw new Error('private transport details'); }]);
+  const { fetchImpl } = mailbox([() => { throw Object.assign(new TypeError('fetch failed'), { cause: new Error('words.undeclared_host: mcp.agentmail.to') }); }]);
   await assert.rejects(latestSignInCode({ apiKey: KEY, email: EMAIL, sentAt }, { fetchImpl, now: () => sentAt }),
-    error => error.code === 'agentmail_unavailable' && !error.message.includes('private transport details'));
+    error => error.code === 'agentmail_unavailable' && error.message.includes('fetch failed') && error.message.includes('mcp.agentmail.to') && !error.message.includes(KEY));
 });
 
 test('a code that is not there yet is polled for, and taken when it comes', async () => {

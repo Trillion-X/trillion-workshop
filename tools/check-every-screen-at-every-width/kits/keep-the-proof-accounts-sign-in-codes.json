@@ -10,7 +10,7 @@
   "tool:keep-the-proof-accounts-sign-in-codes"
  ],
  "instructions": [
-  "1. The vault holds agentmail-api-key (bound to mcp.agentmail.to) and proof-sign-in-code (put once, bound to the sites' hosts).",
+  "1. The vault holds agentmail-api-key (bound to api.agentmail.to, cdn.agentmail.to and mcp.agentmail.to; this tool reaches the mailbox through mcp.agentmail.to, so that host must stay in its list, or the run answers agentmail_unavailable) and proof-sign-in-code (put once, bound to the sites' hosts).",
   "2. Run the tool with asked_at from step ask.",
   "3. It reads each newest code from the proof inbox and puts the codes as proof-sign-in-code. The answer names the origins kept and missing; it never holds a code."
  ],
